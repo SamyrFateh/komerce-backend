@@ -379,8 +379,8 @@ function _checkoutFulfillmentSummaryLabel(items = []) {
   if (!summary.projected) return _recapSelectionSummary(items);
 
   const parts = [];
-  if (summary.localQty) parts.push(summary.localQty + ' maintenant');
-  if (summary.importQty) parts.push(summary.importQty + ' à venir');
+  if (summary.localQty) parts.push(summary.localQty + (summary.localQty > 1 ? ' articles disponibles' : ' article disponible'));
+  if (summary.importQty) parts.push(summary.importQty + (summary.importQty > 1 ? ' articles à importer' : ' article à importer'));
   if (summary.reviewQty) parts.push(summary.reviewQty + ' à revérifier');
   if (summary.unresolvedQty) parts.push(summary.unresolvedQty + ' à confirmer');
   return parts.join(' · ');
@@ -1057,7 +1057,12 @@ function _renderCheckoutCollectionModes(od) {
     if(chip){
       chip.classList.toggle('ck-pay-chip--off',!allowed);
       chip.classList.toggle('ck-pay-chip--active',allowed&&radio?.checked===true);
-      chip.title=allowed?'':od.mobileMoneyAvailability?'Indisponible pour ce point relais':'Vérification des moyens de paiement…';
+      const why=allowed?'':od.mobileMoneyAvailability?'Indisponible dans ce relais':od.selectedRelaisId?'Vérification…':'Choisissez votre relais';
+      chip.title=why;
+      const label=chip.querySelector('.ck-chip-lbl');
+      let note=chip.querySelector('.ck-chip-why');
+      if(why&&!note&&label){note=document.createElement('small');note.className='ck-chip-why';label.appendChild(note);}
+      if(note){note.textContent=why;note.hidden=!why;}
       if(mode==='paypal_eur')chip.style.display=allowed||od.payment_mode===mode?'':'none';
     }
   }
@@ -1170,8 +1175,8 @@ async function _loadRelaisSection(container, od) {
       return;
     }
 
-    _ensureRelaisSelection(od, byIle, allIles);
-    _renderRelaisSummary(container, od, byIle, allIles);
+    if (_ensureRelaisSelection(od, byIle, allIles)) _renderRelaisSummary(container, od, byIle, allIles);
+    else _renderRelaisChoice(container, od, byIle, allIles);
     setRelayStatus(od, 'ready');
     _refreshCheckoutFulfillmentPreview(od);
     _refreshMobileMoneyAvailability(od);
@@ -1190,7 +1195,10 @@ async function _loadRelaisSection(container, od) {
   }
 }
 
-/** Garantit une sélection cohérente (relais déjà choisi, sinon 1ʳᵉ île de la zone). */
+/**
+ * Sélection cohérente : relais déjà choisi, ou l'unique relais du pays. Avec plusieurs relais, le client choisit :
+ * un colis envoyé sur la mauvaise île coûte plus cher qu'un geste. Rend `false` tant que ce choix manque.
+ */
 function _ensureRelaisSelection(od, byIle, allIles) {
   if (od.selectedRelaisId) {
     for (const ile of allIles) {
@@ -1198,18 +1206,50 @@ function _ensureRelaisSelection(od, byIle, allIles) {
         od.selectedIsland     = ile;
         od.fulfillment_zone   = (ile === 'France') ? 'france' : 'comoros';
         od.selectedRelaisName = byIle[ile].name || byIle[ile].nom || '';
-        return;
+        return true;
       }
     }
   }
-  const zone = od.fulfillment_zone || 'comoros';
-  const inZone = allIles.filter(i => zone === 'france' ? i === 'France' : i !== 'France');
-  const pick = inZone[0] || allIles[0];
+  if (allIles.length > 1) {
+    od.selectedRelaisId = null;
+    od.selectedRelaisName = '';
+    return false;
+  }
+  const pick = allIles[0];
   const r = byIle[pick];
   od.selectedIsland     = pick;
   od.fulfillment_zone   = (pick === 'France') ? 'france' : 'comoros';
   od.selectedRelaisId   = r.id;
   od.selectedRelaisName  = r.name || r.nom || '';
+  return true;
+}
+
+/** Le relais vient d'être choisi ou changé : tout ce qui en dépend est relu. */
+function _onRelaisChosen(container, od, byIle, allIles) {
+  clearRelaySelectionError();
+  _invalidateCheckoutPaymentAttempt();
+  _renderRelaisSummary(container, od, byIle, allIles);
+  refreshCheckoutComputedUI();
+  _refreshCheckoutFulfillmentPreview(od);
+  _refreshMobileMoneyAvailability(od);
+}
+
+/** Plusieurs relais, aucun choisi : une ligne qui ouvre le sélecteur, sans rien présumer. */
+function _renderRelaisChoice(container, od, byIle, allIles) {
+  container.classList.remove('is-error');
+  container.innerHTML = '';
+  const header = renderStepHeader({
+    state:    'current',
+    icon:     '📍',
+    label:    'Choisissez votre point de retrait',
+    sublabel: allIles.length + ' points possibles',
+    onChange: () => _openRelaisPicker(od, byIle, allIles, () => _onRelaisChosen(container, od, byIle, allIles)),
+  });
+  header.id = 'ck-relais-summary';
+  header.classList.add('ck-relais-summary', 'ck-relais-summary--todo');
+  const button = header.querySelector('.ck-step-header-change');
+  if (button) button.textContent = 'Choisir';
+  container.appendChild(header);
 }
 
 /** Ligne compacte « 📍 Nom du relais · Île · Pays » + lien Changer → ouvre le picker.
@@ -1226,14 +1266,7 @@ function _renderRelaisSummary(container, od, byIle, allIles) {
     label:    getRelayDisplayName(od.selectedRelaisName),
     sublabel: (od.selectedIsland || '') + ' · ' + zone,
     onChange: () => {
-      _openRelaisPicker(od, byIle, allIles, () => {
-        clearRelaySelectionError();
-        _invalidateCheckoutPaymentAttempt();
-        _renderRelaisSummary(container, od, byIle, allIles);
-        refreshCheckoutComputedUI();
-        _refreshCheckoutFulfillmentPreview(od);
-        _refreshMobileMoneyAvailability(od);
-      });
+      _openRelaisPicker(od, byIle, allIles, () => _onRelaisChosen(container, od, byIle, allIles));
     },
   });
   header.id = 'ck-relais-summary';

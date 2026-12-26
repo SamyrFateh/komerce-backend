@@ -77,6 +77,7 @@ import { renderSuggestions }                 from './b-modal-suggestions.js';
 import { updateModalNavArrows, navigateModal } from './b-modal-nav.js';
 import { getModalNavList } from './catalog-visible-order.js';
 import { _syncModalQtyUI, setupModalCart, resetAddCartButtonState }   from './b-modal-cart.js';
+import { productAddress, requestedProductRef, shopAddress } from './product-address.js';
 
 'use strict';
 
@@ -138,6 +139,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
 
   /* ── FIX: Back button = fermer modal au lieu de quitter le site ── */
   let _modalHistoryPushed = false;
+  let _addressBeforeModal = null;
   // BUG-02 — garde contre la boucle popstate → closeModal → history.back() → popstate
   // Sur Chrome Android / Samsung Internet, history.back() peut déclencher popstate
   // de façon synchrone dans la même pile, rappelant closeModal() une seconde fois
@@ -158,10 +160,24 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
   //   - _pendingHistoryBack=false (bouton retour physique de l'utilisateur)
   //     => fermer normalement
   let _pendingHistoryBack = false;
+  // Bouton « avancer » : l'adresse désigne de nouveau un produit, sa fiche se rouvre
+  // sur l'entrée d'historique existante (aucune entrée ajoutée).
+  function reopenFromAddress() {
+    if (_modalHistoryPushed || dom.modalOverlay?.classList.contains('open')) return;
+    const ref = requestedProductRef();
+    const product = ref && state.products.find(p => p.product_ref === ref);
+    if (!product) return;
+    _addressBeforeModal = shopAddress();
+    _modalHistoryPushed = true;
+    openModal(product.id);
+  }
   window.addEventListener('popstate', (e) => {
     if (_closingFromPopstate) return;
     // Popstate entrant vers un etat kModal (navigation avant, pas retour) => ignorer.
-    if (e.state && e.state.kModal) return;
+    if (e.state && e.state.kModal) {
+      reopenFromAddress();
+      return;
+    }
     // Popstate cause par notre history.back() ET une nouvelle modal entre-temps => ignorer.
     if (_pendingHistoryBack && _modalHistoryPushed) {
       _pendingHistoryBack = false;
@@ -292,9 +308,13 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       state._savedCatalogScrollY = getScrollY();
       // FIX: Push history state so browser back button closes modal
       if (!_modalHistoryPushed) {
-        history.pushState({ kModal: true }, '');
+        _addressBeforeModal = window.location.pathname + window.location.search + window.location.hash;
+        history.pushState({ kModal: true }, '', productAddress(product) || undefined);
         _modalHistoryPushed = true;
       }
+    } else if (_modalHistoryPushed && productAddress(product)) {
+      // Produit suivant ou suggestion : l'adresse suit la fiche, sans empiler de retours.
+      try { history.replaceState({ kModal: true }, '', productAddress(product)); } catch (_) {}
     }
 
     if (pushHistory !== false && state.modalProduct) {
@@ -514,7 +534,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       // l'entrée d'historique kModal via replaceState (même URL, pas de
       // navigation), pour laisser le flux JS (openCart) se dérouler normalement.
       if (skipHistoryBack) {
-        try { history.replaceState({}, ''); } catch (_) {}
+        try { history.replaceState({}, '', _addressBeforeModal || undefined); } catch (_) {}
       } else {
         _pendingHistoryBack = true; // BUG-03 : signale au handler popstate que ce back() est programmatique
         history.back();

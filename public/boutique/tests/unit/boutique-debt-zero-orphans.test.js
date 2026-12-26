@@ -55,11 +55,11 @@ describe('Boutique Debt Zero — orphan shared-cart desktop selectors', () => {
 
   test('la carte Open Graph utilise un asset local réel et la dette asset reste à zéro', () => {
     const html = read('index.html');
-    const match = html.match(/<meta\s+property="og:image"\s+content="(\/images\/[^"]+)"\s*>/i);
+    const match = html.match(/<meta\s+property="og:image"\s+content="https:\/\/komerce\.co(\/images\/[^"]+)"\s*>/i);
     const baseline = JSON.parse(read('scripts/.assets-baseline.json'));
 
     expect(match).not.toBeNull();
-    expect(match[1]).toBe('/images/komerce_hero_catalog_canonical_v4.webp');
+    expect(match[1]).toBe('/images/komerce-partage.jpg');
     expect(fs.existsSync(path.join(PUBLIC_ROOT, match[1].replace(/^\//, '')))).toBe(true);
     expect(baseline).toEqual([]);
     expect(html).not.toContain('/images/og-cover.jpg');

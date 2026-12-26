@@ -14,8 +14,8 @@
 <meta name="description" id="k-meta-desc" content="">
 <meta property="og:title" id="k-og-title" content="">
 <meta property="og:description" id="k-og-desc" content="">
-<meta property="og:image" content="/images/komerce_hero_catalog_canonical_v4.webp">
-<meta property="og:url" content="https://komerce.fr">
+<meta property="og:image" content="https://komerce.co/images/komerce-partage.jpg">
+<meta property="og:url" content="https://komerce.co">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.json">
@@ -40,10 +40,10 @@
 <script src="/boutique/js/anti-fouc.js"></script>
 <link rel="stylesheet" href="/boutique/css/dist/base.css?v=290">
 <link rel="stylesheet" href="/boutique/css/dist/critical-home.css?v=7">
-<link id="k-components-preload" rel="preload" href="/boutique/css/dist/components.css?v=703" as="style">
-<noscript><link rel="stylesheet" href="/boutique/css/dist/components.css?v=703"></noscript>
+<link id="k-components-preload" rel="preload" href="/boutique/css/dist/components.css?v=706" as="style">
+<noscript><link rel="stylesheet" href="/boutique/css/dist/components.css?v=706"></noscript>
 <script src="/boutique/js/preload-css-swap.js"></script>
-<link rel="stylesheet" href="/boutique/css/dist/desktop.css?v=162">
+<link rel="stylesheet" href="/boutique/css/dist/desktop.css?v=163">
 <!-- event.css RETIRÉ (2026-07) : ce bundle ne contenait QUE tokens.css, déjà
      embarqué dans base.css. Il était chargé en DERNIER, donc prioritaire en
      cascade, alors que deploy-css.js ne le régénérait jamais (absent de
@@ -322,6 +322,7 @@
           </div>
           <div class="k-modal-dots" id="k-modal-dots"></div>
           <span class="k-modal-promo-badge" id="k-modal-promo-badge"></span>
+          <button type="button" class="k-modal-share-fab" id="k-modal-share-fab" aria-label="Partager ce produit" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
         </div>
         <!-- PDP v3.1 — colonne droite desktop réelle.
              Mobile : display:contents, donc aucun wrapper visuel supplémentaire. -->
@@ -524,11 +525,11 @@
     <div>
       <div class="k-footer-col-title">Aide &amp; contact</div>
       <button class="k-footer-col-link" type="button" data-on-demand>Contacter un conseiller — On Demand</button>
-      <a class="k-footer-col-link" href="https://wa.me/33699272526?text=Bonjour%20Komerce%2C%20comment%20%C3%A7a%20marche%20%3F" target="_blank" rel="noopener">Comment ça marche</a>
-      <a class="k-footer-col-link" href="https://wa.me/33699272526?text=Bonjour%2C%20je%20souhaite%20suivre%20ma%20commande" target="_blank" rel="noopener">Suivi de commande</a>
-      <a class="k-footer-col-link" href="https://wa.me/33699272526?text=Bonjour%2C%20o%C3%B9%20se%20trouve%20le%20relais%20le%20plus%20proche%20%3F" target="_blank" rel="noopener">Trouver un relais</a>
+      <button class="k-footer-col-link" type="button" data-help="how">Comment ça marche</button>
+      <button class="k-footer-col-link" type="button" data-footer-action="track">Suivi de commande</button>
+      <button class="k-footer-col-link" type="button" data-help="relays">Trouver un relais</button>
       <a class="k-footer-col-link" href="https://wa.me/33699272526" target="_blank" rel="noopener">Contact WhatsApp</a>
-      <a class="k-footer-col-link" href="https://wa.me/33699272526?text=Bonjour%2C%20j%27ai%20une%20question" target="_blank" rel="noopener">FAQ</a>
+      <button class="k-footer-col-link" type="button" data-help="faq">FAQ</button>
     </div>
     <div>
       <div class="k-footer-col-title">Newsletter</div>

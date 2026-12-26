@@ -54,7 +54,7 @@ const DEFAULT_MARKET = 'KM';
 const hasMarket = code => Object.prototype.hasOwnProperty.call(MARKETS, code);
 
 function getRequestedPathCode() {
-  const match = /^\/([a-z]{2})\/?$/i.exec(window.location.pathname || '');
+  const match = /^\/([a-z]{2})(?:\/|$)/i.exec(window.location.pathname || '');
   return match ? match[1].toUpperCase() : null;
 }
 

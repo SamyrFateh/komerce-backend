@@ -161,7 +161,7 @@
     'k-og-title':           ['content', market.og_title],
     'k-og-desc':            ['content', market.og_description],
     'k-hero-h1':            ['text',    market.seo_title],
-    'k-hero-img-tag':       ['alt',     market.seo_title],
+    'k-hero-img-tag':       ['aria-label', 'Commandez en ligne sur Komerce, retirez votre colis dans un relais près de chez vous'],
     'k-sc-free-ship-label': ['text',    market.free_ship_label],
     'k-footer-tagline':     ['text',    market.footer_tagline],
   };

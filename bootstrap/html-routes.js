@@ -502,7 +502,9 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
     if (/\.(?!html$)[a-z0-9]{2,5}$/i.test(req.path)) {
       return res.status(404).type('text/plain').send('Fichier introuvable');
     }
-    sendHtml(res, path.join(publicDir, 'boutique', 'index.html'));
+    // Une adresse inconnue le dit : l'accueil servi avec un statut 200 trompait le client et les moteurs.
+    res.status(404).set('Cache-Control', 'no-store');
+    return res.sendFile(path.join(publicDir, 'introuvable.html'));
   });
 }
 
