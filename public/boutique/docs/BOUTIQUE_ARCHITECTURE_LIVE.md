@@ -30,7 +30,7 @@
 | `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
 | `komerce.css` | 357 | components.css |
-| `layout.css` | 1264 | base.css |
+| `layout.css` | 1284 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 85 | components.css |
 | `mobile-money.css` | 97 | components.css |
@@ -68,7 +68,7 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=297
+ 1. /boutique/css/dist/base.css?v=299
  2. /boutique/css/dist/critical-home.css?v=8
  3. /boutique/css/dist/components.css?v=712
  4. /boutique/css/dist/components.css?v=712

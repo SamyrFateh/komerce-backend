@@ -1955,6 +1955,26 @@ body:has(#k-page-scroll.k-pager-active) {
   }
 }
 
+/* Même en-tête compact quand le panier latéral réduit la page sur un grand écran :
+   sinon la barre de recherche tombe à 64 px de large à 1280 px. */
+@media (min-width: 1200px) {
+  .k-header-inner { container: k-header / inline-size; }
+}
+@container k-header (max-width: 1140px) {
+  .k-header-actions .k-header-nav-btn {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .k-header-actions .k-header-nav-btn > span:not(.k-komerce-nav-icon, .k-header-group-badge),
+  .k-header-actions .k-header-nav-btn .k-komerce-nav-label {
+    display: none;
+  }
+}
+
 /* P-01 — >= 1200 px : le bloc d'actions garde la largeur de ses boutons ;
    c'est la recherche (flex: 0 1 430px) qui absorbe l'écart. Supprime le
    débordement résiduel 1200-1260 px sans breakpoint supplémentaire. */
