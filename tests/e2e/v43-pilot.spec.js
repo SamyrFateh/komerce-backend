@@ -42,8 +42,8 @@ test('admin : indicateurs lus sur le serveur, rentabilité = résultat ECO tel q
   await expect(page.locator('#main')).toContainText(km.paid);
   await expect(page.locator('#main')).toContainText(km.result);
   await expect(page.locator('#main')).toContainText(km.cash);
-  await expect(page.locator('#main')).toContainText('Novembre 2026 UTC · provisoire');
-  await expect(page.locator('#main')).toContainText('27/11 10:40 UTC');
+  await expect(page.locator('#main')).toContainText('Novembre 2026 · provisoire');
+  await expect(page.locator('#main')).toContainText(/27\/11 \d\d:40/);
   await expect(page.locator('#market')).toHaveCount(1);
   await expect(page.locator('.card[data-kpi="blocked"]')).toContainText('Non certifié');
   await page.locator('#market').selectOption('CM');

@@ -32,7 +32,7 @@ test('admin : chaîne lue sur le recensement serveur, détail par phase et par �
   const writes = [], reads = [];
   await mountOps(page, { role: 'admin', markets: ['KM', 'CM'], models, reads, writes });
   await expect(page.locator('#main')).toContainText('Où en sont les commandes ?');
-  await expect(page.locator('#main')).toContainText(models.KM.rows.length + ' commandes positionnées');
+  await expect(page.locator('#main')).toContainText(models.KM.rows.length + ' commande(s) en cours');
   await expect(page.locator('#market')).toHaveCount(1);
   const phase = page.locator('.ops52-col button.ops52-phase').first();
   await phase.click();
@@ -41,7 +41,7 @@ test('admin : chaîne lue sur le recensement serveur, détail par phase et par �
   await page.locator('.ops52-legend button').nth(2).click();
   await expect(page.locator('.ops52-detail')).toContainText('Action requise');
   await page.locator('#market').selectOption('CM');
-  await expect(page.locator('#main')).toContainText(models.CM.rows.length + ' commandes positionnées');
+  await expect(page.locator('#main')).toContainText(models.CM.rows.length + ' commande(s) en cours');
   expect(writes).toEqual([]);
   expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !u.startsWith('/api/admin/dashboard/operations/market/'))).toEqual([]);
 });
@@ -49,7 +49,7 @@ test('responsable marché : supervision limitée au marché portant operations.r
   const reads = [], writes = [];
   await mountOps(page, { role: 'market_operator', markets: ['KM', 'CM'], models, reads, writes,
     memberships: [{ market_code: 'KM', capabilities: ['operations.read'] }, { market_code: 'CM', capabilities: ['client.read'] }] });
-  await expect(page.locator('#main')).toContainText(models.KM.rows.length + ' commandes positionnées');
+  await expect(page.locator('#main')).toContainText(models.KM.rows.length + ' commande(s) en cours');
   expect(reads.filter(u => u.includes('/operations/'))).toEqual(['/api/admin/dashboard/operations/market/KM']);
   await expect(page.locator('select#market option[value="CM"]')).toHaveCount(0);
   expect(writes).toEqual([]);
@@ -68,7 +68,7 @@ for (const role of ['market_operator', 'agent_relais']) {
 test('marché refusé par le serveur : « Non disponible », jamais un zéro', async ({ page }) => {
   await mountOps(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
-  await expect(page.locator('#main')).not.toContainText('0 commandes positionnées');
+  await expect(page.locator('#main')).not.toContainText('0 commande(s) en cours');
 });
 test('ancienneté par étape : « Non disponible » (aucun lecteur serveur), aucune valeur de la maquette', async ({ page }) => {
   await mountOps(page, { role: 'admin', markets: ['KM'], models });
