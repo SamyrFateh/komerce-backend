@@ -423,3 +423,13 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 **Cause du blocage de la remise :** HTTP 429 sur la relecture de session, quota global de 500 requêtes par 15 min et par IP. Accord propriétaire du 26/12 : quota par personne connectée, `/api/auth` et anonymes toujours par IP, limiteurs dédiés inchangés.
 **#5821 et #5825 :** code de #5827 et #5826 déjà présent sur `main` ; 26 preuves PostgreSQL vertes le 26/12 (`g6-annulation-finance`, `g6-checkout`).
 **Prochaine action :** rejouer la remise sur staging, puis argent et stock, puis une commande CM et une CG.
+
+### Robot de recette unique, local et staging (26/12/2026)
+
+**Responsable :** Claude (Opus). **Décision propriétaire :** un seul robot Chromium, `scripts/recette/local/c04-guided/` (`gestes.cjs` partagé). Il crée ses propres fournisseurs, produits, prix et commandes, joue les vrais écrans avec un compte par rôle et relit PostgreSQL.
+- **Local, à chaque changement important :** `autopilot.cjs --marches=KM`, circuits import, stock local et mixte, puis `--cas` pour les cas particuliers (N07, N09, N13, N23, N24, N25, N26, N28, N39, N40).
+- **Staging, avant une ouverture ou une démonstration :** workflow « V44 commande complète Chromium recette (staging) », une commande par pays.
+- **CI et base réelle :** les règles métier (`tests/e2e-api/g6-*` et preuves PostgreSQL associées).
+**Campagne des 51 cas** (`campaign-*.js`, `batch sweep`) : en sommeil, rien n'est supprimé, ne pas la relancer ni la compléter. **Ne pas ouvrir d'autre campagne.** Les anciens robots `g6-dynamic-fresh-full-*` du staging ne servent plus de preuve sur les écrans V44.
+**Acquis du 26/12 :** commande complète KM sur staging 14/14 (run du 26/12, commande KM-IT01-B7NV800) ; 154 preuves PostgreSQL vertes.
+
