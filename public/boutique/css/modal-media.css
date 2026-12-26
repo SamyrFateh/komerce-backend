@@ -469,7 +469,7 @@
   min-width: 68px; height: 68px; padding: 0 0 0 5px;
   transform: translate(-50%, -50%);
   border: 0; border-radius: 999px;
-  background: rgba(31, 48, 36, .82); color: var(--white);
+  background: color-mix(in srgb, var(--text) 82%, transparent); color: var(--white);
   font-size: 26px; line-height: 1; cursor: pointer;
   touch-action: pan-y;
 }
@@ -486,7 +486,7 @@
   content: '▶'; position: absolute; inset: 0;
   display: grid; place-items: center;
   width: 28px; height: 28px; margin: auto; padding-left: 2px;
-  border-radius: 999px; background: rgba(31, 48, 36, .82);
+  border-radius: 999px; background: color-mix(in srgb, var(--text) 82%, transparent);
   color: var(--white); font-size: 12px;
   pointer-events: none;
 }
