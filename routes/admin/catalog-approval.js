@@ -38,6 +38,7 @@ const catalogApproval = require('../../services/catalog-approval');
 const { requireCatalogGlobalAuthority } = require('../../middleware/require-catalog-global-authority');
 const db = require('../../db');
 const { certifyCatalogProductWithVisualEvidence } = require('../../services/catalog-refinery-combined-proof');
+const { reviewVideo } = require('../../services/catalog-supplier-video');
 const { recordVisualFrReview } = require('../../services/catalog-visual-fr-human-review-write');
 
 const guard = [authenticate, requireRole(['admin'])];
@@ -71,6 +72,17 @@ router.post('/catalog/approval-queue/:id/media/:mediaId/visual-fr-review', ...gu
       mediaId: req.params.mediaId,
       review: req.body,
       reviewerId: String(req.user?.id || ''),
+    });
+    return res.status(result.status).json(result);
+  } catch (err) { next(err); }
+});
+
+// Décision humaine sur la vidéo fournisseur ; ne change jamais la mise en vente du produit.
+router.post('/catalog/approval-queue/:id/media/:mediaId/video-review', ...guard, requireCatalogGlobalAuthority, async (req, res, next) => {
+  try {
+    const result = await reviewVideo(db, {
+      productId: req.params.id, mediaId: req.params.mediaId, decision: req.body?.decision,
+      videoUrl: req.body?.video_url, confirmed: req.body?.confirmed, reviewerId: String(req.user?.id || ''),
     });
     return res.status(result.status).json(result);
   } catch (err) { next(err); }

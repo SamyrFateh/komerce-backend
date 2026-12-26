@@ -46,7 +46,7 @@
 'use strict';
 
 const { FINDINGS, REASON_CODES, finding } = require('./pipeline-constants');
-const { detectVideoForms, normalizeMedia } = require('./media-normalizer');
+const { detectVideoForms, qualifyVideo, normalizeMedia } = require('./media-normalizer');
 const {
   parseSourceProduct,
   resolveCurrency,
@@ -133,7 +133,19 @@ function classifyPromotion(p, profile) {
   }
 
   // ── Étape 5 : fidélité média ───────────────────────────────────────────
-  if (videoInfo.hasVideo) {
+  // Politique PROMOTE_IF_QUALIFIED : la première vidéo lisible suit le produit, à valider. Une vidéo écartée est
+  // tracée et ne retient jamais le produit, qui passe avec ses photos.
+  if (videoInfo.hasVideo && profile.policies.unsupported_video === 'PROMOTE_IF_QUALIFIED') {
+    const verdicts = videoInfo.videoItems.map((item) => qualifyVideo(item));
+    const kept = verdicts.find((item) => item.video);
+    if (kept) {
+      normalized.contract.video = kept.video;
+      findings.push(finding(FINDINGS.VIDEO_ACCEPTED, 'vidéo fournisseur retenue, à valider avant toute lecture par le client'));
+    }
+    for (const { reason } of verdicts.filter((item) => item.reason)) {
+      findings.push(finding(FINDINGS.VIDEO_DISCARDED, `vidéo écartée : ${reason} ; champs conservés dans raw_payload (ING-I3)`, { reason }));
+    }
+  } else if (videoInfo.hasVideo) {
     findings.push(finding(FINDINGS.UNSUPPORTED_VIDEO_PRESENT,
       `vidéo détectée (${videoInfo.forms.join(', ')}) — aucun support schéma/DB/modale ; champs vidéo intégralement conservés dans raw_payload (ING-I3)`));
     if (profile.policies.unsupported_video === 'REJECT_PRODUCT') {

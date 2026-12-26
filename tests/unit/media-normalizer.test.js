@@ -59,4 +59,15 @@ describe('media-normalizer', () => {
     expect(result.media[0].url).toBe('https://cdn.example.com/thumb.jpg');
     expect(result.findings.some(f => f.code === FINDINGS.THUMBNAIL_FALLBACK_USED)).toBe(true);
   });
+
+  test('vidéo lisible : https, hôte prouvé, couverture et accord du fournisseur, sinon motif', () => {
+    const { qualifyVideo } = require('../../services/suppliers/media-normalizer');
+    const ok = { url: 'https://video.aliexpress-media.com/a.mp4', poster: 'https://ae-pic-a1.aliexpress-media.com/a.jpg', supplierMediaId: 12 };
+    expect(qualifyVideo(ok)).toEqual({ video: { supplier_media_id: '12', url: ok.url, poster_url: ok.poster }, reason: null });
+    expect(qualifyVideo({ ...ok, url: 'http://video.aliexpress-media.com/a.mp4' }).reason).toBe('VIDEO_URL_MISSING_OR_NOT_HTTPS');
+    expect(qualifyVideo({ ...ok, url: 'https://ailleurs.test/a.mp4' }).reason).toBe('VIDEO_HOST_NOT_ALLOWED');
+    expect(qualifyVideo({ ...ok, status: 'auditing' }).reason).toBe('VIDEO_NOT_APPROVED_BY_SUPPLIER');
+    expect(qualifyVideo({ ...ok, poster: null }).reason).toBe('VIDEO_POSTER_MISSING');
+    expect(qualifyVideo().video).toBeNull();
+  });
 });
