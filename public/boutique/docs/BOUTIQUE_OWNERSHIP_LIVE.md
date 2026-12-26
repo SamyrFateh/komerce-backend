@@ -43,17 +43,17 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-phone.js` | 16 | 17 | 0/0 | — |
 | `b-komerce.js` | 31 | 0 | 0/1 | Section catalogue |
 | `b-modal-image-ux.js` | 11 | 14 | 2/2 | Modal produit |
-| `b-modal-nav.js` | 15 | 10 | 1/6 | Modal produit |
 | `b-cart-pill.js` | 6 | 18 | 3/0 | Grille produits, Section catalogue |
 | `b-wallet.js` | 24 | 0 | 0/0 | Section catalogue |
 | `b-mini-cart.js` | 4 | 19 | 2/0 | Panier |
 | `b-modal-buybox-shared.js` | 22 | 0 | 0/1 | Modal produit |
 | `b-pager.js` | 1 | 20 | 0/1 | Grille produits, Header, Hero, Chips catégories, Bottom-nav mobile |
 | `b-catalog.js` | 16 | 2 | 3/3 | Carte produit, Grille produits, Hero, Chips catégories, Section catalogue |
+| `b-modal-nav.js` | 8 | 10 | 1/4 | Modal produit |
 | `b-identity.js` | 11 | 5 | 0/0 | — |
 | `b-passkey-security.js` | 15 | 0 | 0/0 | — |
 | `b-subcat.js` | 4 | 9 | 0/0 | Carte produit, Grille produits, Header, Hero, Section catalogue |
-| `b-modal-product-detail-bootstrap.js` | 10 | 0 | 4/2 | Modal produit |
+| `b-modal-product-detail-bootstrap.js` | 10 | 0 | 3/2 | Modal produit |
 | `b-modal-social-proof.js` | 9 | 0 | 0/0 | Modal produit |
 | `b-nav.js` | 5 | 3 | 4/1 | Panier, Carte produit, Grille produits, Header, Hero, Panier groupe, Bottom-nav mobile, Section catalogue |
 | `b-notifications.js` | 8 | 0 | 0/2 | — |
