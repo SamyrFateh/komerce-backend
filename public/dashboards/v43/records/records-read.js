@@ -1086,6 +1086,9 @@
     cancelled:'Annulée',refunded:'Remboursée'
   });
   const orderLabel=value=>value==null?'Non disponible':Object.hasOwn(orderLabels,value)?orderLabels[value]:'État non reconnu ('+value+')';
+  const orderAmount=row=>row.amount!=null&&/^[A-Z]{3}$/.test(row.currency||'')&&Number.isFinite(Number(row.amount))
+    ?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(row.amount))+' '+row.currency:'—';
+  const orderDate=at=>typeof at==='string'&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleDateString('fr-FR'):'—';
   function businessList(cols,entries,visible){
     const headers=cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join('');
     const body=entries.map((cells,i)=>'<tr>'+cells.map((value,j)=>{
@@ -1102,8 +1105,8 @@
     const visible=visibleRows();
     const label=visible.length+' dossier(s) affiché(s)';
     const view=window.V43RecordsView({esc,tab:listTab,canOpen,id,search,countLabel:label,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
-    const cols=orders?['Référence','Marché','État','Unités']:view.clientConfig.cols;
-    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),fullOrderList&&listTab==='Bloquées'?'Bloquée · sourcing':row.status,fullOrderList?row.units:null]:[row.name,null,row.last_order_at]);
+    const cols=orders?(fullOrderList?['Référence','Marché','État','Unités','Client','Montant','Date']:['Référence','Marché','État','Unités']):view.clientConfig.cols;
+    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),fullOrderList&&listTab==='Bloquées'?'Bloquée · sourcing':row.status,fullOrderList?row.units:null,...(fullOrderList?[row.client_name??'—',orderAmount(row),orderDate(row.created_at)]:[])]:[row.name,null,row.last_order_at]);
     const pagination=(orders&&!fullOrderList)||totalPages<2?'':'<nav aria-label="Pagination des dossiers"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
     const exact=exactReference();
     const objectForms=orders?[['settlement','Règlement marché'],['deposit','Dépôt'],['unsold','Invendu']].map(([kind,label])=>{

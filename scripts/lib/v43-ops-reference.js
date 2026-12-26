@@ -27,6 +27,7 @@ const METRIC_TRANSFORMS = [
   ['M2-transit', "()=>String(Math.round(61*sample()))", "()=>E.metric('transit')", 1],
   ['M3-available', "()=>String(Math.round(24*sample()))", "()=>E.metric('available')", 1],
   ['M4-pending-cash', "()=>String(visibleMarkets().length*2)", "()=>E.metric('pendingCash')", 1],
+  ['M5-collection', "()=> 'Non certifié','Population et horizon à certifier'", "()=>E.collection(),'Colis retirés sur colis arrivés au relais'", 1],
 ];
 // [identifiant, fragment exact, remplacement, occurrences attendues].
 const TRANSFORMS = [
@@ -36,7 +37,10 @@ const TRANSFORMS = [
   ['T03-kpi-open-wrap1', "'onclick=\"metric('", "'data-km-metric=\"'", 1],
   ['T03b-kpi-open-wrap2', 'onclick="metric(`', 'data-km-metric="`', 1],
   ['T04-link-nav', "onclick=\"changePage('${to}')\"", 'data-km-nav="${to}"', 1],
-  ['T05-ages', "[['Réception Hub','4','1 j'],['COMBOX','3','6 h'],['Douane','2','4 j'],['Relais','5','2 j']]", "[['Réception Hub',E.NP,E.NP],['COMBOX',E.NP,E.NP],['Douane',E.NP,E.NP],['Relais',E.NP,E.NP]]", 1],
+  ['T05-ages', "[['Réception Hub','4','1 j'],['COMBOX','3','6 h'],['Douane','2','4 j'],['Relais','5','2 j']]", 'E.ages()', 1],
+  ['T05b-ages-title', "['Poste','Dossiers','Plus ancien']", "['Étape','Commandes','Sans mouvement depuis']", 1],
+  // Aucun parcours attendu n'est défini : une carte sans calcul possible n'est pas servie.
+  ['T05c-milestones', "'available','milestones','pendingCash'", "'available','pendingCash'", 1],
   ['T06-population', 'const all=control52.filter(x=>visibleMarkets().includes(x.market)),f=opsFilter52;', 'const f=opsFilter52;', 1],
   ['T07-pop-def', 'const pop=(ph,h)=>all.filter(x=>(!ph||phaseFor52(x.stage)?.[0]===ph)&&(!h||x.health===h));', 'const pop=(ph,h)=>E.rows(ph,h);', 1],
   ['T08-total', '${all.length} commandes positionnées · 9 sous-étapes · 5 phases observées · données fictives. Chaque', '${E.total()} commandes positionnées · 9 sous-étapes · 5 phases observées. Chaque', 1],

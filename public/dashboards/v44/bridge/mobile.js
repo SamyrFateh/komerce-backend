@@ -419,7 +419,7 @@
     tabs.dataset.v44MobileOrderTabs = '';
   }
   function orderIndexHeaders(headers) {
-    return ['Référence|Marché|État|Unités','Référence|Marché|État|Unités|Action'].includes(headers.join('|'));
+    return ['Référence|Marché|État|Unités|Client|Montant|Date','Référence|Marché|État|Unités','Référence|Marché|État|Unités|Action'].includes(headers.join('|'));
   }
   function markOrderIndex(doc) {
     for (const table of doc.querySelectorAll('main#main > [data-record-results] > .panel > .sheet table')) {

@@ -27,6 +27,8 @@ Total output lines: 292
 - **Preuve locale (technique) :** Chromium sur banc jetable, 20 pages, 7 métiers ; injection de code dans les noms neutralisée sur toutes les pages visitées.
 - **Statut :** écrans #5904 fusionnée le 26/12 ; serveur #5905.
 - **Serveur (branche `claude/backend-cloisonnement-relais`) :** l'agent relais n'accède plus aux vues centrales `/api/v2/orders`, `/api/v2/ops`, au Kanban global ni aux factures d'un autre relais ; facture inconnue = 404 ; nom de l'agent retiré de la liste publique des relais ; « Paiements en attente » raccordé dans Commerce.
+- **Données manquantes (branche `claude/backoffice-donnees-manquantes`) :** vue Groupe réelle dans Opérations et Finance ; client, montant et date dans Commandes (nom du client seulement avec `client.read`) ; montant des factures ; ancienneté par étape ; taux de retrait. Carte « Étapes suivies » retirée : aucun parcours attendu n'est défini. Les refus CSP de la console restent : ils bloquent les boutons de la maquette d'origine.
+- **Prochaine action :** boutique, lots 4 à 9.
 - **À décider (propriétaire) :** droits `pricing.read` et `finance.read` accordés aux comptes relais et Hub ; retrait de l'ancien back-office `admin-legacy`.
 
 ## Boutique : trouver, charger vite, cartes (audit, lots 1 à 3) — 26/12/2026 (Claude)

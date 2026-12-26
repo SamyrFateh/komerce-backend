@@ -149,7 +149,7 @@ test('rôle non habilité (agent Hub) : accès refusé', async ({ page }) => {
   expect(reads.filter(u => !u.includes('capabilities'))).toEqual([]);
 });
 test('lecture refusée : « Non disponible », jamais de valeur ni de conformité', async ({ page }) => {
-  await mount(page, 'finance', { role: 'admin', deny: { prefix: '/api/admin/workspaces/accounting/' } });
+  await mount(page, 'finance', { role: 'admin', deny: { prefix: '/api/admin/' } });
   await tab(page, 'Garde cash'); await expect(page.locator('#main section.panel', { hasText: 'Garde cash' }).locator('[data-projection="non-projete"]').first()).toBeVisible();
   await tab(page, 'Synthèse');
   await expect(page.locator('#main .v4-kpi [data-projection="non-projete"]')).toBeVisible();

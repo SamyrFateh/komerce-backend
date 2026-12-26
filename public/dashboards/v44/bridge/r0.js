@@ -955,7 +955,7 @@
           caps.role==='market_operator'&&entry?.capabilities?.includes(page==='ops'?'operations.read':'finance.read')||
           page==='cash'&&(caps.role==='agent_relais'&&caps.relay?.market_code===requested||
             caps.role==='finance'&&caps.financeMarkets?.includes(requested));
-        if(typeof requested==='string'&&codes.includes(requested)&&permitted){
+        if(typeof requested==='string'&&permitted&&(codes.includes(requested)||requested==='ALL'&&caps.role==='admin'&&caps.central===true)){
           market=requested;
           document.getElementById('market').value=requested;
           const cached=workspacesByPage.get(page);
