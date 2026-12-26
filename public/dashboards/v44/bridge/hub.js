@@ -1243,6 +1243,13 @@
         window.KomerceV44HubPost?.mountScanSurfaces?.(app, header, isDir());
         const nativeMenu=header?.querySelector("[data-v44-hub-native-navigation]"); if(nativeMenu){let shellOwnsHub=false;try{const shell=window.parent.document.querySelector("[data-v44-post-sidebar]");shellOwnsHub=!!shell?.querySelector("[data-v44-mock-entry=history][data-v44-mock-page=hub]:not([disabled])")&&!!shell?.querySelector("[data-v44-mock-entry=exceptions][data-v44-mock-page=hub]:not([disabled])");}catch{}const hide=isAgent()||shellOwnsHub;nativeMenu.hidden=hide;if(hide)nativeMenu.style.setProperty("display","none","important");else nativeMenu.style.removeProperty("display");}
       }
+      // Le moteur natif compte la carte permanente « Atelier multi-KOMBOX » comme un dossier : on ne compte que les vrais.
+      if(view==='board'){
+        const packing=app.querySelector('.board > .lane .ticket[data-id="pack:all"]')?.closest('.lane');
+        const badge=packing?.querySelector(':scope > h3 .count');
+        const real=packing?String(packing.querySelectorAll('.ticket[data-do="open"]:not([data-id="pack:all"])').length):null;
+        if(badge&&badge.textContent!==real)badge.textContent=real;
+      }
       // V44_PACKED_QR_WORKSHOP_ENTRY: a sealed KOMBOX still needs its QR check,
       // even after its destination disappeared from the open packing queue.
       // Group the actual authorized tasks by destination; keep the native writer.
