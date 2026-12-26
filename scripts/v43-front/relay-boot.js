@@ -392,7 +392,9 @@
         if(receiptLeaseEnabled&&!receiptOwn(receiptScope()))throw Error('Prenez en charge cette réception avant confirmation.');
         const proof = val(c, '#v43ReceiptProof'), gap = c.$('#v43ReceiptGap')?.checked === true;
         if (!proof) throw new Error('Renseigner la référence de preuve.');
-        if (!d.scans.length) throw new Error('Scanner au moins un article ; utiliser la déclaration de non-réception si aucun article reçu.');
+        if (!d.scans.length && !gap) throw new Error('Scannez les articles reçus. Si la KOMBOX est vide, cochez « Clôturer avec écart ».');
+        // KOMBOX arrivée vide : non-réception déclarée, bornée à cette KOMBOX.
+        if (!d.scans.length) return { req: W0().receiveShipment(d.market, d.ship, { declare_unreceived: true, box_reference: d.box, proof_ref: proof }), done: () => { delete state._relay.receiptDraft; } };
         if (!gap && d.items.some(i => d.scans.filter(x => x.itemId === i.itemId).length !== i.expected)) throw new Error('Scan incomplet : terminer le contrôle ou déclarer explicitement l’écart.');
         return { req: W0().receiveShipment(d.market, d.ship, { scanned_labels: d.scans.map(x => x.code), close_with_gap: gap, proof_ref: proof }), done: () => { delete state._relay.receiptDraft; } };
       },

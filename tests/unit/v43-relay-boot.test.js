@@ -126,6 +126,16 @@ test('C19 scanner : manifeste exact, étiquette hors boîte ou doublon refusés,
 });
 
 
+test('N19 KOMBOX vide : écart obligatoire, puis non-réception bornée à cette KOMBOX', async () => {
+  const lookup=jest.fn(async()=>({box:'KB1',shipment:'EXP',stage:'local_delivery',items:[{itemId:'I1',product:'Lampe',expected:2,attested:false,received:null}]}));
+  const t=await mount(true,{tab:'tri',lookup,relay:{marketCodes:['KM'],kombox:{markets:{KM:{shipments:[{reference:'EXP',receivable:true,boxes:[{ref:'KB1',unitId:'U1',orders:[{ref:'K1',items:[{itemId:'I1',expected:2,received:null}]}]}]}]}}}}});
+  const fields={'#phoneScan':{value:'KB1'},'#v43ReceiptProof':{value:'BORD-1'},'#v43ReceiptGap':{checked:false}};t.c.$=sel=>fields[sel];
+  await t.gestures.run('phone-submit','',null,t.c);
+  await t.gestures.run('relay-finish','KB1',null,t.c);expect(t.calls).toEqual([]);expect(t.tells.at(-1)[0]).toContain('KOMBOX est vide');
+  fields['#v43ReceiptGap'].checked=true;const p=t.gestures.run('relay-finish','KB1',null,t.c);await flush();
+  expect(t.W.receiveShipment).toHaveBeenCalledWith('KM','EXP',{declare_unreceived:true,box_reference:'KB1',proof_ref:'BORD-1'});t.finish({ok:true});await p;
+});
+
 test('C19 : un POST confirmé dont la relecture échoue ferme les écritures sur les deux surfaces', async () => {
   const t = await mount(true, { reload: async () => { throw new Error('GET indisponible'); } });
   const first = t.receive(); await flush();

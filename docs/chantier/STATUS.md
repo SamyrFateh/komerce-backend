@@ -427,9 +427,17 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 ### Robot de recette unique, local et staging (26/12/2026)
 
 **Responsable :** Claude (Opus). **Décision propriétaire :** un seul robot Chromium, `scripts/recette/local/c04-guided/` (`gestes.cjs` partagé). Il crée ses propres fournisseurs, produits, prix et commandes, joue les vrais écrans avec un compte par rôle et relit PostgreSQL.
-- **Local, à chaque changement important :** `autopilot.cjs --marches=KM`, circuits import, stock local et mixte, puis `--cas` pour les cas particuliers (N07, N09, N13, N23, N24, N25, N26, N28, N39, N40).
+- **Local, à chaque changement important :** `autopilot.cjs --marches=KM`, circuits import, stock local et mixte, puis `--cas` pour tous les cas particuliers, ou `--cas=N02,N19` pour ne rejouer que ceux-là. Jamais tous à la fois si un seul a changé.
 - **Staging, avant une ouverture ou une démonstration :** workflow « V44 commande complète Chromium recette (staging) », une commande par pays.
 - **CI et base réelle :** les règles métier (`tests/e2e-api/g6-*` et preuves PostgreSQL associées).
 **Campagne des 51 cas** (`campaign-*.js`, `batch sweep`) : en sommeil, rien n'est supprimé, ne pas la relancer ni la compléter. **Ne pas ouvrir d'autre campagne.** Les anciens robots `g6-dynamic-fresh-full-*` du staging ne servent plus de preuve sur les écrans V44.
 **Acquis du 26/12 :** commande complète KM sur staging 14/14 (run du 26/12, commande KM-IT01-B7NV800) ; 154 preuves PostgreSQL vertes.
+
+**Les 46 scénarios, marché KM seul (décision propriétaire du 26/12), soit 44 sans M04 et M05 :**
+- **Prouvés à l'écran, en local :** M01, M02, M03, M06, N01, N02, N03, N04, N06, N07, N08, N09, N11, N12, N17, N18, N19, N20, N21, N23, N24, N25, N26, N27, N28, N29, N32, N35, N37, N39. N30 partiel : Commande 360° et relais ; les tableaux de bord excluent les commandes de test.
+- **Prouvés à l'écran, sur staging :** N14, N15, N16 (recette Hub 48/48), N22 (ancien passage, deux relais KM).
+- **N05 et N33 :** vus sur la boutique staging (KPR-000165) : bouton bloqué sans taille, deux tailles sur deux lignes ; l'achat lui-même est prouvé côté serveur (`g6-checkout`).
+- **Prouvés côté serveur seulement :** N13 et N40 (la garde de recette refuse tout écart à l'écran), N10, N31, N34, N36, N38.
+- **Limites :** N21 joué avec un relais d'un autre pays ; N19 et N20 lus au relais, pas au transport ; en local, un achat de deux pièces ne peut pas être confirmé (garde : une pièce).
+- **Défauts trouvés et corrigés :** la marchandise d'une commande annulée et remboursée partait au client et bloquait la réception de toute la KomBox (désormais bac jaune au tri, refus à la fermeture) ; un article « disponible maintenant » passait en import sans prévenir (désormais `availability_changed`, seconde confirmation) ; un relais ne pouvait pas déclarer une KomBox vide ; le panier affichait « cj_color : Green ».
 

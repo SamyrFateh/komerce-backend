@@ -57,7 +57,7 @@ const variantText = (combo) => {
 
 const LABEL_SQL = `
   SELECT l.id, l.qr_value, l.short_alias, l.unit_number, l.activated_at, l.retired_at, l.purchase_line_id, l.allocation_id,
-         l.market_id, l.relais_id, pl.purchase_order_id, pl.product_sku_id, oi.order_id, oi.requested_transport_rail,
+         l.market_id, l.relais_id, pl.purchase_order_id, pl.product_sku_id, oi.order_id, o.status::text AS order_status, oi.requested_transport_rail,
          r.short_code AS relay_code, r.name AS relay_name, m.code AS market_code,
          p.name AS product_name, sku.variant_combo,
          COALESCE((SELECT cm.url FROM product_sku_media sm JOIN catalog_media cm ON cm.id = sm.media_id
@@ -86,7 +86,7 @@ const FREE = `l.retired_at IS NULL AND l.activated_at IS NULL AND pl.cancelled_a
   AND NOT EXISTS (SELECT 1 FROM hub_piece_results h WHERE h.label_id = l.id AND h.voided_at IS NULL AND h.kind <> 'DUPLICATE'
                    AND (h.resolved_at IS NULL OR h.resolution <> 'BACK_TO_SORT'))
   AND purchase_line_effective_quantity(pl.cancelled_at, pl.settled_quantity, pl.confirmed_quantity, pl.quantity) > purchase_line_received_quantity(pl.id)`;
-const SERVICE_ORDER = `COALESCE(o.payment_received_at, o.cash_paid_at, o.confirmed_at, o.created_at), pl.id, l.unit_number`;
+const SERVICE_ORDER = `(o.status IN ('cancelled','refunded')), COALESCE(o.payment_received_at, o.cash_paid_at, o.confirmed_at, o.created_at), pl.id, l.unit_number`;
 
 async function isFree(q, labelId) {
   const { rows } = await q.query(`SELECT 1 FROM hub_scan_labels l JOIN purchase_lines pl ON pl.id = l.purchase_line_id WHERE l.id = $1 AND ${FREE}`, [labelId]);
@@ -312,6 +312,9 @@ async function closeParcelRecord(q, { unitId, actorId }) {
 }
 
 // ── Pièce ───────────────────────────────────────────────────────────────────────────────────────────────────
+// Commande annulée ou remboursée : la pièce ne part jamais vers le client, le responsable décide (stock, autre client, retour).
+const isCancelled = (label) => ['cancelled', 'refunded'].includes(label.order_status);
+const CANCELLED_PIECE = (label) => ({ signal: 'warn', message: 'Commande annulée · isoler', pending: { kind: 'litige', label_id: label.id } });
 async function presentLabel(q, ctx, label) {
   if (String(label.purchase_order_id) !== String(ctx.station.purchase_order_id)) {
     return { signal: 'warn', message: 'Étiquette d’une autre PO · isoler', pending: { kind: 'litige', label_id: label.id, foreign: true } };
@@ -319,6 +322,7 @@ async function presentLabel(q, ctx, label) {
   if (label.retired_at || !await isFree(q, label.id)) {
     return { signal: 'warn', message: 'Déjà compté · isoler', pending: { kind: 'duplicate', label_id: label.id } };
   }
+  if (isCancelled(label)) return CANCELLED_PIECE(label);
   return { signal: 'warn', message: 'Contrôle requis', pending: { kind: 'normal', label_id: label.id } };
 }
 async function findLabel(q, code, station) {
@@ -352,6 +356,7 @@ async function presentVariant(q, ctx, skuId) {
   if (!expected) refuse('Ligne absente de cette PO · scanner INCONNU pour isoler');
   const label = await nextFreeLabel(q, { poId: station.purchase_order_id, skuId, stationId: station.id });
   if (!label) return { signal: 'warn', message: 'Excédent · isoler', pending: { kind: 'excess', sku_id: skuId } };
+  if (isCancelled(label)) return CANCELLED_PIECE(label);
   return { signal: 'warn', message: 'Variante reconnue · contrôler puis poser une étiquette', pending: { kind: 'label', label_id: label.id } };
 }
 async function presentPiece(q, ctx, code) {

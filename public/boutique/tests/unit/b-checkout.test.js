@@ -1350,7 +1350,7 @@ describe('b-checkout', () => {
       renderCheckout();
       expect(document.getElementById('ck-recap-subtotal-value').textContent).toContain('17980');
       const variant = dom.orderBody.querySelector('.ck-recap-item-variant').textContent;
-      expect(variant).toContain('Couleur : Red');
+      expect(variant).toContain('Couleur : Rouge');
       expect(variant).toContain('Taille : 3XL');
       expect(variant).not.toContain('cj_');
     });

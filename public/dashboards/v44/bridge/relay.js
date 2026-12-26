@@ -399,9 +399,12 @@
         list(draft.items.map(item => '<span class="v44-sort-letter" aria-label="Lettre de tri">'+esc(typeof item.repere==='string'&&/^[A-Z](?:[A-HJ-NP-Z2-9]{2})?$/.test(item.repere)?item.repere[0]:'—')+'</span> <strong>'+esc(item.product)+'</strong> · '+
           draft.scans.filter(scan => scan.itemId === item.itemId).length + ' / ' + item.expected)) +
         '<label>Référence de preuve <input id="v43ReceiptProof" value="' + esc(draft.proof) + '"></label>' +
-        '<label><input id="v43ReceiptGap" type="checkbox"' + (draft.gap ? ' checked' : '') + '> Clôturer avec écart</label>' +
-        btn('Confirmer le contrôle de cette KOMBOX', 'relay-finish', draft.box, 'good', !draft.scans.length) +
+        '<label><input id="v43ReceiptGap" type="checkbox"' + (draft.gap ? ' checked' : '') + '> Clôturer avec écart (pièce manquante ou KOMBOX vide)</label>' +
+        btn('Confirmer le contrôle de cette KOMBOX', 'relay-finish', draft.box, 'good', !draft.scans.length && !draft.gap) +
         btn('Quitter le contrôle', 'relay-receipt-cancel')));
+      // KOMBOX vide : l'écart coché suffit, aucun article à scanner.
+      const gapBox = app.querySelector('#v43ReceiptGap'), finish = app.querySelector('[data-do="relay-finish"]');
+      gapBox?.addEventListener?.('change', () => { if (finish) finish.disabled = !draft.scans.length && !gapBox.checked; });
       window.V44RelayReceiptLease?.mount(app.querySelector('[data-v44-relay-receipt-lease]'));
     }
 

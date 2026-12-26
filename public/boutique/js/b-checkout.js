@@ -25,6 +25,7 @@ import { bus }           from './b-bus.js';
 import { state, dom, $, $$, scroll }  from './b-store.js';
 import { fmt, sanitize, genIdempotencyKey, apiGet, apiPost, optimizeImgUrl } from './b-utils.js';
 import { fmtMarketAmount, fmtLocalProductPrice, fmtLocalLinesTotal } from './b-market-price-format.js';
+import { displayCombo } from './modal-option-display.js';
 import { showToast, saveCart } from './b-cart-core.js';
 import { renderPayPalButton, ensurePayPalSDK } from './b-paypal.js'; // Migration 079
 import { getMobileMoneyAvailabilityForRelay, checkoutModeAvailable, initiateMobileMoneyPayment, waitForMobileMoneyPayment } from './b-mobile-money.js'; // Migration 169
@@ -751,6 +752,14 @@ function _applyCheckoutFulfillmentPreview(stateByProduct = new Map()) {
     items: nextItems,
   };
   return true;
+}
+
+/** Articles montrés « Disponible maintenant » : le serveur refuse de les passer en import en silence. */
+function _announcedLocalProducts() {
+  const { items } = _currentCheckoutSelection();
+  return [...new Set((Array.isArray(items) ? items : [])
+    .filter(item => _checkoutItemIncluded(item) && item.fulfillment_preview_state === 'LOCAL_STOCK')
+    .map(_checkoutLineProductId).filter(Boolean))];
 }
 
 let _serverQuoteAbortController = null;
@@ -1870,16 +1879,8 @@ function _buildRecapItemsBlock(
 
     const info = document.createElement('span');
     info.className = 'ck-recap-item-info';
-    const variantCombo = it.variant_combo
-      && typeof it.variant_combo === 'object'
-      && !Array.isArray(it.variant_combo)
-      ? Object.entries(it.variant_combo)
-      : [];
     // Traduction de présentation uniquement ; variant_combo reste canonique.
-    const axisLabels = { cj_color: 'Couleur', color: 'Couleur', couleur: 'Couleur', cj_size: 'Taille', size: 'Taille', taille: 'Taille' };
-    const variantText = variantCombo.length
-      ? variantCombo.map(([axis, value]) => (axisLabels[String(axis).toLowerCase()] || axis) + ' : ' + String(value)).join(' · ')
-      : (it.variant_label || product.variant_label || '');
+    const variantText = displayCombo(it.variant_combo) || (it.variant_label || product.variant_label || '');
     info.innerHTML =
       '<span class="ck-recap-item-name">' + sanitize(product.name || '') + '</span>'
       + (variantText
@@ -2734,6 +2735,7 @@ export async function submitOrder(btn) {
     return;
   }
   const acceptedTotalKmf = acceptedQuote.total;
+  const announcedLocal = _announcedLocalProducts();
 
   if(!checkoutModeAvailable(od.mobileMoneyAvailability,od.payment_mode||'cash_relais')){
     showToast('Ce moyen de paiement est indisponible pour ce point relais.', 'error');
@@ -2802,7 +2804,7 @@ export async function submitOrder(btn) {
           payment_mode: od.payment_mode, use_wallet: od.use_wallet || false,
           tracking_phone: trackingPhone || undefined,
           pickup_code_recipient: pickupCodeRecipient,
-          expected_total_kmf: acceptedTotalKmf
+          expected_total_kmf: acceptedTotalKmf, expected_local_products: announcedLocal
           // L5 / P0-4 (mandat §8) — share_token retiré : un checkout
           // PERSONAL_CART ne doit porter aucune donnée de liste partagée.
           // state.shareToken peut être alimenté par une liste reçue affichée
@@ -2821,7 +2823,7 @@ items, relais_id: od.selectedRelaisId || undefined,
 payment_mode: 'mobile_money', use_wallet: od.use_wallet || false,
 tracking_phone: trackingPhone || undefined,
 pickup_code_recipient: pickupCodeRecipient,
-expected_total_kmf: acceptedTotalKmf
+expected_total_kmf: acceptedTotalKmf, expected_local_products: announcedLocal
         }, { idempotencyKey: state.mobileMoneyAttemptKey });
         orderData = apiResult.order || apiResult;
         state.pendingMobileMoneyOrderRef = orderData.reference;
@@ -2836,7 +2838,7 @@ expected_total_kmf: acceptedTotalKmf
         payment_mode: od.payment_mode, use_wallet: od.use_wallet || false,
         tracking_phone: trackingPhone || undefined,
         pickup_code_recipient: pickupCodeRecipient,
-        expected_total_kmf: acceptedTotalKmf
+        expected_total_kmf: acceptedTotalKmf, expected_local_products: announcedLocal
         // L5 / P0-4 (mandat §8) — share_token retiré, cf. commentaire ci-dessus.
       }, { idempotencyKey: state.checkoutAttemptKey });
       orderData = apiResult.order || apiResult;
@@ -2907,6 +2909,11 @@ expected_total_kmf: acceptedTotalKmf
       _invalidateCheckoutPaymentAttempt();
       _refreshCheckoutServerQuote(od);
       showToast('Le prix a changé. Vérifiez le nouveau total, puis confirmez à nouveau.', 'error');
+    } else if (e.code === 'availability_changed') {
+      // Le délai annoncé n'est plus vrai : relire la disponibilité, puis attendre un second clic.
+      _invalidateCheckoutPaymentAttempt();
+      _refreshCheckoutFulfillmentPreview(od);
+      showToast(e.message, 'error');
     } else {
       showToast(e.message || 'Erreur lors de la commande.', 'error');
     }
@@ -3061,7 +3068,7 @@ async function _createKomerceOrderForPayPal() {
     relais_id:        od.selectedRelaisId,
     payment_mode:     'paypal_eur',
     use_wallet:       od.use_wallet || false,
-    expected_total_kmf: paypalQuote.total,
+    expected_total_kmf: paypalQuote.total, expected_local_products: _announcedLocalProducts(),
     tracking_phone:   trackingPhone,
     pickup_code_recipient: state.checkoutDisplayContext?.origin === 'SHARED_LIST'
       ? (od.pickupCodeRecipient === 'organizer' ? 'organizer' : 'buyer')

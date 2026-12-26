@@ -1316,6 +1316,20 @@ describe('L3 — confirmation du prix avant écriture de commande', () => {
   });
 });
 
+describe('N02 — article annoncé disponible maintenant', () => {
+  it('409 availability_changed s’il part en import, sans INSERT ni COMMIT', async () => {
+    const client = makeClient([{ rows: [RELAIS] }, { rows: [{ id: 'recip-1' }] }, { rows: [PRODUCT] }]);
+    db.getClient.mockResolvedValue(client);
+    const body = validBody();
+    const res = await request(app).post('/api/orders')
+      .send({ ...body, expected_local_products: [body.items[0].product_id] });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ code: 'availability_changed' });
+    expect(client.calls.some(c => /INSERT INTO orders/.test(c.sql))).toBe(false);
+    expectTransactionRolledBack(client);
+  });
+});
+
 describe('FA-22 — Idempotency-Key obligatoire à la création', () => {
   it('400 idempotency_key_required sans en-tête, avant toute écriture', async () => {
     db.getClient.mockClear();
