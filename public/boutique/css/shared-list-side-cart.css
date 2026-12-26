@@ -378,7 +378,7 @@
  */
 @media (max-width: 899px) {
   .k-cart-header:has(#k-cart-surface-switch-drawer) {
-    background: var(--white);
+    background: var(--page-bg);
   }
 
   .k-cart-header:has(#k-cart-surface-switch-drawer)
@@ -501,18 +501,18 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px 10px;
-  background: var(--white);
+  background: var(--page-bg);
 }
 
 /* Hiérarchie mobile : le contenu scrollable se détache du chrome blanc.
  * Pas de cadres supplémentaires — seulement des plans visuels lisibles. */
 .k-cart-drawer[data-mode="shared-list"] {
-  background: var(--white);
+  background: var(--page-bg);
 }
 
 .k-cart-drawer[data-mode="shared-list"] .k-cart-header,
 .k-cart-drawer[data-mode="shared-list"] .k-cart-footer {
-  background: var(--white);
+  background: var(--page-bg);
 }
 
 .k-cart-drawer[data-mode="shared-list"] .k-cart-footer {
