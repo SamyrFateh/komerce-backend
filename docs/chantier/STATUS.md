@@ -493,3 +493,9 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Auréoles :** sur Safari et les Chrome plus anciens, le cadre de la photo forme un calque isolé sans fond et le blanc réapparaissait ; il porte désormais le fond de page. Bande blanche à droite des rayons corrigée.
 - **Vérifié :** 2 725 tests boutique ; Safari (WebKit 26) et Chrome avec l'ancien comportement simulé, sur les données du staging.
 - **Reste :** les photos avec un vrai décor ou un fond gris clair ne peuvent pas se fondre ; il faut une autre photo principale ou un détourage.
+
+### 26/12 — Nettoyage complet du staging : outil prêt, effacement non lancé (Opus) · branche `claude/reset-staging-hub`
+
+- **Décision propriétaire :** repartir de zéro sur le staging, puis recréer des comptes de recette propres et importer les vrais produits. Photos (« décor pleine carte », sans détourage) : à juger avec les vrais produits.
+- **Fait :** le mode `full` connaît les réservations de travail du Hub, les voies de tri des relais de test et les conditions fournisseur saisies par des comptes de test. Les modes `prudent` et `activity` gardent les journaux du Hub.
+- **Ordre :** répétition sans blocage, sauvegarde, accord explicite du propriétaire, effacement, comptes, import. **Aucun autre agent ne doit écrire sur le staging pendant l'effacement.**
