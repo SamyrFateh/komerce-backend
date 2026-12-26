@@ -102,16 +102,26 @@
   inset: 0;
   background: url('/images/komerce-hero-trajet-mobile.webp') center / auto 100% no-repeat;
 }
-/* Desktop : la même scène que sur mobile (image, tracé et logo calés sur la hauteur),
-   au centre du bandeau, entre la promesse et les boutons. */
+/* Ordinateur : la cliente et l'agent, au centre du bandeau, entre la promesse et les boutons.
+   Mobile : les mains seules, des visages y seraient illisibles. Le choix dépend de l'écran,
+   jamais du pays (décision propriétaire du 26/12/2026). */
+.k-hero-duo-logo { display: none; }
 @media (min-width: 900px) {
-  .k-hero-figures,
-  .k-hero-media .k-hero-trail {
-    inset: 0 auto auto 50%;
+  .k-hero-figures {
+    inset: auto auto 0 50%;
     width: auto;
     height: 100%;
-    aspect-ratio: 3.4;
+    aspect-ratio: 520 / 150;
     transform: translateX(-50%);
+    background: url('/images/komerce-hero-duo.webp') center / 100% 100% no-repeat;
+  }
+  .k-hero-media .k-hero-trail { display: none; }
+  .k-hero-duo-logo {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
 }
 
@@ -336,7 +346,7 @@
      ou tout reload en cascade des scripts SW du <head> — repeint ce
      repli plein cadre avant que la mise en page réelle n'arrive.
 
-     Plafond scopé au SEUL cas de repli : la branche premium (.k-hero { height:80px } plus bas) est
+     Plafond scopé au SEUL cas de repli : la branche premium (.k-hero { height:112px } plus bas) est
      laissée strictement intacte. object-fit:cover est déjà posé
      ci-dessus → on recadre, on ne déforme pas. */
   html:not(.k-home-premium-v1) .k-hero-img {
@@ -571,7 +581,7 @@
     height: auto;
     overflow: visible;
   }
-  /* ── Bandeau de 80 px, filet compris : les produits d'abord ── */
+  /* ── Bandeau de 112 px, filet compris : les produits d'abord ── */
   html.k-home-premium-v1 .k-hero {
     box-sizing: border-box;
     overflow: clip;
@@ -591,7 +601,7 @@
     display: grid;
     grid-template-columns: 1fr;
     grid-template-rows: 1fr;
-    height: 76px;
+    height: 108px;
     border: 0;
     position: relative;
     background: transparent;
@@ -646,7 +656,7 @@
   html.k-home-premium-v1 .k-hero-mini-slogan--premium .k-line-1 {
     display: block;
     font-family: var(--font-display);
-    font-size: clamp(19px, 1.7vw, 24px);
+    font-size: clamp(19px, 1.9vw, 28px);
     font-weight: 800;
     line-height: 1.15;
     color: var(--text);
@@ -657,7 +667,7 @@
   html.k-home-premium-v1 .k-hero-mini-slogan--premium .k-line-2 {
     display: block;
     font-family: var(--font-display);
-    font-size: clamp(19px, 1.7vw, 24px);
+    font-size: clamp(19px, 1.9vw, 28px);
     font-weight: 800;
     font-style: normal;
     line-height: 1.15;
@@ -737,19 +747,14 @@
 }
 /* La place manque : la scène rétrécit, ou s'efface si le panier latéral est ouvert. Les boutons restent. */
 @media (min-width: 900px) and (max-width: 1199px) {
-  .k-hero-figures,
-  .k-hero-media .k-hero-trail { inset: auto auto 0 44%; height: 66%; }
+  .k-hero-figures { left: 45%; width: clamp(215px, calc(85vw - 550px), 374px); height: auto; }
 
   body.sc-reserve .k-hero-figures,
-  body.sc-reserve .k-hero-media .k-hero-trail,
-  body:has(.k-side-cart.has-items) .k-hero-figures,
-  body:has(.k-side-cart.has-items) .k-hero-media .k-hero-trail { display: none; }
+  body:has(.k-side-cart.has-items) .k-hero-figures { display: none; }
 }
 @media (min-width: 1200px) {
   body.sc-reserve .k-hero-figures,
-  body.sc-reserve .k-hero-media .k-hero-trail,
-  body:has(.k-side-cart.has-items) .k-hero-figures,
-  body:has(.k-side-cart.has-items) .k-hero-media .k-hero-trail { inset: auto auto 0 44%; height: 66%; }
+  body:has(.k-side-cart.has-items) .k-hero-figures { left: 46.5%; width: clamp(190px, calc(50vw - 440px), 374px); height: auto; }
 }
 
 /* 900–1199 px : les deux CTA et la ligne de confiance tiennent sur une ligne
@@ -864,13 +869,13 @@
    overflow:clip → le bas (pastille « 450+ produits · Paiement cash ·
    Retrait relais » + le bas du CTA) était rogné → effet « texte coupé /
    pas fini » sous le slogan.
-   Depuis le bandeau de 80 px (26/12/2026), slogan et boutons sont côte à côte :
+   Depuis le bandeau compact (26/12/2026), slogan et boutons sont côte à côte :
    la hauteur est fixe et rien n'est rogné. L'image (colonne droite, object-fit:cover) suit la hauteur.
    Rien à masquer : la réassurance reste un argument utile (cf. brief).
    ══════════════════════════════════════════════════════════════════ */
 @media (min-width: 900px) {
   html.k-home-premium-v1 .k-hero {
-    height: 80px;
+    height: 112px;
   }
 }
 /* ══ FIN correctif clip héro ═══════════════════════════════════════ */
