@@ -32,7 +32,7 @@ const OUT=path.resolve('test-results/g6-p2-buyer-order');
 const {observe,fullError}=require("./canonical/observability");let OBS=null;
 const {startTraceAfterAuth}=require('./canonical/observability');
 const {replayN08,judgeN08}=require('./canonical/n08-replay');
-const {humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress,humanDoubleClickOnce}=require('./canonical/actors/human-gestures');
+const {humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress,humanDoubleClickOnce,closeProductSheet,quantityButton}=require('./canonical/actors/human-gestures');
 // Scénarios négatifs G6-G4A (N07 double clic, N04 quantité > stock, N33 deux variantes) : gestes en plus du parcours ; NEG=null = parcours inchangé.
 const NEG=['N07','N04','N33','N08'].includes(process.env.G6_CANONICAL_SCENARIO)?process.env.G6_CANONICAL_SCENARIO:null;
 fs.mkdirSync(OUT,{recursive:true});
@@ -254,8 +254,9 @@ async function addLineToCart(page,line,idx){
    const badge=()=>page.locator('#k-modal-cart-badge').innerText().then(t=>Number(String(t).trim())||0).catch(()=>0);
    let q=0;
    // Cycle bouton↔stepper (modal-shell.css) : 1er geste « Ajouter », puis le « + » du stepper qui le remplace (.k-qty).
-   const plus=page.locator('#k-qty-plus');
+   // La fiche se ferme après « Ajouter » : la suite se fait alors au « + » de la ligne du panier.
    while(q<avail+1){
+    const plus=q>0?await quantityButton(page,line.id):null;
     if(q>0){
      const ok=await plus.isVisible().catch(()=>false)&&await plus.isEnabled().catch(()=>false);
      if(!ok){n04.refusal_point='PDP_QTY_CAPPED';n04.capped_at_qty=q;break}
@@ -269,7 +270,7 @@ async function addLineToCart(page,line,idx){
    n04.visible_message=await visibleMessages(page,['#k-modal-name']);
    n04.refusal_visible=!!n04.refusal_point&&!!n04.visible_message;
    await page.screenshot({path:path.join(OUT,'02b-n04-pdp-over-stock.png')});save();
-   await humanClick(null,page.locator('#k-modal-close'));
+   await closeProductSheet(page);
    return;
   }
   const before=Number(await page.locator('#k-modal-cart-badge').innerText().catch(()=>'0'))||0;
@@ -278,14 +279,14 @@ async function addLineToCart(page,line,idx){
   const quantity=Number(line.quantity||1);
   for(let q=1;q<quantity;q++){
    const prior=Number(await page.locator('#k-modal-cart-badge').innerText().catch(()=>'0'))||0;
-   const plus=page.locator('#k-qty-plus');
+   const plus=await quantityButton(page,line.id);
    await plus.waitFor({state:'visible',timeout:5000});
    check(await plus.isEnabled(),'G6_M06_BUYER_QUANTITY_STEPPER_DISABLED');
    await humanClick(null,plus);
    await page.waitForFunction(n=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>n,prior,{timeout:5000});
   }
   if(quantity>1)record('BUYER_QUANTITY_SELECTED'+sfx,{quantity,via:'Chromium quantity stepper'});
-  await humanClick(null,page.locator('#k-modal-close'));
+  await closeProductSheet(page);
 }
 // N04 : quantité supérieure au stock local saisie dans le panier (vrais clics sur le stepper). Lecture seule en PG.
 async function localAvailableQty(productId){
