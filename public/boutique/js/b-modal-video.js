@@ -7,7 +7,7 @@
  * @inputs        product_detail_video, carousel_track, carousel_events
  * @outputs       video_slide_playback
  * @depends       b-bus.js
- * @used-by       b-modal-product.js
+ * @used-by       b-modal-product.js, b-modal-mobile-product.js, b-modal-desktop-product.js
  * @doctrine      video_validee_seulement, lecture_au_geste_du_client
  * @impact-areas  product-modal, media-carousel
  * @version       2026-12
@@ -92,4 +92,22 @@ export function mountModalVideo(track, index, video) {
   _installed = true;
   bus.on('carousel:changed', stopModalVideo);
   bus.on('modal:closed', stopModalVideo);
+}
+
+/**
+ * Lien de démonstration choisi à la main (le contrat ne l'envoie que sans vidéo validée).
+ * @param {HTMLElement} container - zone des détails du produit
+ * @param {{demonstration_url?: string}} detail - contrat produit
+ */
+export function appendDemonstrationLink(container, detail) {
+  const url = detail?.demonstration_url;
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return;
+  const link = document.createElement('a');
+  link.className = 'k-modal-demonstration';
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = 'Voir la démonstration du produit ↗';
+  link.setAttribute('aria-label', 'Voir la démonstration du produit (nouvel onglet)');
+  container.appendChild(link);
 }

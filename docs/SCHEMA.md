@@ -1208,3 +1208,11 @@ Additif, #5427 D1–D7. Allocations, placements, custody et réceptions restent 
 - `catalog_media.video_reviewed_by` : auteur de la décision humaine, vide tant que la vidéo est à valider.
 - `catalog_media.video_reviewed_at` : date de cette décision ; une adresse qui change remet la vidéo à `PENDING`.
 <!-- /schema-pending -->
+
+<!-- schema-pending: product_content_profile.demonstration_url, product_content_profile.demonstration_confirmed_by, product_content_profile.demonstration_confirmed_at (migration 514) -->
+### Lien de démonstration (`product_content_profile`, migration 514)
+
+- `product_content_profile.demonstration_url` : adresse https externe choisie à la main ; montrée au client seulement sans vidéo fournisseur validée.
+- `product_content_profile.demonstration_confirmed_by` : personne qui a ouvert et confirmé ce lien.
+- `product_content_profile.demonstration_confirmed_at` : date de cette confirmation.
+<!-- /schema-pending -->

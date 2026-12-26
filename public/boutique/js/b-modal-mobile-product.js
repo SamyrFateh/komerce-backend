@@ -57,6 +57,7 @@ import {
 } from './view-models/modal-selection-model.js';
 import { buildCarouselSlides, goToSlide } from './b-modal-product.js';
 import { setupImageUX } from './b-modal-image-ux.js';
+import { appendDemonstrationLink } from './b-modal-video.js';
 import { wireBuyNowButton } from './b-modal-buybox-shared.js';
 import { reconcileDeliverySelection } from './view-models/delivery-mode-model.js';
 import { paintDetailFields } from './b-modal-product-fields.js';
@@ -671,7 +672,7 @@ function renderBelowFold(detail, root, vm) {
   const hasDetails = Boolean(
     description || vm.highlights.length || vm.specificationGroups.length
     || vm.materials.length || vm.care.length || vm.warnings.length
-    || vm.sections.length
+    || vm.sections.length || detail.demonstration_url
   );
   if (!hasDetails) return; // pas de titre ni de séparateur orphelin
 
@@ -700,6 +701,7 @@ function renderBelowFold(detail, root, vm) {
     });
   }
 
+  appendDemonstrationLink(root, detail);
   appendBulletSection(root, { heading: CONTENT_LABELS.highlights, items: vm.highlights.map((h) => h.label), variant: 'highlights' });
   appendSpecificationsSection(root, vm.specificationGroups);
   appendBulletSection(root, { heading: CONTENT_LABELS.materials, items: vm.materials, variant: 'materials' });

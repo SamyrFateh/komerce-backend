@@ -378,6 +378,7 @@
         "poster_url": { "type": "string", "minLength": 1, "maxLength": 2000 }
       }
     },
+    "demonstration_url": { "type": "string", "pattern": "^https://", "maxLength": 2000 },
     "content": {
       "type": "object",
       "additionalProperties": false,

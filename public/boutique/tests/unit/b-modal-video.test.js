@@ -72,4 +72,14 @@ describe('b-modal-video — vidéo du fournisseur dans la galerie', () => {
     expect($('.k-modal-video-play').textContent).toBe('Vidéo indisponible');
     expect($('.k-modal-video-play').disabled).toBe(true);
   });
+
+  test('lien de démonstration : ouvert à part, et rien sans adresse https', () => {
+    const { appendDemonstrationLink } = require('../../js/b-modal-video.js');
+    const zone = document.createElement('div');
+    [undefined, {}, { demonstration_url: 'javascript:alert(1)' }].forEach((detail) => appendDemonstrationLink(zone, detail));
+    expect(zone.children).toHaveLength(0);
+    appendDemonstrationLink(zone, { demonstration_url: 'https://x.test/demo' });
+    expect(zone.firstChild).toMatchObject({ href: 'https://x.test/demo', target: '_blank', rel: 'noopener noreferrer' });
+    expect(zone.textContent).toBe('Voir la démonstration du produit ↗');
+  });
 });

@@ -249,6 +249,7 @@ module.exports = {
       'services/catalog-media-visual-fr-proof.js',
       'services/catalog-visual-fr-evidence-read.js',
       'services/catalog-supplier-video.js',
+      'services/catalog-demonstration.js',
       'services/catalog-visual-fr-human-review-write.js',
       'services/catalog-refinery-combined-proof.js',
       'services/catalog-unified-registry.js',
@@ -586,6 +587,7 @@ module.exports = {
       'tests/unit/catalog-visual-fr-human-review-write.test.js',
       'tests/integration/catalog-supplier-video-postgres.test.js',
       'tests/unit/catalog-supplier-video-route.test.js',
+      'tests/unit/catalog-demonstration-route.test.js',
       'tests/unit/catalog-refinery-combined-proof.test.js',
       'tests/unit/products.test.js',
       // E2E fonctionnel — chantier currency debt (audit 09-2026), LOT 2.

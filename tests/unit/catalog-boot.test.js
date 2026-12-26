@@ -98,3 +98,12 @@ test('rattachement fournisseur : routes existantes, aucune ligne réécrite, rel
  expect(part.indexOf('const after=await links()')).toBeGreaterThan(part.indexOf("'/map'"));
  expect(part).toContain('Rattachement non confirmé par la relecture');
 });
+
+test('chaque décision du dossier rend un accusé que le poste reconnaît',()=>{
+ const code=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/catalog/catalog-boot.js'),'utf8');
+ const known=/visual\?\[([^\]]+)\]\.includes\(result\.code\)/.exec(code)[1];
+ for(const service of ['catalog-supplier-video','catalog-demonstration']){
+  const source=fs.readFileSync(path.join(__dirname,`../../services/${service}.js`),'utf8');
+  for(const [,sent] of source.matchAll(/status: 200, code: '(\w+)'/g))expect(known).toContain(`'${sent}'`);
+ }
+});

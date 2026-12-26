@@ -5084,6 +5084,11 @@ html.k-mobile-premium-v1 .k-chip-label {
 }
 /* Pendant la lecture, le compteur couvrirait les commandes. */
 .k-modal-img-wrap:has(.k-modal-video) .k-modal-counter { visibility: hidden; }
+.k-modal-demonstration {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--cta-green); font-size: 14px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px;
+}
 
 
 /* ── modal-product.css ───────────────────────────────────── */
