@@ -55314,8 +55314,16 @@
                 "targetFile": "services/central-hub-on-order.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-checkout.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
+              },
+              {
                 "sourceFileId": "tests/unit/order-checkout-item-resolution.test.js",
                 "targetFile": "services/product-sku-service.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-cart.js",
@@ -55340,6 +55348,10 @@
               {
                 "sourceFileId": "public/boutique/js/b-cart.js",
                 "targetFile": "public/boutique/js/view-models/modal-cart-product-model.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart-quote.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
               }
             ]
           },
