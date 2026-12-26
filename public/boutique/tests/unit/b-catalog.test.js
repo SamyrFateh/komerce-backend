@@ -680,7 +680,7 @@ describe('b-catalog — chargement produits', () => {
 
     await catalog.loadProducts();
 
-    expect(global.K.products.list).toHaveBeenCalledWith({ limit: 1000 });
+    expect(global.K.products.list).toHaveBeenCalledWith({ limit: 60 });
     expect(mockWriteCache).toHaveBeenCalledWith([raw[0]]);
     expect(mockState.products).toEqual([raw[0]]);
     expect(mockMarkAllCartButtons).toHaveBeenCalled();
@@ -700,5 +700,51 @@ describe('b-catalog — spike vertical-shell retiré', () => {
   test('ne câble plus le spike Phase 2 (shell vertical)', () => {
     expect(source).not.toMatch(/spike-vertical-shell/);
     expect(source).not.toMatch(/spike-shell-vertical/);
+  });
+
+  describe('grand catalogue, chargé par pages', () => {
+    const page = (from, count) => Array.from({ length: count }, (_, i) => product(from + i));
+    const list = calls => global.K.products.list.mockImplementation(calls);
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockSetProducts.mockImplementation((items) => { mockState.products = items; return items; });
+      mockGetAllProducts.mockImplementation(() => [...mockState.products]);
+      mockState.cart = [{ id: '300' }];
+    });
+
+    test('affiche la première page, puis complète sans toucher au panier entre les deux', async () => {
+      let release;
+      const gate = new Promise(resolve => { release = resolve; });
+      list(async ({ offset = 0, limit }) => {
+        if (offset) await gate;
+        return { total: 320, products: page(offset + 1, Math.min(limit, 320 - offset)) };
+      });
+      const loading = catalog.loadProducts();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(mockState.products).toHaveLength(60);
+      expect(mockPruneObsoleteCart).not.toHaveBeenCalled();
+      expect(mockWriteCache).not.toHaveBeenCalled();
+      release();
+      await loading;
+      expect(global.K.products.list.mock.calls.map(([params]) => params)).toEqual([{ limit: 60 }, { limit: 250, offset: 60 }, { limit: 250, offset: 310 }]);
+      expect(mockState.products).toHaveLength(320);
+      expect(mockPruneObsoleteCart.mock.calls[0][0].has('300')).toBe(true);
+    });
+
+    test('un produit servi deux fois n’apparaît qu’une fois ; la recherche en cours couvre tout', async () => {
+      list(async ({ offset = 0 }) => ({ total: 62, products: offset ? page(60, 3) : page(1, 60) }));
+      document.querySelector('#k-search-input, input').value = 'produit';
+      await catalog.loadProducts();
+      expect(mockState.products).toHaveLength(62);
+    });
+
+    test('suite indisponible : la première page reste, panier et cache intacts', async () => {
+      list(async ({ offset }) => { if (offset) throw new TypeError('coupure'); return { total: 90, products: page(1, 60) }; });
+      await catalog.loadProducts();
+      expect(mockState.products).toHaveLength(60);
+      expect(mockPruneObsoleteCart).not.toHaveBeenCalled();
+      expect(mockWriteCache).not.toHaveBeenCalled();
+    });
   });
 });

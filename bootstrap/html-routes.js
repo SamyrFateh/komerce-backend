@@ -35,6 +35,8 @@ function documentationRequireRole(req, res, next) {
   return require('../middleware/auth').requireRole(DOCUMENTATION_ROLES)(req, res, next);
 }
 
+const { sendStorefront } = require('./storefront-bundle');
+
 function sendHtml(res, filePath, cache = 'no-cache') {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', cache);
@@ -78,7 +80,7 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
       log.error({ code, err: error.message }, 'Lecture des marchés actifs impossible');
       return res.status(503).send('Boutique temporairement indisponible');
     }
-    sendHtml(res, path.join(publicDir, 'boutique', 'index.html'));
+    await sendStorefront(res, path.join(publicDir, 'boutique'));
   }
 
 
