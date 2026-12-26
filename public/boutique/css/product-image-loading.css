@@ -72,7 +72,7 @@
 .k-cart-item-img-el,
 .k-sc-item-img,
 .kpill-pop-img,
-#k-modal .k-modal-slide,
+#k-modal .k-modal-carousel-track,
 #k-modal .k-modal-swap-veil img {
   mix-blend-mode: multiply;
 }
@@ -92,5 +92,6 @@
     round 14px);
 }
 .k-card-slide-img.is-framed { --photo-pad: 8px; --photo-trim: 2px; }
-/* La piste est un calque à part (transform) : sans fond, la photo n'aurait rien sur quoi se fondre. */
-#k-modal .k-modal-carousel-track { background: var(--page-bg); }
+/* La piste glisse (transform), donc forme un calque : c'est elle qui se fond, sur le fond fixe du
+   cadre. Un fond posé sur la piste ne couvrirait que la première photo. */
+#k-modal .k-modal-carousel { background: var(--page-bg); isolation: isolate; }

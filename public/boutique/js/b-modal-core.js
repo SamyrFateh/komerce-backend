@@ -844,6 +844,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     return Boolean(
       target &&
       typeof target.closest === 'function' &&
+      !target.closest('.k-modal-video-play') && // un balayage peut partir de ▶
       target.closest(
         '.k-modal-view-full, button, a, input, select, textarea, [role="button"]'
       )

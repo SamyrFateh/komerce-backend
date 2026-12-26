@@ -79,7 +79,8 @@ function _getSlides() {
 }
 
 function _syncFsImagesFromRenderedSlides() {
-  _fsImages = _getSlides().map(function(s) {
+  // La vue vidéo (dernière) ne s'ouvre pas en plein écran photo ; elle compte dans « 7 / 7 ».
+  _fsImages = _getSlides().filter((s) => !s.dataset.video).map(function(s) {
     return s.currentSrc || s.src || s.getAttribute('src') || '';
   }).filter(Boolean);
   return _fsImages;
@@ -122,7 +123,7 @@ function _positionCounterOnVisiblePhoto(idx, counterEl) {
 function _refreshCounter(idx) {
   let counterEl = modalZone('.k-modal-counter');
   if (!counterEl) return;
-  let total = _fsImages.length;
+  let total = _fsImages.length + _getSlides().filter((s) => s.dataset.video).length;
   const showCounter = total > COUNTER_THRESHOLD
     || (_isEnrichedMobileDetail() && total > 1);
 
@@ -299,6 +300,7 @@ function _openFs(startIdx) {
  */
 export function openCurrentImageFullscreen(startIdx = state.carouselIndex || 0) {
   _syncFsImagesFromRenderedSlides();
+  if (_getSlides()[startIdx]?.dataset.video) return;
   _openFs(startIdx);
 }
 
@@ -422,6 +424,7 @@ function _setupCarouselTap() {
     const dx = e.changedTouches[0].clientX - _carouselTouchX;
     const dy = e.changedTouches[0].clientY - _carouselTouchY;
     if (Math.abs(dx) > 8 || Math.abs(dy) > 8) return;
+    if (e.target.closest?.('.k-modal-video-play, .k-modal-video')) return;
 
     e.preventDefault();
     e.stopPropagation();

@@ -35,8 +35,8 @@ describe('product-image-loading-ux — contour réel de la photo', () => {
   });
   test('les photos se fondent dans le décor et sont découpées seulement une fois mesurées', () => {
     const css = fs.readFileSync(path.join(__dirname, '../../css/product-image-loading.css'), 'utf8');
-    expect(css).toMatch(/#k-modal \.k-modal-slide,[\s\S]*?mix-blend-mode:\s*multiply/);
-    expect(css).toMatch(/\.k-modal-carousel-track\s*\{\s*background:\s*var\(--page-bg\)/);
+    expect(css).toMatch(/#k-modal \.k-modal-carousel-track,[\s\S]*?mix-blend-mode:\s*multiply/);
+    expect(css).toMatch(/\.k-modal-carousel \{ background:\s*var\(--page-bg\); isolation:\s*isolate/);
     expect(css).toMatch(/\.k-card-slide-img\.is-framed,[\s\S]*?clip-path:\s*inset/);
   });
 });

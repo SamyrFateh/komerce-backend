@@ -46,6 +46,7 @@
 import { bus }                   from './b-bus.js';
 import { state, dom }            from './b-store.js';
 import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.js';
+import { mountModalVideo, stopModalVideo } from './b-modal-video.js';
 
 'use strict';
 
@@ -273,6 +274,9 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       : [product.image_url, ...(Array.isArray(product.images) ? product.images : [])]
           .filter(Boolean).filter((url, i, arr) => arr.indexOf(url) === i);
     if (!images.length) images = [product.image_url || ''];
+    // Vidéo validée du fournisseur : sa couverture devient la dernière vue de la galerie.
+    const video = product.video?.url && product.video.poster_url ? product.video : null;
+    const videoIndex = video ? images.push(video.poster_url) - 1 : -1;
     state.carouselCaptionsFr = images.map((url, i) => {
       const presentation = selectedMedia?.[i]?.presentation_fr;
       return presentation?.kind === 'caption' && typeof presentation.text === 'string'
@@ -303,6 +307,7 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
         .filter(img => img.complete && img.naturalWidth > 0)
         .map(img => [img.getAttribute('src'), img])
       : []);
+    stopModalVideo();
     track.innerHTML = '';
     // Reset skeleton state — ne redémarre le shimmer que si la première image change
     let imgWrapForSkeleton = dom.modal.querySelector('.k-modal-img-wrap');
@@ -364,6 +369,7 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       track.appendChild(img);
     });
     dom.modalImg = track.querySelector('.k-modal-slide');
+    if (video) mountModalVideo(track, videoIndex, video);
 
     // ── Dots mobile ────────────────────────────────────────────
     // Au-delà de 5 images, les dots deviennent illisibles (largeur insuffisante)
@@ -406,8 +412,8 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       thumbs.className = 'k-modal-thumbs';
       images.forEach(function(url, i) {
         let thumb = document.createElement('button');
-        thumb.className = 'k-modal-thumb' + (i === 0 ? ' is-active' : '');
-        thumb.setAttribute('aria-label', 'Image ' + (i + 1));
+        thumb.className = 'k-modal-thumb' + (i === 0 ? ' is-active' : '') + (i === videoIndex ? ' is-video' : '');
+        thumb.setAttribute('aria-label', i === videoIndex ? 'Vidéo du produit' : 'Image ' + (i + 1));
         let tImg = document.createElement('img');
         tImg.src = optimizeImgUrl(url, 120);
         tImg.alt = '';

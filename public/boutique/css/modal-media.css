@@ -462,3 +462,33 @@
 
 
 .k-modal-fullscreen-caption[hidden] { display: none; }
+
+/* ── Vidéo du fournisseur : dernière vue de la galerie ───────────────── */
+.k-modal-video-play {
+  position: absolute; top: 50%; z-index: 2;
+  min-width: 68px; height: 68px; padding: 0 0 0 5px;
+  transform: translate(-50%, -50%);
+  border: 0; border-radius: 999px;
+  background: rgba(31, 48, 36, .82); color: var(--white);
+  font-size: 26px; line-height: 1; cursor: pointer;
+  touch-action: pan-y;
+}
+.k-modal-video-play[hidden] { display: none; }
+.k-modal-video-play:disabled { padding: 0 18px; height: 44px; font-size: 14px; cursor: default; }
+.k-modal-video-play:focus-visible { outline: 3px solid var(--action-commerce); outline-offset: 3px; }
+.k-modal-video {
+  position: absolute; top: 0; z-index: 3;
+  width: 100%; height: 100%;
+  object-fit: contain; background: var(--white); /* fondu avec la piste : devient le fond de page */
+}
+.k-modal-thumb.is-video { position: relative; }
+.k-modal-thumb.is-video::after {
+  content: '▶'; position: absolute; inset: 0;
+  display: grid; place-items: center;
+  width: 28px; height: 28px; margin: auto; padding-left: 2px;
+  border-radius: 999px; background: rgba(31, 48, 36, .82);
+  color: var(--white); font-size: 12px;
+  pointer-events: none;
+}
+/* Pendant la lecture, le compteur couvrirait les commandes. */
+.k-modal-img-wrap:has(.k-modal-video) .k-modal-counter { visibility: hidden; }

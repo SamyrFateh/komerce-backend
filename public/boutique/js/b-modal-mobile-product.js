@@ -122,7 +122,7 @@ function isIllustrative(detail, selection, media) {
 
 function renderMedia(detail, selection, force = false) {
   const media = galleryMedia(detail, selection);
-  const signature = `${mediaSignature({ selected_media: media })}#${media.map((item) => Number(isIllustrative(detail, selection, item))).join('')}`;
+  const signature = `${mediaSignature({ selected_media: media })}#${media.map((item) => Number(isIllustrative(detail, selection, item))).join('')}#${detail.video?.url || ''}`;
   if (!force && state.modalMediaSignature === signature) return;
   state.modalMediaSignature = signature;
 
@@ -130,6 +130,7 @@ function renderMedia(detail, selection, force = false) {
     name: detail.product.name,
     images: media.map((item) => item.url),
     media, // preserve reviewed caption and variant association
+    video: detail.video,
     image_url: media[0]?.url || '',
   });
   state.carouselIllustrative = media.map((item) => isIllustrative(detail, selection, item));

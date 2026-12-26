@@ -10,12 +10,20 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Multimédia, étape 3 : la vidéo dans la fiche — 26/12/2026 (Opus)
+
+- **Fait :** #5944 (fond unique) et #5943 (vidéos fournisseur, étape 2) fusionnées ; fond contrôlé sur staging, CSP vidéo active.
+- **Étape 3 :** la couverture de la vidéo validée est la dernière vue de la galerie, avec ▶. Aucune lecture automatique ; quitter la vue, le produit ou la fiche arrête la lecture. Sans vidéo validée, la fiche ne change pas.
+- **Corrigé au passage :** le halo blanc revenait à partir de la deuxième photo d'une fiche.
+- **À prouver :** lecture d'une vraie vidéo AliExpress sur staging, après une première validation humaine.
+- **Périmètre :** `public/boutique` seulement. Responsable : Opus. Prochaine action : étape 4, lien « Voir la démonstration du produit ».
+
 ## Boutique : un seul fond, photos fondues dans le décor — 26/12/2026 (Opus)
 
 - **Demande propriétaire :** supprimer les halos blancs autour des photos, partout, et harmoniser le fond.
 - **Règle :** fond crème unique (`--page-bg`) pour page, fiche, panier, en-tête, barre du bas et favoris. Le blanc reste réservé à ce qui se touche ou se remplit (boutons, champs, formulaire de commande). Le bandeau vert ne change pas.
 - **Photos :** fondu CSS (`multiply`) et découpe au contour réel ; aucun fichier image modifié, aucune photo retouchée.
-- **Périmètre :** `public/boutique` seulement. Responsable : Opus. Prochaine action : fusion par le propriétaire, puis contrôle sur staging.
+- **Périmètre :** `public/boutique` seulement. Responsable : Opus. Fusionné (#5944), contrôlé sur staging.
 - **V2 mobile (#5931) :** fusionnée et contrôlée sur staging ; retour sur téléphone réel attendu.
 
 ## Boutique mobile : feuilleter les fiches d'une main, fiche épurée — 26/12/2026 (Opus)
