@@ -1,7 +1,7 @@
 # Boutique 360 — carte d'architecture front (générée)
 
 > ⚠️ Généré par `scripts/gen-boutique-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-26T10:03:08.051Z.
+> Régénéré le 2026-12-26T11:04:32.936Z.
 > Couplage par **bus d'événements**. Couture backend par **endpoints → contrat OpenAPI**.
 
 ## Synthèse
@@ -112,7 +112,7 @@
 | `modal:open` | b-cart, b-checkout, b-modal-nav, b-modal-suggestions, boutique, group-side-cart | b-modal-core, b-product-open-contract | 🟢 sain |
 | `modal:opened` | b-modal-core | b-modal-desktop-enhancers, b-modal-product-detail-bootstrap, b-pdp-curation-suggestions, boutique | 🟢 sain (propriétaire: modal-product) |
 | `modal:prepare` | b-modal-nav | b-modal-product-detail-bootstrap | 🟢 sain |
-| `modal:selection-rendered` | b-modal-desktop-product, b-modal-mobile-product | b-modal-cart, b-modal-product | 🟢 sain |
+| `modal:selection-rendered` | b-modal-desktop-product, b-modal-mobile-product | b-modal-cart, b-modal-product, b-modal-product-detail-bootstrap | 🟢 sain |
 | `modal:suggestions-rendered` | b-modal-suggestions | b-pdp-curation-suggestions | 🟢 sain |
 | `nav:goto-komerce-wallet` | b-checkout | b-nav | 🟢 sain |
 | `nav:goto-track` | b-checkout, b-notifications | b-nav | 🟢 sain |
@@ -186,8 +186,10 @@ graph LR
   b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"] -->|modal:detail-ready| local_stock_badge_mount["local-stock-badge-mount"]
   b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_modal_cart["b-modal-cart"]
   b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_modal_product["b-modal-product"]
+  b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"]
   b_modal_mobile_product["b-modal-mobile-product"] -->|modal:selection-rendered| b_modal_cart["b-modal-cart"]
   b_modal_mobile_product["b-modal-mobile-product"] -->|modal:selection-rendered| b_modal_product["b-modal-product"]
+  b_modal_mobile_product["b-modal-mobile-product"] -->|modal:selection-rendered| b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"]
   b_modal_core["b-modal-core"] -->|modal:discovery-opened| b_modal_discovery_detail["b-modal-discovery-detail"]
   b_modal_core["b-modal-core"] -->|modal:opened| b_modal_desktop_enhancers["b-modal-desktop-enhancers"]
   b_modal_core["b-modal-core"] -->|modal:opened| b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"]
