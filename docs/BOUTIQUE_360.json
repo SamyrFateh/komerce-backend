@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-26T19:32:59.264Z",
+  "generatedAt": "2026-12-26T20:28:05.057Z",
   "summary": {
     "modules": 114,
     "withHeader": 114,
-    "events": 28,
-    "declaredActive": 45,
+    "events": 27,
+    "declaredActive": 44,
     "declaredDead": 9,
     "cssBundles": 7,
     "endpoints": 72,
@@ -1328,15 +1328,13 @@
       "depends": [],
       "usedBy": [],
       "emits": [
-        "modal:open",
-        "modal:prepare"
+        "modal:open"
       ],
       "listens": [],
       "imports": [
         "b-bus",
         "b-store",
         "catalog-visible-order",
-        "b-utils",
         "b-scroll-owner"
       ],
       "bodyClasses": [],
@@ -1347,14 +1345,6 @@
         },
         {
           "name": "modal:open",
-          "hasArg": true
-        },
-        {
-          "name": "modal:open",
-          "hasArg": true
-        },
-        {
-          "name": "modal:prepare",
           "hasArg": true
         }
       ]
@@ -1391,13 +1381,11 @@
       "listens": [
         "modal:opened",
         "modal:selection-rendered",
-        "modal:prepare",
         "modal:closed"
       ],
       "imports": [
         "b-bus",
         "b-store",
-        "b-utils",
         "modal-selection-model",
         "b-scroll-owner",
         "b-modal-mobile-product",
@@ -4045,14 +4033,6 @@
         "b-modal-video"
       ]
     },
-    "modal:prepare": {
-      "emitters": [
-        "b-modal-nav"
-      ],
-      "listeners": [
-        "b-modal-product-detail-bootstrap"
-      ]
-    },
     "modal:suggestions-rendered": {
       "emitters": [
         "b-modal-suggestions"
@@ -4966,7 +4946,6 @@
       "modal:suggestions-rendered",
       "carousel:changed",
       "carousel:fullscreen-return",
-      "modal:prepare",
       "modal:detail-ready",
       "modal:selection-rendered",
       "nav:goto-track",
