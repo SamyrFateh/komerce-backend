@@ -32,6 +32,7 @@ const quality = require('./catalog-product-quality-service');
 const catalogRegistry = require('./catalog-registry');
 const catalogUnifiedRegistry = require('./catalog-unified-registry');
 const catalogMediaRecovery = require('./catalog-media-recovery');
+const { videoForReview } = require('./catalog-supplier-video');
 const refineryWorklist = require('./refinery-worklist');
 const catalogProductMutation = require('./catalog-product-mutation-service');
 const { getPricingParameterStatus } = require('./pricing-parameters-status');
@@ -612,6 +613,7 @@ function publicProductDossier(facts, product, marketHandoff = null, details = {}
           source_media_id: item.source_media_id || (hubManual && item.media_id
             ? `hub-manual:${item.media_id}` : null),
         })),
+      supplier_video: details.video || null,
       gallery_truncated: (details.media || []).length > 24,
     },
     variants: {
@@ -667,7 +669,7 @@ async function getProductDossier(productRef) {
     'catalog_facts_unavailable', 'Fiche canonique indisponible', 503
   );
   const skuStockAuthority = facts.row.inventory_model === 'SKU';
-  const [mediaResult, variantResult, visual, profile, defaultSkuResult] = await Promise.all([
+  const [mediaResult, variantResult, visual, profile, defaultSkuResult, video] = await Promise.all([
     db.query(`SELECT cm.id AS media_id, cm.url, cm.alt, cm.role, cm.source_media_id,
               cm.option_values, cm.display_order,
               vr.source_media_id AS review_source_media_id,
@@ -691,9 +693,11 @@ async function getProductDossier(productRef) {
     db.query('SELECT short_description FROM product_content_profile WHERE product_id=$1', [product.id]),
     db.query(`SELECT id, is_active, stock FROM product_skus
                WHERE product_id=$1 AND variant_combo IS NULL LIMIT 1`, [product.id]),
+    videoForReview(db, product.id),
   ]);
   return publicProductDossier(facts, product, handoff, {
     media: mediaResult.rows,
+    video,
     variants: variantResult.rows,
     visual,
     shortDescription: profile.rows[0]?.short_description,

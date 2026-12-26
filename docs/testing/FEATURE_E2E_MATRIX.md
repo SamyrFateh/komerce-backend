@@ -28,7 +28,7 @@ E2E navigateur : 63 specs Playwright, dont 22 sous `authenticated/`.
 | `auth` | feature / transversal | production | 0 | 1/6 | integration:1 unit:16 | `PROVEN` | Aucun E2E fonctionnel possédé. 5/6 invariant(s) non exécutable(s). |
 | `auth-identity` | feature / transversal | production | 28 | 2/5 | e2e-api:1 integration:2 invariant:1 unit:15 | `PROVEN` | 3/5 invariant(s) non exécutable(s). |
 | `auth-passkey` | feature / transversal | production | 8 | 2/13 | e2e-api:2 unit:6 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 11/13 invariant(s) non exécutable(s). |
-| `catalog` | feature / feature | production | 57 | 10/35 | e2e-api:1 integration:7 unit:216 | `PROVEN` | 25/35 invariant(s) non exécutable(s). |
+| `catalog` | feature / feature | production | 57 | 10/35 | e2e-api:1 integration:8 unit:217 | `PROVEN` | 25/35 invariant(s) non exécutable(s). |
 | `orders` | feature / feature | production | 44 | 14/17 | e2e-api:8 integration:6 invariant:1 unit:63 | `PROVEN` | 3/17 invariant(s) non exécutable(s). |
 | `payments` | feature / feature | production | 30 | 14/16 | boutique-unit:1 e2e-api:3 integration:2 invariant:2 unit:41 | `PROVEN` | 2/16 invariant(s) non exécutable(s). |
 | `shared-cart` | feature / feature | production | 16 | 0/10 | e2e-api:1 unit:17 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 10/10 invariant(s) non exécutable(s). |

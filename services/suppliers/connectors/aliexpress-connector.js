@@ -19,6 +19,7 @@
 
 const crypto = require('crypto');
 const { partitionValid } = require('../normalized-product');
+const { qualifyVideo } = require('../media-normalizer');
 
 const SUPPLIER_NAME = 'AliExpress';
 const BASE_URL = 'https://api-sg.aliexpress.com/sync';
@@ -332,6 +333,17 @@ function splitImageUrls(value) {
     .filter(Boolean);
 }
 
+// `ae_video_dtos` arrive en liste, ou en liste enveloppée par la passerelle (`ae_video_d_t_o`). Première vidéo lisible, sinon rien.
+function readVideo(detail = {}) {
+  const raw = detail?.ae_multimedia_info_dto?.ae_video_dtos;
+  const items = Array.isArray(raw) ? raw : toArray(raw?.ae_video_d_t_o || raw?.ae_video_dto);
+  for (const item of items) {
+    const { video } = qualifyVideo({ url: item?.media_url, poster: item?.poster_url, status: item?.media_status, supplierMediaId: item?.media_id });
+    if (video) return video;
+  }
+  return null;
+}
+
 function buildRichStructure(productId, detail = {}, feed = {}) {
   const skuList = toArray(detail?.ae_item_sku_info_dtos?.ae_item_sku_info_d_t_o);
   const axesMap = new Map();
@@ -458,6 +470,7 @@ function normalizeDsProduct(detailResult = {}, feed = {}) {
     .filter((spec) => spec.label && spec.value)
     .slice(0, 60);
   const hero = rich.media?.[0]?.url || null;
+  const video = readVideo(detail);
   const productUrl = normalizeHttpUrl(feed.product_detail_url) || (productId ? `https://www.aliexpress.com/item/${productId}.html` : null);
 
   return {
@@ -482,6 +495,7 @@ function normalizeDsProduct(detailResult = {}, feed = {}) {
       h_cm: Number(packageInfo.package_height),
     } : null,
     media: rich.media,
+    ...(video ? { video } : {}),
     option_axes: rich.option_axes,
     sellable_units: rich.sellable_units,
     brand: null,

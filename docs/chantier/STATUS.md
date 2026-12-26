@@ -28,7 +28,10 @@ Total output lines: 292
 **Responsable : Opus.** Accord du propriétaire le 26/12 : exploiter tout le contenu multimédia fourni par le sourcing, sans référentiel parallèle. Plan : #5427, 8097319981. Une PR par étape.
 - **Étape 1 (branche `opus/hub-tri-photos-variante`) :** au poste Tri, les photos actives de la variante attendue défilent toutes les 3 s dans le même cadre ; produit à variante unique, toutes ses photos ; sinon photo générale annoncée « vérifier la variante ». Aucun geste ajouté, D1–D7 inchangées. Import CJ : une photo partagée reste rattachée à chaque variante (effet au prochain import).
 - **Preuve locale (technique) :** 24 tests PostgreSQL du poste, essai Chromium du défilement à 1280 et 600 px sur données simulées.
-- **Étapes suivantes :** photos CJ réellement disponibles contre photos conservées ; vidéos (récupération, contrôle, validation) ; lecture dans la fiche. Staging seulement.
+- **Statut étape 1 :** #5941 fusionnée le 26/12, servie sur staging. Pas encore vue avec un vrai colis.
+- **Mesure (lecture seule, branche `audit/multimedia-readonly`, non fusionnée) :** 6 candidats AliExpress sur 19 ont une vidéo approuvée, avec adresse et couverture. CJ non mesuré : la sélection n'a remonté que des produits de test.
+- **Étape 2 (branche `opus/multimedia-videos-fournisseur`, migration 513) :** vidéo portée par `catalog_media`, jamais active comme image ; contrat V2 `video` ; AliExpress et JSON (`PROMOTE_IF_QUALIFIED`) ; reprise des produits déjà importés ; validation humaine dans le dossier Catalogue. Rien n'est lisible par le client sans validation, et une vidéo écartée ne retient jamais le produit.
+- **Étapes suivantes :** lecture dans la fiche (étape 3) ; vidéos et photos CJ après mesure ; ajout manuel pour un fournisseur local. Staging seulement.
 
 ## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
 

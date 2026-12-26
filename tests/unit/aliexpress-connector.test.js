@@ -536,6 +536,19 @@ describe('aliexpress-connector', () => {
       .toBe('aliexpress.ds.recommend.feed.get');
   });
 
+
+  test('la vidéo fournisseur suit le contrat V2, en liste simple ou enveloppée ; une vidéo illisible est laissée de côté', () => {
+    const clip = { media_id: 77, media_url: 'https://video.aliexpress-media.com/a.mp4', poster_url: 'https://ae-pic-a1.aliexpress-media.com/a.jpg', media_type: 'video', media_status: 'approved' };
+    const withVideo = (dtos) => normalizeDsProduct({ ...detailResult, result: { ...detailResult.result, ae_multimedia_info_dto: { ...detailResult.result.ae_multimedia_info_dto, ae_video_dtos: dtos } } }, feedProduct);
+    const expected = { supplier_media_id: '77', url: clip.media_url, poster_url: clip.poster_url };
+    const { validateNormalizedProduct } = require('../../services/suppliers/normalized-product');
+    for (const dtos of [[clip], { ae_video_d_t_o: [clip] }]) {
+      const product = withVideo(dtos);
+      expect(product.video).toEqual(expected); expect(validateNormalizedProduct(product).valid).toBe(true);
+    }
+    expect(withVideo([{ ...clip, media_status: 'auditing' }])).not.toHaveProperty('video');
+    expect(normalizeDsProduct(detailResult, feedProduct)).not.toHaveProperty('video');
+  });
 });
 
 describe('aliexpress-connected-connector credential hygiene', () => {

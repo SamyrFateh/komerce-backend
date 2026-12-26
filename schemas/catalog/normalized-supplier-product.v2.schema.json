@@ -50,6 +50,16 @@
         }
       }
     },
+    "video": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["url", "poster_url"],
+      "properties": {
+        "supplier_media_id": { "type": ["string", "null"], "minLength": 1, "maxLength": 100 },
+        "url":               { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2000 },
+        "poster_url":        { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2000 }
+      }
+    },
     "option_axes": {
       "type": ["array", "null"],
       "maxItems": 20,

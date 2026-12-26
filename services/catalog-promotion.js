@@ -42,6 +42,7 @@
 
 const { mapOptionAxesToDescriptiveRows } = require('./catalog-promotion/axes');
 const { planSkuReconciliation } = require('./catalog-promotion/sku');
+const { promoteVideo } = require('./catalog-supplier-video');
 const { resolveSkuMediaLinks } = require('./catalog-promotion/sku-media');
 const {
   mapContentToProfileRow,
@@ -527,6 +528,7 @@ async function promoteCatalog(client, { productId, normalizedSourceContract }) {
   validateForPromotion(normalizedSourceContract);
 
   const mediaBySourceId = await promoteMedia(client, productId, normalizedSourceContract.media);
+  await promoteVideo(client, productId, normalizedSourceContract.video);
   const variantRows = await promoteAxes(client, productId, normalizedSourceContract.option_axes);
   const skuIdBySupplierSku = await promoteSkus(client, productId, normalizedSourceContract.sellable_units);
   const skuMediaLinks = await promoteSkuMedia(

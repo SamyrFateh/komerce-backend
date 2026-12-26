@@ -206,8 +206,8 @@
         ]
       },
       "tests": {
-        "declared": 220,
-        "proofs": 224,
+        "declared": 222,
+        "proofs": 226,
         "byCategory": {
           "unit": [
             "tests/unit/product-360.test.js",
@@ -345,6 +345,7 @@
             "tests/unit/catalog-media-visual-fr-proof.test.js",
             "tests/unit/catalog-visual-fr-evidence-read.test.js",
             "tests/unit/catalog-visual-fr-human-review-write.test.js",
+            "tests/unit/catalog-supplier-video-route.test.js",
             "tests/unit/catalog-refinery-combined-proof.test.js",
             "tests/unit/products.test.js",
             "tests/unit/catalog-product-detail.test.js",
@@ -434,6 +435,7 @@
             "tests/integration/catalog-stock-sync-application-real-db.test.js",
             "tests/integration/catalog-stock-sync-concurrency-real-db.test.js",
             "tests/integration/catalog-approval-queue-contract.test.js",
+            "tests/integration/catalog-supplier-video-postgres.test.js",
             "tests/integration/catalog-import-json.integration.test.js"
           ],
           "e2e-api": [

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-26T11:21:55.188Z",
+  "generatedAt": "2026-12-26T17:26:19.349Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1043,
+  "count": 1044,
   "routes": [
     {
       "method": "GET",
@@ -218,6 +218,16 @@
       "fullPath": "/api/admin/catalog/approval-queue/:id/approve",
       "mountPrefix": "/api/admin",
       "localPath": "/catalog/approval-queue/:id/approve",
+      "routeFile": "routes/admin/catalog-approval.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/catalog/approval-queue/:id/media/:mediaId/video-review",
+      "mountPrefix": "/api/admin",
+      "localPath": "/catalog/approval-queue/:id/media/:mediaId/video-review",
       "routeFile": "routes/admin/catalog-approval.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

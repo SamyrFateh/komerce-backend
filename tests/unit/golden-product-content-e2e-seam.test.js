@@ -67,6 +67,7 @@ function mockDbRich() {
   const { profileRow, sectionRows, attributeRows } = promotedRowsFromContract();
   return {
     query: jest.fn(async (sql) => {
+      if (sql.includes('video_url')) return { rows: [] }; // aucune vidéo fournisseur
       if (sql.includes('FROM products')) return { rows: [golden.productRow()] };
       if (sql.includes('FROM product_variants')) return { rows: golden.variantRows() };
       if (sql.includes('FROM product_skus')) return { rows: golden.skuRows() };
@@ -90,6 +91,7 @@ function mockDbPoor() {
   };
   return {
     query: jest.fn(async (sql) => {
+      if (sql.includes('video_url')) return { rows: [] }; // aucune vidéo fournisseur
       if (sql.includes('FROM products')) return { rows: [poorProduct] };
       if (
         sql.includes('FROM product_variants')
