@@ -9,15 +9,22 @@
   const sum = k => (S ? S.orders.reduce((n, o) => n + (Number(o[k]) || 0), 0) : 0);
   const api = {
     prepare: ref => { S = { ref, authorized: false, id: null, orders: [] }; },
-    opened: (id, orders) => { if (S) { S.id = id; S.authorized = true; S.orders = Array.isArray(orders) ? orders : []; } },
+    opened: (id, orders) => { if (S) {
+      S.id = id; S.authorized = true; S.waiting = false; S.orders = Array.isArray(orders) ? orders : [];
+      // Le code désigne le client : si l'agent avait ouvert un autre dossier, l'écran suit la commande reconnue par le serveur.
+      const refs = S.orders.map(o => o.reference).filter(Boolean); if (refs.length && !refs.includes(S.ref)) S.ref = refs[0];
+    } },
     update: orders => { if (S && Array.isArray(orders)) S.orders = orders; },
-    suspend: () => { if (S) { S.authorized = false; S.orders = []; } },
-    restore: orders => { if (S && S.id && Array.isArray(orders)) { S.orders = orders; S.authorized = true; } },
+    suspend: () => { if (S) { S.authorized = false; S.waiting = false; S.orders = []; } },
+    // Serveur momentanément occupé : la remise reste affichée, aucun geste n'est permis avant la relecture.
+    hold: () => { if (S && S.id && S.authorized) S.waiting = true; },
+    waiting: () => !!(S && S.waiting),
+    restore: orders => { if (S && S.id && Array.isArray(orders)) { S.orders = orders; S.authorized = true; S.waiting = false; } },
     clear: () => { S = null; },
     id: () => (S && S.id) || null,
     active: () => !!S,
-    authorized: () => !!(S && S.authorized),
-    view: () => (S ? { ref: S.ref, authorized: S.authorized } : null),
+    authorized: () => !!(S && S.authorized && !S.waiting),
+    view: () => (S ? { ref: S.ref, authorized: S.authorized, ...(S.waiting ? { waiting: true } : {}) } : null),
     scanned: () => sum('scanned'),
     total: () => sum('available'),
     refs: () => (S ? (S.authorized ? S.orders.map(o => o.reference) : [S.ref]) : []),

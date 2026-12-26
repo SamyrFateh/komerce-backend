@@ -130,7 +130,7 @@ module.exports=function gestures({open,fresh,db,gate}){
   CLIENT_PICKUP:async c=>{const b=await go(c.market,'client','/boutique/?market='+c.market),x=await codes(c);await click(b,f=>f.getByText('Mes Commandes'),4000);
    // Le client peut avoir des retraits dans plusieurs relais : seul le bloc du relais de la commande est lu.
    const w=b.locator('#k-track-view [data-withdrawal-relay="'+c.relayId+'"]').first();await w.waitFor({timeout:15000});await w.locator('button.k-withdrawal-action').first().click();const e=w.locator('[data-withdrawal-code]').first();await e.waitFor({timeout:15000});const code=await e.getAttribute('data-withdrawal-code');need(/^[A-Z0-9]{8}$/.test(code||''),'CODE_DE_RETRAIT_NON_AFFICHE');
-   const p=await go(c.market,'relais');await btn(p,'Remettre',3000);await btn(p,'Préparer la remise',2500);await(await find(p,'#pickupCode')).fill(code);await btn(p,'Vérifier le code',3500);
+   const p=await go(c.market,'relais');await btn(p,'Remettre',3000);const own=f=>f.locator('article').filter({hasText:c.ref}).getByRole('button',{name:'Préparer la remise'});await(await has(p,own,6)?click(p,own,2500):btn(p,'Préparer la remise',2500));await(await find(p,'#pickupCode')).fill(code);await btn(p,'Vérifier le code',3500);
    if(x.articles.length){await btn(p,'Activer le scanner',1200);for(const a of x.articles)await scan(p,a.code);}
    for(let i=0;i<9&&await has(p,'[data-do="pickup-attest-local"]',5);i++)await click(p,'[data-do="pickup-attest-local"]',2000);
    await btn(p,'Confirmer la remise',4000);},

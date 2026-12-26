@@ -412,3 +412,11 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 ### Governance Full Auto V44 — finalisation (25/12/2026)
 
 **Responsable :** Opus (développement), propriétaire (visas). **Statut :** #5890 et #5891 fusionnées ; convergence finale sur la branche locale `gpt/v44-governance-convergence-final`, sans push ni PR. **Périmètre :** moteur unique poste / hook / CI, décision d'admission par contrôle (`governance/control-admission.json`), transport et vérification de cible. **Non prouvé :** exécution réelle sur GitHub, comparaison Windows ↔ GitHub, transport réel. **Prochaine action :** qualification Windows, PR, lecture du résumé du job preflight, puis visa `siblingJobs`. Mode opératoire : `docs/ci/GOUVERNANCE_PREUVES_LOCALES.md`.
+
+### Recette V44 staging, remise au client, #5821 et #5825 (26/12/2026)
+
+**Responsable :** Claude (Opus). **Périmètre :** `middleware/rate-limit.js` (quota global), `relay-session.js` et `relay-boot.js` (V43), affichage de la remise dans `v44/bridge/relay.js`, robots `scripts/recette/v44-commande-complete-staging-chromium.js` et `c04-guided/gestes.cjs`.
+**Acquis staging :** Hub à la douchette 48/48 (run 51925194277) ; commande complète KM 12/14 (commande KM-IT01-B7NV800, run 51935541544), de l'achat client à la réception au relais. **Acquis local :** KM import, stock local et mixte complets au Chromium.
+**Cause du blocage de la remise :** HTTP 429 sur la relecture de session, quota global de 500 requêtes par 15 min et par IP. Accord propriétaire du 26/12 : quota par personne connectée, `/api/auth` et anonymes toujours par IP, limiteurs dédiés inchangés.
+**#5821 et #5825 :** code de #5827 et #5826 déjà présent sur `main` ; 26 preuves PostgreSQL vertes le 26/12 (`g6-annulation-finance`, `g6-checkout`).
+**Prochaine action :** rejouer la remise sur staging, puis argent et stock, puis une commande CM et une CG.

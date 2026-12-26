@@ -94,16 +94,17 @@ function createLimiter(options, redisPrefix) {
 
 // ── Global limiter: 500 requests per 15 minutes per identity ──────────────────
 // Le limiteur global s'exécute avant les middlewares d'authentification des
-// routes : req.user n'est PAS disponible ici. Pour les seules lectures admin,
-// on valide la signature + les claims de SESSION canonique avant de répartir
-// les quotas par utilisateur. Aucune exemption de requête, et aucune confiance
+// routes : req.user n'est PAS disponible ici. On valide la signature + les claims
+// de SESSION canonique, puis chaque personne connectée a son propre quota : un
+// relais, ses clients ou des abonnés d'un même opérateur partagent souvent une IP
+// et ne doivent pas se bloquer entre eux (429 en pleine remise, 26/12). Aucune exemption de requête, et aucune confiance
 // dans un JWT simplement décodé : l'auth route reste seule autorité d'accès.
-// Anonymes, tokens invalides/scoped, mutations, login et OTP gardent leur IP.
+// Anonymes, tokens invalides/scoped et tout /api/auth (login, OTP) gardent leur IP.
 // Les limiteurs stricts par route restent inchangés.
 function globalRateLimitKey(req) {
   const ipKey = 'ip:' + (req.ip || req.socket?.remoteAddress || 'unknown');
   const pathname = String(req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`).split('?')[0];
-  if (req.method !== 'GET' || !/^\/api\/admin(?:\/|$)/.test(pathname)) return ipKey;
+  if (/^\/api\/auth(?:\/|$)/i.test(pathname)) return ipKey;
 
   const token = readAuthToken(req);
   if (!token || !process.env.JWT_SECRET) return ipKey;
