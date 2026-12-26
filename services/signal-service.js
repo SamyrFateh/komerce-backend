@@ -40,19 +40,32 @@ const { UNCOVERED_COLLECTIONS_CTE } = require('./cash-deposit-service');
    An optional executor lets an owning caller persist the signal inside its
    already-open transaction; default behavior remains the shared db pool.
    ═══════════════════════════════════════════════════════════════ */
+// Les Alertes se lisent pays par pays : un fait rattaché à une commande sans pays n'est vu par personne.
+// Le pays vient de la commande, jamais de l'appelant. Une commande de recette reste sans pays, donc hors des chiffres.
+const ENTITY_MARKET_SQL = `CASE $10
+        WHEN 'order' THEN (SELECT o.market_id FROM orders o WHERE o.id::text = $11::text AND o.simulation_scope IS NULL)
+        WHEN 'parcel' THEN (SELECT o.market_id FROM parcels p JOIN orders o ON o.id = p.order_id
+                             WHERE p.id::text = $11::text AND o.simulation_scope IS NULL)
+        WHEN 'incident' THEN (SELECT o.market_id FROM incidents i JOIN orders o ON o.id = i.order_id
+                               WHERE i.id::text = $11::text AND o.simulation_scope IS NULL)
+      END`;
+
 async function upsertSignal(sig, executor = db) {
   const q = executor && typeof executor.query === 'function' ? executor : db;
   const marketId = sig.market_id || null;
   const sql = `
-    WITH candidate AS (
+    WITH scope AS (
+      SELECT COALESCE($16::uuid, ${ENTITY_MARKET_SQL}) AS market_id
+    ), candidate AS (
       SELECT id
         FROM signals
        WHERE signal_type = $1
-         AND market_id IS NOT DISTINCT FROM $16
+         AND (market_id IS NOT DISTINCT FROM (SELECT market_id FROM scope) OR ($16::uuid IS NULL AND market_id IS NULL))
          AND entity_type IS NOT DISTINCT FROM $10
          AND entity_id IS NOT DISTINCT FROM $11
          AND status IN ('open','acknowledged','snoozed')
        ORDER BY
+         (market_id IS NOT NULL) DESC,
          CASE status WHEN 'snoozed' THEN 1 WHEN 'acknowledged' THEN 2 ELSE 3 END,
          created_at DESC
        LIMIT 1
@@ -70,6 +83,7 @@ async function upsertSignal(sig, executor = db) {
              confidence = $13,
              meta = $14,
              expires_at = $15,
+             market_id = (SELECT market_id FROM scope),
              status = CASE
                WHEN s.status = 'snoozed' AND s.snoozed_until <= NOW() THEN 'open'
                ELSE s.status
@@ -89,7 +103,7 @@ async function upsertSignal(sig, executor = db) {
         owner_role, entity_type, entity_id,
         recommendation, confidence, meta, expires_at, market_id
       )
-      SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16
+      SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,(SELECT market_id FROM scope)
        WHERE NOT EXISTS (SELECT 1 FROM active)
       ON CONFLICT (signal_type, market_id, entity_type, entity_id)
         WHERE status IN ('open','acknowledged','snoozed')
@@ -145,17 +159,20 @@ async function upsertSignal(sig, executor = db) {
 
 /* ═══════════════════════════════════════════════════════════════
    AUTO-RESOLVE — exact scope only. A market generator can never resolve a
-   global fact or a fact belonging to another market.
+   global fact or a fact belonging to another market. Un générateur qui balaie tous les pays n'indique
+   pas de marché (argument absent) : sa liste d'entités encore actives fait alors foi pour tous.
    ═══════════════════════════════════════════════════════════════ */
-async function autoResolveSignals(signalType, stillActiveEntityIds, marketId = null) {
+async function autoResolveSignals(signalType, stillActiveEntityIds, marketId) {
+  const everyMarket = marketId === undefined;
+  const bounded = everyMarket ? [] : [marketId];
   if (!stillActiveEntityIds || stillActiveEntityIds.length === 0) {
     await db.query(`
       UPDATE signals
          SET status = 'resolved', resolved_at = NOW(), snoozed_until = NULL, updated_at = NOW()
        WHERE signal_type = $1
-         AND market_id IS NOT DISTINCT FROM $2
+         ${everyMarket ? '' : 'AND market_id IS NOT DISTINCT FROM $2'}
          AND status IN ('open','acknowledged','snoozed')
-    `, [signalType, marketId]);
+    `, [signalType, ...bounded]);
     return;
   }
   await db.query(`
@@ -165,8 +182,8 @@ async function autoResolveSignals(signalType, stillActiveEntityIds, marketId = n
        AND status IN ('open','acknowledged','snoozed')
        AND entity_id IS NOT NULL
        AND entity_id != ALL($2)
-       AND market_id IS NOT DISTINCT FROM $3
-  `, [signalType, stillActiveEntityIds, marketId]);
+       ${everyMarket ? '' : 'AND market_id IS NOT DISTINCT FROM $3'}
+  `, [signalType, stillActiveEntityIds, ...bounded]);
 }
 
 async function expireOldSignals() {

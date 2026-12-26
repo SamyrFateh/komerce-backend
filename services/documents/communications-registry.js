@@ -70,9 +70,11 @@ const REGISTRY_SQL=String.raw`WITH records AS (
         CASE WHEN td.owner_user_id=o.user_id THEN o.market_id END,CASE WHEN td.owner_user_id=o.user_id THEN m.code END,
         CASE WHEN td.owner_user_id=o.user_id THEN o.reference END,td.issued_at,NULL::text,NULL::text,
         CASE WHEN td.status='error' THEN 'error' WHEN td.status='available' AND td.pdf_content IS NOT NULL AND td.pdf_sha256 ~ '^[0-9a-fA-F]{64}$' THEN 'generated' ELSE 'pending' END,
-        NULL::text,NULL::text,(td.owner_user_id IS NOT NULL AND td.status='available' AND td.pdf_content IS NOT NULL AND td.pdf_sha256 ~ '^[0-9a-fA-F]{64}$')
+        CASE WHEN rf.id IS NULL THEN NULL WHEN rf.amount_kmf=o.total_kmf AND o.display_total_amount IS NOT NULL AND o.display_currency IS NOT NULL THEN o.display_total_amount ELSE rf.amount_kmf END::text,
+        CASE WHEN rf.id IS NULL THEN NULL WHEN rf.amount_kmf=o.total_kmf AND o.display_total_amount IS NOT NULL AND o.display_currency IS NOT NULL THEN o.display_currency WHEN rf.amount_kmf IS NOT NULL THEN 'KMF' END,
+        (td.owner_user_id IS NOT NULL AND td.status='available' AND td.pdf_content IS NOT NULL AND td.pdf_sha256 ~ '^[0-9a-fA-F]{64}$')
  FROM transaction_documents td LEFT JOIN orders o ON o.id=td.order_id
- LEFT JOIN markets m ON m.id=o.market_id
+ LEFT JOIN markets m ON m.id=o.market_id LEFT JOIN refunds rf ON rf.id=td.refund_id AND td.document_type='refund_receipt'
  WHERE td.document_type IN ('refund_receipt','wallet_receipt') OR (td.document_type='pickup_proof' AND td.subject_type='pickup_handoff')
  UNION ALL
  SELECT 'inapp:'||n.id::text,'notif','inapp',NULL::text,n.user_id,
