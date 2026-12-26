@@ -50,7 +50,9 @@ test('scanner shortcut mirrors eligible terminal actor roles without granting cr
   expect(scannerAllowed('agent_hub',['hub'])).toBe(true);
   expect(scannerAllowed('agent_relais',['relay'])).toBe(true);
   expect(scannerAllowed('agent_transitaire',['shipping'])).toBe(true);
-  expect(scannerAllowed('admin',['hub','relay','shipping'])).toBe(false);
+  expect(scannerAllowed('admin',['hub','relay','shipping'])).toBe(true);
+  expect(scannerAllowed('admin',['docs'])).toBe(false);
+  expect(scannerAllowed('market_operator',['hub','relay','shipping'])).toBe(false);
   expect(scannerAllowed('agent_hub',['docs'])).toBe(false);
 });
 test('physical srcdoc projection requires active page and authorized actor', () => {
