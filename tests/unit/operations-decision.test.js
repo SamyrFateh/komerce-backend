@@ -103,7 +103,7 @@ test('les six phases ne reprennent que les positions serveur et ne fabriquent au
   expect(admin.map(p => p.helper)).toEqual([
     '2 commandes positionnées', '2 commandes positionnées',
     '1 commande positionnée', '2 commandes positionnées',
-    '1 commande positionnée', 'Non projetée ici · voir Order 360',
+    '1 commande positionnée', 'Non disponible ici · voir Order 360',
   ]);
   expect(admin.map(p => p.tone)).toEqual(Array(6).fill('neutral'));
   expect(admin.slice(0,5).map(p=>p.count)).toEqual([2,2,1,2,1]);
@@ -134,7 +134,7 @@ test('données incomplètes : aucune fausse position zéro ni phase valide sans 
   expect(subset[0].helper).toBe('1 commande positionnée');
   expect(subset[1].helper).toBe('Position indisponible');
   expect(subset[1].href).toBeUndefined();
-  expect(subset[5].helper).toContain('Non projetée');
+  expect(subset[5].helper).toContain('Non disponible');
   const absentArray = view.projectProcessPhases({
     control_chain:{stages:[{key:'ORDER',label:'Commande'}],by_stage:{}}
   }, {role:'admin'},base);

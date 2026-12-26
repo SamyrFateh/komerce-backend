@@ -113,8 +113,8 @@
   "removedRanges": 89,
   "replacedBodies": 9,
   "inputSha256": "6829d601134fe8303a696261fbeb3559e665de9c6a2371717c8a29508aa4d127",
-  "outputSha256": "03c90a10ce6a2f4f5c11d828646d3e8dea95425fd0d23296e5c660f8d94ac519"
+  "outputSha256": "d84dce0393b7eceb4fd2d2f1d41b6b1236a2833faa95c3936a82b3b999e6bef7"
  },
- "hubRenderSha256": "53c646680c33b947d69d88a413ef6aec5c8d2df96d0a2682733e184c1af8bf48",
+ "hubRenderSha256": "b2e6a8624773001f891e9ac0a99a3affcc3fe18e29e67553d19b965442b59e0b",
  "note": "moteur servi = actions de lecture seule ; gestes = hub-writer.js (W.*), formulaires hub-views.js"
 }

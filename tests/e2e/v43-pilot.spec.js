@@ -1,8 +1,8 @@
 /**
  * @e2e v43-pilot.spec.js
  * @feature dashboard
- * @brief Pilotage V43 (/dashboards/v43/pilot/) : lectures seules (GET /api/admin/dashboard/unified/market/:code et /commerce/market/:code) ; refus par rôle (responsable marché, agent relais : accès refusé, aucun appel) et par marché (403 : « Non projeté ») ;
- * aucun KPI inventé (indicateur sans lecture = « Non certifié » / « Non projeté », jamais zéro) ; aucune écriture, aucun calcul. Fixture dérivée du seed de la référence gelée.
+ * @brief Pilotage V43 (/dashboards/v43/pilot/) : lectures seules (GET /api/admin/dashboard/unified/market/:code et /commerce/market/:code) ; refus par rôle (responsable marché, agent relais : accès refusé, aucun appel) et par marché (403 : « Non disponible ») ;
+ * aucun KPI inventé (indicateur sans lecture = « Non certifié » / « Non disponible », jamais zéro) ; aucune écriture, aucun calcul. Fixture dérivée du seed de la référence gelée.
  * Parité pixel contre la page Pilotage de la référence : PIXEL_V43=1.
  */
 'use strict';
@@ -34,7 +34,7 @@ test('admin : indicateurs lus sur le serveur, rentabilité = résultat ECO tel q
   await expect(page.locator('#main')).toContainText('Comparatif des marchés autorisés');
   await expect(page.locator('#main .v4-queue tbody tr')).toHaveCount(2);
   await expect(page.locator('#main .v4-queue tbody tr').first()).toContainText(km.name);
-  await expect(page.locator('#main .v4-queue tbody tr').first()).toContainText('Non projeté');
+  await expect(page.locator('#main .v4-queue tbody tr').first()).toContainText('Non disponible');
   await expect(page.locator('#market')).toHaveValue('ALL');
   expect(reads.filter(u => u.includes('/commerce/'))).toEqual([]);
   await page.locator('#market').selectOption('KM');
@@ -60,7 +60,7 @@ test('responsable marché et agent relais : accès refusé, aucune lecture du ta
     expect(reads.filter(u => u.includes('/dashboard/'))).toEqual([]);
   }
 });
-test('marché refusé par le serveur : « Non projeté », jamais un zéro', async ({ page }) => {
+test('marché refusé par le serveur : « Non disponible », jamais un zéro', async ({ page }) => {
   await mountPilot(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
   await expect(page.locator('#main .card')).toHaveCount(0);

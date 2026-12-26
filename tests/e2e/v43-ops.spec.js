@@ -2,7 +2,7 @@
  * @e2e v43-ops.spec.js
  * @feature dashboard
  * @brief Supervision des opérations V43 (/dashboards/v43/ops/) : lectures seules (GET /api/admin/dashboard/operations/market/:code, recensement et détail de la chaîne) ;
- * refus par rôle (responsable marché, agent relais : accès refusé, aucun appel) et par marché (403 : « Non projeté ») ; aucune écriture, aucun calcul.
+ * refus par rôle (responsable marché, agent relais : accès refusé, aucun appel) et par marché (403 : « Non disponible ») ; aucune écriture, aucun calcul.
  * Fixture dérivée du seed de la référence gelée. Parité pixel contre la page Supervision de la référence : PIXEL_V43=1.
  */
 'use strict';
@@ -65,14 +65,14 @@ for (const role of ['market_operator', 'agent_relais']) {
     expect(writes).toEqual([]);
   });
 }
-test('marché refusé par le serveur : « Non projeté », jamais un zéro', async ({ page }) => {
+test('marché refusé par le serveur : « Non disponible », jamais un zéro', async ({ page }) => {
   await mountOps(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
   await expect(page.locator('#main')).not.toContainText('0 commandes positionnées');
 });
-test('ancienneté par étape : « Non projeté » (aucun lecteur serveur), aucune valeur de la maquette', async ({ page }) => {
+test('ancienneté par étape : « Non disponible » (aucun lecteur serveur), aucune valeur de la maquette', async ({ page }) => {
   await mountOps(page, { role: 'admin', markets: ['KM'], models });
-  await expect(page.locator('#main section.panel', { hasText: 'Ancienneté par étape' }).locator('tbody tr').first()).toContainText('Non projeté');
+  await expect(page.locator('#main section.panel', { hasText: 'Ancienneté par étape' }).locator('tbody tr').first()).toContainText('Non disponible');
   await expect(page.locator('#main')).not.toContainText('6 h');
 });
 

@@ -164,7 +164,7 @@ test('Responsable marché : Atelier économique canonique, périmètre choisi et
 test('Admin : atelier economique V44 (Groupe ou marche liste), aucun droit invente, aucun profil sans destination eco',()=>{
  const destinations=['pilot','ops','eco','cash','action','shipping','docs'];
  const caps={central:true,markets:[{market_code:'KM'},{market_code:'CM'},{market_code:'CG'}]};
- expect(mockMenu('admin',destinations).find(e=>e.id==='finance')).toEqual({id:'finance',label:'Finance & économie',page:'eco',view:null});
+ expect(mockMenu('admin',destinations).find(e=>e.id==='finance')).toEqual({id:'finance',label:'Atelier économique',page:'eco',view:null});
  expect(marketAtelierUrl('admin',destinations,caps,'ALL')).toBe('/admin/workspaces/pricing');
  expect(marketAtelierUrl('admin',destinations,caps,'KM')).toBe('/admin/workspaces/pricing?market=KM');
  expect(marketAtelierUrl('admin',destinations,caps,'ZZ')).toBe('/admin/workspaces/pricing');

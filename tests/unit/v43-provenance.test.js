@@ -102,12 +102,12 @@ describe('Relais V43 : Réception & tri et Remise extraits de la référence, mo
     globalThis.document = { createElement: () => ({ content: { append() {} }, set innerHTML(v) { this._h = v; this.content = { _h: v, querySelector: () => null, append() {}, get innerHTML() { return v; } }; }, get innerHTML() { return this._h; } }) };
     const R = { label: 'KM · AJ01', orders: [{ ref: 'K1', paid: true, facts: { total: 2 } }], kombox: { read: true, markets: { KM: { shipments: [{ reference: 'EXP-1', stage: 'relay_received', receivable: false, boxes: [{ ref: 'KB-1', state: 'ARRIVED', orders: [{ ref: 'K1', items: [{ product: 'Article A', received: 1, handed: 0, missing: 1 }] }] }] }] } } } };
     const E = reader.make(R, h, 'pickup');
-    expect(E.qrUnit()).toContain('Non projeté'); expect(E.unitCode()).toBe('Non projeté'); expect(E.qrBox('KB-1')).toBe('<qr:KB-1>');
+    expect(E.qrUnit()).toContain('Non disponible'); expect(E.unitCode()).toBe('Non disponible'); expect(E.qrBox('KB-1')).toBe('<qr:KB-1>');
     expect(E.boxes()[0]).toMatchObject({ id: 'KB-1', relayReceipt: true });
     expect(E.available(E.boxContents(E.boxes()[0])[0])).toBe(true);
     expect(E.gesture('Préparer')).toContain('disabled');
     expect(E.noBoxes()).toContain('Aucun départ confié');
-    expect(reader.make({ kombox: { read: true, markets: { KM: null } } }, h, 'tri').noBoxes()).toContain('Non projeté');
+    expect(reader.make({ kombox: { read: true, markets: { KM: null } } }, h, 'tri').noBoxes()).toContain('Non disponible');
     delete globalThis.document;
   });
 });
@@ -157,7 +157,7 @@ describe('ECO V43 : rendu extrait du moteur embarqué, calcul remplacé par l’
     for (const k of ['profit', 'totals', 'shipStats', 'shipments', 'rangeProfit', 'hubRows', 'allocation', 'barWidths']) expect(used.has(k)).toBe(true);
     globalThis.V43EcoReference = real; void el;
   });
-  test('un champ sans lecteur serveur s’affiche « Non projeté » ; aucun zéro ni « conforme » fabriqué', () => {
+  test('un champ sans lecteur serveur s’affiche « Non disponible » ; aucun zéro ni « conforme » fabriqué', () => {
     const reader = require('../../scripts/v43-front/eco-reader.js'), adapter = require('../../scripts/v43-front/eco-adapter.js'), fx = require('../e2e/pixel-v43/seed-eco');
     const s = adapter.build({ caps: { role: 'admin', destinations: ['eco'], markets: [{ market_code: 'KM' }] }, scope: 'GROUP', period: '2026-11-01', model: fx.costCenters('GROUP') });
     const E = reader.make(s, 'Vue d’ensemble', {});
@@ -165,7 +165,7 @@ describe('ECO V43 : rendu extrait du moteur embarqué, calcul remplacé par l’
     expect(E.allocation()).toEqual({ imputed: null, pending: null, period: null });
     expect(E.shipAllocation({ ref: 'x' })).toEqual({ allocated: null, lines: [], ledger: [] });
     expect(E.totals()).toEqual({ budget: null, commit: null, actual: null, available: null });
-    expect(E.money(null)).toContain('Non projeté');
+    expect(E.money(null)).toContain('Non disponible');
   });
 });
 
@@ -206,8 +206,8 @@ describe('Supervision des opérations V43 : rendu extrait de la référence, mod
     const E = reader.make(S, h, 'Comores'); const ref = globalThis.V43OpsReference(E); E.phases = () => ref.phases();
     expect(E.count(null, null)).toBe(9); expect(E.count('PURCHASING', null)).toBe(2); expect(E.count('RELAY', 'UNKNOWN')).toBe(1);
     const out = ref.body();
-    expect(out).toContain('9 commandes positionnées'); expect(out).toContain('Colis disponibles'); expect(out).toContain('Non certifié'); expect(out).not.toMatch(/6 h|1 j/);
-    const none = reader.make({ ...S, chain: null, kpis: null }, h, 'Comores'); expect(none.count(null, null)).toBe('Non projeté'); expect(none.total()).toBe('Non projeté');
+    expect(out).toContain('9 commande(s) en cours'); expect(out).toContain('Colis disponibles'); expect(out).toContain('Non certifié'); expect(out).not.toMatch(/6 h|1 j/);
+    const none = reader.make({ ...S, chain: null, kpis: null }, h, 'Comores'); expect(none.count(null, null)).toBe('Non disponible'); expect(none.total()).toBe('Non disponible');
   });
 });
 
@@ -251,11 +251,11 @@ describe('Alertes & exceptions V43 : rendu extrait de la référence, modèle si
     for (const tab of ['En retard', 'Déléguées']) {
       E.tab = tab;
       out = globalThis.V43ActionReference(E).body();
-      expect(out).toContain('Non projeté : aucun indicateur serveur pour ce filtre.');
+      expect(out).toContain('Non disponible : aucun indicateur serveur pour ce filtre.');
       expect(out).not.toContain('KSG-000001');
       expect(out).not.toContain('KSG-000002');
     }
-    const none = reader.make({ ...S, active: null, history: null }, h, 'Comores'); expect(none.count('En cours', 0)).toBe('Non projeté');
+    const none = reader.make({ ...S, active: null, history: null }, h, 'Comores'); expect(none.count('En cours', 0)).toBe('Non disponible');
   });
 });
 
@@ -288,7 +288,7 @@ describe('Expéditions & douane V43 : corps final de la maquette extrait, modèl
     const names = ast.program.body.filter(n => n.type === 'FunctionDeclaration' || n.type === 'VariableDeclaration').flatMap(n => n.type === 'FunctionDeclaration' ? [n.id.name] : n.declarations.map(d => d.id.name));
     for (const f of ['control52', 'lot4PhysicalRows', 'refundRequests']) expect(names).toContain(f);
   });
-  test('les quatre onglets sont rendus par le module extrait sur les lecteurs E ; absence de lecture = « Non projeté », jamais un zéro ni une valeur de la maquette', () => {
+  test('les quatre onglets sont rendus par le module extrait sur les lecteurs E ; absence de lecture = « Non disponible », jamais un zéro ni une valeur de la maquette', () => {
     require(path.join(V43, 'shipping', 'shipping-reference.js'));
     const reader = require('../../scripts/v43-front/shipping-reader.js');
     const h = { esc: x => String(x) };
@@ -301,7 +301,7 @@ describe('Expéditions & douane V43 : corps final de la maquette extrait, modèl
     }
     const E = reader.make(S, h, 'Comores'); E.tab = 'En transit';
     const out = globalThis.V43ShippingReference(E).body();
-    expect(out).toContain('Non projeté'); expect(out).not.toMatch(/<td>0<\/td>/);
+    expect(out).toContain('Non disponible'); expect(out).not.toMatch(/<td>0<\/td>/);
     expect(reader.make({ ...S, transit: null }, h, 'Comores').rows()).toEqual([]);
   });
 });

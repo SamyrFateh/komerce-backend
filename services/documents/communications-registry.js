@@ -107,7 +107,7 @@ function normalize(row,{canDownload}){
  const amount=doc&&row.currency&&/^[A-Z]{3}$/.test(row.currency)&&/^-?[0-9]+(?:\.[0-9]+)?$/.test(String(row.amount))?String(row.amount)+' '+row.currency:null;
  return {id:row.id,kind:row.kind,source:row.source_type,reference:row.reference??null,client_id:row.client_id??null,client_name:row.market_code&&row.order_reference&&row.client_id&&typeof row.client_name==='string'&&row.client_name.trim()?row.client_name.trim():null,market_code:row.market_code??null,
    order_reference:row.order_reference??null,emitted_at:row.emitted_at??null,category:category??'Autre document',
-   event:doc?null:events.has(row.event)?row.event:'Autre événement',channel:doc?null:inapp?'In-app':channels[String(row.channel||'').toLowerCase()]??'Non projeté',
+   event:doc?null:events.has(row.event)?row.event:'Autre événement',channel:doc?null:inapp?'In-app':channels[String(row.channel||'').toLowerCase()]??'Non disponible',
    state,amount,pdf_ready:canDownload&&doc&&row.pdf_ready===true};
 }
 async function list(executor,{marketIds,marketCode=null,clientId=null,orderReference=null,from=null,to=null,limit=100,offset=0,canDownload=false}){

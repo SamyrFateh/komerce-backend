@@ -459,7 +459,7 @@
           const level=node(doc,'select','kmc-users-input');
           level.setAttribute('aria-label','Niveau sur '+code);
           const initial=original.get(code);
-          if(initial==='unknown'){const o=node(doc,'option','','Niveau non projeté');o.value='unknown';level.appendChild(o);}
+          if(initial==='unknown'){const o=node(doc,'option','','Niveau non disponible');o.value='unknown';level.appendChild(o);}
           for(const [key,text] of [['viewer','Viewer · lecture'],['manager','Manager · gestion']]){const o=node(doc,'option','',text);o.value=key;level.appendChild(o);}
           level.value=initial||'manager';checkbox.levelSelect=level;
           level.addEventListener('change',updateState);tile.appendChild(level);

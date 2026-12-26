@@ -3,7 +3,7 @@
  * @test-runner jest
  * @test-requires none
  * @brief Contrat de Pilotage V43 (lectures) : chaque champ serveur lu par l'adaptateur (variables `$`) existe dans les sérialiseurs réels (services/dashboard-pilotage-market.js, dashboard-commerce.js, session-capabilities) ;
- * fixture des tests navigateur sans clé inconnue ; refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non projeté » ; lecture seule : GET uniquement, et aucun
+ * fixture des tests navigateur sans clé inconnue ; refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non disponible » ; lecture seule : GET uniquement, et aucun
  * INSERT / UPDATE / DELETE sur le chemin des lectures retenues (services/dashboard-pilotage-market.js, dashboard-commerce.js, readMarketPeriodDecision, customerCashSubtotal).
  * @komerce-arch v43-front
  */
@@ -65,13 +65,13 @@ const route = (calls, role = 'admin') => async u => {
   const period = Number(new URL(u, 'http://komerce.test').searchParams.get('period') || 30);
   return u.includes('/unified/') ? fx.unified(code, model, period) : fx.commerce(code, model, period);
 };
-describe('Pilotage V43 : périmètre, refus, Non projeté, lecture seule', () => {
+describe('Pilotage V43 : périmètre, refus, Non disponible, lecture seule', () => {
   test('périmètres : admin = marchés de la session ; tout autre rôle (destination absente) : refusé', () => {
     expect(adapter.scopesFor(caps('admin'))).toEqual(['CM', 'KM']);
     expect(adapter.scopesFor(caps('market_operator', { destinations: ['hub'] }))).toEqual([]);
     expect(adapter.build({ caps: caps('agent_relais', { destinations: ['relay'] }), market: 'KM', data: {} })).toEqual({ denied: true });
   });
-  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé par le serveur : lecture absente (Non projeté)', async () => {
+  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé par le serveur : lecture absente (Non disponible)', async () => {
     const calls = [];
     const s = await adapter.load(route(calls), { market: 'ZZ' });
     expect(s.denied).toBe(true); expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
@@ -107,7 +107,7 @@ test('Pilotage mono-marché : une réponse de marché ou période différente ne
   expect(build(good, { ...cash, simulation: { scope: 'recipe' } }).cash).toBeNull();
 });
 
-test('comparatif : seules les lectures unifiées autorisées, refus et réponse hors périmètre non projetés', async () => {
+test('comparatif : seules les lectures unifiées autorisées, refus et réponse hors périmètre non disponible', async () => {
   const calls = [];
   const session = caps('market_operator', { markets: [
     { market_code: 'KM', capabilities: ['dashboard.market.read'] },
@@ -160,7 +160,7 @@ test('le périmètre délégué pilot exige la capacité sur le marché choisi',
 });
 
 
-test('B4 : sous-total journal natif absent ou vide non projeté ; zéro réel conservé', () => {
+test('B4 : sous-total journal natif absent ou vide non disponible ; zéro réel conservé', () => {
   const base={caps:caps('admin'),market:'KM',period:'30 jours'};
   const unified=fx.unified('KM',model,30);
   const commerce=fx.commerce('KM',model,30);

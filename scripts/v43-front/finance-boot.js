@@ -56,9 +56,16 @@
     const key = String(state.market); if (h.dataset.rmMarket === key) return; h.dataset.rmMarket = key;
     A.mount({ host: h, fetchFn: fetch.bind(window), caps: state.caps, market: state.market }).catch(() => { h.textContent = 'Politique de caisse non disponible.'; });
   };
+  let groupView = false;
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
+    if (groupView && state.market !== 'ALL') {
+      const note = document.createElement('p');
+      note.className = 'note'; note.dataset.scopeNote = '';
+      note.textContent = 'Cet écran se lit pays par pays, sans total groupe. Pays affiché : ' + state.market + '. Changez de pays en haut de l’écran.';
+      main.prepend(note);
+    }
     if(window.parent!==window&&state.scopes?.includes(state.market))window.parent.postMessage({type:'km-v43-finance-market',market:state.market},location.origin);
     mountCashPolicy();
     if (tab === 'Contre-écritures de garde') {
@@ -146,6 +153,7 @@
     const market=focused?query.get('market'):null,settlement=focused?query.get('settlement'):null,deposit=focused?query.get('deposit'):null;
     if(focused&&(!/^[A-Z]{2}$/.test(market||'')||Boolean(settlement)===Boolean(deposit)||settlement&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(settlement)||deposit&&!/^[A-Za-z0-9_-]{1,80}$/.test(deposit))){denied();return;}
     const requested=window.parent!==window&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search||'').get('v44_scope'):null;
+    groupView = requested === 'ALL';
     state = await window.V43FinanceAdapter.load(fetchJson, focused?{market}:/^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
     if(focused){

@@ -2,10 +2,10 @@
 (function () {
   'use strict';
 
-  /** Montant {amount, currency} projeté par relay-adapter : devise réelle du marché, même format que cashLabel ; absent = « Non projeté », jamais « [object Object] ». */
+  /** Montant {amount, currency} projeté par relay-adapter : devise réelle du marché, même format que cashLabel ; absent = « Non disponible », jamais « [object Object] ». */
   const amountLabel = value => value && typeof value === 'object' && value.amount != null && value.currency
     ? new Intl.NumberFormat('fr-FR').format(value.amount) + ' ' + value.currency
-    : (typeof value === 'string' && value ? value : 'Non projeté');
+    : (typeof value === 'string' && value ? value : 'Non disponible');
   window.KomerceV44RelayAmountLabel = amountLabel;
 
   // #5795 — projection pure, commande mère et lignes commerciales. Ne jamais
@@ -26,7 +26,7 @@
     if (order.payment_status==='pending') return 'Paiement attendu';
     // Un état global ne prouve pas une disponibilité physique.
     if (['available','collected'].includes(order.status)) return 'Situation physique à vérifier';
-    return trackingLabels[order.status] || 'Situation non projetée';
+    return trackingLabels[order.status] || 'Situation non disponible';
   }
   window.KomerceV44RelayTrackingFacts=trackingFacts;
   window.KomerceV44RelayTrackingStatus=trackingStatus;
@@ -149,7 +149,7 @@
         tell('Ouverture du dossier indisponible. Réessayez.',true);
       }finally{openingOperation=false;if(tab()==='tracking'){trackingSlot=null;render();}}
     }
-    const numberLabel=v=>trackingNumber(v)===null?'Non projeté':String(v);
+    const numberLabel=v=>trackingNumber(v)===null?'Non disponible':String(v);
     function mountTracking() {
       const slot=app.querySelector('[data-v44-relay-tracking]');
       if (!slot) return;
@@ -221,14 +221,14 @@
         const title=make('div','grow v44-tracking-reference');title.append(make('strong','code',order.reference));
         const metrics=make('div','v44-counter-quantity',numberLabel(f.ready)+' / '+numberLabel(f.total));metrics.setAttribute('aria-label','Articles disponibles / commandés');
         heading.append(title,metrics);
-        detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
+        detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non disponible'));
         if(order.created_at)detail.append(make('p','muted','Commande du '+new Date(order.created_at).toLocaleDateString('fr-FR')));
         detail.append(make('p','muted','Articles remis : '+numberLabel(f.handed)));
         if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));
         const items=make('details','v44-counter-articles');items.append(make('summary','', 'Articles et références ('+String((order.items||[]).length)+')'));
         for(const item of order.items||[]){
           const line=make('div','relay-order-unit v34-surface');line.dataset.trackingItem=item.id;
-          const meta=make('div','relay-unit-meta grow');meta.append(make('strong','',item.product||'Article non projeté'));
+          const meta=make('div','relay-unit-meta grow');meta.append(make('strong','',item.product||'Article non disponible'));
           if(typeof item.variant==='string'&&item.variant.trim())meta.append(make('small','muted',item.variant));
           // Only the actual projected same-origin media; never fetch a substitute.
           const presentation=window.KomerceV44LogisticsPresentation;
@@ -309,7 +309,7 @@
       const local=new Map(session.localUnits().map(u=>[u.ref,u]));
       const groups=new Map();
       for(const row of rows){const letter=row.letter||'—';if(!groups.has(letter))groups.set(letter,[]);groups.get(letter).push(row);}
-      return '<section class="v44-pickup-letters" aria-label="Articles à récupérer"><h3>Articles à récupérer</h3>'+[...groups].map(([letter,items])=>'<div class="v44-letter-group"><strong class="v44-sort-letter" aria-label="Lettre de tri '+esc(letter)+'">'+esc(letter)+'</strong><ul>'+items.map(u=>'<li class="v44-pickup-unit'+(u.selected===true?' is-scanned':'')+'"><strong>'+esc(u.ref)+'</strong><span class="muted">'+(u.projected?(u.selected===true?'Scanné / attesté':u.selected===false?(local.has(u.ref)?'À attester':'À scanner'):'État non projeté'):'Références unitaires non projetées')+'</span>'+(local.has(u.ref)&&!local.get(u.ref).selected?btn('Attester la remise de cette unité','pickup-attest-local',u.ref,'primary'):'')+'</li>').join('')+'</ul></div>').join('')+'</section>';
+      return '<section class="v44-pickup-letters" aria-label="Articles à récupérer"><h3>Articles à récupérer</h3>'+[...groups].map(([letter,items])=>'<div class="v44-letter-group"><strong class="v44-sort-letter" aria-label="Lettre de tri '+esc(letter)+'">'+esc(letter)+'</strong><ul>'+items.map(u=>'<li class="v44-pickup-unit'+(u.selected===true?' is-scanned':'')+'"><strong>'+esc(u.ref)+'</strong><span class="muted">'+(u.projected?(u.selected===true?'Scanné / attesté':u.selected===false?(local.has(u.ref)?'À attester':'À scanner'):'État non disponible'):'Références unitaires non disponible')+'</span>'+(local.has(u.ref)&&!local.get(u.ref).selected?btn('Attester la remise de cette unité','pickup-attest-local',u.ref,'primary'):'')+'</li>').join('')+'</ul></div>').join('')+'</section>';
     }
 
     function pickup() {
@@ -317,8 +317,8 @@
       const eligible = orders().filter(order => order.paid && (order.facts.ready > 0 || order.facts.handed > 0));
       const card = order => '<article class="relay-order-card'+(current?.ref===order.ref?' selected':'')+'"><div class="row"><h3>' + esc(order.ref) + '</h3>' +
           (order.facts.ready > 0 && !current ? btn('Préparer la remise', 'pickup-open', order.ref, 'primary') : '') +
-          '</div><div class="relay-order-counts"><div><strong>' + esc(order.facts.ready ?? 'Non projeté') +
-          '</strong><small>Disponibles</small></div><div><strong>' + esc(order.facts.handed ?? 'Non projeté') +
+          '</div><div class="relay-order-counts"><div><strong>' + esc(order.facts.ready ?? 'Non disponible') +
+          '</strong><small>Disponibles</small></div><div><strong>' + esc(order.facts.handed ?? 'Non disponible') +
           '</strong><small>Remis au client</small></div></div></article>';
       const readyOrders = eligible.filter(order => order.facts.ready > 0);
       const handed = eligible.filter(order => !(order.facts.ready > 0) && order.facts.handed > 0);
@@ -337,7 +337,7 @@
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
       }
       const facts=pickupFacts(orders());
-      const summary='<div class="dispatch-summary v44-relay-pickup-metrics" aria-label="Situation des remises"><div><small>Commandes à remettre</small><strong>'+esc(facts.ready??'Non projeté')+'</strong></div><div><small>Commandes avec remise attestée</small><strong>'+esc(facts.handed??'Non projeté')+'</strong></div></div>';
+      const summary='<div class="dispatch-summary v44-relay-pickup-metrics" aria-label="Situation des remises"><div><small>Commandes à remettre</small><strong>'+esc(facts.ready??'Non disponible')+'</strong></div><div><small>Commandes avec remise attestée</small><strong>'+esc(facts.handed??'Non disponible')+'</strong></div></div>';
       const queue = summary + status('À remettre au client', readyOrders.map(card).join('') || '<p>Aucune commande disponible.</p>') +
         '<details class="card" data-v44-relay-pickup-follow><summary>Remises déjà attestées · lecture de la file actuelle</summary>' +
         (handed.map(card).join('') || '<p>Aucune remise attestée dans cette lecture.</p>') + '</details>';
@@ -371,7 +371,7 @@
         '<h2>Remises client</h2>'+table(['Commande','Unités remises','Unités disponibles'],handed.map(order=>[refLink(order.ref),esc(numberLabel(order.facts.handed)),esc(numberLabel(order.facts.ready))]),'Aucune remise attestée dans cette lecture.')+
         '<h2>Encaissements attestés</h2>'+(state._relay.reads?.collections === true
           ? table(['Commande','Montant'],state.v43.cash.map(row=>[refLink(row.ref),esc(amountLabel(row.amount))]),'Aucun encaissement dans cette lecture.')
-          : '<p>Encaissements non projetés.</p>')+'</section>';
+          : '<p>Encaissements non disponible.</p>')+'</section>';
     };
 
     v43AssistPanel = () => '';
@@ -382,7 +382,7 @@
     function drawLocalReceipts() {
       if (tab() !== 'tri' || state._relay.receiptDraft || session.active()) return;
       const rows = state._relay.workspace?.markets[initialMarket]?.localReceiptPending;
-      const cards = rows?.map(row => '<article class="relay-order-card" data-v44-local-receipt="' + esc(row.ref) + '"><h3>' + esc(row.ref) + '</h3><p>Articles : ' + esc(row.items ?? 'Non projeté') + '</p>' +
+      const cards = rows?.map(row => '<article class="relay-order-card" data-v44-local-receipt="' + esc(row.ref) + '"><h3>' + esc(row.ref) + '</h3><p>Articles : ' + esc(row.items ?? 'Non disponible') + '</p>' +
         '<label><input type="checkbox" data-local-proof> Articles physiquement reçus et contrôlés</label>' +
         '<label>Référence ou observation <input type="text" maxlength="500" data-local-note></label>' +
         btn('Attester la réception', 'relay-local-receipt', row.ref, 'good') + '</article>').join('');
@@ -500,7 +500,7 @@
             const matches=boxes.filter(b=>b.ref===ref);
             if(!presentation||matches.length!==1)continue;
             const b=matches[0];
-            presentation.boxDetails(identity,b.orders.flatMap(order=>order.items.map(item=>[order.ref,item.product,'Attendu : '+(item.expected??'Non projeté'),'Reçu : '+(item.received??'Non projeté')].filter(Boolean).join(' · '))));
+            presentation.boxDetails(identity,b.orders.flatMap(order=>order.items.map(item=>[order.ref,item.product,'Attendu : '+(item.expected??'Non disponible'),'Reçu : '+(item.received??'Non disponible')].filter(Boolean).join(' · '))));
             node.closest('.relay-tile').classList.add('v44-kombox-card');
           }
           drawReceipt();
@@ -538,7 +538,7 @@
         if(metrics[1]){
           const parts=[...sums].map(([currency,amount])=>amountLabel({currency,amount}));
           if(unknown)parts.push(unknown+' sans montant projeté');
-          metrics[1].textContent=parts.join(' + ')||(due.length?'Non projeté':amountLabel({currency:state._relay.currency,amount:0}));
+          metrics[1].textContent=parts.join(' + ')||(due.length?'Non disponible':amountLabel({currency:state._relay.currency,amount:0}));
           const label=metrics[1].parentElement.querySelector('small');if(label)label.textContent='Total des dossiers affichés';
           metrics[1].dataset.v44CashQueueTotal='';
         }

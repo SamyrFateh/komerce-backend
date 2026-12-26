@@ -68,8 +68,8 @@ describe('build V43 déterministe', () => {
     for (const root of [a, V43]) {
       for (const page of ['hub/index.html', 'relay/index.html']) {
         const html = read(root, page);
-        expect(html).toContain('Partenaires de transport : Non projeté.');
-        expect(html).not.toContain('Non projeté..');
+        expect(html).toContain('Partenaires de transport : Non disponible.');
+        expect(html).not.toContain('Non disponible..');
       }
     }
   });
@@ -138,9 +138,9 @@ describe('garde anti-résidus de prototype', () => {
   test('le garde détecte bien chaque motif (preuve que le test peut échouer)', () => {
     for (const bad of ['localStorage.getItem(1)', 'sessionStorage', 'function seed(){}', '<select id="role">', '#actor', 'resetPanel', 'simAction("x")', 'simulation, aucune mutation', 'Profil simulé', '<b onclick="x()">']) expect(bad).toMatch(RESIDUALS);
   });
-  test('le shell ne contient aucun sélecteur d\'acteur ; les pages sans lecture affichent « Non projeté »', () => {
+  test('le shell ne contient aucun sélecteur d\'acteur ; les pages sans lecture affichent « Non disponible »', () => {
     expect(read(V43, 'index.html')).toContain('id="session-label"');
-    expect(read(V43, 'v43-render.js')).toContain('Non projeté');
+    expect(read(V43, 'v43-render.js')).toContain('Non disponible');
   });
 });
 

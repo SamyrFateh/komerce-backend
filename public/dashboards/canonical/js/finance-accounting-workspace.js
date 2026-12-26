@@ -985,7 +985,7 @@
          !['admin','finance','agent_relais','market_operator'].includes(authority.actor.role)||
          !['declare','receive','review','loss'].every(k=>typeof authority.actions?.[k]==='boolean')||
          !Array.isArray(payload.custody?.transfers)||!Array.isArray(payload.custody?.holders)||!Array.isArray(payload.deposits))
-        throw Error('Périmètre de garde non projeté.');
+        throw Error('Périmètre de garde non disponible.');
       if(context.user.id && (context.user.id!==authority.actor.id || context.user.role!==authority.actor.role))throw Error('Session de garde modifiée.');
       context.user=authority.actor;
       let saved=null,central=false,storageError=null;

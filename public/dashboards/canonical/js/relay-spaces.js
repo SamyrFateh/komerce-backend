@@ -162,7 +162,7 @@
         summary.setAttribute('data-relay-box-summary','');
         for(const [label,value] of [['Articles attendus',metrics.expected],['À contrôler',metrics.pending],['Réception attestée',metrics.received],['Manquants attestés',metrics.missing]]){
           const metric=el(doc,'div');
-          metric.append(el(doc,'strong','',value===null?'Non projeté':String(value)),el(doc,'span','',label));
+          metric.append(el(doc,'strong','',value===null?'Non disponible':String(value)),el(doc,'span','',label));
           summary.appendChild(metric);
         }
         result.appendChild(summary);
@@ -175,11 +175,11 @@
           const repere = el(doc, 'span', 'kmc-relay-repere', i.repere || '—');
           repere.setAttribute('data-relay-repere', '');
           const expected=knownQuantity(i.expected_in_box),received=knownQuantity(i.received);
-          const state=i.attested===true?(received===null?'Réception attestée · quantité non projetée':
+          const state=i.attested===true?(received===null?'Réception attestée · quantité non disponible':
             expected!==null&&received<expected?'Réception attestée avec écart · '+received+' / '+expected:
-            'Réception attestée · '+received+' reçu(s)'):i.attested===false?'À contrôler':'État non projeté';
+            'Réception attestée · '+received+' reçu(s)'):i.attested===false?'À contrôler':'État non disponible';
           li.append(repere, el(doc, 'span', 'kmc-relay-box-product', String(i.product || 'Article')),
-            el(doc, 'b', 'kmc-relay-box-qty', expected===null?'Quantité non projetée':'× '+expected),
+            el(doc, 'b', 'kmc-relay-box-qty', expected===null?'Quantité non disponible':'× '+expected),
             el(doc, 'span', 'kmc-relay-box-state', state));
           if (i.order_short_reference) {
             const orderRef = el(doc, 'span', 'kmc-relay-box-state', 'Commande ' + i.order_short_reference);

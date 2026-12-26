@@ -4,7 +4,7 @@
  const stages=[['hub_ready','Préparation Hub'],['handed_over','Remise Hub'],['forwarder_received','Prise en charge'],['in_transit','Transit'],['arrived','Arrivée'],['customs_released','Mainlevée'],['local_delivery','Transport local'],['relay_received','Réception relais']];
  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
  function progression(stage){
-  if(!stages.some(([key])=>key===stage))return '<p>Étape du dossier non projetée.</p>';
+  if(!stages.some(([key])=>key===stage))return '<p>Étape du dossier non disponible.</p>';
   return '<ol class="v44-logistics-progress" aria-label="Étape du dossier attestée par le serveur">'+stages.map(([key,label])=>'<li'+(key===stage?' aria-current="step"':'')+'>'+escape(label)+'</li>').join('')+'</ol>';
  }
  const boxStatuses=Object.freeze({
@@ -12,8 +12,8 @@
   carrier_accepted:'Prise en charge confirmée',loaded_awaiting_departure:'Chargée · départ du dossier à confirmer',
   in_transit:'En transit',arrived_awaiting_relay:'Arrivée · en attente du relais',relay_received:'Reçue au relais'
  });
- const proofLabels=Object.freeze({HUB_HANDOVER:'Remise par le Hub',CARRIER_ACCEPTED:'Prise en charge',CARRIER_LOADED:'Chargement',CARRIER_DEPARTED:'Départ de cette KomBox'});
- const boxStatusLabel=key=>Object.hasOwn(boxStatuses,key)?boxStatuses[key]:'Non projeté';
+ const proofLabels=Object.freeze({HUB_HANDOVER:'Remise par le Hub',CARRIER_ACCEPTED:'Prise en charge',CARRIER_LOADED:'Chargement',CARRIER_DEPARTED:'Départ de cette KOMBOX'});
+ const boxStatusLabel=key=>Object.hasOwn(boxStatuses,key)?boxStatuses[key]:'Non disponible';
  const proofLabel=key=>Object.hasOwn(proofLabels,key)?proofLabels[key]:'Événement non reconnu';
  function manifestCounts(boxes){
   if(!Array.isArray(boxes))return [['Au manifeste',null],['Prises en charge',null],['Chargées',null]];
@@ -28,8 +28,8 @@
  function boxContext(group){
   const [market,relay,rail]=typeof group==='string'?group.split('|'):[];
   const known=value=>typeof value==='string'&&value.trim()&&!['—','-','undefined','null'].includes(value.trim().toLowerCase());
-  const parts=[known(market)?market:'Marché non projeté',known(relay)?relay:'Relais non projeté'];
-  parts.push(rail==='SEA'?'Maritime':rail==='AIR'?'Aérien express':'Transport non projeté');
+  const parts=[known(market)?market:'Marché non disponible',known(relay)?relay:'Relais non disponible'];
+  parts.push(rail==='SEA'?'Maritime':rail==='AIR'?'Aérien express':'Transport non disponible');
   return parts.join(' · ');
  }
  const boxLineSignatures=new WeakMap();

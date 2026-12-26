@@ -18,9 +18,9 @@ test('le document contient uniquement les références et faits relus, échappé
  expect(html).toContain('AJ01');
  expect(html).toContain('<td>2</td>');
  expect(html).not.toMatch(/<script>|private-unit|private-allocation|Manifeste V0/);
- expect(boxManifest({...box,contents:[{order:'K000001',quantity:1}]})).toContain('Non projeté');
+ expect(boxManifest({...box,contents:[{order:'K000001',quantity:1}]})).toContain('Non disponible');
 });
-test('refus de document pour un état ouvert, contenu incomplet ou poids non projeté',()=>{
+test('refus de document pour un état ouvert, contenu incomplet ou poids non disponible',()=>{
  for(const bad of [{state:'OPEN'},{gross_weight_kg:null},{gross_weight_kg:0},{contents:[]},{contents:[{quantity:1}]},{contents:[{order:'K000001',quantity:0}]}])expect(boxManifest({...box,...bad})).toBeNull();
 });
 
@@ -79,7 +79,7 @@ test('retours V3 : lignes exactes, quantités et remise physique obligatoire',()
  expect(supplierReturnPayload(rows[0],'RET-1',1,true)).toEqual({reference:'RET-1',quantity:1,physical_confirmed:true});
 });
 
-test('retours V3 : données de contrôle manquantes ne valent pas zéro',()=>{const {supplierReturnRows}=require('../../public/dashboards/v43/hub/hub-views');expect(()=>supplierReturnRows({eligible:true})).toThrow(/non projetés/);});
+test('retours V3 : données de contrôle manquantes ne valent pas zéro',()=>{const {supplierReturnRows}=require('../../public/dashboards/v43/hub/hub-views');expect(()=>supplierReturnRows({eligible:true})).toThrow(/non disponible/);});
 
 test('Exceptions : cinq états, historique serveur et clôture remplacement distincte',()=>{
  const {anomalyRows,anomalyBoard,anomalyDetail}=require('../../public/dashboards/v43/hub/hub-views');
@@ -91,7 +91,7 @@ test('Exceptions : cinq états, historique serveur et clôture remplacement dist
  expect(anomalyDetail(rows[0],true)).not.toContain('data-anomaly-action="resolve"');
  expect(anomalyDetail(rows[0],false)).not.toContain('data-anomaly-action');
  expect(anomalyRows({anomalies:[{id:'I',status:'resolved',workflow_stage:'reintegrate'}]},po,[])[0].stage).toBe('closed');
- expect(()=>anomalyRows({},po,[])).toThrow(/non projetés/);
+ expect(()=>anomalyRows({},po,[])).toThrow(/non disponible/);
 });
 
 test('Exceptions : décision confirmée par état ET référence de preuve',()=>{const {anomalyDecisionConfirmed}=require('../../public/dashboards/v43/hub/hub-views');const x={stage:'working',history:[{stage:'working',reference:'R'}]};expect(anomalyDecisionConfirmed(x,'take_charge','R')).toBe(true);expect(anomalyDecisionConfirmed(x,'take_charge','AUTRE')).toBe(false);expect(anomalyDecisionConfirmed({stage:'closed',resolution:'RECEP'},'close_replacement','RECEP')).toBe(true);});

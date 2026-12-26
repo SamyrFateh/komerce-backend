@@ -116,7 +116,7 @@ test.each([
   { flag: true, eligibility: { ok: true, data: { eligible: false } }, calls: ['supply', 'checks', 'receivable'], action: 'receive-legacy' },
   { flag: true, eligibility: { ok: true, data: { eligible: true } }, calls: ['supply', 'checks'], action: 'receive-quality' },
   { flag: true, eligibility: { ok: false, status: 403, code: 'DENIED', message: 'Refus serveur' }, calls: ['supply', 'checks'], error: 'DENIED · Refus serveur' },
-  { flag: undefined, eligibility: null, calls: ['supply'], error: 'Disponibilité du contrôle qualité non projetée.' },
+  { flag: undefined, eligibility: null, calls: ['supply'], error: 'Disponibilité du contrôle qualité non disponible.' },
 ])('receipt selects the server-authorized contract: $action $error', async ({ flag, eligibility, calls, action: expectedAction, error }) => {
   const sku = '58fad274-8c09-4055-8a04-1e4eebd389ec';
   const poId = '030d87e1-ff8d-499d-9242-1def598a659c';

@@ -83,7 +83,7 @@ test('Direction Hub : forme V42 (6 colonnes, sous-titres, Achats, Atelier multi-
   await expect(achat).toContainText('AliExpress');
   await expect(achat).toContainText(/42,00\s€ · Auto/);
   await expect(page.locator('[data-hub-po-v8-card="p1"]')).toContainText(/28,00\s€ · Manuel/);
-  await expect(page.locator('[data-hub-po-v8-card="p4"]')).toContainText('Montant non projeté · Manuel');
+  await expect(page.locator('[data-hub-po-v8-card="p4"]')).toContainText('Montant non disponible · Manuel');
   // Ton par bordure gauche, sans pastille de santé ni libellés retirés.
   await expect(page.locator('[data-hub-po-v8-card="p4"]')).toHaveAttribute('data-hub-tone', 'attention');
   await expect(page.locator('[data-hub-po-v8-card="p3"]')).toHaveAttribute('data-hub-tone', 'normal');

@@ -3,7 +3,7 @@
  * Lecture : GET /api/admin/workspaces/shipping-customs/market/:code (routes/admin-shipping-customs-workspace.js, services/shipping-customs-workspace.js buildWorkspace :
  * SELECT seuls, @db-write none pour la lecture ; les gestes de transit et de douane sont des routes d’écriture distinctes, NON utilisées ici).
  * Rôles lus par le serveur : admin, agent_hub, agent_transitaire (tout marché ACTIF, sans membership), market_operator (logistics.read). La destination `shipping` n'est ouverte
- * que par session/capabilities. Aucun calcul : valeurs serveur telles quelles ; une valeur absente = null (« Non projeté »), jamais zéro.
+ * que par session/capabilities. Aucun calcul : valeurs serveur telles quelles ; une valeur absente = null (« Non disponible »), jamais zéro.
  * Contrat de champs : tests/unit/v43-shipping-adapter-contract.test.js (variables `$`).
  */
 (function (root) {
