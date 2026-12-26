@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/invoice-service.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       invoices, orders
+ * @db-read       invoices, orders, users
  * @db-write      invoices
  * @db-txn        resolve_before_behavior_change
  * @doctrine      facture_apres_paiement_confirme, telechargement_authentifie_uniquement
