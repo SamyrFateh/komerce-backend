@@ -9,11 +9,11 @@
  * @impact-areas recette, safety
  */
 'use strict';
-const {need,err,products}=require('./model.cjs');
+const {need,err,products}=require('./model.cjs'),suite=require('./cas-suite.cjs');
 /** Produits propres à chaque passage : jamais ceux des circuits, qui n'admettent qu'une commande, ni un stock déjà entamé. */
 const RUN='K'+require('node:crypto').randomBytes(3).toString('hex').slice(0,5).toUpperCase();
 const own=(campaign,market)=>{const id=RUN;return {local:products(id,market,'LOCAL')[0],imp:products(id,market,'IMPORT')[0]};};
-module.exports=function cases({G,open,db,base}){
+module.exports=function cases({G,open,fresh,db,base}){
  const T=G.tools,rows=async(s,p)=>(await db.query(s,p)).rows,one=async(s,p)=>(await rows(s,p))[0]||null;
  const wait=ms=>new Promise(r=>setTimeout(r,ms)),expect=(v,m)=>{if(!v)throw Object.assign(err('DEFAUT'),{detail:m});};
  const order=id=>one('SELECT id,reference,status::text,payment_status::text payment,total_kmf::float total FROM orders WHERE id=$1',[id]);
@@ -66,9 +66,11 @@ module.exports=function cases({G,open,db,base}){
    const o=await order(x.orderId);expect(o.status==='available'&&await collected(o.id)===0,'la commande a changé d’état');expect(said.every(x=>x.flash),'aucun message après un mauvais code');expect(said.every(x=>!/PICKUP_|HTTP/.test(x.flash)&&x.stays),'message peu utile pour l’agent : « '+said[0].flash+' »'+(said[0].stays?'':', et il disparaît'));return 'refus, message « '+said[0].flash+' »';}}
  ];
  /** Joue toute la liste : un défaut n'empêche que les cas qui en dépendent. Les commandes de test sont neuves à chaque passage. */
- const run=async(c,{record,shot})=>{for(const k of list){
+ const more=suite({G,T,open,fresh,base,rows,one,order,collected,since,wait,expect,buy,ready,orders,counter,type,scanAll,authorized,api,cancelButton,code,run:RUN});
+ /** « only » : ne rejoue que les cas demandés, avec leurs préalables. */
+ const run=async(c,{record,shot,only})=>{const all=[...list.map(k=>({k,S})),...more.list.map(k=>({k,S:more.S}))].filter(({k})=>!only||only.includes(k.id)||(k.id==='PREPARATION'?list:k.id==='SUITE'?more.list:[]).some(x=>only.includes(x.id)));for(const {k,S} of all){
    let v='PASS',detail='';if(k.needs&&!S[k.needs]){v='BLOCKED';detail='préalable non obtenu';}else try{detail=await k.run(c)||'';}catch(e){v=e.code==='DEFAUT'?'FAIL':'BLOCKED';detail=(e.code==='DEFAUT'?'':(e.code||'GESTE')+' ')+String(e.detail||e.message||'').split('\n').slice(0,2).join(' ').slice(0,420);}
-   record({kind:'CAS '+k.id,market:c.market,role:k.role,verdict:v,detail:k.title+' — '+detail,capture:await shot(c.market,k.role,'cas-'+k.id).catch(()=>null)});if(k.id==='PREPARATION'&&v!=='PASS')return;}};
- return {run,list:list.map(({id,title})=>({id,title}))};
+   record({kind:'CAS '+k.id,market:c.market,role:k.role,verdict:v,detail:k.title+' — '+detail,capture:await shot(c.market,k.role,'cas-'+k.id).catch(()=>null)});if(['PREPARATION','SUITE'].includes(k.id)&&v!=='PASS')return;}};
+ return {run,list:[...list,...more.list].map(({id,title})=>({id,title}))};
 };
-module.exports.own=own;
+module.exports.own=(campaign,market)=>({...own(campaign,market),...suite.own(RUN,market)});

@@ -112,6 +112,15 @@ if (!process.env.DATABASE_URL) {
     expect((await post(st, out.replacement_alias)).message).toBe('Contrôle requis');
   });
 
+  test('2 bis. commande annulée avant l’arrivée : bac jaune, jamais en KomBox ; le client suivant est servi d’abord', async () => {
+    const po = await seedPurchaseOrder({ marketCode: 'CM', clients: two, actor: admin }); await openBox({ po, actor: admin });
+    const st = await newStation(); const [first] = await labelsOf(po.poId);
+    await q(`UPDATE orders SET status='cancelled' WHERE id=(SELECT oi.order_id FROM hub_scan_labels l JOIN purchase_lines pl ON pl.id=l.purchase_line_id JOIN order_items oi ON oi.id=pl.order_item_id WHERE l.qr_value=$1)`, [first.qr_value]);
+    await post(st, po.tag);
+    const seen = await post(st, first.short_alias);
+    expect(seen.message).toBe('Commande annulée · isoler'); expect(seen.view.instruction).toBe('BAC JAUNE');
+    expect(await post(st, 'BAC JAUNE')).toMatchObject({ signal: 'good', view: { stats: { ok: 0, exceptions: 1 } } });
+  });
   test('3. non identifiable et excédent : bac jaune sans affectation, comptés à part', async () => {
     const po = await seedPurchaseOrder({ marketCode: 'CG', clients: [two[0]], actor: admin }); const box = await openBox({ po, actor: admin }); const st = await newStation();
     await post(st, po.tag);
@@ -279,6 +288,13 @@ if (!process.env.DATABASE_URL) {
     expect((await post(p, air.alias)).signal).toBe('good'); expect(await unit(air.id)).toEqual({ state: 'PACKED', kg: 12.45 });
     expect((await post(p, sea.qr)).view.instruction).toMatch(/Coller/); expect((await post(p, sea.qr)).signal).toBe('good'); expect(await unit(sea.id)).toEqual({ state: 'PACKED', kg: null });
     expect((await post(p, sea.qr)).message).toMatch(/Déjà fermée/);
+  });
+  test('fermeture : une pièce de commande annulée après rangement bloque la KomBox, avec la référence à retirer', async () => {
+    const { po, boxes: [air] } = await sorted({ clients: two, boxes: [[0, 'AIR_EXPRESS'], [1, 'SEA_STANDARD']] });
+    const { rows: [o] } = await q('SELECT DISTINCT x.id, x.reference FROM hub_box_effective_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id JOIN orders x ON x.id=a.order_id WHERE p.box_unit_id=$1', [air.id]);
+    await q("UPDATE orders SET status='cancelled' WHERE id=$1", [o.id]);
+    const seen = await post(await job('PACK'), air.qr); expect(seen.signal).toBe('bad'); expect(seen.message).toContain(o.reference);
+    expect(await unit(air.id)).toEqual({ state: 'RECEIVED', kg: null }); expect(po.poId).toBeTruthy();
   });
   test('fermeture anticipée : pièces encore attendues = décision motivée du responsable ; PLEIN suffit ; un seul poste par KomBox', async () => {
     const po = await seedPurchaseOrder({ marketCode: 'CM', clients: [{ relay: 0, rail: 'SEA_STANDARD', paidAt: '2026-12-01T08:00:00Z', items: [[0, 3]] }], actor: admin });

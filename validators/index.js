@@ -227,6 +227,8 @@ const orders = {
       // Obligatoire si le checkout transmet Idempotency-Key (route/service L3),
       // optionnel pour les intégrateurs historiques en période de migration.
       expected_total_kmf:    Joi.number().integer().min(0).max(Number.MAX_SAFE_INTEGER),
+      // Produits annoncés « disponible maintenant » au client : s'ils partent en import, il doit reconfirmer.
+      expected_local_products: Joi.array().items(Joi.string().uuid()).max(100),
       // FA-03 : une référence Stripe appartient exclusivement au service Stripe,
       // jamais au payload du checkout (sinon remboursement d'une autre commande).
       stripe_payment_intent: Joi.forbidden(),

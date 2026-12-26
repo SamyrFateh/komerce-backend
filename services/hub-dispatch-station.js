@@ -70,6 +70,14 @@ async function boxByCode(q, code, marketIds) {
 const isLabelOf = (code, box) => [box.qr_value, box.short_alias, box.code].includes(code);
 const isOpen = (box) => ['RECEIVED', 'IDENTIFIED', 'QUALITY_CHECKED', 'LOCATED', 'ALLOCATED', 'PICKED'].includes(box.state);
 
+/** Pièces d'une commande annulée après rangement : une seule bloquerait la réception de toute la KomBox au relais. */
+async function cancelledPieces(q, box) {
+  const { rows } = await q.query(
+    `SELECT DISTINCT o.reference FROM hub_box_effective_placements p JOIN hub_purchase_allocations a ON a.id = p.allocation_id JOIN orders o ON o.id = a.order_id
+      WHERE p.box_unit_id = $1 AND o.status IN ('cancelled','refunded') ORDER BY 1 LIMIT 3`, [box.id]);
+  return rows.map((r) => r.reference);
+}
+
 /** Pièces encore attendues pour cette destination : PO engagées non reçues, et pièces déjà en voie. */
 async function awaited(q, box) {
   const { rows } = await q.query(
@@ -77,7 +85,7 @@ async function awaited(q, box) {
             SUM(GREATEST(purchase_line_effective_quantity(pl.cancelled_at, pl.settled_quantity, pl.confirmed_quantity, pl.quantity) - purchase_line_received_quantity(pl.id), 0))::int AS n
        FROM purchase_lines pl JOIN purchase_orders po ON po.id = pl.purchase_order_id AND po.status::text NOT IN ('draft','pending','cancelled')
        JOIN order_items oi ON oi.id = pl.order_item_id JOIN orders o ON o.id = oi.order_id
-      WHERE o.market_id = $1 AND o.relais_id = $2 AND pl.cancelled_at IS NULL GROUP BY 1
+      WHERE o.market_id = $1 AND o.relais_id = $2 AND pl.cancelled_at IS NULL AND o.status NOT IN ('cancelled','refunded') GROUP BY 1
      UNION ALL
      SELECT oi.requested_transport_rail::text, SUM(p.quantity)::int
        FROM hub_physical_units u JOIN hub_physical_unit_placements p ON p.physical_unit_id = u.id AND p.removed_at IS NULL
@@ -98,6 +106,8 @@ async function interpretPack(q, ctx, code, refuse) {
     if (box.state === 'PACKED') return { signal: 'warn', message: `Déjà fermée · porter au départ`, mode: { done: { code: box.code, place: box.place } } };
     if (!isOpen(box)) refuse('KomBox déjà partie');
     if (box.pieces < 1) refuse('KomBox vide');
+    const gone = await cancelledPieces(q, box);
+    if (gone.length) refuse(`Commande annulée dans cette KomBox (${gone.join(', ')}) · appeler le responsable pour retirer la pièce`);
     if (!box.rail) refuse('Transports mélangés · appeler le responsable');
     if (!box.full_at && !box.close_approved) {
       const left = await awaited(q, box);

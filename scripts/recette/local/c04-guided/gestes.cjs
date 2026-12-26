@@ -89,12 +89,14 @@ module.exports=function gestures({open,fresh,db,gate}){
    for(const x of c.products){const id=(await facts(c,x)).facts.product_id;await p.fill('#k-search-input','');await p.fill('#k-search-input',x.name);const it=p.locator('#k-search-dropdown .k-search-item[data-id="'+id+'"]');await it.waitFor({timeout:15000});await it.click();await p.locator('#k-modal-name').waitFor();await p.waitForTimeout(800);await options(p);await p.locator('#k-add-cart-btn').click();await p.waitForTimeout(600);
     if(await p.locator('#k-modal-close').isVisible())await p.locator('#k-modal-close').click({timeout:3000}).catch(()=>{});await p.locator('#k-modal-name').waitFor({state:'hidden',timeout:5000}).catch(()=>{});}
    for(let q=1;q<(c.qty||1);q++){await p.locator('#k-sc-items .k-sc-step-plus').first().click();await p.waitForTimeout(700);}
+   if(c.tune)await c.tune(p);
    await p.locator('#k-sc-checkout').click();await p.locator('#k-order-modal.open').waitFor();await p.waitForTimeout(1500);
    const cash=p.locator('input[name="payment_mode"][value="cash_relais"]');if(!await cash.isChecked())await cash.check({force:true});await p.waitForTimeout(1500);
    if(!(await p.locator('#ck-relais-summary').innerText()).includes(c.relay)){await p.locator('#ck-relais-summary').click();const o=p.locator('.ck-relais-overlay.is-open');await o.waitFor();
     const mine=o.locator('.ck-relais-auto').filter({hasText:c.relay});for(const i of await o.locator('button[data-ile]').evaluateAll(n=>n.map(x=>x.dataset.ile))){if(await mine.count())break;await o.locator('button[data-ile="'+i+'"]').click();}
     if(await mine.count()){if(await mine.first().evaluate(e=>e.matches('button')))await mine.first().click();await o.locator('.ck-relais-sheet-cta').click();}}
    need((await p.locator('#ck-relais-summary').innerText()).includes(c.relay),'RELAIS_DU_PANIER_DIFFERENT');
+   if(c.hold)return;
    const ok=p.locator('#btn-confirm-order');await(c.double?ok.dblclick():ok.click());await p.waitForTimeout(3500);},
   RELAY_CASH:async c=>{const p=await go(c.market,'relais');await(await find(p,f=>f.getByPlaceholder('Référence commande ou article'))).fill(c.ref);await btn(p,'Rechercher',2500);await click(p,f=>f.locator('button[data-counter-order="'+c.ref+'"]'),2500);await claim(p);await click(p,'#v43CashConfirmed',500);await btn(p,/^Confirmer l’encaissement/,4000);},
   LOCAL_RELAY_AVAILABLE:async c=>{const p=await go(c.market,'relais');await unfold(p,p.getByRole('button',{name:'Réception & tri',includeHidden:true}).first());const card=await find(p,'[data-v44-local-receipt="'+c.ref+'"]');await card.locator('[data-local-proof]').check();await card.locator('[data-local-note]').fill('RECETTE');await card.locator('[data-do="relay-local-receipt"]').click();await p.waitForTimeout(4000);},
@@ -125,7 +127,7 @@ module.exports=function gestures({open,fresh,db,gate}){
   CUSTOMS:async c=>{const p=await go(c.market,'responsable'),x=await codes(c),st=()=>one('SELECT stage,customs_shipment_id c FROM international_shipments WHERE reference=$1',[x.box.shipment]);await unfold(p,p.getByRole('button',{name:'Douane',exact:true,includeHidden:true}).first());await market(p,c.market);
    if((await st()).stage==='arrived'){await btn(p,RegExp('^'+x.box.shipment),3000);
     if(await has(p,f=>f.getByRole('button',{name:'Créer le dossier douanier'}),8)){await fillAll(p,{shipment_date:new Date().toISOString().slice(0,10),cif_value_kmf:'1000'});await btn(p,'Créer le dossier douanier',4000);}
-    await claim(p);for(const b of ['Associer le dossier','Constater les droits et taxes','Enregistrer la mainlevée']){if(!await has(p,f=>f.getByRole('button',{name:b}),b.startsWith('Enreg')?30:10))continue;await fillAll(p,{proof_ref:'RECETTE',...(/taxes/.test(b)?{amount_kmf:'0'}:{})});await btn(p,b,4000);}}
+    await claim(p);for(const b of ['Associer le dossier','Constater les droits et taxes','Enregistrer la mainlevée']){if(!await has(p,f=>f.getByRole('button',{name:b}),b.startsWith('Enreg')?30:10))continue;await fillAll(p,{proof_ref:'RECETTE',...(/taxes/.test(b)?{amount_kmf:'0'}:{})});await btn(p,b,4000);if(c.linkOnly&&b.startsWith('Associer'))return;}}
    await btn(p,/À acheminer/,2500);await btn(p,RegExp('^'+x.box.shipment),2500);await claim(p);await fillAll(p,{proof_ref:'RECETTE'});await btn(p,'Confirmer l’acheminement local',4000);},
   RELAY_RECEIPT:async c=>{const p=await go(c.market,'relais'),x=await codes(c);await unfold(p,p.getByRole('button',{name:'Réception & tri',includeHidden:true}).first());await btn(p,'Activer le scanner',1200);await scan(p,x.box.code);await claim(p);for(const a of x.articles)await scan(p,a.code);await(await find(p,'#v43ReceiptProof,[name="v43ReceiptProof"]')).fill('RECETTE');await btn(p,'Confirmer le contrôle de cette KOMBOX',4000);},
   CLIENT_PICKUP:async c=>{const b=await go(c.market,'client','/boutique/?market='+c.market),x=await codes(c);await click(b,f=>f.getByText('Mes Commandes'),4000);
@@ -137,5 +139,5 @@ module.exports=function gestures({open,fresh,db,gate}){
    await btn(p,'Confirmer la remise',4000);},
   SAV_ORACLE:async c=>{const p=await go(c.market,'relais');await unfold(p,p.getByRole('button',{name:'Retours & SAV',includeHidden:true}).first());await(await find(p,'[data-relay-return-reference]')).fill(c.ref);await click(p,'[data-relay-return-search]',3000);}
  };
- return {play:(id,c)=>{need(Object.hasOwn(G,id),'GESTE_INCONNU');return G[id](c);},ids:Object.keys(G),release,txt,tools:{find,click,btn,has,go,claim,scan,unfold,txt,codes:c=>O.codes(db,c.orderId)}};
+ return {play:(id,c)=>{need(Object.hasOwn(G,id),'GESTE_INCONNU');return G[id](c);},ids:Object.keys(G),release,txt,tools:{find,click,btn,has,go,claim,scan,unfold,txt,market,menu,prices,priceRow,achat,facts,fillAll,codes:c=>O.codes(db,c.orderId)}};
 };
