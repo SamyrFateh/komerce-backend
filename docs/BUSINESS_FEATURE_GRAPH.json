@@ -42136,6 +42136,14 @@
       {
         "boutiqueManifest": "shared-cart-modal",
         "category": "js",
+        "declared": "../js/b-modal-video.js",
+        "resolvedPath": "public/boutique/js/b-modal-video.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "shared-cart-modal",
+        "category": "js",
         "declared": "../js/b-modal-product.js",
         "resolvedPath": "public/boutique/js/b-modal-product.js",
         "exists": true,
@@ -61137,6 +61145,10 @@
                 "targetFile": "public/boutique/js/b-scroll-owner.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-modal-video.js",
+                "targetFile": "public/boutique/js/b-bus.js"
+              },
+              {
                 "sourceFileId": "public/boutique/tests/unit/b-modal-core.test.js",
                 "targetFile": "public/boutique/js/b-store.js"
               },
@@ -62593,7 +62605,7 @@
         "filesObserved": 2873
       },
       "boutique": {
-        "filesObserved": 228,
+        "filesObserved": 229,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -67356,8 +67368,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 114,
-        "technicalNodesOwned": 114,
+        "technicalNodesTotal": 115,
+        "technicalNodesOwned": 115,
         "technicalOrphans": 0
       }
     },

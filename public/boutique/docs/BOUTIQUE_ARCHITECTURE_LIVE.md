@@ -38,7 +38,7 @@
 | `modal-cart-sku-guard.css` | 20 | components.css |
 | `modal-desktop-density.css` | 50 | components.css |
 | `modal-enriched-content.css` | 223 | components.css |
-| `modal-media.css` | 465 | components.css |
+| `modal-media.css` | 495 | components.css |
 | `modal-mobile-canonical.css` | 1008 | components.css |
 | `modal-mobile-suggestion-actions.css` | 68 | components.css |
 | `modal-product.css` | 1529 | components.css |
@@ -50,7 +50,7 @@
 | `notifications.css` | 71 | components.css |
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
-| `product-image-loading.css` | 97 | components.css |
+| `product-image-loading.css` | 98 | components.css |
 | `products.css` | 1079 | components.css |
 | `reset.css` | 85 | base.css |
 | `responsive-desktop-matrix.css` | 145 | desktop.css |
@@ -70,8 +70,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=302
  2. /boutique/css/dist/critical-home.css?v=10
- 3. /boutique/css/dist/components.css?v=730
- 4. /boutique/css/dist/components.css?v=730
+ 3. /boutique/css/dist/components.css?v=733
+ 4. /boutique/css/dist/components.css?v=733
  5. /boutique/css/dist/desktop.css?v=165
 ```
 
