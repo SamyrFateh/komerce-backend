@@ -69,9 +69,9 @@ Cascade réelle des bundles livrés :
 
 ```
  1. /boutique/css/dist/base.css?v=302
- 2. /boutique/css/dist/critical-home.css?v=9
- 3. /boutique/css/dist/components.css?v=729
- 4. /boutique/css/dist/components.css?v=729
+ 2. /boutique/css/dist/critical-home.css?v=10
+ 3. /boutique/css/dist/components.css?v=730
+ 4. /boutique/css/dist/components.css?v=730
  5. /boutique/css/dist/desktop.css?v=165
 ```
 
