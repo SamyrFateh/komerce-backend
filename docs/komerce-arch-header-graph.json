@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2563,
-    "edges": 12363,
+    "edges": 12364,
     "dbTables": 291,
     "doctrines": 924,
     "impactAreas": 217,
@@ -10499,7 +10499,8 @@
       ],
       "dbRead": [
         "invoices",
-        "orders"
+        "orders",
+        "users"
       ],
       "dbWrite": [
         "invoices"
@@ -70171,6 +70172,12 @@
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
+    },
+    {
+      "from": "routes/invoices.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
     },
     {
       "from": "routes/invoices.js",
@@ -138941,7 +138948,8 @@
       "ownedFiles": [],
       "dbRead": [
         "invoices",
-        "orders"
+        "orders",
+        "users"
       ],
       "dbWrite": [
         "invoices"
@@ -138961,6 +138969,7 @@
         "db.js",
         "db:invoices",
         "db:orders",
+        "db:users",
         "doctrine:facture_apres_paiement_confirme",
         "doctrine:telechargement_authentifie_uniquement",
         "impact:account",

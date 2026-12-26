@@ -1,7 +1,7 @@
 # Méta-graphe des coutures — les 3 territoires
 
 > ⚠️ Généré par `scripts/gen-meta-graph.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-25T23:53:30.840Z.
+> Régénéré le 2026-12-26T00:57:10.339Z.
 > Clé de voûte : le contrat OpenAPI. Chaque endpoint consommé est remonté
 > jusqu'à sa route backend → services → tables (`x-route-file`).
 
@@ -59,7 +59,7 @@
 | `supplier_payment_settlements` | 1 | 1 | 6 |
 | `suppliers` | 2 | 1 | 7 |
 | `transaction_documents` | 2 | 2 | 1 |
-| `users` | 21 | 12 | 21 |
+| `users` | 22 | 12 | 21 |
 
 ## 4. Carte des coutures (partagés + fantômes)
 
