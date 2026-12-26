@@ -213,7 +213,7 @@ async function stationView(q, stationId) {
   } else if (transfer) {
     instruction = transfer.code ? 'Scanner une pièce de la voie' : 'Scanner la KOMBOX de destination'; detail = transfer.code || 'Transfert voie → KOMBOX';
   } else {
-    instruction = s.parcel_unit_id ? 'Scanner l’article' : closed ? 'Colis terminé' : 'Scanner le colis'; detail = 'Une pièce à la fois';
+    instruction = s.parcel_unit_id ? 'Scanner l’article' : closed ? 'Colis terminé' : 'Scanner le colis'; detail = closed ? 'Scanner le colis suivant' : 'Une pièce à la fois';
   }
   return {
     station: { id: s.id, code: s.code, activity: s.activity },

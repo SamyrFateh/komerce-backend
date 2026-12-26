@@ -5,7 +5,7 @@
  * @domain infrastructure
  * @layer script
  * @owner backend-core
- * @purpose Crée un client de recette guidée par marché (CM, CG) : marqué E2E, donc toujours simulé au Hub. Connexion par téléphone et code.
+ * @purpose Crée un client de recette guidée par marché (KM, CM, CG) : marqué E2E, donc toujours simulé au Hub. Connexion par téléphone et code.
  * @db-read users,markets
  * @db-write users,e2e_test_accounts
  * @impact-areas staging,recette
@@ -18,6 +18,7 @@ const crypto = require('node:crypto');
 const { assertProvisionAllowed, markE2eTestAccount, ProvisionRefusal } = require('./staging-e2e-provision');
 // Numéros fictifs fixes : hors production, aucun message ne part vers un numéro hors liste autorisée.
 const CLIENTS = Object.freeze([
+  { market: 'KM', phone: '+2693000269', currency: 'KMF' },
   { market: 'CM', phone: '+237600000237', currency: 'XAF' },
   { market: 'CG', phone: '+242060000242', currency: 'XAF' },
 ]);

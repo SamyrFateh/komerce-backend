@@ -17417,7 +17417,7 @@
             ]
           },
           "ci": {
-            "count": 46,
+            "count": 47,
             "files": [
               {
                 "declared": ".github/CODEOWNERS",
@@ -17642,6 +17642,11 @@
               {
                 "declared": ".github/workflows/v43-snapshot-sync-proof.yml",
                 "resolvedPath": ".github/workflows/v43-snapshot-sync-proof.yml",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": ".github/workflows/v44-commande-complete-staging.yml",
+                "resolvedPath": ".github/workflows/v44-commande-complete-staging.yml",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -18212,7 +18217,7 @@
             ]
           },
           "scripts": {
-            "count": 133,
+            "count": 134,
             "files": [
               {
                 "declared": ".claude/settings.json",
@@ -18790,6 +18795,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "scripts/recette/v44-commande-complete-staging-chromium.js",
+                "resolvedPath": "scripts/recette/v44-commande-complete-staging-chromium.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "scripts/refine-komerce-arch-quality.js",
                 "resolvedPath": "scripts/refine-komerce-arch-quality.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18907,7 +18917,7 @@
             ]
           },
           "tests": {
-            "count": 113,
+            "count": 114,
             "files": [
               {
                 "declared": "tests/e2e-api/infrastructure.audit-logic-detectors.e2e.test.js",
@@ -19465,6 +19475,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v44-commande-complete-staging.test.js",
+                "resolvedPath": "tests/unit/v44-commande-complete-staging.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v44-front.test.js",
                 "resolvedPath": "tests/unit/v44-front.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -19517,7 +19532,7 @@
             ]
           }
         },
-        "totalFiles": 451,
+        "totalFiles": 454,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

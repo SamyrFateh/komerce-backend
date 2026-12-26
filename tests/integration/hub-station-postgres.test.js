@@ -66,7 +66,7 @@ if (!process.env.DATABASE_URL) {
     const bound = (await q('SELECT ordinal FROM order_reference_unit_labels WHERE order_id=$1 ORDER BY ordinal', [po.orders[0].id])).rows;
     expect(bound.map((b) => b.ordinal)).toEqual([1, 2]); // ordinaux client V2 liés à l'activation seulement
     const closed = await post(st, 'TERMINÉ');
-    expect(closed).toMatchObject({ signal: 'good', message: 'Colis terminé', view: { instruction: 'Colis terminé' } });
+    expect(closed).toMatchObject({ signal: 'good', message: 'Colis terminé', view: { instruction: 'Colis terminé', detail: 'Scanner le colis suivant' } });
     const { rows: check } = await q('SELECT l.expected_quantity, l.received_quantity, l.rejected_quantity FROM hub_supplier_receipt_checks c JOIN hub_supplier_receipt_check_lines l ON l.check_id=c.id WHERE c.purchase_order_id=$1 ORDER BY 1 DESC', [po.poId]);
     expect(check).toEqual([{ expected_quantity: 2, received_quantity: 2, rejected_quantity: 0 }, { expected_quantity: 1, received_quantity: 1, rejected_quantity: 0 }]);
     // l'atelier et l'impression existants restent compatibles : aucune seconde série d'étiquettes
