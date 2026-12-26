@@ -73,7 +73,7 @@
 
   #k-cart-drawer:not([data-mode="shared-list"]) .k-cart-footer {
     border-top: 0;
-    background: rgba(255,255,255,.98);
+    background: var(--page-bg);
     box-shadow: 0 -8px 24px var(--border-text-06);
   }
 

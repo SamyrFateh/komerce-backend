@@ -1487,7 +1487,7 @@ html.k-mobile-premium-v1 .k-chip-label {
     z-index: 2;
     margin-top: 1px;
     padding: 0 2px 2px;
-    background: var(--white);
+    background: var(--page-bg);
     color: var(--catalog-nav-muted);
     font-size: 12px;
     font-weight: 620;
@@ -16522,7 +16522,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 
   #k-cart-drawer:not([data-mode="shared-list"]) .k-cart-footer {
     border-top: 0;
-    background: rgba(255,255,255,.98);
+    background: var(--page-bg);
     box-shadow: 0 -8px 24px var(--border-text-06);
   }
 
