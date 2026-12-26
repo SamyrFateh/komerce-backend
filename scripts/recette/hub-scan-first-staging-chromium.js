@@ -185,7 +185,7 @@ async function main() {
     await check('REP-01', `${M1} · interruption : page rechargée pièce en main`, 'Même instruction retrouvée', async () => { await scan(post, A.labels[2].qr_value); await post.reload(); await post.waitForFunction((c) => instruction.textContent === c, box.code, { timeout: 15000 }); return box.code; });
     await check('BOX-01', `${M1} · KomBox PLEINE pièce en main, nouvelle KomBox ouverte`, 'Attente signalée au mural, puis nouvelle destination automatique', async () => {
       await scan(post, 'PLEIN'); await expectScan(post, box.qr, { instruction: 'Attendre une destination' });
-      await wall.waitForFunction((r) => alerts.textContent.includes('en attente : ouvrir une KomBox') && alerts.textContent.includes(r), L1.relay.code, { timeout: 15000 }); await shot(wall, '04-mural-blocage');
+      await wall.waitForFunction((r) => /en attente : ouvrir une KomBox/i.test(alerts.textContent) && alerts.textContent.includes(r), L1.relay.code, { timeout: 15000 }); await shot(wall, '04-mural-blocage');
       const old = box; box = await L1.box(); await post.waitForFunction((c) => instruction.textContent === c, box.code, { timeout: 15000 }); await expectScan(post, old.qr, { signal: 'bad' }); return box.code;
     });
     await check('REP-02', `${M1} · réponse réseau perdue pendant le dépôt`, 'Même clé renvoyée, un seul effet', async () => {
