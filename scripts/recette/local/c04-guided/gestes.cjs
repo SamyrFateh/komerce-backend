@@ -55,7 +55,7 @@ module.exports=function gestures({open,fresh,db,gate}){
  const achat=async(c,k)=>{const p=await go(c.market,'direction_hub');
   if(!await has(p,f=>f.getByRole('button',{name:'← Vue d’ensemble'}),2)){if(!await has(p,'[data-v44-purchase-preparation]',2))await click(p,f=>f.getByRole('button',{name:'Kanban',exact:true}),2000);await click(p,'[data-v44-purchase-preparation] > summary');}
   await p.waitForTimeout(1500);
-  for(let n=0;n<4;n++){await click(p,f=>f.getByRole('button').filter({hasText:k.tag}).filter({hasNotText:' · '+c.market+' · RECETTE'}),4500);if((await txt(p)).split(k.tag).length-1>=2||(await ctl(p)).includes('Préparer le bon fournisseur'))break;}return p;};
+  const mark=k.po?RegExp(k.tag+'|'+k.po):k.tag;for(let n=0;n<4;n++){await click(p,f=>f.getByRole('button').filter({hasText:mark}).filter({hasNotText:' · '+c.market+' · RECETTE'}),4500);const seen=await ctl(p);if((await txt(p)).split(k.tag).length-1>=2||seen.includes('Préparer le bon fournisseur')||k.po&&seen.includes('B:'+k.po))break;}return p;};
  const atelier=async(c,k,poste)=>{const p=await go(c.market,'hub');await btn(p,poste,2500);await click(p,f=>f.locator('[data-v44-agent-workshop] button').filter({hasText:k.tag}),2500);await claim(p);return p;};
  const codes=c=>O.codes(db,c.orderId);
  const prices=async p=>{await menu(p,'economy');await btn(p,/Rentabilité/,2000);const o=await find(p,'[data-eco-prices-open]');if(await o.getAttribute('aria-expanded')!=='true'){await o.click();await p.waitForTimeout(2500);}};
