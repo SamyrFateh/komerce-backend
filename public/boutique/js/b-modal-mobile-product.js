@@ -98,15 +98,33 @@ const optionMessage = (optionState) => (optionState === OPTION_STATE.OUT_OF_STOC
 
 /* ── MDM-2 : Media ────────────────────────────────────────────── */
 
+/**
+ * Couleur choisie : sa photo d'abord, puis les photos communes à tout le produit. Celles d'une
+ * autre couleur restent hors de la galerie ; balayer ne change donc jamais le choix affiché.
+ */
+function galleryMedia(detail, selection) {
+  const all = detail.media || [];
+  const selected = selection.selected_media?.length ? selection.selected_media : all;
+  const linked = new Set((detail.sellable_units || []).flatMap((unit) => unit.media_ids || []));
+  const isCommon = (media) => !linked.has(media.id) && Object.keys(media.option_values || {}).length === 0;
+  if (selected.every(isCommon) || !selection.selected_sku_id) return selected;
+  return [...selected, ...all.filter((media) => isCommon(media) && !selected.includes(media))];
+}
+
+/** Photo qui ne prouve pas la couleur choisie, quand le produit en propose plusieurs. */
+function isIllustrative(detail, selection, media) {
+  const axis = (detail.option_axes || []).find(isPhotoAxis);
+  if (!axis || axis.values.length < 2 || !selection.selected_options?.[axis.key]) return false;
+  const unit = activeUnit(detail, selection);
+  if (unit?.media_ids?.includes(media.id)) return false;
+  return media.option_values?.[axis.key] !== selection.selected_options[axis.key];
+}
+
 function renderMedia(detail, selection, force = false) {
-  const signature = mediaSignature(selection);
+  const media = galleryMedia(detail, selection);
+  const signature = `${mediaSignature({ selected_media: media })}#${media.map((item) => Number(isIllustrative(detail, selection, item))).join('')}`;
   if (!force && state.modalMediaSignature === signature) return;
   state.modalMediaSignature = signature;
-
-  const media =
-    selection.selected_media && selection.selected_media.length
-      ? selection.selected_media
-      : detail.media || [];
 
   buildCarouselSlides({
     name: detail.product.name,
@@ -114,6 +132,7 @@ function renderMedia(detail, selection, force = false) {
     media, // preserve reviewed caption and variant association
     image_url: media[0]?.url || '',
   });
+  state.carouselIllustrative = media.map((item) => isIllustrative(detail, selection, item));
   goToSlide(0);
   setupImageUX();
 }

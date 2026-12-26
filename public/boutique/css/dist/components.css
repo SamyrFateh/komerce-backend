@@ -3362,7 +3362,8 @@ html.k-mobile-premium-v1 .k-chip-label {
     pointer-events: none;
   }
   #k-modal-nav .k-modal-nav-btn { display: none; }
-  #k-modal-nav .k-modal-nav-counter { font-size: 13px; min-width: 0; font-variant-numeric: tabular-nums; }
+  #k-modal-nav .k-modal-nav-counter { font-size: 13px; min-width: 0; font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .6s; }
+  #k-modal-nav .k-modal-nav-counter.is-new { color: var(--text); transition: none; }
 
   /* Retour / fermeture : même langage visuel, cible tactile 40px,
      surface claire translucide très légère, bordure fine, sans ombre. */
@@ -3372,7 +3373,10 @@ html.k-mobile-premium-v1 .k-chip-label {
     border-radius: 50%;
     justify-content: center;
   }
-  #k-modal .k-modal-back--exit { display: none; } /* même effet que la croix */
+  /* Une seule sortie, à gauche : la croix. Le produit d'où l'on vient est sur la flèche gauche. */
+  #k-modal .k-modal-back { display: none; }
+  #k-modal .k-modal-topbar-right { display: contents; }
+  #k-modal .k-modal-close { order: -1; }
   #k-modal .k-modal-close {
     width: 44px; height: 44px;
     background: var(--surface-white-96);
@@ -3380,16 +3384,14 @@ html.k-mobile-premium-v1 .k-chip-label {
     box-shadow: none;
   }
 
-  /* Panier tressé : conteneur transparent, sans cercle ni halo — seule
-     l'image flotte. Cible tactile conservée via le conteneur (40px),
-     rendu visuel sans disque (background/border/shadow neutralisés). */
+  /* Panier à droite, même rond et même ligne que la croix à gauche. */
   #k-modal .k-modal-cart-btn {
-    background: transparent;
-    border: 0;
+    margin-left: auto;
+    background: var(--surface-white-96);
+    border: 1px solid var(--border);
     box-shadow: none;
-    border-radius: 0; /* sans incidence visuelle : plus de fond à arrondir */
+    border-radius: 50%;
   }
-  #k-modal .k-modal-cart-btn:active { background: transparent; }
 
   #k-modal-overlay {
     position: fixed;
@@ -7309,8 +7311,6 @@ html.k-mobile-premium-v1 .k-chip-label {
     position: relative;
   }
 
-  /* Favori aligné sur la première ligne du titre, sans flottement
-     dans la zone prix/référence quand le titre prend deux lignes. */
   #k-modal .k-modal-name-row {
     display: flex;
     align-items: flex-start;
@@ -7318,46 +7318,29 @@ html.k-mobile-premium-v1 .k-chip-label {
     gap: 8px;
   }
 
-  #k-modal .k-modal-fav-btn {
-    flex: 0 0 40px;
-    width: 40px;
-    height: 40px;
-    margin: 0;
-  }
-
-  /* Sur mobile le bouton favori existant est replacé DANS le média par
-     b-modal-product-detail-bootstrap.js : aucun clone, aucun faux coeur.
-     Le positionnement n'affecte pas la PDP desktop. */
-  #k-modal .k-modal-img-wrap > .k-modal-fav-btn {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border-radius: 50%;
-    background: var(--surface-sand-94);
-    border: 1px solid var(--border-text-10);
-    z-index: 5;
-  }
-
-  /* Partager : sous le cœur, dans la photo, hors de la zone d'achat. */
-  #k-modal .k-modal-img-wrap > .k-modal-share-fab:not([hidden]) {
-    position: absolute;
-    top: 64px;
-    right: 12px;
-    width: 44px;
-    height: 44px;
+  /* Favori et partage : à côté du prix, sous le pouce, hors de la photo. Ce sont les boutons
+     natifs déplacés par b-modal-product-detail-bootstrap.js, pas des clones. */
+  #k-modal .k-modal-price-row > .k-modal-fav-btn,
+  #k-modal .k-modal-price-row > .k-modal-share-fab:not([hidden]) {
+    position: static;
+    flex: 0 0 44px;
+    align-self: center;
     display: grid;
     place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0;
     padding: 0;
     border-radius: 50%;
-    background: var(--surface-sand-94);
+    background: var(--surface-white-96);
     border: 1px solid var(--border-text-10);
+    box-shadow: none;
     color: var(--text);
+    font-size: 20px;
     cursor: pointer;
-    z-index: 5;
+    order: 9;
   }
+  #k-modal .k-modal-price-row > .k-modal-fav-btn { margin-left: auto; order: 8; }
 
   #k-modal .k-modal-info h2 {
     font-size: 18px;
@@ -7393,7 +7376,10 @@ html.k-mobile-premium-v1 .k-chip-label {
     margin-top: 4px;
     align-items: baseline;
     justify-content: space-between;
+    position: relative;
   }
+  /* La ligne du prix porte favori et partage : le stock passe à droite de la référence. */
+  #k-modal .k-modal-price-row > .k-mdm-stock-pill { position: absolute; right: 0; bottom: calc(100% + 1px); }
 
   /* ── M1 : Pill stock, à droite du prix (spec §5.5) ──────────── */
   .k-mdm-stock-pill {
@@ -7504,9 +7490,8 @@ html.k-mobile-premium-v1 .k-chip-label {
   #k-modal .k-local-stock-badge__primary { display: none; }
 
   /* ── Feuilletage entre produits ──────────────────────────────
-     Dans les marges libres de la photo, sous sa médiane. La hauteur de la zone
-     ne dépend que de l'écran : les flèches ne bougent pas d'un produit à l'autre.
-     Cible 44×44, pastille visible 34px pour ne pas mordre sur la photo carrée. */
+     Dans les marges de la photo, sous sa médiane. La hauteur de la zone ne dépend que de
+     l'écran : les flèches ne bougent pas d'un produit à l'autre. */
   #k-modal .k-modal-side-nav:not([hidden]) {
     position: absolute;
     top: 68%;
@@ -7517,32 +7502,77 @@ html.k-mobile-premium-v1 .k-chip-label {
     height: 44px;
     margin-top: -22px;
     padding: 0;
-    border: 0;
-    background: transparent;
+    border-radius: 50%;
+    border: 1px solid var(--border-text-10);
+    background: var(--surface-white-96);
     color: var(--text);
     cursor: pointer;
     touch-action: manipulation;
   }
-  #k-modal #k-modal-side-prev { left: 0; }
-  #k-modal #k-modal-side-next { right: 0; }
-  #k-modal .k-modal-side-nav::before {
-    content: '';
+  #k-modal #k-modal-side-prev { left: 9px; }
+  #k-modal #k-modal-side-next { right: 9px; }
+  #k-modal .k-modal-side-nav img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+  #k-modal .k-modal-side-nav img[hidden] { display: none; }
+  #k-modal .k-modal-side-nav svg {
     position: absolute;
-    top: 5px;
-    width: 34px;
-    height: 34px;
+    top: 11px;
+    width: 20px;
+    height: 20px;
+    padding: 4px;
     box-sizing: border-box;
     border-radius: 50%;
-    background: var(--surface-sand-94);
-    border: 1px solid var(--border-text-10);
+    background: var(--text);
+    color: var(--white);
   }
-  #k-modal #k-modal-side-prev::before { left: 3px; }
-  #k-modal #k-modal-side-next::before { right: 3px; }
-  #k-modal .k-modal-side-nav svg { position: relative; width: 20px; height: 20px; }
-  #k-modal #k-modal-side-prev svg { left: -3px; }
-  #k-modal #k-modal-side-next svg { left: 3px; }
-  #k-modal .k-modal-side-nav:active::before { background: var(--sand-dark); }
-  #k-modal .k-modal-side-nav:disabled { opacity: .3; cursor: default; }
+  #k-modal #k-modal-side-prev svg { left: -7px; }
+  #k-modal #k-modal-side-next svg { right: -7px; }
+  #k-modal .k-modal-side-nav:disabled { visibility: hidden; }
+
+  /* Au-delà de la dernière photo : le voisin s'annonce, un second geste y passe.
+     Volontairement discret : un nom clair et un seul petit glissement de la flèche. */
+  #k-modal .k-modal-side-nav::after {
+    content: attr(data-name);
+    position: absolute;
+    top: 9px;
+    max-width: 42vw;
+    padding: 0 10px;
+    border-radius: 12px;
+    background: var(--surface-white-96);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 24px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    transition: opacity .25s;
+    pointer-events: none;
+  }
+  #k-modal #k-modal-side-prev::after { left: 48px; }
+  #k-modal #k-modal-side-next::after { right: 48px; }
+  #k-modal .k-modal-side-nav.is-announced::after { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    #k-modal #k-modal-side-prev.is-announced { animation: k-side-nudge-prev .4s ease-out; }
+    #k-modal #k-modal-side-next.is-announced { animation: k-side-nudge-next .4s ease-out; }
+  }
+  @keyframes k-side-nudge-prev { 40% { transform: translateX(-5px); } }
+  @keyframes k-side-nudge-next { 40% { transform: translateX(5px); } }
+
+  #k-modal .k-modal-img-wrap.is-illustrative::after {
+    content: 'Photo illustrative';
+    position: absolute;
+    bottom: 14px;
+    left: 12px;
+    z-index: 4;
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: var(--surface-sand-94);
+    color: var(--text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
   #k-modal.k-modal--discovery .k-modal-side-nav,
   #k-modal.k-modal--service .k-modal-side-nav { display: none; }
 

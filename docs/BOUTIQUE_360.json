@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T10:03:08.051Z",
+  "generatedAt": "2026-12-26T11:04:32.936Z",
   "summary": {
     "modules": 113,
     "withHeader": 113,
@@ -1385,6 +1385,7 @@
       ],
       "listens": [
         "modal:opened",
+        "modal:selection-rendered",
         "modal:prepare",
         "modal:closed"
       ],
@@ -3943,7 +3944,8 @@
       ],
       "listeners": [
         "b-modal-cart",
-        "b-modal-product"
+        "b-modal-product",
+        "b-modal-product-detail-bootstrap"
       ]
     },
     "modal:discovery-opened": {
