@@ -58,6 +58,8 @@ jobs:
       E2E_AGENT_RELAIS_CG_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_CG_PASSWORD }}
       E2E_MARKET_OPERATOR_CG_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_CG_EMAIL }}
       E2E_MARKET_OPERATOR_CG_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CG_PASSWORD }}
+      E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+      E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
       STRIPE_SECRET_KEY: sk_test_certification_placeholder
       STRIPE_WEBHOOK_SECRET: whsec_certification_placeholder
       PAYPAL_CLIENT_ID: ci-certification-placeholder

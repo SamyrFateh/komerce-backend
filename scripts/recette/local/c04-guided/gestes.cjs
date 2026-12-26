@@ -48,11 +48,14 @@ module.exports=function gestures({open,fresh,db,gate}){
  const doing=(c,k)=>one(`SELECT l.purchase_order_id IS NOT NULL po,EXISTS(SELECT 1 FROM purchase_order_authorizations a WHERE a.purchase_order_id=o.id AND a.authorization_type='purchase_commitment') c,EXISTS(SELECT 1 FROM manual_purchase_executions e WHERE e.purchase_order_id=o.id) x,
    EXISTS(SELECT 1 FROM purchase_order_authorizations a WHERE a.purchase_order_id=o.id AND a.authorization_type='supplier_payment') p,purchase_line_received_quantity(l.id)>0 r,(SELECT count(*) FROM order_reference_unit_labels u WHERE u.order_item_id=l.order_item_id)>0 e
    FROM purchase_lines l JOIN suppliers s ON s.id=l.supplier_id LEFT JOIN purchase_orders o ON o.id=l.purchase_order_id WHERE s.name=$1 AND l.cancelled_at IS NULL AND ($2::uuid IS NULL OR l.order_item_id IN (SELECT id FROM order_items WHERE order_id=$2))`,[k.supplier,c.orderId||null]).then(x=>x||{});
+ /** Couleur, taille… : le client choisit la première valeur disponible de chaque choix encore ouvert. */
+ const options=async p=>{const v=p.locator('#k-modal-variants [data-axis-key]');if(!await v.first().waitFor({state:'visible',timeout:4000}).then(()=>true,()=>false))return;
+  for(let i=0;i<await v.count();i++){const a=v.nth(i);if(await a.locator('button[aria-pressed="true"]').count())continue;await a.locator('button[data-option-state="AVAILABLE"]').first().click();await p.waitForTimeout(700);}};
  const imports=c=>c.products.filter(p=>p.source==='IMPORT');
  const achat=async(c,k)=>{const p=await go(c.market,'direction_hub');
   if(!await has(p,f=>f.getByRole('button',{name:'← Vue d’ensemble'}),2)){if(!await has(p,'[data-v44-purchase-preparation]',2))await click(p,f=>f.getByRole('button',{name:'Kanban',exact:true}),2000);await click(p,'[data-v44-purchase-preparation] > summary');}
   await p.waitForTimeout(1500);
-  for(let n=0;n<4;n++){await click(p,f=>f.getByRole('button').filter({hasText:k.tag}).filter({hasNotText:' · '+c.market+' · RECETTE'}),4500);if((await txt(p)).split(k.tag).length-1>=2||(await ctl(p)).includes('Préparer le bon fournisseur'))break;}return p;};
+  const mark=k.po?RegExp(k.tag+'|'+k.po):k.tag;for(let n=0;n<4;n++){await click(p,f=>f.getByRole('button').filter({hasText:mark}).filter({hasNotText:' · '+c.market+' · RECETTE'}),4500);const seen=await ctl(p);if((await txt(p)).split(k.tag).length-1>=2||seen.includes('Préparer le bon fournisseur')||k.po&&seen.includes('B:'+k.po))break;}return p;};
  const atelier=async(c,k,poste)=>{const p=await go(c.market,'hub');await btn(p,poste,2500);await click(p,f=>f.locator('[data-v44-agent-workshop] button').filter({hasText:k.tag}),2500);await claim(p);return p;};
  const codes=c=>O.codes(db,c.orderId);
  const prices=async p=>{await menu(p,'economy');await btn(p,/Rentabilité/,2000);const o=await find(p,'[data-eco-prices-open]');if(await o.getAttribute('aria-expanded')!=='true'){await o.click();await p.waitForTimeout(2500);}};
@@ -83,7 +86,7 @@ module.exports=function gestures({open,fresh,db,gate}){
     await(await find(p,row)).scrollIntoViewIfNeeded();}},
   BUYER:async c=>{await fresh(c.market,'client');const p=await go(c.market,'client','/boutique/?market='+c.market);
    need(!/[1-9]/.test(await p.locator('#k-cart-btn').innerText().catch(()=>'')),'PANIER_NON_VIDE');
-   for(const x of c.products){const id=(await facts(c,x)).facts.product_id;await p.fill('#k-search-input','');await p.fill('#k-search-input',x.name);const it=p.locator('#k-search-dropdown .k-search-item[data-id="'+id+'"]');await it.waitFor({timeout:15000});await it.click();await p.locator('#k-modal-name').waitFor();await p.waitForTimeout(800);await p.locator('#k-add-cart-btn').click();await p.waitForTimeout(600);
+   for(const x of c.products){const id=(await facts(c,x)).facts.product_id;await p.fill('#k-search-input','');await p.fill('#k-search-input',x.name);const it=p.locator('#k-search-dropdown .k-search-item[data-id="'+id+'"]');await it.waitFor({timeout:15000});await it.click();await p.locator('#k-modal-name').waitFor();await p.waitForTimeout(800);await options(p);await p.locator('#k-add-cart-btn').click();await p.waitForTimeout(600);
     if(await p.locator('#k-modal-close').isVisible())await p.locator('#k-modal-close').click({timeout:3000}).catch(()=>{});await p.locator('#k-modal-name').waitFor({state:'hidden',timeout:5000}).catch(()=>{});}
    await p.locator('#k-sc-checkout').click();await p.locator('#k-order-modal.open').waitFor();await p.waitForTimeout(1500);
    const cash=p.locator('input[name="payment_mode"][value="cash_relais"]');if(!await cash.isChecked())await cash.check({force:true});await p.waitForTimeout(1500);
@@ -127,7 +130,7 @@ module.exports=function gestures({open,fresh,db,gate}){
   CLIENT_PICKUP:async c=>{const b=await go(c.market,'client','/boutique/?market='+c.market),x=await codes(c);await click(b,f=>f.getByText('Mes Commandes'),4000);
    // Le client peut avoir des retraits dans plusieurs relais : seul le bloc du relais de la commande est lu.
    const w=b.locator('#k-track-view [data-withdrawal-relay="'+c.relayId+'"]').first();await w.waitFor({timeout:15000});await w.locator('button.k-withdrawal-action').first().click();const e=w.locator('[data-withdrawal-code]').first();await e.waitFor({timeout:15000});const code=await e.getAttribute('data-withdrawal-code');need(/^[A-Z0-9]{8}$/.test(code||''),'CODE_DE_RETRAIT_NON_AFFICHE');
-   const p=await go(c.market,'relais');await btn(p,'Remettre',3000);await btn(p,'Préparer la remise',2500);await(await find(p,'#pickupCode')).fill(code);await btn(p,'Vérifier le code',3500);
+   const p=await go(c.market,'relais');await btn(p,'Remettre',3000);const own=f=>f.locator('article').filter({hasText:c.ref}).getByRole('button',{name:'Préparer la remise'});await(await has(p,own,6)?click(p,own,2500):btn(p,'Préparer la remise',2500));await(await find(p,'#pickupCode')).fill(code);await btn(p,'Vérifier le code',3500);
    if(x.articles.length){await btn(p,'Activer le scanner',1200);for(const a of x.articles)await scan(p,a.code);}
    for(let i=0;i<9&&await has(p,'[data-do="pickup-attest-local"]',5);i++)await click(p,'[data-do="pickup-attest-local"]',2000);
    await btn(p,'Confirmer la remise',4000);},

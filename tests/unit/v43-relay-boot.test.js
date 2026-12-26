@@ -50,20 +50,37 @@ test('poste en consultation : aucune écriture ni préparation',async()=>{
   expect(t.calls).toEqual([]);expect(t.SES.prepare).not.toHaveBeenCalled();
 });
 
-test('GET de session en échec : suspend et reprend par GET seul, sans réémission du secret',async()=>{
+test('GET de session en échec temporaire : la remise reste affichée, bloquée, et reprend par GET seul, sans réémission du secret',async()=>{
   const t=await mount(); const S=require('../../scripts/v43-front/relay-session.js'); S.clear();
   Object.assign(t.SES,S); t.W.sessionRead=id=>({op:'read',id}); t.W.sessionScan=id=>({op:'scan',id}); t.W.sessionConfirm=id=>({op:'confirm',id});
   await t.gestures.run('pickup-open','K1',null,t.c);
   const p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();
   t.finish({ok:true,data:{sessionId:'S1',orders:[{reference:'K1',available:3,scanned:1}]}});await flush();
   expect(t.calls).toEqual(['open','read']);t.finish({ok:false,status:503,code:'READ_DOWN',message:'Lecture impossible'});await p;
-  expect(S.id()).toBe('S1');expect(S.authorized()).toBe(false);expect(S.scanned()).toBe(0);
+  expect(S.id()).toBe('S1');expect(S.authorized()).toBe(false);expect(S.view()).toEqual({ref:'K1',authorized:true,waiting:true});expect(S.scanned()).toBe(1);
+  expect(t.tells.at(-1)[0]).toMatch(/se relit toute seule/);
   await t.gestures.run('phone-submit','',null,t.c);await t.gestures.run('pickup-finish','K1',null,t.c);
   expect(t.calls).toEqual(['open','read']);
   const retry=t.gestures.run('pickup-auth','K1',null,t.c);await flush();
   expect(t.calls).toEqual(['open','read','read']);
   t.finish({ok:true,data:{sessionId:'S1',status:'OPEN',orders:[{reference:'K1',available:3,scanned:2}]}});await retry;
   expect(S.authorized()).toBe(true);expect(S.scanned()).toBe(2);expect(t.tells.at(-1)).toEqual(['Session relue par le serveur.']);S.clear();
+});
+test('429 après un scan accepté : relecture automatique, sans nouveau scan ni nouveau code',async()=>{
+  const S=require('../../scripts/v43-front/relay-session.js');S.clear();const real=global.setTimeout,due=[];
+  global.setTimeout=(fn,ms)=>ms===5000?due.push(fn):real(fn,ms);
+  try{
+    const t=await mount();Object.assign(t.SES,S);t.W.sessionRead=id=>({op:'read',id});
+    await t.gestures.run('pickup-open','AUTRE',null,t.c);
+    const p=t.gestures.run('pickup-auth','AUTRE',null,t.c);await flush();
+    t.finish({ok:true,data:{sessionId:'S1',orders:[{reference:'K1',available:1,scanned:1}]}});await flush();
+    expect(S.view().ref).toBe('K1');
+    t.finish({ok:false,status:429,message:'Trop de requêtes'});await p;
+    expect(due).toHaveLength(1);const again=due.shift()();await flush();
+    t.finish({ok:true,data:{sessionId:'S1',status:'OPEN',orders:[{reference:'K1',available:1,scanned:1}]}});await again;
+    expect(t.calls).toEqual(['open','read','read']);expect(S.authorized()).toBe(true);expect(S.waiting()).toBe(false);
+    expect(t.tells.at(-1)[0]).toMatch(/vous pouvez continuer/);
+  }finally{global.setTimeout=real;S.clear();}
 });
 test('refus de périmètre à la relecture : la session est supprimée',async()=>{
   const t=await mount(); const S=require('../../scripts/v43-front/relay-session.js');S.clear();Object.assign(t.SES,S);

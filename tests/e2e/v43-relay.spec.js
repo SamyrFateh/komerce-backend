@@ -322,7 +322,7 @@ test('C21 colis local : refus de contourner l’attestation puis réception cano
   expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/parcels/P-LOCAL/receive',body:{reason:'label_unreadable',note:'Étiquette abîmée'}});
 });
 
-test('C22 : relecture indisponible après ouverture, reprise GET seule sans réutiliser le code', async ({page})=>{
+test('C22 : relecture indisponible après ouverture, l’écran relit seul, sans réutiliser le code', async ({page})=>{
   const writes=[],reads=[],api=apiFromRows(rows,{kombox:true});
   const ship=api.shipments || Object.values(api).find(v=>v&&v.shipments);
   const sh=(ship.shipments||ship)[0];sh.stage='relay_received';sh.receivable=false;sh.boxes.forEach(b=>b.orders.forEach(o=>o.items.forEach(i=>{i.received=1;i.received_gap=0;i.handed=0;})));
@@ -336,13 +336,12 @@ test('C22 : relecture indisponible après ouverture, reprise GET seule sans réu
   await tab(page,'Remise client');await page.locator('[data-do="pickup-open"]').first().click();
   const qr='KPS1_'+'A'.repeat(32);
   await page.locator('#pickupCode').fill(qr);await expect(page.locator('#pickupCode')).toHaveValue(qr);await page.locator('[data-do="pickup-auth"]').click();
-  await expect(page.locator('#toast')).toContainText('session non relue');
-  await expect(page.locator('#pickupActive')).not.toContainText('Retrait autorisé');
-  await expect(page.locator('#pickupCode')).toHaveValue('');
-  await expect(page.locator('[data-do="pickup-finish"]')).toHaveCount(0);
+  await expect(page.locator('#toast')).toContainText('se relit toute seule');
+  await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
+  await expect(page.locator('#pickupCode')).toHaveCount(0);
+  await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();
   expect(writes).toHaveLength(1);
-  await page.locator('[data-do="pickup-auth"]').click();
-  await expect(page.locator('#toast')).toHaveText('Session relue par le serveur.');
+  await expect(page.locator('#toast')).toContainText('Remise relue par le serveur',{timeout:12000});
   await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
   await expect(page.locator('#pickupActive .pickup-metrics')).toContainText('0 / 3');
   await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();
