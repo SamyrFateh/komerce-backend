@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T23:22:36.992Z",
+  "generatedAt": "2026-12-26T00:09:21.328Z",
   "sources": {
     "backend": {
       "nodes": 2562
@@ -14,7 +14,7 @@
       "canonicalEdges": 401
     },
     "contract": {
-      "endpoints": 927
+      "endpoints": 952
     }
   },
   "summary": {
