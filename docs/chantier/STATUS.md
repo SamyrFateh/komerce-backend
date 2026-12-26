@@ -52,6 +52,8 @@ Total output lines: 292
 - **Hero ordinateur à 80 px (branche `claude/boutique-hero-ordinateur`) :** décision propriétaire du 26/12. Slogan, scène et boutons sur une ligne ; première carte de 491 à 366 px (écran de 1366 px). Commande de build Railway complétée.
 - **Statut :** #5914 fusionnée le 26/12.
 - **Hero ordinateur, règle changée (branche `claude/boutique-hero-personnages`) :** décision propriétaire du 26/12, la cliente et l'agent sur ordinateur (112 px), les mains sur mobile ; toujours identique dans tous les pays. `railway.toml` prime sur `railway.json` : le regroupement de la boutique est lancé au démarrage, avec repli.
+- **Statut :** #5915 fusionnée le 26/12 ; staging servi avec les fichiers regroupés (`16932c89`). Audit boutique : 85 points sur 91.
+- **Recherche, panier latéral ouvert (branche `claude/boutique-recherche-panier-ouvert`) :** la barre tombait à 64 px à 1280 px ; l'en-tête passe en icônes selon sa largeur réelle.
 - **À décider (propriétaire) :** textes légaux, newsletter, numéro WhatsApp par pays, e-mail d'assistance, icône du panier.
 
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
