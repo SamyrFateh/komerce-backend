@@ -15082,12 +15082,10 @@ body.k-id-scroll-lock { overflow: hidden; }
   border: 1px solid var(--border);
 }
 
+/* Photo absente : la case reste, sinon la grille glisse et le nom de l'article disparaît. */
 .ck-recap-item-img--empty {
-  display: none;
-}
-
-.ck-recap-step .ck-recap-item:has(.ck-recap-item-img--empty) {
-  grid-template-columns: 18px 0 minmax(0,1fr) auto;
+  display: block;
+  background: var(--sand-dark);
 }
 
 .ck-recap-item.is-excluded .ck-recap-item-img,

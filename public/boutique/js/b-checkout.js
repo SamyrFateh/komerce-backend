@@ -1868,6 +1868,7 @@ function _buildRecapItemsBlock(
       image.loading = 'lazy';
       image.addEventListener('error', () => {
         image.classList.add('ck-recap-item-img--empty');
+        image.removeAttribute('src'); // case neutre, sans icône d'image cassée
       }, { once: true });
       row.appendChild(image);
     } else {
