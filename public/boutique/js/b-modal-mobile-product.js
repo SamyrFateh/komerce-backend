@@ -68,7 +68,7 @@ import {
 } from './view-models/product-content-model.js';
 import { isDesktop } from './b-scroll-owner.js';
 import { isModalPurchaseReady } from './view-models/modal-cart-product-model.js';
-import { displayAxisLabel, displayOption, supplierColourRef, optionSwatch, orderedOptions, OPTION_LIST_THRESHOLD } from './modal-option-display.js';
+import { displayAxisLabel, displayOption, supplierColourRef, optionSwatch, optionThumbnail, orderedOptions, OPTION_LIST_THRESHOLD } from './modal-option-display.js';
 
 /* ── helpers ──────────────────────────────────────────────────── */
 
@@ -208,7 +208,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   label.querySelector('.k-vg-label-val').textContent = selected ? displayOption(axis, selected) : 'Choisir';
   group.appendChild(label);
 
-  const photo = isPhotoAxis(axis);
+  const photo = isPhotoAxis(axis) || axis.values.every(option => optionThumbnail(detail, axis, option));
   const wrap = document.createElement('div');
   wrap.className = photo ? 'k-vg-skus' : 'k-vg-sizes';
 
@@ -241,12 +241,13 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       }`
     );
 
-    if (photo && option.thumbnail_url) {
+    const thumbnail = photo && optionThumbnail(detail, axis, option);
+    if (thumbnail) {
       button.className = `k-sku${active ? ' k-sku--active' : ''}${
         unavailable ? ' k-vp--out' : ''
       }`;
       const image = document.createElement('img');
-      image.src = optimizeImgUrl(option.thumbnail_url, 140);
+      image.src = optimizeImgUrl(thumbnail, 140);
       image.alt = '';
       image.loading = 'lazy';
       const name = document.createElement('span');
@@ -297,7 +298,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   });
 
   group.appendChild(wrap);
-  if (axis.values.some(option => supplierColourRef(axis, option.value))) {
+  if (axis.values.some(option => supplierColourRef(axis, option.value) && !optionThumbnail(detail, axis, option))) {
     const note = document.createElement('small');
     note.textContent = 'Les couleurs numérotées sont des références fournisseur.';
     group.appendChild(note);

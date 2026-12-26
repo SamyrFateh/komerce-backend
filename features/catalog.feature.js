@@ -395,6 +395,7 @@ module.exports = {
       'js/catalog-search.js',
       'js/modal-option-display.js',
       'js/product-address.js',
+      'js/session-hint.js',
       'js/b-catalog-desktop-enhancers.js',
       'js/b-product-open-contract.js',
       'js/product-store.js',

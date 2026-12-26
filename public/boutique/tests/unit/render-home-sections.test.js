@@ -98,6 +98,19 @@ describe('render-home-sections', () => {
       expect(html).toContain('Voir tout');
     });
 
+    it('deux petits rayons se suivent et partagent une ligne ; un seul reste en pleine largeur', () => {
+      const make = (category, count) => Array.from({ length: count }, (_, i) => ({ id: category + i, name: 'P', category, price_kmf: 1, is_available: true }));
+      const sections = (groups) => {
+        store.setProducts(groups.flatMap(([category, count]) => make(category, count)));
+        const all = store.getAllProducts();
+        const box = document.createElement('div');
+        box.innerHTML = renderHomeSections({ items: all, allProducts: all, isMobile: false, renderCard, normalizeCategory: c => c });
+        return [...box.querySelectorAll('.k-cat-section')].map(node => [node.dataset.cat, node.classList.contains('k-cat-section--half')]);
+      };
+      const paired = sections([['A1', 2], ['B1', 3], ['C1', 1], ['D1', 2]]);
+      expect(paired).toEqual([['A1', true], ['C1', true], ['B1', false], ['D1', false]]);
+    });
+
     it('items vides → ne crashe pas', () => {
       expect(() => renderHomeSections({ items: [], allProducts: [], isMobile: false, renderCard, normalizeCategory })).not.toThrow();
     });

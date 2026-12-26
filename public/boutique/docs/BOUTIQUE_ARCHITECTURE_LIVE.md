@@ -29,7 +29,7 @@
 | `hero-ultra-mobile.css` | 122 | base.css |
 | `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
-| `komerce.css` | 355 | components.css |
+| `komerce.css` | 357 | components.css |
 | `layout.css` | 1264 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 85 | components.css |
@@ -51,7 +51,7 @@
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 64 | components.css |
-| `products.css` | 1063 | components.css |
+| `products.css` | 1079 | components.css |
 | `reset.css` | 85 | base.css |
 | `responsive-desktop-matrix.css` | 145 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
@@ -70,8 +70,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=290
  2. /boutique/css/dist/critical-home.css?v=8
- 3. /boutique/css/dist/components.css?v=710
- 4. /boutique/css/dist/components.css?v=710
+ 3. /boutique/css/dist/components.css?v=712
+ 4. /boutique/css/dist/components.css?v=712
  5. /boutique/css/dist/desktop.css?v=163
 ```
 
@@ -84,8 +84,8 @@ Cascade réelle des bundles livrés :
 | `.k-hero-cats-sticky` ⚠️ | `categories.css` (0/2)<br>`hero.css` (8/1) |
 | `#k-subcats-wrap` ⚠️ | `boutique-desktop.css` (12/30)<br>`categories.css` (7/0)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-subchip` ⚠️ | `boutique-desktop.css` (19/12)<br>`categories.css` (6/0) |
-| `.k-grid` ⚠️ | `cart.css` (2/0)<br>`layout.css` (0/1)<br>`products.css` (11/2)<br>`responsive-desktop-matrix.css` (0/2) |
-| `.k-sec-grid` ⚠️ | `categories.css` (1/0)<br>`products.css` (3/2)<br>`responsive-desktop-matrix.css` (0/2) |
+| `.k-grid` ⚠️ | `cart.css` (2/0)<br>`layout.css` (0/1)<br>`products.css` (11/6)<br>`responsive-desktop-matrix.css` (0/2) |
+| `.k-sec-grid` ⚠️ | `categories.css` (1/0)<br>`products.css` (3/3)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-card` ⚠️ | `boutique-desktop.css` (0/1)<br>`categories.css` (9/0)<br>`products.css` (9/16) |
 | `.k-card-add` ⚠️ | `cart.css` (0/2)<br>`products.css` (14/3) |
 | `.k-card-fav` ⚠️ | `cart.css` (0/1)<br>`products.css` (6/3) |
