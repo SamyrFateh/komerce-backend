@@ -179,7 +179,8 @@ test('bandeau compact, contrôle marché clavier et mesures des deux pilotes', a
     await trigger.focus();
     await trigger.press('ArrowDown');
     const options = frame.getByRole('listbox').getByRole('option');
-    await expect(options).toHaveCount(3); // Groupe, puis les deux marchés (sans drapeau pour Groupe)
+    // Opérations propose aussi « Groupe », sans drapeau ; Alertes reste marché par marché.
+    await expect(options).toHaveCount(view === 'Supervision' ? 3 : 2);
     await expect(options.locator('img')).toHaveCount(2);
     await frame.locator(':focus').press('ArrowDown');
     await expect(frame.locator(':focus')).toHaveAttribute('role', 'option');
