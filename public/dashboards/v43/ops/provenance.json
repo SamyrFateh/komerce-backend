@@ -123,6 +123,7 @@
   "M2-transit": 1,
   "M3-available": 1,
   "M4-pending-cash": 1,
+  "M5-collection": 1,
   "T00-uncertified": 1,
   "T01-kpi-freshness": 1,
   "T02-kpi-open": 1,
@@ -130,6 +131,8 @@
   "T03b-kpi-open-wrap2": 1,
   "T04-link-nav": 1,
   "T05-ages": 1,
+  "T05b-ages-title": 1,
+  "T05c-milestones": 1,
   "T06-population": 1,
   "T07-pop-def": 1,
   "T08-total": 1,
@@ -175,5 +178,5 @@
   "ops-reader.js : lecteurs E (aucun corps de page)",
   "ops-views.js : refus, sélecteur de marché, état du détail"
  ],
- "generatedSha256": "b6e5132fa8c9da66a1b65f7259f8d0a2a9f66685c4563cf618cee4e3b7668b5f"
+ "generatedSha256": "962f10c48f8e21bc0455043c71fba58c72afec1dfedc1e4c5a80382211d84967"
 }

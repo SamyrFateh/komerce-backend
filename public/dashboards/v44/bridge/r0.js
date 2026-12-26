@@ -640,8 +640,8 @@
             data.candidates.some(row=>!row||typeof row.candidate_ref!=='string'||(state!=='all'&&row.state!==state)))throw Error('Lecture incohérente');
           for(const row of data.candidates){
             const tr=node('tr'),values=[row.candidate_ref,row.product_name,row.supplier_name,
-              Object.hasOwn(labels,row.state)&&row.state!=='all'?labels[row.state]:row.state?'État non reconnu ('+row.state+')':'Non projeté',row.product_ref];
-            values.forEach((v,i)=>{const td=node('td',v??'Non projeté');td.dataset.label=columns[i];if(i===3&&row.state)td.title=row.state;tr.append(td);});body.append(tr);
+              Object.hasOwn(labels,row.state)&&row.state!=='all'?labels[row.state]:row.state?'État non reconnu ('+row.state+')':'Non disponible',row.product_ref];
+            values.forEach((v,i)=>{const td=node('td',v??'Non disponible');td.dataset.label=columns[i];if(i===3&&row.state)td.title=row.state;tr.append(td);});body.append(tr);
           }
           status.textContent=data.candidates.length?'Lignes '+(requested+1)+'–'+(requested+data.candidates.length)+' · '+labels[state]:'Aucun candidat dans ce filtre.';
           prev.disabled=requested===0;next.disabled=!data.has_more;
@@ -826,7 +826,7 @@
           const values = rows.map(row => candidates
             ? [row.candidate_ref, row.product_name, row.supplier_name, row.state === 'imported_to_catalog' ? 'Importé au catalogue' : row.state]
             : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
-          root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
+          root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non disponible')))));
           const registry = root.querySelector('table');
           if (registry) { registry.classList.add('v44-business-table'); registry.dataset.v44SourcingRegistry = candidates ? 'candidates' : 'suppliers'; }
           if (!candidates && !functionalSourcing) {
@@ -872,7 +872,7 @@
           return;
         }
         const view = window.V43SourcingReference({
-          esc, NP: 'Non projeté', sl: { requests: [] }, attrs: () => 'disabled',
+          esc, NP: 'Non disponible', sl: { requests: [] }, attrs: () => 'disabled',
           slSources: sources.map(source => ({
             ref: source.source_ref, name: source.label || source.source_ref, state: source.state,
             on: source.autopilot_enabled, ready: source.autopilot_ready === true,
@@ -949,7 +949,7 @@
           caps.role==='market_operator'&&entry?.capabilities?.includes(page==='ops'?'operations.read':'finance.read')||
           page==='cash'&&(caps.role==='agent_relais'&&caps.relay?.market_code===requested||
             caps.role==='finance'&&caps.financeMarkets?.includes(requested));
-        if(typeof requested==='string'&&codes.includes(requested)&&permitted){
+        if(typeof requested==='string'&&permitted&&(codes.includes(requested)||requested==='ALL'&&caps.role==='admin'&&caps.central===true)){
           market=requested;
           document.getElementById('market').value=requested;
           const cached=workspacesByPage.get(page);
@@ -1036,7 +1036,7 @@
       const host = document.createElement('section');
       host.dataset.v44Workspace = page;
       let atelierUrl = null;
-      const actionScope = ['action','ops','cash'].includes(page)&&!(page==='cash'&&caps.role==='finance'&&!caps.financeMarkets?.length)?market:null;
+      const actionScope = ['action','ops','cash','relay'].includes(page)&&!(page==='cash'&&caps.role==='finance'&&!caps.financeMarkets?.length)?market:null;
       if(actionScope&&previous?.actionScope!==actionScope)previous=null;
       if (config.pricingAtelier) {
         const target = window.KomerceV44PostNavigation?.marketAtelierUrl(caps.role,destinations,caps,market);

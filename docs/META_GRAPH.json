@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-25T19:10:57.515Z",
+  "generatedAt": "2026-12-26T02:30:33.282Z",
   "sources": {
     "backend": {
-      "nodes": 2560
+      "nodes": 2570
     },
     "boutique": {
-      "modules": 107,
+      "modules": 112,
       "endpoints": 72
     },
     "dashboards": {
@@ -1604,7 +1604,8 @@
       ],
       "tables": [
         "invoices",
-        "orders"
+        "orders",
+        "users"
       ]
     },
     "/api/admin/dashboard/logistics": {
@@ -4831,6 +4832,7 @@
         "routes/auth.js",
         "routes/cash.js",
         "routes/hub.js",
+        "routes/invoices.js",
         "routes/logistics.js",
         "routes/market-delegation-catalog.js",
         "routes/market-delegation-session.js",

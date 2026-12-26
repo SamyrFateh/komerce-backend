@@ -82,9 +82,9 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 792 | 792 | 0 |
+| backend | 36 | 36 | 793 | 793 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
-| boutique | 16 | 16 | 108 | 108 | 0 |
+| boutique | 16 | 16 | 113 | 113 | 0 |
 
 _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipeline — non scanné par arch:gen backend, couverture non mesurable ici (SCOPE, pas un gap)
 
@@ -180,6 +180,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Raffiner les donnees fournisseur en catalogue canonique, publier les unites vendables et exposer un contrat detail produit stable a la Boutique.
 
+- ui: 1
+- bootstrap: 1
 - middleware: 1
 - ci: 87
 - utils: 1
@@ -190,9 +192,9 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - config: 1
 - docs: 19
 - routes: 7
-- boutique: 39
+- boutique: 43
 - dash: 1
-- tests: 219
+- tests: 220
 - tables owned (lifecycle): 26 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
 - tables written: 26
 - interfaces exposed: 57
@@ -396,8 +398,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - boutique: 2
 - dash: 5
 - tests: 140
-- tables owned (lifecycle): 34 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_task_leases`, `hub_task_lease_events`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
-- tables written: 34
+- tables owned (lifecycle): 42 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_task_leases`, `hub_task_lease_events`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_stations`, `hub_station_parcels`, `hub_piece_results`, `hub_station_scans`, `hub_station_settings`, `hub_sort_lanes`, `hub_piece_reassignments`, `hub_unit_supplier_aliases`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
+- tables written: 42
 - interfaces exposed: 103
 - internal APIs: 31
 - dependencies (consumes): 21 — sourcing, supplier-connectivity, customs, documents, incident-management, infrastructure, business-rules, economic-engine, orders, local-stock, auth, dashboard, auth-identity, catalog, notifications, payments, refunds, purchasing, loyalty, market, market-delegation
@@ -841,14 +843,22 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `hub_internal_invoices` | `settlement` | declared-table-owner | settlement | — |
 | `hub_physical_unit_placements` | `logistics` | declared-table-owner | logistics | dashboard, decision-signals |
 | `hub_physical_units` | `logistics` | declared-table-owner | logistics | dashboard |
+| `hub_piece_reassignments` | `logistics` | declared-table-owner | logistics | — |
+| `hub_piece_results` | `logistics` | declared-table-owner | logistics | — |
 | `hub_purchase_allocations` | `logistics` | declared-table-owner | logistics | dashboard, decision-signals, orders |
 | `hub_scan_label_box_scans` | `logistics` | declared-table-owner | logistics | orders |
 | `hub_scan_labels` | `logistics` | declared-table-owner | logistics | orders |
+| `hub_scan_stations` | `logistics` | declared-table-owner | logistics | — |
+| `hub_sort_lanes` | `logistics` | declared-table-owner | logistics | — |
+| `hub_station_parcels` | `logistics` | declared-table-owner | logistics | — |
+| `hub_station_scans` | `logistics` | declared-table-owner | logistics | — |
+| `hub_station_settings` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_receipt_check_lines` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_receipt_checks` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_return_attestations` | `logistics` | declared-table-owner | logistics | — |
 | `hub_task_lease_events` | `logistics` | declared-table-owner | logistics | — |
 | `hub_task_leases` | `logistics` | declared-table-owner | logistics | — |
+| `hub_unit_supplier_aliases` | `logistics` | declared-table-owner | logistics | — |
 | `import_runtime_item_events` | `sourcing` | declared-table-owner | sourcing | — |
 | `import_runtime_runs` | `sourcing` | declared-table-owner | sourcing | catalog, dashboard |
 | `incidents` | `incident-management` | declared-table-owner | incident-management | dashboard, decision-signals, logistics, notifications, orders, payments, platform-ops, refunds |
@@ -2776,8 +2786,8 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2860 fichier(s) `.js`/`.mjs` observés (canal A)
-- boutique : 221 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
+- backend : 2862 fichier(s) `.js`/`.mjs` observés (canal A)
+- boutique : 226 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
   - _dash interface channel: consumer file resolution câblée via docs/DASHBOARDS_360.json (bridge vue -> fileId basé sur les entrées "views/" déjà gouvernées par implementedByEdges) — les modules dashboards référencés par META_GRAPH mais absents des vues gouvernées (ou ambigus) restent INTERFACE-CONSUMER-FILE-UNRESOLVED, jamais devinés_
@@ -2810,7 +2820,7 @@ Meta Graph monté : oui.
 | auth-identity | loyalty | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | auth-identity | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | auth-identity | orders | data-read | 2 | **DECLARED_AND_OBSERVED** |
-| auth-identity | platform-ops | static-code | 7 | **DECLARED_AND_OBSERVED** |
+| auth-identity | platform-ops | static-code | 8 | **DECLARED_AND_OBSERVED** |
 | auth-identity | wallet | interface | 1 | **DECLARED_AND_OBSERVED** |
 | auth-passkey | auth | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | auth-passkey | auth-identity | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
@@ -2825,13 +2835,13 @@ Meta Graph monté : oui.
 | catalog | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | economic-engine | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | catalog | external-provider-contracts | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| catalog | infrastructure | static-code | 114 | **DECLARED_AND_OBSERVED** |
+| catalog | infrastructure | static-code | 115 | **DECLARED_AND_OBSERVED** |
 | catalog | logistics | static-code, interface | 12 | **DECLARED_AND_OBSERVED** |
-| catalog | market | data-read | 1 | **DECLARED_AND_OBSERVED** |
-| catalog | market-autonomy | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
+| catalog | market | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
+| catalog | market-autonomy | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 16 | **DECLARED_AND_OBSERVED** |
-| catalog | platform-ops | static-code | 78 | **DECLARED_AND_OBSERVED** |
+| catalog | platform-ops | static-code | 79 | **DECLARED_AND_OBSERVED** |
 | catalog | purchasing | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
 | catalog | shared-cart | static-code, interface | 13 | **DECLARED_AND_OBSERVED** |
 | catalog | sourcing | static-code, data-read | 40 | **DECLARED_AND_OBSERVED** |
@@ -2929,7 +2939,7 @@ Meta Graph monté : oui.
 | infrastructure | auth-identity | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | auth-passkey | static-code | 1 | **OBSERVED_UNDECLARED** |
 | infrastructure | business-rules | static-code | 2 | **OBSERVED_UNDECLARED** |
-| infrastructure | catalog | static-code | 6 | **DECLARED_AND_OBSERVED** |
+| infrastructure | catalog | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | infrastructure | dashboard | static-code | 19 | **DECLARED_AND_OBSERVED** |
 | infrastructure | decision-signals | static-code | 4 | **OBSERVED_UNDECLARED** |
@@ -3098,10 +3108,10 @@ Meta Graph monté : oui.
 | payments | purchasing | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | payments | refunds | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | platform-ops | auth | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| platform-ops | auth-identity | static-code, interface, data-read | 7 | **DECLARED_AND_OBSERVED** |
+| platform-ops | auth-identity | static-code, interface, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | platform-ops | auth-passkey | static-code | 1 | **OBSERVED_UNDECLARED** |
 | platform-ops | business-rules | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| platform-ops | catalog | static-code, interface, data-read | 24 | **DECLARED_AND_OBSERVED** |
+| platform-ops | catalog | static-code, interface, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | platform-ops | documents | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | economic-engine | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
@@ -3169,7 +3179,7 @@ Meta Graph monté : oui.
 | settlement | market-delegation | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | shared-cart | auth | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | shared-cart | auth-identity | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| shared-cart | catalog | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
+| shared-cart | catalog | static-code, data-read | 11 | **DECLARED_AND_OBSERVED** |
 | shared-cart | infrastructure | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | shared-cart | market-autonomy | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | shared-cart | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |

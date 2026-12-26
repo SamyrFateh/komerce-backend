@@ -31,7 +31,7 @@ import { scrollToCategorySection } from './b-catalog.js';
 import {
   sanitize, fmt, fmtPrice, optimizeImgUrl,
   productEmoji, _currency, apiGet, apiPost,
-  productImageFallbackAttr, PRODUCT_IMAGE_FALLBACK_URL,
+  productImageFallbackAttr, imageRemoveOnErrorAttr,
 }                         from './b-utils.js';
 import { fmtLocalProductPrice, fmtLocalLinesTotal, fmtMarketAmount } from './b-market-price-format.js';
 import {
@@ -236,6 +236,19 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
     setTimeout(() => requestAnimationFrame(animateArc), 150);
   }
 
+  /**
+   * Quantité maximale connue pour un produit : celle de la déclinaison choisie, sinon le stock du produit simple.
+   * `null` = aucun plafond connu (article sur commande, produit à déclinaisons non choisi) : on ne bloque jamais sur une supposition.
+   */
+  function knownQuantityLimit(product) {
+    if (!product) return null;
+    const hasSku = (product.sku_id ?? product.selected_sku_id ?? null) != null;
+    const raw = hasSku ? product.available_quantity : (product.has_variants ? null : product.stock);
+    const limit = Number(raw);
+    return raw != null && Number.isInteger(limit) && limit > 0 ? limit : null;
+  }
+  const limitMessage = (limit) => limit === 1 ? 'Il ne reste qu’un exemplaire.' : `Il en reste ${limit} : c’est le maximum pour ce panier.`;
+
   /* ── ADD TO CART ────────────────────────────────────────── */
   /* ── ADD TO CART ────────────────────────────────────────── */
 /**
@@ -310,6 +323,19 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
     if (selectedSkuId == null && lineSkuId != null) return false;
     return comboKey(i.variant_combo) === comboKey(combo);
   });
+
+  const limit = knownQuantityLimit(product);
+  if (limit !== null) {
+    const already = Number(existing?.qty) || 0;
+    if (already >= limit) {
+      showToast(limitMessage(limit), 'error');
+      return;
+    }
+    if (already + qty > limit) {
+      qty = limit - already;
+      showToast(limitMessage(limit), 'error');
+    }
+  }
 
   let cartLine = existing;
   if (cartLine) {
@@ -448,6 +474,13 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
     }
 
     if (newQty < 1) return removeFromCart(pid, item);
+
+    const limit = knownQuantityLimit(item.product);
+    if (limit !== null && newQty > limit && newQty > item.qty) {
+      showToast(limitMessage(limit), 'error');
+      if (item.qty >= limit) return false;
+      newQty = limit;
+    }
 
     item.qty = newQty;
     saveCart();
@@ -822,14 +855,9 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
       return { html: SNAPSHOT_ITEM_IMG_FALLBACK, wrapClass: ' is-img-error' };
     }
     const optimized = optimizeImgUrl(rawUrl, SNAPSHOT_ITEM_IMG_WIDTH);
-    // onload : check dimensions — image d'erreur Cloudinary (200 OK) détectée
-    // si naturalWidth < 16px. onerror : 404 / réseau. Les deux cas : retire l'img
-    // et pose is-img-error sur le parent → CSS révèle le 📦 de repli.
-    const removeFlag = `this.closest('.k-cart-item-img')?.classList.add('is-img-error');this.remove();`;
+    // Échec réseau ou image d'erreur minuscule : traité par la délégation de b-utils (CSP).
     const html = (
-      `<img class="k-cart-item-img-el" src="${sanitize(optimized)}" alt="" loading="lazy" ` +
-      `onload="if(this.naturalWidth<16||this.naturalHeight<16){${removeFlag}}" ` +
-      `onerror="${removeFlag}">` +
+      `<img class="k-cart-item-img-el" src="${sanitize(optimized)}" alt="" loading="lazy" ${imageRemoveOnErrorAttr('.k-cart-item-img')}>` +
       SNAPSHOT_ITEM_IMG_FALLBACK
     );
     return { html, wrapClass: '' };
@@ -1496,22 +1524,8 @@ export function cleanupCartSnapshotDom() {
         img.src = optimizeImgUrl(p.image_url, 128);
         img.alt = '';
         img.loading = 'lazy';
-        // Fallback universel via b-utils — data URI inline, couvre les 404
-        // ET les images d'erreur Cloudinary (détection par dimensions).
-        const fbAttr = productImageFallbackAttr();
-        // productImageFallbackAttr() retourne onload="..." onerror="..."
-        img.setAttribute('onload',  fbAttr.match(/onload="([^"]+)"/)?.[1]  ?? '');
-        img.setAttribute('onerror', fbAttr.match(/onerror="([^"]+)"/)?.[1] ?? '');
-        // Même mécanisme que productImageFallbackAttr() : marqueur anti-boucle
-        // kFallbackApplied pour ne pas rappeler onerror sur le placeholder lui-même.
-        img.setAttribute('onerror',
-          `if(this.dataset.kFallbackApplied!=='1'){` +
-            `this.dataset.kFallbackApplied='1';` +
-            `this.removeAttribute('srcset');` +
-            `this.classList.add('is-image-fallback');` +
-            `this.src='${PRODUCT_IMAGE_FALLBACK_URL}'` +
-          `}`
-        );
+        // Repli géré par la délégation de b-utils, sans attribut inline (CSP).
+        img.dataset.kProductImage = '1';
         imgBox.appendChild(img);
         // Pictogramme de repli : affiché uniquement si is-img-error est posé
         // (CSS : .k-cart-item-img.is-img-error .k-cart-item-img-fallback { display: inline-flex })

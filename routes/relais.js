@@ -37,7 +37,7 @@ const { isRelaisRoutable } = require('../services/routing');
 
 const PUBLIC_RELAY_COLUMNS = `
   r.id, r.market_id, m.code AS market_code, m.name AS market_name,
-  r.name, r.agent_name, r.phone, r.address, r.zone, r.hours, r.island, r.island_code,
+  r.name, r.phone, r.address, r.zone, r.hours, r.island, r.island_code,
   r.latitude, r.longitude, r.photo_url
 `;
 
@@ -58,7 +58,9 @@ function marketCodeFromPreviewReferrer(req) {
     const url = new URL(referrer);
     const host = String(req.get('host') || '').toLowerCase();
     if (host && url.host.toLowerCase() !== host) return null;
-    return normalizeMarketCode(url.searchParams.get('market'));
+    // Une fiche ouverte par son adresse (/KM/produit/…) porte déjà le pays dans son chemin.
+    const inPath = /^\/([A-Za-z]{2})(?:\/|$)/.exec(url.pathname);
+    return normalizeMarketCode(url.searchParams.get('market') || (inPath ? inPath[1] : null));
   } catch (_) {
     return null;
   }

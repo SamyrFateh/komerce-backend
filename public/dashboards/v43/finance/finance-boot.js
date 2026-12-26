@@ -146,7 +146,7 @@
     const market=focused?query.get('market'):null,settlement=focused?query.get('settlement'):null,deposit=focused?query.get('deposit'):null;
     if(focused&&(!/^[A-Z]{2}$/.test(market||'')||Boolean(settlement)===Boolean(deposit)||settlement&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(settlement)||deposit&&!/^[A-Za-z0-9_-]{1,80}$/.test(deposit))){denied();return;}
     const requested=window.parent!==window&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search||'').get('v44_scope'):null;
-    state = await window.V43FinanceAdapter.load(fetchJson, focused?{market}:/^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
+    state = await window.V43FinanceAdapter.load(fetchJson, focused?{market}:/^(?:[A-Z]{2}|ALL)$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
     if(focused){
       if(state.market!==market||!window.V43FinanceAdapter.scopesFor(state.caps).includes(market)){denied();return;}

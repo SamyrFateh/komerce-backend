@@ -28,5 +28,5 @@ test('clôture économique distincte du contrôle historique ; export admin uniq
  const eco=adapter.economicClosing(fin,'CM');expect(eco).toEqual({status:'CLOSED',periodStart:'2026-11-01'});expect(adapter.economicClosing(fin,'KM')).toBe(null);
  const s={role:'admin',caps:{role:'admin',destinations:['cash','eco']},market:'CM',rights:{journal:true},economicClosing:eco,journal:{reconciliation:{checks:[{name:'Sources',journal:1,source:1,ok:true}]}}};
  const html=views.closing(s,new Date('2026-12-03T00:00:00Z'));expect(html).toContain('Clôturé (ECO)');expect(html).toContain('ne vaut pas clôture');expect(html).toContain('/market/CM/journal/movements');expect(html).toContain('2026-12-01');
- expect(views.closing({...s,role:'market_operator'}).includes('Exporter le journal CSV')).toBe(false);expect(views.closing({...s,rights:{journal:false}})).toContain('Non projeté');
+ expect(views.closing({...s,role:'market_operator'}).includes('Exporter le journal CSV')).toBe(false);expect(views.closing({...s,rights:{journal:false}})).toContain('Non disponible');
 });

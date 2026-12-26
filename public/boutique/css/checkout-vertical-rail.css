@@ -214,7 +214,7 @@
 }
 
 .ck-step-header-text::before {
-  font-size: .58rem;
+  font-size: 12px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: .08em;
@@ -238,7 +238,7 @@
 .ck-step-header-sub {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: .68rem;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.22;
   text-overflow: ellipsis;
@@ -247,13 +247,13 @@
 
 .ck-step-header-change {
   flex: 0 0 auto;
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--checkout-control-soft);
-  color: var(--text-muted);
-  font-size: .66rem;
+  color: var(--text);
+  font-size: .8rem;
   font-weight: 800;
   cursor: pointer;
 }
@@ -398,7 +398,7 @@
 .ck-recap-toggle-sub {
   flex: 0 0 auto;
   margin-left: auto;
-  font-size: .72rem;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
@@ -415,7 +415,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--text);
-  font-size: .74rem;
+  font-size: 12px;
   font-weight: 850;
   line-height: 1.15;
   text-overflow: ellipsis;
@@ -429,7 +429,7 @@
   border-radius: 999px;
   background: var(--sand-warm);
   color: var(--text-muted);
-  font-size: .62rem;
+  font-size: 12px;
   font-weight: 850;
   line-height: 1;
   white-space: nowrap;
@@ -493,7 +493,7 @@
 
 .ck-recap-fulfillment-title {
   color: var(--text);
-  font-size: .74rem;
+  font-size: 12px;
   font-weight: 850;
   line-height: 1.2;
 }
@@ -501,7 +501,7 @@
 .ck-recap-fulfillment-note {
   min-width: 0;
   color: var(--text-muted);
-  font-size: .64rem;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
   text-align: right;
@@ -588,7 +588,7 @@
 
 .ck-recap-item-qty {
   color: var(--text-muted);
-  font-size: .72rem;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -663,7 +663,7 @@
 
 #ck-payment-summary .ck-section-title {
   padding: 0 0 8px;
-  font-size: .68rem;
+  font-size: 12px;
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: .08em;
@@ -823,7 +823,7 @@
 
 .ck-recipient-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ck-recipient-copy strong { font-size: .84rem; color: var(--text); }
-.ck-recipient-copy small { font-size: .72rem; color: var(--text-muted); line-height: 1.25; }
+.ck-recipient-copy small { font-size: 12px; color: var(--text-muted); line-height: 1.25; }
 
 
 /* Ã¢â€â‚¬Ã¢â€â‚¬ Total final Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
@@ -877,7 +877,7 @@
 }
 
 .ck-confirm-main { font-size: .88rem; font-weight: 900; }
-.ck-confirm-subtext { color: var(--action-commerce-text); font-size: .62rem; opacity: .72; }
+.ck-confirm-subtext { color: var(--action-commerce-text); font-size: 12px; opacity: .72; }
 
 /* Ã¢â€â‚¬Ã¢â€â‚¬ Informations secondaires Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
@@ -1134,7 +1134,7 @@
   .ck-checkout-recent-heading p {
     margin: 3px 0 0;
     color: var(--text-muted);
-    font-size: .74rem;
+    font-size: 12px;
   }
 
   .ck-checkout-recent-grid {
@@ -1226,7 +1226,7 @@
   .ck-checkout-recent-detail {
     margin-top: 2px;
     color: var(--text-muted);
-    font-size: .67rem;
+    font-size: 12px;
   }
 
   .ck-checkout-recent-footer {
@@ -1241,14 +1241,14 @@
 
   .ck-checkout-recent-price {
     color: var(--text);
-    font-size: .72rem;
+    font-size: 12px;
     font-weight: 850;
     white-space: nowrap;
   }
 
   .ck-checkout-recent-status {
     color: var(--green-text);
-    font-size: .65rem;
+    font-size: 12px;
     font-weight: 760;
     white-space: nowrap;
   }
@@ -1260,7 +1260,7 @@
     border-radius: 999px;
     background: transparent;
     color: var(--green-text);
-    font-size: .68rem;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
   }
@@ -1355,7 +1355,7 @@
   content: "Vérifiez vos informations, puis choisissez votre paiement.";
   margin-top: 7px;
   color: var(--text-muted);
-  font-size: .74rem;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -1419,7 +1419,7 @@
   margin-top: 4px;
   max-width: 24em;
   color: var(--text-muted);
-  font-size: .66rem;
+  font-size: 12px;
   line-height: 1.4;
   font-weight: 500;
 }
@@ -1443,7 +1443,7 @@
   background: var(--checkout-control-soft);
   text-align: center;
   color: var(--text-muted);
-  font-size: .67rem;
+  font-size: 12px;
   font-weight: 700;
 }
 .ck-checkout-trust span + span { border-left: 1px solid rgba(31,48,36,.12); }
@@ -1536,7 +1536,7 @@
   border-radius: 50%;
   background: var(--coral);
   color: var(--white);
-  font-size: .68rem;
+  font-size: 12px;
   font-weight: 900;
 }
 .k-order-overlay.open .ck-pay-chip:hover:not(.ck-pay-chip--off) {
@@ -1591,7 +1591,7 @@
     padding: 16px 14px 16px 18px;
   }
   .ck-recap-subtotal strong { font-size: 1.16rem; }
-  .ck-checkout-trust { font-size: .6rem; }
+  .ck-checkout-trust { font-size: 12px; }
   .k-order-overlay.open .ck-pay-chip .ck-chip-icon { font-size: 1.05rem; }
   .k-order-overlay.open .ck-pay-chip--active::after { top: 5px; right: 5px; }
   /* Checkout mobile compact V2 : les sections existantes restent les seuls
@@ -1621,7 +1621,7 @@
   .k-order-overlay.open .ck-recap-count { font-weight: 750; }
   .k-order-overlay.open .ck-recap-origin-line { flex-wrap: wrap; gap: 4px 8px; }
   .k-order-overlay.open .ck-recap-origin-title,
-  .k-order-overlay.open .ck-recap-toggle-sub { font-size: .65rem; }
+  .k-order-overlay.open .ck-recap-toggle-sub { font-size: 12px; }
   .k-order-overlay.open .ck-recap-toggle-sub {
     margin-left: 0;
     white-space: normal;
@@ -1661,7 +1661,7 @@
     font-size: .77rem;
     font-weight: 800;
   }
-  .k-order-overlay.open .ck-recap-item-qty { font-size: .67rem; }
+  .k-order-overlay.open .ck-recap-item-qty { font-size: 12px; }
   .k-order-overlay.open .ck-recap-item-price { font-size: .76rem; }
   .k-order-overlay.open .ck-recap-subtotal {
     margin: 7px 0 0;
@@ -1679,7 +1679,7 @@
   .k-order-overlay.open .ck-recap-subtotal-caption { font-size: .76rem; }
   .k-order-overlay.open .ck-recap-subtotal-caption small {
     margin-top: 3px;
-    font-size: .64rem;
+    font-size: 12px;
     line-height: 1.25;
   }
   .k-order-overlay.open .ck-recap-subtotal strong {
@@ -1691,7 +1691,7 @@
     padding: 9px 4px;
     border-radius: 12px;
     gap: 4px;
-    font-size: .59rem;
+    font-size: 12px;
   }
   .k-order-overlay.open .ck-checkout-aside {
     padding: 0;
@@ -1721,7 +1721,7 @@
     font-weight: 900;
   }
   .k-order-overlay.open .ck-mobile-relay-heading span {
-    font-size: .67rem;
+    font-size: 12px;
     color: var(--text-muted);
   }
   .k-order-overlay.open .ck-relais-section { margin: 0 0 8px; }
@@ -1769,7 +1769,7 @@
   .k-order-overlay.open .ck-secure-pickup-notice--footer {
     margin: 3px 0 0;
     padding: 6px 0 0;
-    font-size: .7rem;
+    font-size: 12px;
   }
   .k-order-overlay.open .ck-final-total {
     margin: 7px 2px 0;
@@ -1795,3 +1795,9 @@
     color: var(--white);
   }
 }
+
+/* Lien de carte : une vraie cible, sans grossir la ligne. */
+.ck-relais-map-link { display: inline-flex; align-items: center; min-height: 44px; }
+.ck-relais-summary--todo { border-color: var(--coral-dark); }
+.ck-chip-why { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.ck-chip-why[hidden] { display: none; }

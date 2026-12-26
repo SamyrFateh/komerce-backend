@@ -2,7 +2,7 @@
  * Adaptateur Alertes & exceptions V43 : lectures serveur -> état d'affichage. Fonction pure `build`, lectures GET seules dans `load`.
  * Lectures (routes/admin-action-center.js, services/action-center-workspace.js publicSignal/summaryFromStats, PR #5407 : @db-write none, un snooze échu est projeté « open »,
  * liste, compteurs et filtres cohérents, aucune écriture) : GET /api/admin/action-center/market/:code (signaux actifs open/acknowledged/snoozed) et, pour l'historique,
- * la même route avec ?status=resolved. Aucune écriture, aucun calcul : le total d'une liste est celui de `pagination`, une valeur absente ou un refus = null (« Non projeté »).
+ * la même route avec ?status=resolved. Aucune écriture, aucun calcul : le total d'une liste est celui de `pagination`, une valeur absente ou un refus = null (« Non disponible »).
  * Contrat de champs : tests/unit/v43-action-adapter-contract.test.js (variables `$`).
  */
 (function (root) {
@@ -22,7 +22,7 @@
     if (signal.signal_type !== 'cash_expiring') return nz(signal.title);
     const amount = signal.amount_display;
     return 'Cash non couvert — ' + (amount && Number.isFinite(amount.value) && typeof amount.label === 'string' && amount.label.trim()
-      ? amount.label : 'montant non projeté');
+      ? amount.label : 'montant non disponible');
   }
   function list($w) {
     if (!$w || !Array.isArray($w.signals)) return null;

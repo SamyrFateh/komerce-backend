@@ -75,7 +75,9 @@ import {
 import { currentMarketCode } from './product-store.js';
 import { renderSuggestions }                 from './b-modal-suggestions.js';
 import { updateModalNavArrows, navigateModal } from './b-modal-nav.js';
+import { getModalNavList } from './catalog-visible-order.js';
 import { _syncModalQtyUI, setupModalCart, resetAddCartButtonState }   from './b-modal-cart.js';
+import { productAddress, requestedProductRef, shopAddress } from './product-address.js';
 
 'use strict';
 
@@ -137,6 +139,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
 
   /* ── FIX: Back button = fermer modal au lieu de quitter le site ── */
   let _modalHistoryPushed = false;
+  let _addressBeforeModal = null;
   // BUG-02 — garde contre la boucle popstate → closeModal → history.back() → popstate
   // Sur Chrome Android / Samsung Internet, history.back() peut déclencher popstate
   // de façon synchrone dans la même pile, rappelant closeModal() une seconde fois
@@ -157,10 +160,24 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
   //   - _pendingHistoryBack=false (bouton retour physique de l'utilisateur)
   //     => fermer normalement
   let _pendingHistoryBack = false;
+  // Bouton « avancer » : l'adresse désigne de nouveau un produit, sa fiche se rouvre
+  // sur l'entrée d'historique existante (aucune entrée ajoutée).
+  function reopenFromAddress() {
+    if (_modalHistoryPushed || dom.modalOverlay?.classList.contains('open')) return;
+    const ref = requestedProductRef();
+    const product = ref && state.products.find(p => p.product_ref === ref);
+    if (!product) return;
+    _addressBeforeModal = shopAddress();
+    _modalHistoryPushed = true;
+    openModal(product.id);
+  }
   window.addEventListener('popstate', (e) => {
     if (_closingFromPopstate) return;
     // Popstate entrant vers un etat kModal (navigation avant, pas retour) => ignorer.
-    if (e.state && e.state.kModal) return;
+    if (e.state && e.state.kModal) {
+      reopenFromAddress();
+      return;
+    }
     // Popstate cause par notre history.back() ET une nouvelle modal entre-temps => ignorer.
     if (_pendingHistoryBack && _modalHistoryPushed) {
       _pendingHistoryBack = false;
@@ -222,6 +239,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       updateCartBadge();
 
       dom.modalOverlay.classList.add('open');
+    enterModalFocus();
       const scrollEl = dom.modal.querySelector('.k-modal-scroll');
       if (scrollEl) scrollEl.scrollTop = 0;
       requestAnimationFrame(function() {
@@ -290,9 +308,13 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       state._savedCatalogScrollY = getScrollY();
       // FIX: Push history state so browser back button closes modal
       if (!_modalHistoryPushed) {
-        history.pushState({ kModal: true }, '');
+        _addressBeforeModal = window.location.pathname + window.location.search + window.location.hash;
+        history.pushState({ kModal: true }, '', productAddress(product) || undefined);
         _modalHistoryPushed = true;
       }
+    } else if (_modalHistoryPushed && productAddress(product)) {
+      // Produit suivant ou suggestion : l'adresse suit la fiche, sans empiler de retours.
+      try { history.replaceState({ kModal: true }, '', productAddress(product)); } catch (_) {}
     }
 
     if (pushHistory !== false && state.modalProduct) {
@@ -350,7 +372,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     updateCartBadge();
 
     // Compteur de position dans la liste + boutons ← →
-    const list = state.filtered.length ? state.filtered : state.products;
+    const list = getModalNavList(product.id);
     const currentIdx = list.findIndex(p => p.id === product.id);
     updateModalNavArrows(list, currentIdx);
 
@@ -359,6 +381,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     _fetchAndRenderSuggestions(product);
 
     dom.modalOverlay.classList.add('open');
+    enterModalFocus();
 
     // FIX SCROLL-TO-TOP : scrollTop = 0 doit être posé APRÈS classList.add('open').
     // Quand l'overlay est display:none (fermé), le browser ignore scrollTop sur les
@@ -511,7 +534,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       // l'entrée d'historique kModal via replaceState (même URL, pas de
       // navigation), pour laisser le flux JS (openCart) se dérouler normalement.
       if (skipHistoryBack) {
-        try { history.replaceState({}, ''); } catch (_) {}
+        try { history.replaceState({}, '', _addressBeforeModal || undefined); } catch (_) {}
       } else {
         _pendingHistoryBack = true; // BUG-03 : signale au handler popstate que ce back() est programmatique
         history.back();
@@ -520,6 +543,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       _modalHistoryPushed = false;
     }
     dom.modalOverlay.classList.remove('open');
+    leaveModalFocus();
     if (dom.modal) dom.modal.classList.remove('k-modal--discovery');
     // Unlock body scroll — CSS class drives layout
     const scrollY = state._savedCatalogScrollY || 0;
@@ -789,9 +813,12 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     document.addEventListener('keydown', (e) => {
       if (!dom.modalOverlay.classList.contains('open')) return;
       if (e.defaultPrevented || isImageFullscreenOpen()) return; // Escape appartient au zoom.
+      // Dans une liste ou un champ, les flèches servent au champ, pas au produit suivant.
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && e.key !== 'Escape' && e.key !== 'Tab') return;
       if (e.key === 'ArrowRight') navigateModal(1);
       if (e.key === 'ArrowLeft') navigateModal(-1);
       if (e.key === 'Escape') closeModal();
+      if (e.key === 'Tab') keepFocusInModal(e);
     });
   }
 
@@ -809,6 +836,30 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
         '.k-modal-view-full, button, a, input, select, textarea, [role="button"]'
       )
     );
+  }
+
+  /** Au clavier, Tab reste dans la fiche tant qu'elle est ouverte, puis revient à la carte d'où l'on vient. */
+  let _focusBeforeModal = null;
+  function focusableInModal() {
+    return Array.from(dom.modal.querySelectorAll('button, a[href], select, input, textarea, [tabindex="0"]'))
+      .filter((el) => !el.disabled && el.getClientRects().length > 0);
+  }
+  function keepFocusInModal(e) {
+    const items = focusableInModal();
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1], active = document.activeElement;
+    if (!dom.modal.contains(active)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && (active === first || active === dom.modal)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  }
+  function enterModalFocus() {
+    if (!_focusBeforeModal && !dom.modal.contains(document.activeElement)) _focusBeforeModal = document.activeElement;
+    dom.modal.focus?.({ preventScroll: true });
+  }
+  function leaveModalFocus() {
+    const target = _focusBeforeModal;
+    _focusBeforeModal = null;
+    if (target?.isConnected && target !== document.body) target.focus?.({ preventScroll: true });
   }
 
   function setupImageZoneDesktopClick() {

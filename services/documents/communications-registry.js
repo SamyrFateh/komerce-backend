@@ -57,7 +57,12 @@ const REGISTRY_SQL=String.raw`WITH records AS (
         CASE WHEN i.owner_user_id=o.user_id THEN o.reference END AS order_reference,i.created_at AS emitted_at,
         NULL::text AS event,NULL::text AS channel,
         CASE WHEN i.pdf_content IS NOT NULL AND i.pdf_sha256 ~ '^[0-9a-fA-F]{64}$' THEN 'generated' ELSE 'pending' END AS state,
-        i.payment_total_amount::text AS amount,i.payment_currency AS currency,
+        CASE WHEN i.payment_total_amount IS NOT NULL AND i.payment_currency IS NOT NULL THEN i.payment_total_amount
+             WHEN o.display_total_amount IS NOT NULL AND o.display_currency IS NOT NULL THEN o.display_total_amount
+             ELSE i.total_kmf END::text AS amount,
+        CASE WHEN i.payment_total_amount IS NOT NULL AND i.payment_currency IS NOT NULL THEN i.payment_currency
+             WHEN o.display_total_amount IS NOT NULL AND o.display_currency IS NOT NULL THEN o.display_currency
+             WHEN i.total_kmf IS NOT NULL THEN 'KMF' END AS currency,
         (i.owner_user_id IS NOT NULL AND i.pdf_content IS NOT NULL AND i.pdf_sha256 ~ '^[0-9a-fA-F]{64}$') AS pdf_ready
  FROM invoices i JOIN orders o ON o.id=i.order_id LEFT JOIN markets m ON m.id=o.market_id
  UNION ALL
@@ -107,7 +112,7 @@ function normalize(row,{canDownload}){
  const amount=doc&&row.currency&&/^[A-Z]{3}$/.test(row.currency)&&/^-?[0-9]+(?:\.[0-9]+)?$/.test(String(row.amount))?String(row.amount)+' '+row.currency:null;
  return {id:row.id,kind:row.kind,source:row.source_type,reference:row.reference??null,client_id:row.client_id??null,client_name:row.market_code&&row.order_reference&&row.client_id&&typeof row.client_name==='string'&&row.client_name.trim()?row.client_name.trim():null,market_code:row.market_code??null,
    order_reference:row.order_reference??null,emitted_at:row.emitted_at??null,category:category??'Autre document',
-   event:doc?null:events.has(row.event)?row.event:'Autre événement',channel:doc?null:inapp?'In-app':channels[String(row.channel||'').toLowerCase()]??'Non projeté',
+   event:doc?null:events.has(row.event)?row.event:'Autre événement',channel:doc?null:inapp?'In-app':channels[String(row.channel||'').toLowerCase()]??'Non disponible',
    state,amount,pdf_ready:canDownload&&doc&&row.pdf_ready===true};
 }
 async function list(executor,{marketIds,marketCode=null,clientId=null,orderReference=null,from=null,to=null,limit=100,offset=0,canDownload=false}){

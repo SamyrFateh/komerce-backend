@@ -1419,7 +1419,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
               // Attendre le rafraîchissement du manifeste avant de saisir le prochain formulaire.
               if(verb==='box-scan')await expect(hp.locator('[data-carrier-box='+JSON.stringify(departure.boxRef)+'] [data-v44-event='+JSON.stringify(body.event_type)+']')).toContainText(body.proof_ref,{timeout:15000});
               if(verb==='transition')await expect(hp.locator('[data-v44-stage]')).toHaveAttribute('data-v44-stage',body.to_stage,{timeout:15000});
-              if(verb==='tracking')await expect(hp.getByRole('region',{name:'Manifeste des KomBox'})).toContainText(body.tracking_reference,{timeout:15000});
+              if(verb==='tracking')await expect(hp.getByRole('region',{name:'Manifeste des KOMBOX'})).toContainText(body.tracking_reference,{timeout:15000});
               return data.result;
             }finally{allowed=null;}
           };

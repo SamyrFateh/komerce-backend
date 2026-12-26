@@ -183,6 +183,9 @@ app.get('/boutique/js/market-registry.js', async (_req, res) => {
   }
 });
 
+// Adresse de chaque produit, anciens liens de partage, robots.txt et sitemap.xml.
+require('./bootstrap/storefront-pages').mountStorefrontPages(app, __dirname, db);
+
 // express.static would otherwise serve /boutique/ and /boutique/index.html
 // BEFORE html-routes. Enforce the same ACTIVE market gate on every storefront
 // entry point; aliases and disabled markets must never bypass the lifecycle.

@@ -33,7 +33,7 @@ const { v44Enabled } = require('../bootstrap/v44-front');
 const INTERNAL_STATIC_EXTENSIONS = /\.(md|txt|exe|sh|py)$/i;
 const INTERNAL_STATIC_DIR_SEGMENTS = new Set([
   'tests', 'docs', 'scripts', 'governance', 'coverage', 'test-results',
-  'k6', 'harnais',
+  'k6', 'harnais', 'playwright-report',
 ]);
 const INTERNAL_STATIC_FILENAMES = new Set(['package.json', 'package-lock.json']);
 // Deux assets applicatifs générés, et eux seuls, portent le nom docs.
@@ -47,9 +47,12 @@ function isInternalStaticPath(reqPath) {
   const segments = String(reqPath || '').split('/').filter(Boolean);
   const filename = segments[segments.length - 1] || '';
   if (filename === 'manifest.json') return false;
+  if (segments.length === 1 && filename === 'robots.txt') return false;
   if (segments.some(seg => seg.startsWith('.'))) return true;
   if (segments.some(seg => INTERNAL_STATIC_DIR_SEGMENTS.has(seg))) return true;
   if (INTERNAL_STATIC_FILENAMES.has(filename)) return true;
+  // Outils de test : configuration et page d'essai, jamais des pages du site.
+  if (/^(?:jest|playwright)\b.*\.config\.js$/i.test(filename) || /^test-.*\.html$/i.test(filename)) return true;
   if (INTERNAL_STATIC_EXTENSIONS.test(filename)) return true;
   if (/^audit-.*\.json$/i.test(filename)) return true;
   return false;

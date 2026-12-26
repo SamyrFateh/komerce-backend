@@ -88,8 +88,8 @@
 
   .k-scroll-top {
     position: fixed;
-    bottom: 32px;
-    right: 32px;
+    bottom: 74px;
+    right: 16px;
     width: 44px; height: 44px;
     border-radius: 50%;
     background: var(--white);
@@ -237,7 +237,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .12em;
-    color: var(--violet-mid-bright);
+    color: var(--cta-green);
     margin-bottom: 4px;
   }
 
@@ -288,7 +288,7 @@
     width: 100%;
     padding: 10px;
     border-radius: 8px;
-    background: var(--violet-mid-bright);
+    background: var(--cta-green);
     color: var(--white);
     font-size: 13px;
     font-weight: 700;
@@ -297,7 +297,7 @@
     cursor: pointer;
     transition: background .15s, transform .12s;
   }
-  .k-footer-newsletter-btn:hover { background: var(--violet); }
+  .k-footer-newsletter-btn:hover { background: var(--green-dark-text); }
   .k-footer-newsletter-btn:active { transform: scale(.98); }
 
   .k-footer-bottom {
@@ -325,7 +325,7 @@
     text-decoration: none;
     transition: color .12s;
   }
-  .k-footer-legal-link:hover { color: var(--violet-mid-bright); }
+  .k-footer-legal-link:hover { color: var(--cta-green); }
 }
 
 /* Le footer reste indépendant du side-cart overlay. */
@@ -1153,7 +1153,7 @@
     background: var(--white);
   }
   .k-sc-item-stepper button {
-    width: 20px; height: 20px;
+    width: 32px; height: 32px;
     border: none; background: transparent;
     color: var(--text); font-size: 14px; font-weight: 700;
     cursor: pointer; display: flex; align-items: center;
@@ -1167,10 +1167,10 @@
     padding: 0 2px;
     border-left: 1px solid var(--border-text-08);
     border-right: 1px solid var(--border-text-08);
-    line-height: 20px; user-select: none;
+    line-height: 32px; user-select: none;
   }
   .k-sc-item-remove {
-    width: 20px; height: 20px;
+    width: 32px; height: 32px;
     border: 1px solid var(--border-text-08);
     border-radius: 5px; background: transparent;
     color: var(--text-muted); cursor: pointer;

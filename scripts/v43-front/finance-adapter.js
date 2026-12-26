@@ -4,7 +4,7 @@
  * /api/admin/market-settlements/markets/:code/{settlements,hub-invoices} ; /api/admin/finance/stripe-proofs (PSP, admin). Les lectures de caisse /api/cash/collections|deposits
  * sont les mêmes services que le workspace accounting (déjà projetés par marché) : non rappelées ici.
  * ECO reste l'autorité des coûts : Finance les lit (liens, catégories du journal), ne les recalcule pas. Aucun calcul : somme, FX et écart viennent du serveur.
- * Une donnée indisponible ou un refus = null (« Non projeté »), jamais zéro ni conforme. Contrat de champs : tests/unit/v43-finance-adapter-contract.test.js.
+ * Une donnée indisponible ou un refus = null (« Non disponible »), jamais zéro ni conforme. Contrat de champs : tests/unit/v43-finance-adapter-contract.test.js.
  */
 (function (root) {
   'use strict';
@@ -20,6 +20,8 @@
     if ($caps.role === 'agent_relais') return $caps.relay && $caps.relay.market_code ? [$caps.relay.market_code] : [];
     return [];
   }
+  /** « Groupe » : lecture serveur globale, réservée à l'administration centrale. */
+  const viewScopes = $caps => { const scopes = scopesFor($caps); return scopes.length && $caps.role === 'admin' && $caps.central === true ? ['ALL', ...scopes] : scopes; };
   /** Lectures permises par rôle (miroir des gardes serveur) : le journal est refusé à l'agent relais, règlements et PSP à la finance centrale (admin). */
   const rightsOf = role => ({ journal: role !== 'agent_relais', central: role === 'admin' });
   const canPost = caps => caps?.role === 'finance' && caps.financePosting === true && caps.destinations?.includes('cash');
@@ -71,6 +73,8 @@
   // Journal propriétaire : sous-total documenté, jamais assimilé au cash gardé.
   function customerCash($fin) {
     const $net = $fin && $fin.customer_cash;
+    // Journal lu, aucun encaissement dedans : ce n'est ni une lecture absente, ni un zéro attesté.
+    if ($net && $net.available === false && $net.reason === 'no_documented_customer_cash') return { native: [], eur: null, partial: false, coverage: null, empty: true };
     if (!$net || $net.available !== true) return null;
     return { native: ($net.native_net || []).map($nn => money($nn.total, $nn.currency)), eur: nz($net.eur_net), partial: $net.eur_partial === true, coverage: nz($net.coverage) };
   }
@@ -96,7 +100,7 @@
     return { status: q.status, periodStart: q.period_start };
   }
   function build({ caps, market, data }) {
-    const $caps = caps || {}, scopes = scopesFor($caps);
+    const $caps = caps || {}, scopes = viewScopes($caps);
     const queueOnly = scopes.length === 0 && market === 'ALL' && canPost($caps);
     if (!scopes.length && !queueOnly) return { denied: true };
     if (!queueOnly && !scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
@@ -104,20 +108,26 @@
     if(d.workspace&&(d.workspace.scope?.code!==market||
       ($caps.role==='agent_relais' ? d.workspace.scope.relay_scoped!==true : d.workspace.scope.relay_scoped===true)))
       return {denied:true,reason:'workspace_scope',scopes};
-    return { denied: false, role: $caps.role, scopes, market, rights: queueOnly ? { journal: false, central: false } : rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), refunds: !queueOnly && rightsOf($caps.role).journal ? refundRead(d.finance, market) : null, economicClosing: !queueOnly && rightsOf($caps.role).journal ? economicClosing(d.finance, market) : null, journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: $caps.role==='admin'?psp(d.psp,market):null, loaded: Object.keys(d).filter(k => d[k]) };
+    return { denied: false, role: $caps.role, scopes, market, rights: queueOnly ? { journal: false, central: false } : rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), byMarket: market === 'ALL' && d.byMarket ? d.byMarket.map(x => ({ code: x.code, cash: customerCash(x.finance), refunds: refundRead(x.finance, x.code) })) : null, refunds: !queueOnly && rightsOf($caps.role).journal ? refundRead(d.finance, market) : null, economicClosing: !queueOnly && rightsOf($caps.role).journal ? economicClosing(d.finance, market) : null, journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: $caps.role==='admin'?psp(d.psp,market):null, loaded: Object.keys(d).filter(k => d[k]) };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
   const monthBounds = now => { const y = now.getUTCFullYear(), m = now.getUTCMonth(); const f = d => d.toISOString().slice(0, 10); return { from: f(new Date(Date.UTC(y, m, 1))), to: f(new Date(Date.UTC(y, m + 1, 1))), month: m + 1, year: y }; };
   /** Chargement initial : capacités puis workspace du marché choisi (un seul appel) ; un marché hors périmètre n'appelle rien. */
   async function load(fetchJson, { market } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
-    const scopes = scopesFor(caps);
+    const scopes = viewScopes(caps);
     if (!scopes.length) {
       if (!market && canPost(caps)) return { ...build({ caps, market: 'ALL', data: {} }), caps, data: {} };
       return { denied: true, caps, data: {} };
     }
-    const code = market || scopes[0];
+    const code = market || scopesFor(caps)[0];
     if (!scopes.includes(code)) return { ...build({ caps, market: code }), caps, data: {} };
+    if (code === 'ALL') {
+      const url = c => '/api/admin/dashboard/finance' + (c ? '/market/' + encodeURIComponent(c) : '') + '?period=30';
+      const [finance, ...markets] = await Promise.all([optional(fetchJson, url(null)), ...scopesFor(caps).map(c => optional(fetchJson, url(c)))]);
+      const data = { workspace: null, finance, byMarket: scopesFor(caps).map((c, i) => ({ code: c, finance: markets[i] })) };
+      return { ...build({ caps, market: code, data }), caps, data };
+    }
     const encoded = encodeURIComponent(code);
     const data = { workspace: await optional(fetchJson, WS + encoded) };
     // Le relais n'a pas accès au journal. Ne pas appeler la projection Finance pour ce rôle.

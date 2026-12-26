@@ -2621,8 +2621,18 @@
       ],
       "implementation": {
         "byCategory": {
+          "bootstrap": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "bootstrap/storefront-pages.js",
+                "resolvedPath": "bootstrap/storefront-pages.js",
+                "status": "resolved-in-technical-graph"
+              }
+            ]
+          },
           "boutique": {
-            "count": 39,
+            "count": 43,
             "files": [
               {
                 "declared": "css/categories.css",
@@ -2765,6 +2775,16 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "js/catalog-search.js",
+                "resolvedPath": "public/boutique/js/catalog-search.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/catalog-visible-order.js",
+                "resolvedPath": "public/boutique/js/catalog-visible-order.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "js/controllers/home-controller.js",
                 "resolvedPath": "public/boutique/js/controllers/home-controller.js",
                 "status": "resolved-in-technical-graph"
@@ -2772,6 +2792,16 @@
               {
                 "declared": "js/market-hydration.js",
                 "resolvedPath": "public/boutique/js/market-hydration.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/modal-option-display.js",
+                "resolvedPath": "public/boutique/js/modal-option-display.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/product-address.js",
+                "resolvedPath": "public/boutique/js/product-address.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4227,7 +4257,7 @@
             ]
           },
           "tests": {
-            "count": 219,
+            "count": 220,
             "files": [
               {
                 "declared": "tests/e2e-api/products.kmf-numeric.e2e.test.js",
@@ -5305,6 +5335,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/storefront-pages.test.js",
+                "resolvedPath": "tests/unit/storefront-pages.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/supplier-catalog-scanner-audio-category.test.js",
                 "resolvedPath": "tests/unit/supplier-catalog-scanner-audio-category.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -5326,6 +5361,16 @@
               }
             ]
           },
+          "ui": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "public/introuvable.html",
+                "resolvedPath": "public/introuvable.html",
+                "status": "resolved-on-disk-no-header"
+              }
+            ]
+          },
           "utils": {
             "count": 1,
             "files": [
@@ -5337,7 +5382,7 @@
             ]
           }
         },
-        "totalFiles": 530,
+        "totalFiles": 537,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 33,
@@ -6311,6 +6356,7 @@
           "provider": "market",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },
@@ -22896,6 +22942,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "hub_piece_reassignments",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_piece_results",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "hub_purchase_allocations",
             "resolution": "declared-table-owner"
           },
@@ -22905,6 +22959,26 @@
           },
           {
             "table": "hub_scan_labels",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_scan_stations",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_sort_lanes",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_parcels",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_scans",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_settings",
             "resolution": "declared-table-owner"
           },
           {
@@ -22925,6 +22999,10 @@
           },
           {
             "table": "hub_task_leases",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_unit_supplier_aliases",
             "resolution": "declared-table-owner"
           },
           {
@@ -23046,6 +23124,18 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "hub_piece_reassignments",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_piece_results",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "hub_purchase_allocations",
             "mode": "RW",
             "lifecycleOwner": "logistics",
@@ -23059,6 +23149,36 @@
           },
           {
             "table": "hub_scan_labels",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_scan_stations",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_sort_lanes",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_parcels",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_scans",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_settings",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
@@ -23089,6 +23209,12 @@
           },
           {
             "table": "hub_task_leases",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_unit_supplier_aliases",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
@@ -23332,6 +23458,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "hub_piece_reassignments",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_piece_results",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "hub_purchase_allocations",
             "resolution": "declared-table-owner"
           },
@@ -23341,6 +23475,26 @@
           },
           {
             "table": "hub_scan_labels",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_scan_stations",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_sort_lanes",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_parcels",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_scans",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_station_settings",
             "resolution": "declared-table-owner"
           },
           {
@@ -23361,6 +23515,10 @@
           },
           {
             "table": "hub_task_leases",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "hub_unit_supplier_aliases",
             "resolution": "declared-table-owner"
           },
           {
@@ -23482,6 +23640,18 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "hub_piece_reassignments",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_piece_results",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "hub_purchase_allocations",
             "mode": "RW",
             "lifecycleOwner": "logistics",
@@ -23495,6 +23665,36 @@
           },
           {
             "table": "hub_scan_labels",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_scan_stations",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_sort_lanes",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_parcels",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_scans",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_station_settings",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
@@ -23525,6 +23725,12 @@
           },
           {
             "table": "hub_task_leases",
+            "mode": "RW",
+            "lifecycleOwner": "logistics",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "hub_unit_supplier_aliases",
             "mode": "RW",
             "lifecycleOwner": "logistics",
             "ownershipStatus": "owner"
@@ -25200,6 +25406,7 @@
           "consumer": "catalog",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },

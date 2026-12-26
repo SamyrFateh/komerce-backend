@@ -83,6 +83,12 @@ module.exports = {
   },
 
   files: {
+    ui: [
+      'public/introuvable.html',
+    ],
+    bootstrap: [
+      'bootstrap/storefront-pages.js',
+    ],
     middleware: [
       'middleware/require-catalog-global-authority.js',
     ],
@@ -386,6 +392,9 @@ module.exports = {
     ],
     boutique: [
       'js/b-catalog.js',
+      'js/catalog-search.js',
+      'js/modal-option-display.js',
+      'js/product-address.js',
       'js/b-catalog-desktop-enhancers.js',
       'js/b-product-open-contract.js',
       'js/product-store.js',
@@ -401,6 +410,7 @@ module.exports = {
       'js/b-modal-image-ux.js',
       'js/b-modal-social-proof.js',
       'js/b-modal-nav.js',
+      'js/catalog-visible-order.js',
       'js/b-modal-suggestions.js',
       'js/b-modal-cart.js',
       'js/b-modal-product-detail-bootstrap.js',
@@ -430,6 +440,7 @@ module.exports = {
     ],
     tests: [
       'tests/unit/product-360.test.js',
+      'tests/unit/storefront-pages.test.js',
       'tests/unit/catalog-unified-registry.test.js',
       'tests/unit/catalog-media-recovery.test.js',
       'tests/unit/refinery-fr-recheck.test.js',

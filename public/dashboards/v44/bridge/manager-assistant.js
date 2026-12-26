@@ -8,7 +8,7 @@
   ['alertes','Traiter une alerte','Alertes & exceptions','decision_signal.manage','Ouvrez une alerte et prenez-la en charge. S’il n’y en a aucune, choisissez « Pas possible ».','L’alerte change d’état et votre action reste visible.',true],
   ['equipe','Vérifier mon équipe','Organisation du marché','team.read','Ouvrez « Équipe & accès » et relisez la liste. Pour inviter un collègue : « Gérer l’équipe et les invitations ».','Chaque personne a le bon rôle ; aucune n’appartient à un autre pays.',false],
   ['relais','Vérifier mes relais','Organisation du marché','network.read','Ouvrez « Réseau & relais ». Contrôlez le nom, l’adresse et l’état de chaque relais.','Vos relais sont complets et actifs.',false],
-  ['prestataires','Vérifier mes prestataires','Certifications','network.read','Relisez la liste des prestataires de votre marché.','Les prestataires affichés sont bien les vôtres.',false],
+  ['prestataires','Vérifier mes prestataires','Prestataires','network.read','Relisez la liste des prestataires de votre marché.','Les prestataires affichés sont bien les vôtres.',false],
   ['produits','Choisir un produit à vendre','Catalogue','catalog.expose','Dans « Assortiment », ouvrez un produit, puis cliquez sur « Exposer ».','Le produit devient visible dans votre boutique.',true],
   ['prix','Décider un prix','Catalogue','pricing.decide','Dans « Marchés & prix », cliquez sur « Décider les prix pays » et enregistrez un prix.','Le nouveau prix s’affiche après la relecture.',true],
   ['commande','Suivre une commande','Commandes','dashboard.market.read','Demandez à un collègue de commander dans votre boutique, puis retrouvez sa commande ici.','La commande affiche le bon montant, le bon relais et l’état du paiement.',true],

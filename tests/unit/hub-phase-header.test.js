@@ -55,12 +55,12 @@ test('variante compacte : même composant, pastille par étape, aucun bloc plein
 });
 
 
-test('V42 atelier : les phases précédentes non projetées ne sont pas déclarées terminées',()=>{
+test('V42 atelier : les phases précédentes non disponible ne sont pas déclarées terminées',()=>{
   const nav=header.render(fakeDoc(),{active:'packing',compact:true,previousDone:false});
   expect(nav.children[0].children.map(s=>s.attrs['data-state'])).toEqual(['unknown','unknown','unknown','current','upcoming','upcoming']);
-  expect(nav.children[0].children[0].attrs['aria-label']).toBe('Commandes clients · Non projeté');
+  expect(nav.children[0].children[0].attrs['aria-label']).toBe('Commandes clients · Non disponible');
   const html=header.markup({active:'shipping',compact:true,previousDone:false});
-  expect(html).toContain('data-hub-phase="purchasing" data-state="unknown" aria-label="Achats · Non projeté"');
+  expect(html).toContain('data-hub-phase="purchasing" data-state="unknown" aria-label="Achats · Non disponible"');
   expect(html).not.toContain('data-state="done"');
 });
 

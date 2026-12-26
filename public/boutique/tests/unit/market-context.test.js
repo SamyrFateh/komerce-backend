@@ -49,6 +49,12 @@ describe('MarketContext — projection du registre canonique', () => {
     expect(api.getPathCode()).toBe('CM');
   });
 
+  test('la fiche produit garde le pays de son adresse', () => {
+    const api = boot([km, cm], '/CM/produit/KPR-000124', '');
+    expect(api.getPathCode()).toBe('CM');
+    expect(api.get().code).toBe('CM');
+  });
+
   test('une ligne sans textes garde une identité pays explicite', () => {
     const api = boot([km, { ...cm, storefront_texts: 'invalid' }], '/boutique', '?market=%20cm%20');
     expect(api.get()).toMatchObject({ code: 'CM', gentile: 'Komerce — Cameroun',

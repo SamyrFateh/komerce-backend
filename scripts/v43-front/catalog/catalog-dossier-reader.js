@@ -19,7 +19,7 @@ function make(registry,dossier,ref,ui={}){
  return {p,esc,NP,buttonAttrs:(fn,disabled)=>!disabled&&fn==='cgClose()'?'data-catalog-read="back"':'disabled',cg:{media:mediaIndex,origin:ui.origin===true},cgTax,
   tone:p=>p.status==='approved'?'good':p.status==='rejected'?'bad':p.requiresArbitration===true?'warn':'',status:p=>labels[p.status]??NP,
   source:()=>s.name||s.internal_source_label?{provider:s.name||s.internal_source_label,ref:null}:null,
-  image:m=>{const url=secureUrl(m.url);return url?'<img src="'+esc(url)+'" alt="'+esc(m.alt??'Média catalogue')+'" loading="lazy" referrerpolicy="no-referrer">':'<p>Non projeté</p>';},
+  image:m=>{const url=secureUrl(m.url);return url?'<img src="'+esc(url)+'" alt="'+esc(m.alt??'Média catalogue')+'" loading="lazy" referrerpolicy="no-referrer">':'<p>Non disponible</p>';},
   mediaProof:m=>{const r=m.review;if(!r)return NP;return esc(val(r.text_presence))+' · '+esc(val(r.reviewed_at))+(r.source_transcription?' · '+esc(r.source_transcription):'')+(r.french_translation?' · '+esc(r.french_translation):'');},
   families:()=>[], // no canonical family list wired in this partial candidate
   frenchProof:()=>NP,galleryProof:()=>NP, // no complete certification aggregate projected

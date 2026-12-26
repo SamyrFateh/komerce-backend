@@ -10,6 +10,34 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Back-office : audit complet, écrans puis serveur — 26/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `claude/backoffice-audit-ecrans`, puis une PR serveur. Mandat propriétaire du 26/12 : lister, corriger, fusionner. Zone réservée : `scripts/v43-front/**`, `public/dashboards/v43/**`, `public/dashboards/v44/bridge/**`.
+- **Chiffres :** un marché sans commande affiche 0 dans la chaîne des opérations ; compteur Emballage sans la carte permanente ; Opérations et Finance annoncent le pays affiché quand « Groupe » est choisi.
+- **Relais :** l'écran suit le pays choisi (il montrait le relais du Congo partout).
+- **Mots :** table unique `scripts/lib/v43-wording.js`, appliquée par le builder, empreintes recalculées ; « Non projeté » devient « Non disponible », KOMBOX a une seule orthographe, heures locales, dates françaises.
+- **Preuve locale (technique) :** Chromium sur banc jetable, 20 pages, 7 métiers ; injection de code dans les noms neutralisée sur toutes les pages visitées.
+- **Statut :** écrans #5904 fusionnée le 26/12 ; serveur #5905.
+- **Serveur (branche `claude/backend-cloisonnement-relais`) :** l'agent relais n'accède plus aux vues centrales `/api/v2/orders`, `/api/v2/ops`, au Kanban global ni aux factures d'un autre relais ; facture inconnue = 404 ; nom de l'agent retiré de la liste publique des relais ; « Paiements en attente » raccordé dans Commerce.
+- **Données manquantes (branche `claude/backoffice-donnees-manquantes`) :** vue Groupe réelle dans Opérations et Finance ; client, montant et date dans Commandes (nom du client seulement avec `client.read`) ; montant des factures ; ancienneté par étape ; taux de retrait. Carte « Étapes suivies » retirée : aucun parcours attendu n'est défini. Les refus CSP de la console restent : ils bloquent les boutons de la maquette d'origine.
+- **Statut :** #5906 fusionnée le 26/12.
+- **À décider (propriétaire) :** droits `pricing.read` et `finance.read` accordés aux comptes relais et Hub ; retrait de l'ancien back-office `admin-legacy`.
+
+## Boutique : trouver, charger vite, cartes (audit, lots 1 à 3) — 26/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `claude/boutique-lot1-trouver`. Accord propriétaire du 26/12 sur l'audit boutique (91 corrections, neuf lots). Zone réservée : `public/boutique/**`.
+- **Trouver :** recherche sans accent, au pluriel, par début de mot et par référence, sur tout le catalogue et au clavier ; ordre stable ; « suivant » suit l'écran ; Soldes masqué sans promotion ; un rayon masqué partout cède ses produits au rayon visible qui les déclare (Enfant et Sport → Mode & Beauté, Sur-mesure → Créations).
+- **Charger :** photos réduites chez CJ, AliExpress et ImageKit, 3,8 Mo → 0,3 Mo à l'accueil mobile ; Stripe chargé à la commande ; fichier absent = 404 ; page hors ligne ; repli des photos sans attribut inline, que la CSP bloquait.
+- **Cartes :** boutons 44 px, nom sur deux lignes, trois colonnes dès 220 px par carte, libellés 12 px, rayons ordinateur centrés, bulle conseiller replacée à chaque rendu.
+- **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture seule, KM, CM et CG, de 320 à 1440 px. Pas d'essai sur téléphone réel.
+- **Hors lot :** regroupement des scripts et styles (18 à 20), pagination serveur (21), libellés « Bricol. » et « Perso. » (donnée d'administration).
+- **Statut :** #5902 fusionnée le 26/12, accord du propriétaire.
+- **Lots 4 et 5 (branche `claude/boutique-lots-4-5`) :** couleurs, tailles et modèles en français et rangés (`js/modal-option-display.js`), liste au-delà de six choix, photo plus haute, fiche utilisable au clavier et annoncée aux lecteurs d'écran ; panier : cibles de 44 px, quantité plafonnée au stock connu, confirmation avant « Vider ».
+- **Statut :** #5907 fusionnée le 26/12.
+- **Lots 6 à 9 (branche `claude/boutique-lots-6-9`) :** avec plusieurs relais, le client choisit (aucun relais présumé) ; motif visible sous un paiement indisponible ; phrase lisible quand le réseau coupe ; une adresse par produit `/KM/produit/KPR-…` avec aperçu de partage, données pour les moteurs et anciens liens redirigés ; `robots.txt` (fermé aux moteurs hors production), `sitemap.xml`, page « introuvable » en 404 ; « Aide et informations » (relais du pays, questions fréquentes) ; suivi de commande depuis le pied de page ; rapport et fichiers de test retirés du site.
+- **Statut :** #5908 fusionnée le 26/12, servie sur staging (`4353ab39`) : page produit, ancien lien, 404, robots et plan du site vérifiés en lecture. Audit boutique clos côté code ; zone libérée.
+- **À décider (propriétaire) :** textes légaux, newsletter, numéro WhatsApp par pays, e-mail d'assistance, icône du panier.
+
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `sonnet/v44-hub-scan-first`. Mandat propriétaire du 25/12, maquette V6 et D1–D7 (#5427). Zone réservée : `services/hub-station-*`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 511.

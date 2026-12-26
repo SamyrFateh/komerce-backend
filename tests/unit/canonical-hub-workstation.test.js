@@ -476,7 +476,7 @@ test('CANON-MARKET : même Kanban PO, dossier et charge logistique en lecture se
     expect(rows[1].children[2].textContent).toBe('Lecture seule');
     expect(walk(receipt,n=>n.textContent==='1 reçu(s)'||/2 commandé\(s\) · 1 reçu\(s\)/.test(n.textContent)).length).toBeGreaterThan(0);
     const stats=root.querySelector('[data-hub-po-stats]');
-    expect(walk(stats,n=>n.tagName==='B').map(n=>n.textContent)).toEqual(['2','Non projeté','1','Non projeté']);
+    expect(walk(stats,n=>n.tagName==='B').map(n=>n.textContent)).toEqual(['2','Non disponible','1','Non disponible']);
     expect(root.querySelectorAll('[data-hub-phase-header]')).toHaveLength(1);
     expect(root.querySelector('[data-hub-phase-header]').className).toContain('is-compact');
     for(const writer of Object.values(writers))expect(writer).not.toHaveBeenCalled();
@@ -623,7 +623,7 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:''}});
  expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(6);
  expect(root.querySelector('[data-hub-v8-lane="2"]').querySelector('[data-hub-po-v8-card="received"]')).not.toBeNull();
- // Sans charge projetée : un accès par marché à chaque atelier, marqué « Non projeté », jamais de faux zéro.
+ // Sans charge projetée : un accès par marché à chaque atelier, marqué « Non disponible », jamais de faux zéro.
  expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(2);
  expect(root.querySelector('[data-hub-v8-lane="4"]').querySelectorAll('[data-hub-workshop="departure"]')).toHaveLength(2);
  expect(root.querySelector('[data-hub-v8-lane="3"]').querySelector('[data-hub-not-projected]')).not.toBeNull();

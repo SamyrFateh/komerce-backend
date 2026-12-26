@@ -169,7 +169,7 @@ describe('Activation physique de la KOMBOX',()=>{
     await G.run('release-box','BOX',null,ctx);expect(ctx.select).toHaveBeenLastCalledWith({id:null,group:bx.group});
     await G.run('scan-unit','BOX',null,ctx);expect(send).toHaveBeenCalledTimes(1);expect(reread).not.toHaveBeenCalled();
   });
-  test('QR article ou unité non projetée : aucune activation',async()=>{
+  test('QR article ou unité non disponible : aucune activation',async()=>{
     for(const label of [{target_type:'ARTICLE',allocation_id:'AL'},{target_type:'COMBOX',physical_unit_id:'OTHER'}]){
       const ctx=c(),send=jest.fn(async()=>response(label));
       G.configure({W,send,hub:()=>H});await G.run('identify-box','',null,ctx);

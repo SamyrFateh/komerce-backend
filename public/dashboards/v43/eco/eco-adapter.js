@@ -2,7 +2,7 @@
  * Adaptateur Prix & économie V43 (ECO V13) : lectures serveur -> état d'affichage. Fonction pure `build`, lectures GET seules dans `load`.
  * Autorité : le moteur ECO V13 (GET /api/admin/workspaces/pricing/cost-centers et /market/:code/cost-centers). AUCUN calcul de coût, de marge,
  * de FX ou de consolidation ici : renommage, regroupement et lecture des montants déjà projetés par le serveur (champs `display`, `amounts`).
- * Une donnée indisponible vaut null (« Non projeté »), jamais zéro ni conforme. Le périmètre vient de GET /api/market-delegation/session/capabilities.
+ * Une donnée indisponible vaut null (« Non disponible »), jamais zéro ni conforme. Le périmètre vient de GET /api/market-delegation/session/capabilities.
  * Refacturation Hub : GET /api/admin/market-settlements/markets/:code/hub-invoices (relevé KMF + équivalents EUR/XAF fournis par le serveur ; admin seul).
  * Toute lecture d'un champ serveur passe par une variable préfixée `$` (contrat : tests/unit/v43-eco-adapter-contract.test.js).
  */
@@ -94,7 +94,7 @@
       activity: activity($m), hub: hub($m), consolidation: consolidation($m), rules: rules($m), billing: billing || {} };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
-  /** Lectures GET seules ; un refus du serveur sur le périmètre = Non projeté (modèle null), jamais une valeur par défaut. */
+  /** Lectures GET seules ; un refus du serveur sur le périmètre = Non disponible (modèle null), jamais une valeur par défaut. */
   async function load(fetchJson, { scope, period, now } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     const scopes = scopesFor(caps);

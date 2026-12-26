@@ -4,7 +4,7 @@
   const main=document.getElementById('main');
   const id=document.body.dataset.destination;
   const orders=id==='orders';
-  const esc=value=>String(value??'Non projeté').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const esc=value=>String(value??'Non disponible').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const request=async(url,signal)=>{
     const response=await fetch(url,{headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal});
     if(!response.ok)throw Error('Lecture indisponible');
@@ -53,7 +53,7 @@
     return {buyer:parts[0],key:parts[1],rail:parts[2]};
   }
   function notificationEvidence(rows){
-    if(!Array.isArray(rows))return '<p>Notifications non projetées.</p>';
+    if(!Array.isArray(rows))return '<p>Notifications non disponible.</p>';
     if(!rows.length)return '<p>Aucune notification dans la projection lue.</p>';
     return '<ul>'+rows.map(n=>{
       const ack=typeof n.acknowledged_at==='string'&&Number.isFinite(Date.parse(n.acknowledged_at))&&['acknowledged','resolved'].includes(n.status);
@@ -122,7 +122,7 @@
         +(!input?'<form class="km-recipe-form" data-checkout-observation-form><label>Référence G01 fournie par le client <input name="checkout_reference" autocomplete="off" required maxlength="180"></label><button>Relire la préparation</button></form><p>Dans une session navigateur séparée, ouvrir <a target="_blank" rel="noopener" href="/boutique?market='+encodeURIComponent(code)+'&amp;recette_checkout=1">la boutique '+esc(code)+' en mode recette ↗</a> (copier le lien vers le profil client). Dans le checkout, utiliser « Préparer la référence de recette G01 ». Ne pas reconnecter le compte client dans la session du responsable de marché et ne confirmer qu’après avoir figé l’avant.</p>'
           :'<p>Rail préparé : '+esc(input.rail)+' · référence verrouillée dans cette fenêtre</p><button type="button" data-checkout-read '+(busy?'disabled':'')+'>Relire les effets</button> <button type="button" data-checkout-before '+(!latest||latest.data.state!=='NOT_OBSERVED'||before||busy?'disabled':'')+'>Figer l’avant</button> <button type="button" data-checkout-reset '+(busy?'disabled':'')+'>Changer de préparation</button>')
         +'<p role="status">'+esc(message)+'</p></section><div class="km-recipe-snapshots">'+card('Avant',before)+card('Dernière lecture',latest)+'</div><details class="panel km-recipe-proof"><summary>Effets et preuves détaillés</summary>'
-        +(latest?.detail?'<section class="panel"><h2>Historique commande</h2><ul>'+((latest.detail.timeline||latest.detail.history||[]).map(h=>'<li>'+esc(h.status||h.event||h.event_type)+' · '+esc(h.created_at||h.at)+'</li>').join('')||'<li>Historique non projeté dans cette lecture.</li>')+'</ul></section><section class="panel"><h2>Notifications client</h2>'+notificationEvidence(latest.detail.notifications)+'</section>':'')
+        +(latest?.detail?'<section class="panel"><h2>Historique commande</h2><ul>'+((latest.detail.timeline||latest.detail.history||[]).map(h=>'<li>'+esc(h.status||h.event||h.event_type)+' · '+esc(h.created_at||h.at)+'</li>').join('')||'<li>Historique non disponible dans cette lecture.</li>')+'</ul></section><section class="panel"><h2>Notifications client</h2>'+notificationEvidence(latest.detail.notifications)+'</section>':'')
         +(latest?.effects?effectCard('Hub · tableau réel',latest.effects.hub,d=>d?'<p>Jalon '+esc(d.current_phase)+'</p>':'<p>Référence absente du tableau lu ; absence non concluante.</p>')
           +effectCard('Opérations · chaîne réelle',latest.effects.ops,d=>d?'<p>Jalon '+esc(d.stage)+' · santé '+esc(d.health)+'</p>':'<p>Référence absente de la projection lue ; absence non concluante.</p>')
           +effectCard('Documents & notifications · registre',latest.effects.comms,communicationsEvidence):'')
@@ -248,10 +248,10 @@
     ['G03','Confirmation fournisseur','Responsable Hub · Validation / Suivi','PO transmise et quantités identifiées','Confirmation, reliquat, Hub'],
     ['G04','Règlement fournisseur','Hub puis Finance · postes distincts','Autorisation et paiement fournisseur identifiés','PO, références de paiement, preuves et consignations autorisées'],
     ['G05','Réception et contrôle','Agent Hub','PO attendue et articles identifiés','Quantités, défauts, reliquats, Hub'],
-    ['G06','Constitution / fermeture KomBox','Agent Hub · Atelier','Articles conformes et KomBox identifiée','Contenu, fermeture, colis et document si prévu'],
-    ['G07','Remise Hub et départ','Hub puis Transitaire','KomBox fermée et départ identifié','Hub, expédition et Opérations'],
-    ['G08','Transport et arrivée','Transitaire','Expédition et KomBox identifiées','Jalons transport, Opérations et Relais'],
-    ['G09','Réception et tri Relais','Agent Relais','KomBox et relais destinataire identifiés','Réception, tri, disponibilité et notification si prévue'],
+    ['G06','Constitution / fermeture KOMBOX','Agent Hub · Atelier','Articles conformes et KOMBOX identifiée','Contenu, fermeture, colis et document si prévu'],
+    ['G07','Remise Hub et départ','Hub puis Transitaire','KOMBOX fermée et départ identifié','Hub, expédition et Opérations'],
+    ['G08','Transport et arrivée','Transitaire','Expédition et KOMBOX identifiées','Jalons transport, Opérations et Relais'],
+    ['G09','Réception et tri Relais','Agent Relais','KOMBOX et relais destinataire identifiés','Réception, tri, disponibilité et notification si prévue'],
     ['G10','Remise client','Agent Relais','Commande disponible et retrait autorisé','Retrait, historique, Opérations ; aucun second paiement'],
     ['G11','Règlement marché / espèces','Finance / marché / relais selon autorité','Règlement ou dépôt identifié par le serveur','Garde et journal Finance (projection à compléter)'],
     ['G12','Invendus','Admin ou délégué autorisé','Invendu identifié et lien commande prouvé si applicable','État après décision, stock et communication si prévue']
@@ -296,16 +296,16 @@
   ],
   "G06": [
     "Comprendre comment les articles conformes sont associés à une unité logistique identifiable.",
-    "Dans l'atelier Hub, vérifier les articles et la KomBox exacts ; constituer ou fermer la KomBox selon l'état et les droits réels.",
-    "Ne pas doubler un scan ni supposer qu'une KomBox appartient exclusivement à une commande.",
-    "Une KomBox fermée prouve-t-elle que le transport a commencé ?",
+    "Dans l'atelier Hub, vérifier les articles et la KOMBOX exacts ; constituer ou fermer la KOMBOX selon l'état et les droits réels.",
+    "Ne pas doubler un scan ni supposer qu'une KOMBOX appartient exclusivement à une commande.",
+    "Une KOMBOX fermée prouve-t-elle que le transport a commencé ?",
     "Non. La fermeture et le départ sont des jalons distincts."
   ],
   "G07": [
     "Comprendre le transfert de responsabilité physique entre Hub et Transitaire.",
-    "Vérifier le couple expédition / KomBox, puis effectuer un seul geste de remise ou de prise en charge dans le poste autorisé.",
+    "Vérifier le couple expédition / KOMBOX, puis effectuer un seul geste de remise ou de prise en charge dans le poste autorisé.",
     "Ne pas confondre remise au transitaire et arrivée au marché ; vérifier les identifiants liés par le serveur.",
-    "Pourquoi vérifier à la fois l'expédition et la KomBox ?",
+    "Pourquoi vérifier à la fois l'expédition et la KOMBOX ?",
     "Pour corréler le bon objet physique à son trajet sans attribuer un départ à une autre unité."
   ],
   "G08": [
@@ -317,7 +317,7 @@
   ],
   "G09": [
     "Comprendre comment une expédition reçue devient un ensemble d'articles attribués au bon relais.",
-    "Dans Réception et tri, vérifier la KomBox, le relais et les articles de la commande ; réaliser le geste autorisé.",
+    "Dans Réception et tri, vérifier la KOMBOX, le relais et les articles de la commande ; réaliser le geste autorisé.",
     "Ne pas attribuer les articles d'un autre client ou relais. Une notification n'est observée que si elle est projetée.",
     "Que faut-il vérifier avant d'annoncer un retrait disponible ?",
     "La disponibilité effective de la commande dans le poste canonique du relais, pas seulement l'arrivée de l'expédition."
@@ -339,7 +339,7 @@
   "G12": [
     "Comprendre le traitement d'un invendu et son effet sur le stock ou la résolution.",
     "Ouvrir l'observation indépendante de l'invendu exact, puis traiter la décision dans le poste autorisé.",
-    "Un invendu peut avoir ou non un lien de commande établi. Ne pas inventer ce lien ni une communication non projetée.",
+    "Un invendu peut avoir ou non un lien de commande établi. Ne pas inventer ce lien ni une communication non disponible.",
     "Peut-on déduire qu'un invendu a été résolu parce qu'il disparaît d'une liste active ?",
     "Non. Relire le détail exact et l'état de résolution ; une file bornée ne prouve pas l'absence."
   ]
@@ -381,14 +381,14 @@
    [
     "hub",
     "L’agent du Hub",
-    "Il reçoit les articles, les contrôle et prépare les KomBox, les caisses de transport.",
+    "Il reçoit les articles, les contrôle et prépare les KOMBOX, les caisses de transport.",
     "« Mon poste » du Hub",
     []
    ],
    [
     "transitaire",
     "Le transitaire",
-    "Il transporte les KomBox du Hub jusqu’au pays et suit la douane.",
+    "Il transporte les KOMBOX du Hub jusqu’au pays et suit la douane.",
     "« Mon poste » du transitaire",
     []
    ],
@@ -462,18 +462,18 @@
       "Supervision Hub"
      ],
      [
-      "Préparer la KomBox",
+      "Préparer la KOMBOX",
       "hub",
-      "Il place les articles conformes dans la KomBox, puis la ferme.",
-      "Une KomBox fermée n’est pas encore partie.",
+      "Il place les articles conformes dans la KOMBOX, puis la ferme.",
+      "Une KOMBOX fermée n’est pas encore partie.",
       "G06",
       "Supervision Hub"
      ],
      [
       "Remettre au transitaire",
       "hub",
-      "Il remet la KomBox. Le transitaire confirme ensuite qu’il l’a prise en charge.",
-      "La bonne KomBox est rattachée à la bonne expédition.",
+      "Il remet la KOMBOX. Le transitaire confirme ensuite qu’il l’a prise en charge.",
+      "La bonne KOMBOX est rattachée à la bonne expédition.",
       "G07",
       "Chaîne opérationnelle"
      ],
@@ -488,7 +488,7 @@
      [
       "Recevoir et trier au relais",
       "relais",
-      "Il reçoit la KomBox et répartit les articles par commande.",
+      "Il reçoit la KOMBOX et répartit les articles par commande.",
       "La commande est indiquée comme disponible avant de prévenir le client.",
       "G09",
       "Suivi des relais"
@@ -759,7 +759,7 @@
     function purchaseLinks(){
       if(!latest||busy||!before||!['G02','G03','G04','G05'].includes(step))return '';
       const p=latest.order.value.purchasing;
-      if(!latest.purchaseAllowed||p?.read_only!==false||!Array.isArray(p.purchase_orders))return '<p>Accès direct au dossier Achats non projeté ou non autorisé.</p>';
+      if(!latest.purchaseAllowed||p?.read_only!==false||!Array.isArray(p.purchase_orders))return '<p>Accès direct au dossier Achats non disponible ou non autorisé.</p>';
       const ids=[...new Set(p.purchase_orders.filter(po=>allowedClientId(po.id)).map(po=>po.id))];
       if(!ids.length)return '<p>Aucune PO exacte projetée ; aucun raccourci ouvert.</p>';
       return '<p>Ouvrir une PO liée dans le poste Achats administratif (session actuelle ; droits vérifiés par le poste). Fermez son onglet pour revenir à cette observation.</p><ul>'
@@ -791,9 +791,9 @@
         :'<p>Aucun dossier exact accessible dans les projections relues pour cette étape.</p>';
     }
     const valid=(order)=>order?.reference===reference&&order.market?.code===code;
-    const field=(name,value)=>[name,value??'Non projeté'];
+    const field=(name,value)=>[name,value??'Non disponible'];
     const table=(rows)=>'<dl>'+rows.map(([name,value])=>'<dt>'+esc(name)+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>';
-    const lines=(rows,keys)=>rows.length?rows.map(row=>keys.map(key=>esc(row[key]??'Non projeté')).join(' · ')).map(line=>'<li>'+line+'</li>').join(''):'<li>Aucun élément dans la projection lue.</li>';
+    const lines=(rows,keys)=>rows.length?rows.map(row=>keys.map(key=>esc(row[key]??'Non disponible')).join(' · ')).map(line=>'<li>'+line+'</li>').join(''):'<li>Aucun élément dans la projection lue.</li>';
     const card=(title,result,render)=>{
       if(result?.state!=='read')return '<section class="panel"><h2>'+esc(title)+'</h2><p class="note">'+esc(result?.state==='forbidden'?'Lecture non autorisée.':result?.state==='skipped'?'Non applicable à ce périmètre de recette.':'Lecture indisponible ou divergente.')+'</p></section>';
       return '<section class="panel"><h2>'+esc(title)+'</h2><p class="muted">Lecture : '+esc(result.started)+' → '+esc(result.at)+'</p>'+render(result.value)+'</section>';
@@ -808,21 +808,21 @@
       supplier: ['Règlements fournisseur liés aux PO','Montants de la PO ou du paiement, jamais imputés à la commande observée. La consignation est distincte d’un débit vérifié.'],
       finance: ['Finance · encaissements et factures','Fenêtre de dates et files bornées. Aucun dépôt, règlement fournisseur ou solde marché attribué à cette commande.'],
       shipping: ['Transitaire · colis et transit','Files de transit actives et historique limité à 50 événements ; absence non concluante.'],
-      relay: ['Relais · KomBox et articles','Uniquement les articles de cette commande dans les expéditions projetées ; absence non concluante.']
+      relay: ['Relais · KOMBOX et articles','Uniquement les articles de cette commande dans les expéditions projetées ; absence non concluante.']
     };
     const crossSummary=(snap,key)=>{
       const r=snap[key];
       if(r?.state!=='read')return r?.state==='forbidden'?'Non autorisée':'Indisponible';
-      return r.value.rows.length?r.value.rows.map(row=>row.map(v=>String(v??'Non projeté')).join(' · ')).join(' / '):'Aucune ligne correspondante dans la projection lue';
+      return r.value.rows.length?r.value.rows.map(row=>row.map(v=>String(v??'Non disponible')).join(' · ')).join(' / '):'Aucune ligne correspondante dans la projection lue';
     };
     const crossCard=(key,snap)=>card(crossed[key][0],snap[key],d=>'<p class="note">'+esc(crossed[key][1])+'</p><p>Corrélation par référence exacte, pas de filtre de simulation natif.</p>'
       +(d.period?'<p>Période des encaissements : '+esc(d.period.from)+' → '+esc(d.period.to)+'</p>':'')
-      +'<ul>'+(d.rows.length?d.rows.map(row=>'<li>'+row.map(v=>esc(v??'Non projeté')).join(' · ')+'</li>').join(''):'<li>Aucune ligne correspondante dans la projection lue ; aucun verdict d’absence.</li>')+'</ul>');
+      +'<ul>'+(d.rows.length?d.rows.map(row=>'<li>'+row.map(v=>esc(v??'Non disponible')).join(' · ')+'</li>').join(''):'<li>Aucune ligne correspondante dans la projection lue ; aucun verdict d’absence.</li>')+'</ul>');
     const delta=()=>{
       if(!before||!latest||before===latest)return '';
       const pairs=[];
       const b=before.order.value,a=latest.order.value;
-      for(const [name,x,y] of [['État commande',b.order.status,a.order.status],['Paiement',b.order.payment?.status,a.order.payment?.status],['Jalon canonique',b.control_position?.stage,a.control_position?.stage],['Santé',b.control_position?.health,a.control_position?.health]])pairs.push([name,String(x??'Non projeté')+' → '+String(y??'Non projeté')]);
+      for(const [name,x,y] of [['État commande',b.order.status,a.order.status],['Paiement',b.order.payment?.status,a.order.payment?.status],['Jalon canonique',b.control_position?.stage,a.control_position?.stage],['Santé',b.control_position?.health,a.control_position?.health]])pairs.push([name,String(x??'Non disponible')+' → '+String(y??'Non disponible')]);
       const eventKey=n=>JSON.stringify([n.event_key,n.created_at,n.title,n.status,n.acknowledged_at,n.resolved_at]);
       if(Array.isArray(a.notifications)&&Array.isArray(b.notifications)){
         const old=new Map();for(const n of b.notifications)old.set(eventKey(n),(old.get(eventKey(n))||0)+1);
@@ -833,7 +833,7 @@
       if(before.ops.state==='read'&&latest.ops.state==='read')pairs.push(['Étape Opérations',(before.ops.value.order?.stage??'Non visible')+' → '+(latest.ops.value.order?.stage??'Non visible')]);
       const sourceState=(snap,key)=>snap[key].state==='read'?'Lue':snap[key].state==='forbidden'?'Non autorisée':'Indisponible';
       for(const [label,key] of [['Source Hub','hub'],['Source Opérations','ops'],['Source communications','comms']])pairs.push([label,sourceState(before,key)+' → '+sourceState(latest,key)]);
-      const linked=(rows,key)=>Array.isArray(rows)?rows.map(r=>String(r[key]??'Identifiant non projeté')+' · '+String(r.status??'Non projeté')).join(' / ')||'Aucune ligne projetée':'Non projeté';
+      const linked=(rows,key)=>Array.isArray(rows)?rows.map(r=>String(r[key]??'Identifiant non disponible')+' · '+String(r.status??'Non disponible')).join(' / ')||'Aucune ligne projetée':'Non disponible';
       pairs.push(['PO liées',linked(b.purchasing?.purchase_orders,'id')+' → '+linked(a.purchasing?.purchase_orders,'id')],['Colis liés',linked(b.parcels,'reference')+' → '+linked(a.parcels,'reference')]);
       for(const key of Object.keys(crossed))pairs.push([crossed[key][0],crossSummary(before,key)+' → '+crossSummary(latest,key)]);
       return '<section class="panel"><h2>Comparaison avant / après</h2><p>Avant : '+esc(before.at)+' · Après : '+esc(latest.at)+'. Différences observées, sans attribution automatique au geste exécuté.</p>'+table(pairs)+'</section>';
@@ -875,8 +875,8 @@
         +card('Commande & paiement',latest.order,d=>table([field('État',d.order.status),field('Paiement',d.order.payment?.status),field('Relais',d.order.destination?.relais?.name),field('Jalon',d.control_position?.stage),field('Santé',d.control_position?.health),field('Dernier mouvement',d.order.updated_at)])+'<h3>Historique</h3><ul>'+lines(d.history||[],['status','created_at','note'])+'</ul>')
         +card('Notifications client · enregistrement et acquittement',latest.order,d=>notificationEvidence(d.notifications))
         +card('Hub · tableau canonique',latest.hub,d=>d?table([field('Étape',d.current_phase),field('État',d.current_status),field('Attendu',d.current_expected),field('Réception',d.reception),field('Départ',d.departure)]):'<p>Référence absente du tableau retourné.</p>')
-        +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
-        +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
+        +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non disponible')]))
+        +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non disponible.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
         +card('Documents & notifications · registre',latest.comms,communicationsEvidence)
          +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div></details>':'')+bilan()+trace()+'</div>';
     }
@@ -910,7 +910,7 @@
         const p=order.value.purchasing;
         const supplierAllowed=step==='G04'&&isCentral&&session.contextual?.includes('purchase')&&p?.read_only===false;
         const supplierRead=async()=>{
-          if(!Array.isArray(p.purchase_orders))throw Error('PO non projetées');
+          if(!Array.isArray(p.purchase_orders))throw Error('PO non disponible');
           const ids=[...new Set(p.purchase_orders.map(po=>po.id))];
           if(ids.some(id=>!allowedClientId(id)))throw Error('Identifiant PO invalide');
           const byPo=await Promise.all(ids.map(async id=>{
@@ -972,13 +972,13 @@
             if(d.market?.code!==code||!Array.isArray(d.shipments))throw Error('Périmètre relais divergent');
             const rows=[],targets=[];
             for(const shipment of d.shipments){
-              if(!Array.isArray(shipment.boxes))throw Error('KomBox non projetées');
+              if(!Array.isArray(shipment.boxes))throw Error('KOMBOX non disponible');
               for(const box of shipment.boxes){
-                if(!Array.isArray(box.orders))throw Error('Commandes non projetées');
+                if(!Array.isArray(box.orders))throw Error('Commandes non disponible');
                 for(const order of box.orders.filter(o=>o?.reference===reference)){
                   if(allowedReference(shipment.reference)&&allowedReference(box.reference))targets.push({shipment:shipment.reference,box:box.reference});
-                  if(!Array.isArray(order.items))throw Error('Articles non projetés');
-                  for(const item of order.items)rows.push(['Expédition',shipment.reference,'Jalon',shipment.stage,'KomBox',box.reference,'Article',item.order_item_id,'Attendu',item.expected,'Reçu',item.received,'Écart',item.received_gap,'Remis',item.handed]);
+                  if(!Array.isArray(order.items))throw Error('Articles non disponible');
+                  for(const item of order.items)rows.push(['Expédition',shipment.reference,'Jalon',shipment.stage,'KOMBOX',box.reference,'Article',item.order_item_id,'Attendu',item.expected,'Reçu',item.received,'Écart',item.received_gap,'Remis',item.handed]);
                 }
               }
             }
@@ -993,7 +993,7 @@
           }):statusResult('skipped'),
           step==='G10'&&eligible&&session.destinations.includes('relay')?result(async()=>{
             const d=await request('/api/relay/orders?market='+marketPath+'&reference='+encodeURIComponent(reference)+'&limit=100',signal);
-            if(!Array.isArray(d.orders)||!d.orders.some(row=>row.market_code===code&&row.reference===reference))throw Error('Commande non projetée au relais.');
+            if(!Array.isArray(d.orders)||!d.orders.some(row=>row.market_code===code&&row.reference===reference))throw Error('Commande non disponible au relais.');
             return reference;
           }):statusResult('skipped')
         ]);
@@ -1085,13 +1085,16 @@
     in_transit:'En transit',available:'Disponible au relais',collected:'Remise client',
     cancelled:'Annulée',refunded:'Remboursée'
   });
-  const orderLabel=value=>value==null?'Non projeté':Object.hasOwn(orderLabels,value)?orderLabels[value]:'État non reconnu ('+value+')';
+  const orderLabel=value=>value==null?'Non disponible':Object.hasOwn(orderLabels,value)?orderLabels[value]:'État non reconnu ('+value+')';
+  const orderAmount=row=>row.amount!=null&&/^[A-Z]{3}$/.test(row.currency||'')&&Number.isFinite(Number(row.amount))
+    ?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(row.amount))+' '+row.currency:'—';
+  const orderDate=at=>typeof at==='string'&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleDateString('fr-FR'):'—';
   function businessList(cols,entries,visible){
     const headers=cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join('');
     const body=entries.map((cells,i)=>'<tr>'+cells.map((value,j)=>{
       const label=esc(cols[j]);
       let content=esc(value);
-      if(j===0&&canOpen(i))content='<button type="button" class="open-row km-record-identity" data-b4-open="'+i+'"'+(orders?' data-record-ref="'+esc(visible[i].reference)+'"':'')+' aria-label="'+esc((orders?'Ouvrir la commande ':'Ouvrir le dossier client ')+String(value??'Non projeté'))+'">'+esc(value)+'</button>';
+      if(j===0&&canOpen(i))content='<button type="button" class="open-row km-record-identity" data-b4-open="'+i+'"'+(orders?' data-record-ref="'+esc(visible[i].reference)+'"':'')+' aria-label="'+esc((orders?'Ouvrir la commande ':'Ouvrir le dossier client ')+String(value??'Non disponible'))+'">'+esc(value)+'</button>';
       if(orders&&j===2&&!(fullOrderList&&listTab==='Bloquées'))content='<span title="'+esc(visible[i].status)+'">'+esc(orderLabel(visible[i].status))+'</span>';
       return '<td data-label="'+label+'"'+(orders&&j===3?' class="km-number"':'')+'>'+content+'</td>';
     }).join('')+'</tr>').join('');
@@ -1102,8 +1105,8 @@
     const visible=visibleRows();
     const label=visible.length+' dossier(s) affiché(s)';
     const view=window.V43RecordsView({esc,tab:listTab,canOpen,id,search,countLabel:label,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
-    const cols=orders?['Référence','Marché','État','Unités']:view.clientConfig.cols;
-    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),fullOrderList&&listTab==='Bloquées'?'Bloquée · sourcing':row.status,fullOrderList?row.units:null]:[row.name,null,row.last_order_at]);
+    const cols=orders?(fullOrderList?['Référence','Marché','État','Unités','Client','Montant','Date']:['Référence','Marché','État','Unités']):view.clientConfig.cols;
+    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),fullOrderList&&listTab==='Bloquées'?'Bloquée · sourcing':row.status,fullOrderList?row.units:null,...(fullOrderList?[row.client_name??'—',orderAmount(row),orderDate(row.created_at)]:[])]:[row.name,null,row.last_order_at]);
     const pagination=(orders&&!fullOrderList)||totalPages<2?'':'<nav aria-label="Pagination des dossiers"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
     const exact=exactReference();
     const objectForms=orders?[['settlement','Règlement marché'],['deposit','Dépôt'],['unsold','Invendu']].map(([kind,label])=>{
@@ -1114,8 +1117,8 @@
     const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
     const checkoutScopes=orders&&recipeMode?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
     const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="km-recipe-card"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <p>Préparer une commande et figer l’état avant de la créer.</p> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
-    const orderNotice = fullOrderList && listTab === 'Bloquées' ? '<p class="note">Commandes payées portant un blocage sourcing.</p>' : !fullOrderList && orders && listTab === 'Toutes' ? '<p class="note">Liste complète non projetée. Le serveur fournit ici les commandes prioritaires.</p>' : '';
-    const table = !fullOrderList && orders && listTab !== 'Toutes' ? '<p class="note" data-projection="non-projete">Non projeté : aucune liste dédiée fournie par le serveur pour cet onglet.</p>'
+    const orderNotice = fullOrderList && listTab === 'Bloquées' ? '<p class="note">Commandes payées portant un blocage sourcing.</p>' : !fullOrderList && orders && listTab === 'Toutes' ? '<p class="note">Liste complète non disponible. Le serveur fournit ici les commandes prioritaires.</p>' : '';
+    const table = !fullOrderList && orders && listTab !== 'Toutes' ? '<p class="note" data-projection="non-projete">Non disponible : aucune liste dédiée fournie par le serveur pour cet onglet.</p>'
       : entries.length ? businessList(cols,entries,visible) : '<p>Aucun résultat.</p>';
     const learnScopes=orders?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
     const learnEntry=learnScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="km-recipe-card"><input type="hidden" name="learn" value="1"><strong>Découvrir Komerce · les 12 étapes métier</strong> <label>Marché <select name="market">'+learnScopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la visite guidée</button><p>Apprendre sans commande, sans action métier ni certification.</p></form>':'';
@@ -1192,7 +1195,7 @@
     const order=payload.order;
     if(tab==='Articles')return view.table(['Article','Quantité'],(payload.items??[]).map(row=>[row.product_name,row.quantity]));
     if(tab==='Paiements')return view.infoRows([['État',order.payment?.status],['Mode',order.payment?.mode],['Montant',order.payment?.market_total_available?order.payment.market_total+' '+order.payment.market_currency:null]]);
-    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status)+' · '+String(row.status??'Non projeté'),row.created_at,row.note]));
+    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status)+' · '+String(row.status??'Non disponible'),row.created_at,row.note]));
     return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',orderLabel(order.status)],['Code état',order.status],['Relais',order.destination?.relais?.name],['Créée le',order.created_at]]);
   }
   function canOpenClientOrder(row){

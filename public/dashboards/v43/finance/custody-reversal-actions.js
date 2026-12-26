@@ -63,7 +63,7 @@
          !data.targets.every(targetValid)||new Set(data.targets.map(t=>t.target_id)).size!==data.targets.length)throw Error('Autorité ou lecture des cibles incohérente.');
       actor=data.actor_id;key='komerce:v43:custody-reversal:'+actor+':'+market;
       const workspace=await request(base(market));
-      if(workspace?.scope?.code!==market||!Array.isArray(workspace.custody?.holders))throw Error('Détenteurs de garde non projetés.');
+      if(workspace?.scope?.code!==market||!Array.isArray(workspace.custody?.holders))throw Error('Détenteurs de garde non disponible.');
       const holders=workspace.custody.holders.filter(h=>id(h.holder_id)&&h.holder_id!==actor&&money(h.balance_kmf)!==null);
       if(new Set(holders.map(h=>h.holder_id)).size!==holders.length)throw Error('Détenteurs de garde ambigus.');
       return {...data,holders};

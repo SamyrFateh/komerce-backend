@@ -212,7 +212,40 @@ describe('b-modal-core', () => {
   describe('openModal', () => {
     it('pousse un history.pushState au premier appel (overlay pas encore ouvert)', () => {
       openModal(1);
-      expect(pushStateSpy).toHaveBeenCalledWith({ kModal: true }, '');
+      expect(pushStateSpy).toHaveBeenCalledWith({ kModal: true }, '', undefined);
+    });
+
+    it('la fiche porte son adresse, le produit suivant la remplace, « avancer » la rouvre sans empiler', () => {
+      window.KomerceMarket = { get: () => ({ code: 'KM' }) };
+      const product = state.products.find(p => p.id === 1);
+      product.product_ref = 'KPR-1';
+      const replaceSpy = jest.spyOn(history, 'replaceState');
+      try {
+        // Le test précédent laisse une fiche ouverte : retour arrière d'abord.
+        openModal(1);
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+        openModal(1);
+        expect(pushStateSpy).toHaveBeenLastCalledWith({ kModal: true }, '', '/KM/produit/KPR-1');
+        openModal(1);
+        expect(replaceSpy).toHaveBeenLastCalledWith({ kModal: true }, '', '/KM/produit/KPR-1');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+        expect(dom.modalOverlay.classList.contains('open')).toBe(false);
+
+        pushStateSpy.mockClear();
+        history.replaceState({}, '', '/KM');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { kModal: true } }));
+        expect(dom.modalOverlay.classList.contains('open')).toBe(false);
+        history.replaceState({}, '', '/KM/produit/KPR-1');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { kModal: true } }));
+        expect(dom.modalOverlay.classList.contains('open')).toBe(true);
+        expect(pushStateSpy).not.toHaveBeenCalled();
+      } finally {
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+        replaceSpy.mockRestore();
+        history.replaceState({}, '', '/');
+        delete product.product_ref;
+        delete window.KomerceMarket;
+      }
     });
 
     it('produit introuvable → ne fait rien, ne throw pas', () => {
@@ -335,6 +368,18 @@ describe('b-modal-core', () => {
       state.filtered = [makeProduct({ id: 1 })];
       openModal(1);
       expect(updateModalNavArrows).toHaveBeenCalledWith(state.filtered, 0);
+    });
+
+    it('numérote la fiche selon les cartes affichées dans le rayon', () => {
+      state.products = [makeProduct({ id: 1 }), makeProduct({ id: 2 })];
+      state.filtered = [...state.products];
+      document.body.insertAdjacentHTML('beforeend',
+        '<div id="k-grid"><div class="k-card" data-id="2"></div><div class="k-card" data-id="1"></div></div>');
+      openModal(1);
+      const [list, index] = updateModalNavArrows.mock.calls.at(-1);
+      expect(list.map(p => p.id)).toEqual([2, 1]);
+      expect(index).toBe(1);
+      document.getElementById('k-grid').remove();
     });
 
     it('modal déjà ouverte → ne repousse pas d\'entrée history au ré-appel', () => {

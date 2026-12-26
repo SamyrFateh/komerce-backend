@@ -21,7 +21,7 @@ test('le champ réel accepte le code V35 et le QR complet, pas six chiffres',()=
 });
 test('progression de la session sur trois unités serveur pour une ligne, et pas de confirmation sur reprise suspendue',()=>{
   S.prepare('K1');S.opened('S1',[{reference:'K1',available:3,scanned:2}]);const html=render();
-  expect(html).toContain('2 / 3');expect(html).toContain('1 restant(s) à scanner');expect(html).toContain('Suivi individuel non projeté');
+  expect(html).toContain('2 / 3');expect(html).toContain('1 restant(s) à scanner');expect(html).toContain('Suivi individuel non disponible');
   expect(html).toContain('Confirmer la remise · 2 article(s)');S.suspend();const blocked=render();expect(blocked).not.toContain('Retrait autorisé');expect(blocked).not.toContain('data-do="pickup-finish"');
 });
 

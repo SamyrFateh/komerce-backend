@@ -85,6 +85,19 @@ describe('relais — GET / (liste publique, sans auth)', () => {
     expect(mockQuery.mock.calls[0][1]).toEqual(['CG']);
   });
 
+  it('reprend le pays depuis l’adresse d’une fiche produit', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(app)
+      .get('/api/relais')
+      .set('Host', 'komerce.co')
+      .set('Referer', 'https://komerce.co/CG/produit/KPR-000128');
+
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls[0][0]).toMatch(/AND m\.code = \$1/);
+    expect(mockQuery.mock.calls[0][1]).toEqual(['CG']);
+  });
+
   it('ignore un Referer cross-origin', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [] });
 

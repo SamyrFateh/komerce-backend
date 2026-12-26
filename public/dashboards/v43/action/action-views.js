@@ -7,7 +7,7 @@
   'use strict';
   const R = () => root.V43ActionReader || require('./action-reader.js');
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NP = '<div class="note" data-projection="non-projete">Non projeté : la lecture des signaux n’est pas fournie par le serveur pour ce marché.</div>';
+  const NP = '<div class="note" data-projection="non-projete">Non disponible : la lecture des signaux n’est pas fournie par le serveur pour ce marché.</div>';
   function instance(s, tab) {
     const E = R().make(s, { esc }, s.scope && s.scope.name ? s.scope.name : 'Marché ' + s.market);
     E.tab = tab || '';

@@ -777,7 +777,7 @@ async function buildCommerce(query = {}, options = {}) {
   const market = options.market || null;
   const { period, filters, timezone, timezone_source: timezoneSource } = buildPeriodFilters(query, market && market.id, options.now || new Date(), market);
 
-  const [sales, commandes, marge, produitsActifsVendus, topProducts, productProfitability, categories, funnel, salesSeries, salesByMarket, recentOrders] = await Promise.all([
+  const [sales, commandes, marge, produitsActifsVendus, topProducts, productProfitability, categories, funnel, salesSeries, salesByMarket, recentOrders, pendingPayments] = await Promise.all([
     getCommercePaidSales(filters),
     metrics.getCmdsCreees(filters),
     metrics.getMargeConsolidee(filters),
@@ -789,6 +789,8 @@ async function buildCommerce(query = {}, options = {}) {
     getPaidSalesSeries(filters, timezone),
     getPaidSalesByMarket(filters),
     getRecentOrders(filters, 5, timezone),
+    // File du moment, indépendante de la période : même définition que « Cash à confirmer » dans Opérations.
+    metrics.getPaiementsEnAttente({ ...filters, from: undefined, to: undefined }),
   ]);
   // Les référentiels de prix et le stock local ne portent pas un scope de recette.
   // Ne jamais faire passer une observation réelle pour une preuve simulée.
@@ -838,6 +840,7 @@ async function buildCommerce(query = {}, options = {}) {
       to: filters.to,
     }),
     kpis: Object.freeze([sales.ca, commandes, sales.panier, marge, produitsActifsVendus, quantitySold]),
+    pending_payments: pendingPayments ? pendingPayments.value : null,
     buyer_cohort: sales.buyerCohort,
     top_products: publicTopProducts,
     lines_revenue_kmf: linesTotal,

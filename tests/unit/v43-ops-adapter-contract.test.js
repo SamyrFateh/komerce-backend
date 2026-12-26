@@ -4,7 +4,7 @@
  * @test-requires none
  * @brief Contrat de Supervision des opérations V43 (lectures) : chaque champ serveur lu par l'adaptateur (variables `$`) existe dans le sérialiseur réel
  * (dashboard-operations, logistics-control-chain-projection, dashboard-metrics, dashboard-orders, session-capabilities) ; fixture des tests navigateur sans clé inconnue ;
- * refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non projeté » ; lecture seule (GET uniquement).
+ * refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non disponible » ; lecture seule (GET uniquement).
  * @komerce-arch hub-v42-pixel
  */
 'use strict';
@@ -64,14 +64,14 @@ const route = calls => async u => {
   if (q.has('chain_drill')) return fx.chainFor(rows, { phase: q.get('chain_drill'), health: q.get('health') });
   return fx.operations(m[1], { rows, name: 'M ' + m[1], currency: 'KMF' });
 };
-describe('Supervision V43 : périmètre, refus, Non projeté, lecture seule', () => {
+describe('Supervision V43 : périmètre, refus, Non disponible, lecture seule', () => {
   test('périmètres : admin = marchés affectés ; tout autre rôle (destination ops absente) : refusé', () => {
     expect(adapter.scopesFor(caps('admin'))).toEqual(['CM', 'KM']);
     expect(adapter.scopesFor(caps('market_operator', { destinations: ['hub'] }))).toEqual([]);
     expect(adapter.scopesFor(caps('agent_relais', { destinations: ['relay', 'cash'] }))).toEqual([]);
     expect(adapter.build({ caps: caps('agent_hub', { destinations: ['hub'] }), market: 'KM', data: {} })).toEqual({ denied: true });
   });
-  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé par le serveur : chaîne absente (Non projeté)', async () => {
+  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé par le serveur : chaîne absente (Non disponible)', async () => {
     const calls = [];
     const s = await adapter.load(route(calls), { market: 'ZZ' });
     expect(s.denied).toBe(true); expect(calls).toEqual(['/api/market-delegation/session/capabilities']);

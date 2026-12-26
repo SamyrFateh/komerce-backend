@@ -7,6 +7,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {parse}=require('@babel/parser');
 const {extractB5}=require('../../scripts/lib/v43-b5-reference');
+const {applyWording}=require('../../scripts/lib/v43-wording');
 const a=require('../../scripts/v43-front/b5-adapter');
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const V43=path.join(__dirname,'../../public/dashboards/v43');
@@ -17,10 +18,12 @@ test('B5 provenance : source gelée, manifestes, corps réellement consommés, p
  const generated=extractB5(js,parse(js,{sourceType:'script'}),sha);
  for(const [id,v] of Object.entries(generated)){
   const source=fs.readFileSync(path.join(V43,id,'b5-reference.js'),'utf8'),manifest=JSON.parse(fs.readFileSync(path.join(V43,id,'provenance.json'),'utf8'));
-  expect(source).toBe(v.out);expect(manifest).toEqual(v.manifest);expect(manifest.referenceSha256).toBe(sha(html));
+  // Le servi = l'extrait de la référence gelée + la table de vocabulaire (scripts/lib/v43-wording.js), empreinte recalculée.
+  const worded=applyWording({[id+'/b5-reference.js']:v.out,[id+'/provenance.json']:JSON.stringify(v.manifest)});
+  expect(source).toBe(worded[id+'/b5-reference.js']);expect(manifest).toEqual(JSON.parse(worded[id+'/provenance.json']));expect(manifest.referenceSha256).toBe(sha(html));
   require(path.join(V43,id,'b5-reference.js'));
   const r=globalThis.V43B5Reference({...a.build({caps,id}),title:'Titre',subtitle:'Sous-titre'});
-  if(id==='markets')expect(r.body()).toContain('class="mk43"');else if(id==='communications'){expect(r.body()).toContain('Documents & notifications');expect(r.body()).toContain('Non projeté');}else {expect(r.body()).toContain('class="panel"');expect(r.heading()).toContain('Titre');}expect(source).not.toMatch(/\son\w+=["']|auditRelays|localStorage|Exemple transporteur/);
+  if(id==='markets')expect(r.body()).toContain('class="mk43"');else if(id==='communications'){expect(r.body()).toContain('Documents & notifications');expect(r.body()).toContain('Non disponible');}else {expect(r.body()).toContain('class="panel"');expect(r.heading()).toContain('Titre');}expect(source).not.toMatch(/\son\w+=["']|auditRelays|localStorage|Exemple transporteur/);
  }
 });
 test('refus de destination et de marché avant toute lecture métier',async()=>{
@@ -31,7 +34,7 @@ test('configuration : champs exacts, aucun zéro de remplacement, réponse autre
  const read=jest.fn(async()=>({market_code:'KM',name:'Comores',created_at:'2025-01-01'}));
  const delegated={...caps,role:'market_operator',central:false,markets:[{market_code:'KM',capabilities:['market_config.read']}]};
  const s=await a.load(read,{caps:delegated,id:'settings',market:'KM'});expect(read).toHaveBeenCalledWith('/api/market-delegation/markets/KM/config');expect(s.configRows).toEqual([['KM','Comores','2025-01-01']]);
- const wrong=await a.load(async()=>({market_code:'CG',name:'Hors périmètre'}),{caps:delegated,id:'settings',market:'KM'});expect(wrong.configRows).toEqual([['KM','Non projeté','Non projeté']]);
+ const wrong=await a.load(async()=>({market_code:'CG',name:'Hors périmètre'}),{caps:delegated,id:'settings',market:'KM'});expect(wrong.configRows).toEqual([['KM','Non disponible','Non disponible']]);
 });
 test('certifications : lecture admin directe selon la surcharge finale, décision du serveur',async()=>{
  const read=jest.fn(async()=>({providers:[{provider:'p',records:[{capability:'x',highest_proof:'E2E',runtime_decision:{allowed:false,reason:'GAP'}}]}]}));
@@ -64,7 +67,7 @@ test('Utilisateurs : identités internes et équipes du périmètre, refus avant
  jest.isolateModules(()=>require(path.join(V43,'users','b5-reference.js')));
  const h=globalThis.V43B5Reference(s).body();expect(h).toContain('Agent test');expect(h).toContain('Equipe KM');expect(h).not.toContain('Secret CG');expect(h).toContain('disabled');
 });
-test('Utilisateurs : réponse de rôle inattendu, registre non projeté',async()=>{
+test('Utilisateurs : réponse de rôle inattendu, registre non disponible',async()=>{
  const s=await a.load(async url=>url.endsWith('/central/team-matrix')?null:{total:1,users:[{role:'client',email:'secret@example.test'}]},{caps,id:'users'});
  expect(s.users).toBeNull();expect(s.localRows).toBeNull();
 });
@@ -81,11 +84,11 @@ test('Marchés : registre central, mandat et cycle de vie, aucun état de prépa
  };
  const list=await a.load(read,{caps,id:'markets'});expect(list.marketRows.map(x=>x.code)).toEqual(['KM','DJ']);expect(list.marketRows[0].lead).toBe('Responsable KM');expect(list.marketRows[1].leadKnown).toBe(false);expect(list.selected).toBeNull();
  jest.isolateModules(()=>require(path.join(V43,'markets','b5-reference.js')));
- let h=globalThis.V43B5Reference(list).body();expect(h).toContain('Gestion des marchés');expect(h).toContain('data-b5-market-open="KM"');expect(h).toContain('Responsable KM');expect(h).toContain('Non projeté');
+ let h=globalThis.V43B5Reference(list).body();expect(h).toContain('Gestion des marchés');expect(h).toContain('data-b5-market-open="KM"');expect(h).toContain('Responsable KM');expect(h).toContain('Non disponible');
  const detail=await a.load(read,{caps,id:'markets',selected:'KM'});expect(detail.selected.ready).toBe(true);
  h=globalThis.V43B5Reference(detail).body();expect(h).toContain('Préparation et prérequis');expect(h).not.toContain('Espaces de travail');expect(h).toContain('Prêt à l’ouverture');expect(h).toContain('Ouvert');
  h=globalThis.V43B5Reference({...detail,detailTab:'access'}).body();expect(h).toContain('Équipe et accès au marché');expect(h).toContain('Responsable KM');expect(h).toContain('Équipe locale · collaborateurs et agents');
- h=globalThis.V43B5Reference({...detail,detailTab:'network'}).body();expect(h).toContain('Réseau de relais');expect(h).toContain('Non projeté');
+ h=globalThis.V43B5Reference({...detail,detailTab:'network'}).body();expect(h).toContain('Réseau de relais');expect(h).toContain('Non disponible');
 });
 test('Marchés : autorité locale explicite et refus inter-marchés avant lectures',async()=>{
  const delegated={...caps,central:false,role:'market_operator',markets:[{market_code:'KM',capabilities:['team.read']}]};

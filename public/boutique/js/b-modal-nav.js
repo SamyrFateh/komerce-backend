@@ -39,6 +39,7 @@
 
 import { bus }        from './b-bus.js';
 import { state, dom } from './b-store.js';
+import { getModalNavList } from './catalog-visible-order.js';
 
 'use strict';
 
@@ -59,7 +60,7 @@ import { state, dom } from './b-store.js';
       const prevBtn = document.createElement('button');
       prevBtn.id = 'k-modal-prev';
       prevBtn.className = 'k-modal-nav-btn';
-      prevBtn.textContent = '←';
+      prevBtn.textContent = '‹';
       prevBtn.setAttribute('aria-label', 'Produit précédent');
       prevBtn.title = 'Produit précédent (←)';
       prevBtn.addEventListener('click', () => navigateModal(-1));
@@ -71,7 +72,7 @@ import { state, dom } from './b-store.js';
       const nextBtn = document.createElement('button');
       nextBtn.id = 'k-modal-next';
       nextBtn.className = 'k-modal-nav-btn';
-      nextBtn.textContent = '→';
+      nextBtn.textContent = '›';
       nextBtn.setAttribute('aria-label', 'Produit suivant');
       nextBtn.title = 'Produit suivant (→)';
       nextBtn.addEventListener('click', () => navigateModal(1));
@@ -113,7 +114,7 @@ import { state, dom } from './b-store.js';
    */
   function navigateModal(direction) {
     if (!state.modalProduct) return;
-    const list = state.filtered.length ? state.filtered : state.products;
+    const list = getModalNavList(state.modalProduct.id);
     const currentIdx = list.findIndex(p => p.id === state.modalProduct.id);
     if (currentIdx === -1) return;
     const nextIdx = currentIdx + direction;

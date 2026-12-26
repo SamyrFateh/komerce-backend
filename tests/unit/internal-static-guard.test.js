@@ -18,6 +18,12 @@ const { isInternalStaticPath, isLegacyDashboardPath, internalStaticGuard } = req
 describe('isInternalStaticPath — fonction pure', () => {
   test.each([
     ['/boutique/README.md', true],
+    ['/boutique/playwright-report/index.html', true],
+    ['/boutique/jest.config.js', true],
+    ['/boutique/playwright.config.js', true],
+    ['/boutique/test-modal-view-model.html', true],
+    ['/robots.txt', false],
+    ['/boutique/robots.txt', true],
     ['/boutique/AUDIT_2026-07_CORRECTIONS.md', true],
     ['/boutique/audit-raw.json', true],
     ['/boutique/audit-err.txt', true],

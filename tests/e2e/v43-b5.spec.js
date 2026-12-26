@@ -96,9 +96,9 @@ for(const [id,tab,label=id] of pixelCases){
     docs:['Mention de maquette en pied retirée.','Lien du cockpit raccordé et notice adaptée.'],
     settings:['Mention de maquette en pied retirée.'],
     users:['États d’activation issus du registre serveur, actions indisponibles et mentions de simulation retirées.'],
-    markets:['Niveaux de readiness, référents et contrôles sans champ serveur correspondant affichés Non projeté. Les actions d’écriture restent indisponibles.'],
+    markets:['Niveaux de readiness, référents et contrôles sans champ serveur correspondant affichés Non disponible. Les actions d’écriture restent indisponibles.'],
     communications:['Identifiants canoniques typés, horodatage avec secondes et libellés de statut serveur. Mention de simulation remplacée par la notice du registre.'],
-    providers:['Bandeau de simulation et pied de version du prototype retirés.','Périmètre du registre global affiché.','Décision runtime absente affichée Non projeté.','Notice de raccordement remplacée par la source effectivement consultée.']
+    providers:['Bandeau de simulation et pied de version du prototype retirés.','Périmètre du registre global affiché.','Décision runtime absente affichée Non disponible.','Notice de raccordement remplacée par la source effectivement consultée.']
    };
    const report={id,tab,...result,panels,residuals:residuals[id]};
    fs.mkdirSync(OUT,{recursive:true});

@@ -69,7 +69,7 @@ function mountCommunicationRegister(){
   const cells=[...row.cells];if(!record||cells.length!==9)continue;
   const client=cells[1],identity=client.querySelector('strong');
   if(identity){
-   identity.textContent=record.clientName||(record.clientId?'Identité non projetée':'Non rattaché');
+   identity.textContent=record.clientName||(record.clientId?'Identité non disponible':'Non rattaché');
    if(record.clientId)identity.title=record.clientId;
   }
   const target=window.parent!==window&&communicationOrderTarget(record);
@@ -93,8 +93,8 @@ function mountMarketReadiness(){
  const add=(parent,tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;};
  const root=document.createElement('div');root.dataset.marketReadiness='';
  const value=state.selected.readiness;
- add(root,'p', 'Cycle de vie : '+({ACTIVE:'Ouvert',PROVISIONING:'En préparation',SUSPENDED:'Suspendu',PLANNED:'Planifié',CLOSED:'Fermé'}[state.selected.status]||'Non projeté'),'hint');
- if(!value) add(root,'p','Préparation non projetée : verdict détaillé du serveur indisponible.','hint');
+ add(root,'p', 'Cycle de vie : '+({ACTIVE:'Ouvert',PROVISIONING:'En préparation',SUSPENDED:'Suspendu',PLANNED:'Planifié',CLOSED:'Fermé'}[state.selected.status]||'Non disponible'),'hint');
+ if(!value) add(root,'p','Préparation non disponible : verdict détaillé du serveur indisponible.','hint');
  else {
   add(root,'p',value.ready?'Prêt à l’ouverture':'Préparation non conforme',value.ready?'chip good':'chip warn');
   for(const [key,label] of [['platform','Plateforme'],['operations','Exploitation']]){
@@ -126,7 +126,7 @@ function mountCertificationGroups(){
   const block=add(root,'details');block.className='km-certification-group';
   const summary=add(block,'summary');add(summary,'strong',provider);
   const allow=records.filter(r=>r[3]==='Autorisé').length,deny=records.filter(r=>String(r[3]).startsWith('Refusé · ')).length;
-  add(summary,'span',records.length+' capacité(s) · '+allow+' autorisée(s) · '+deny+' refusée(s) · '+(records.length-allow-deny)+' non projetée(s)');
+  add(summary,'span',records.length+' capacité(s) · '+allow+' autorisée(s) · '+deny+' refusée(s) · '+(records.length-allow-deny)+' non disponible(s)');
   const table=add(block,'table');table.className='table km-business-table';
   const header=add(add(table,'thead'),'tr');for(const title of ['Capacité','Preuve documentée','Décision runtime']){const th=add(header,'th',title);th.scope='col';}
   const body=add(table,'tbody');
@@ -845,8 +845,8 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    if(a&&a.market_code&&a.relais_id){
     add(box,'p','Marché : '+a.market_code);
     add(box,'p','Relais : '+[a.short_code,a.name].filter(Boolean).join(' · '));
-    add(box,'p',a.is_active===true?'Relais actif':a.is_active===false?'Relais suspendu':'État du relais non projeté');
-   }else add(box,'p','Rattachement au relais non projeté.');
+    add(box,'p',a.is_active===true?'Relais actif':a.is_active===false?'Relais suspendu':'État du relais non disponible');
+   }else add(box,'p','Rattachement au relais non disponible.');
   }else if(data.user.role==='agent_hub')add(detail,'p','Le rattachement opérationnel au Hub relève du référentiel des équipes locales. Cette lecture ne certifie pas son absence.');
   for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
   if(data.user.id!==actor){

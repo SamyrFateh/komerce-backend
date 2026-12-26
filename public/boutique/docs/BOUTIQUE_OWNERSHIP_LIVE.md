@@ -30,13 +30,13 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 
 | Module JS | DOM | CSS-inj | bus on/emit | Composants ciblés |
 |-----------|:---:|:-------:|:-----------:|-------------------|
-| `b-checkout.js` | 118 | 7 | 0/5 | Bottom-nav mobile |
+| `b-checkout.js` | 122 | 7 | 0/5 | Bottom-nav mobile |
 | `b-cart.js` | 96 | 24 | 5/7 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
-| `b-modal-desktop-product.js` | 100 | 1 | 0/1 | Modal produit |
-| `b-modal-mobile-product.js` | 91 | 1 | 0/1 | Modal produit |
+| `b-modal-desktop-product.js` | 106 | 1 | 0/2 | Modal produit |
+| `b-modal-mobile-product.js` | 92 | 1 | 0/1 | Modal produit |
 | `b-checkout-render.js` | 78 | 0 | 0/0 | — |
 | `b-modal-core.js` | 9 | 65 | 4/5 | Modal produit, Side-cart desktop, Carte produit, Grille produits |
-| `boutique.js` | 15 | 49 | 3/0 | Modal produit, Grille produits, Chips catégories |
+| `boutique.js` | 15 | 49 | 3/1 | Modal produit, Grille produits, Header, Chips catégories, Bottom-nav mobile |
 | `b-tracking.js` | 51 | 0 | 0/0 | Section catalogue |
 | `b-modal-product.js` | 28 | 11 | 3/1 | Modal produit |
 | `b-cart-quote.js` | 33 | 0 | 3/0 | Panier |
@@ -69,7 +69,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `local-stock-badge.js` | 4 | 0 | 0/0 | — |
 | `b-catalog-desktop-enhancers.js` | 0 | 3 | 1/0 | Header, Chips catégories |
 | `b-modal-cart.js` | 1 | 2 | 3/1 | Modal produit |
-| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit |
+| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit, Grille produits |
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
 | `b-utils.js` | 3 | 0 | 0/0 | Carte produit |
@@ -81,6 +81,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `market-hydration.js` | 2 | 0 | 0/0 | Hero |
 | `b-desktop-global-cart-access.js` | 0 | 1 | 0/0 | Modal produit, Side-cart desktop, Panier |
 | `b-desktop-sidebar.js` | 1 | 0 | 0/1 | Chips catégories |
+| `b-help.js` | 1 | 0 | 0/0 | — |
 | `b-store.js` | 0 | 1 | 1/2 | Modal produit, Panier, Grille produits, Hero |
 | `b-withdrawals.js` | 1 | 0 | 0/0 | — |
 | `local-stock-badge-mount.js` | 1 | 0 | 2/0 | Modal produit |
@@ -166,7 +167,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | Indicateur | Valeur | Cible |
 |------------|:------:|:-----:|
 | Composants en multipropriété CSS | 8 | 0 |
-| Modules JS écrivant le DOM | 49 | ≤ 5 |
+| Modules JS écrivant le DOM | 50 | ≤ 5 |
 | Breakpoints distincts | 5 | ≤ 2 |
 | Violations breakpoint | 26 | 0 |
 | `!important` | 17 | < 5 |

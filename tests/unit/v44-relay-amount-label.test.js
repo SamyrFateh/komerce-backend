@@ -21,9 +21,9 @@ describe('V44 relais : montant à encaisser', () => {
     expect(label({ amount: 30, currency: 'EUR' })).toContain('EUR');
     expect(out).not.toContain('[object Object]');
   });
-  test('montant absent = « Non projeté »', () => {
-    expect(label(null)).toBe('Non projeté');
-    expect(label({ amount: null, currency: 'KMF' })).toBe('Non projeté');
+  test('montant absent = « Non disponible »', () => {
+    expect(label(null)).toBe('Non disponible');
+    expect(label({ amount: null, currency: 'KMF' })).toBe('Non disponible');
   });
   test('les trois points de rendu passent par le formateur', () => {
     expect(src).not.toMatch(/textContent = (order|selected)\.amount;/);
