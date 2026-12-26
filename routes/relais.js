@@ -37,7 +37,7 @@ const { isRelaisRoutable } = require('../services/routing');
 
 const PUBLIC_RELAY_COLUMNS = `
   r.id, r.market_id, m.code AS market_code, m.name AS market_name,
-  r.name, r.agent_name, r.phone, r.address, r.zone, r.hours, r.island, r.island_code,
+  r.name, r.phone, r.address, r.zone, r.hours, r.island, r.island_code,
   r.latitude, r.longitude, r.photo_url
 `;
 

@@ -42,6 +42,7 @@
       generatedAt: $c && $c.data_quality ? nz($c.data_quality.generated_at) : null,
       kpis: $c ? { paid: amount(find($c.kpis, 'ca_encaisse')), orders: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'cmds_creees')),
         basket: amount(find($c.kpis, 'panier_moyen')), soldProducts: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'produits_actifs_vendus')) } : null,
+      pendingPayments: $c && Number.isSafeInteger($c.pending_payments) ? String($c.pending_payments) : null,
       buyers: $b ? { paid: $b.paid_buyers == null ? null : String($b.paid_buyers), completeness: nz($b.completeness), unidentified: $b.unidentified_paid_orders == null ? null : String($b.unidentified_paid_orders) } : null,
       products: $c ? ($c.top_products || []).map($p => ({ ref: nz($p.product_ref), name: nz($p.name), image: nz($p.image_url), quantity: $p.quantity == null ? null : String($p.quantity),
         revenue: $p.revenue_display != null

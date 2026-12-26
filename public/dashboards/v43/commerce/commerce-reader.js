@@ -10,7 +10,7 @@
   const NOTE = { complete: 'Clients avec un compte', partial: 'Clients identifiés seulement, achats sans compte exclus' };
   function make(S, h, label) {
     const k = S.kpis || {}, b = S.buyers;
-    const value = key => ({ paid: k.paid && fmt(k.paid.value, k.paid.unit), orders: count(k.orders), buyers: count(b?.paid), pendingPay: null })[key];
+    const value = key => ({ paid: k.paid && fmt(k.paid.value, k.paid.unit), orders: count(k.orders), buyers: count(b?.paid), pendingPay: count(S.pendingPayments) })[key];
     return {
       NP, role: S.role, market: S.market, period: S.period, rights: { [S.role]: S.caps ? (S.caps.destinations || []).concat(S.caps.contextual || []) : [] },
       markets: { [S.market]: [label, ''] }, visible: [S.market], scopeLabel: () => h.esc(label) + (S.scope && S.scope.currency ? ' · ' + h.esc(S.scope.currency) : ''),

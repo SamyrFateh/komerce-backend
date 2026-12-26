@@ -17,7 +17,9 @@ Total output lines: 292
 - **Relais :** l'écran suit le pays choisi (il montrait le relais du Congo partout).
 - **Mots :** table unique `scripts/lib/v43-wording.js`, appliquée par le builder, empreintes recalculées ; « Non projeté » devient « Non disponible », KOMBOX a une seule orthographe, heures locales, dates françaises.
 - **Preuve locale (technique) :** Chromium sur banc jetable, 20 pages, 7 métiers ; injection de code dans les noms neutralisée sur toutes les pages visitées.
-- **Prochaine action :** PR serveur, dont le cloisonnement par relais de `/api/v2`.
+- **Statut :** écrans #5904 fusionnée le 26/12 ; serveur #5905.
+- **Serveur (branche `claude/backend-cloisonnement-relais`) :** l'agent relais n'accède plus aux vues centrales `/api/v2/orders`, `/api/v2/ops`, au Kanban global ni aux factures d'un autre relais ; facture inconnue = 404 ; nom de l'agent retiré de la liste publique des relais ; « Paiements en attente » raccordé dans Commerce.
+- **À décider (propriétaire) :** droits `pricing.read` et `finance.read` accordés aux comptes relais et Hub ; retrait de l'ancien back-office `admin-legacy`.
 
 ## Boutique : trouver, charger vite, cartes (audit, lots 1 à 3) — 26/12/2026 (Claude)
 
