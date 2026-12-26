@@ -6234,8 +6234,13 @@ CREATE TABLE public.catalog_media (
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    video_url text,
+    video_state text,
+    video_reviewed_by text,
+    video_reviewed_at timestamp with time zone,
     CONSTRAINT catalog_media_option_values_object CHECK (((option_values IS NULL) OR (jsonb_typeof(option_values) = 'object'::text))),
-    CONSTRAINT catalog_media_role_check CHECK (((role)::text = ANY ((ARRAY['PRODUCT'::character varying, 'SCENE'::character varying, 'DETAIL'::character varying, 'SIZE_GUIDE'::character varying, 'OTHER'::character varying])::text[])))
+    CONSTRAINT catalog_media_role_check CHECK (((role)::text = ANY ((ARRAY['PRODUCT'::character varying, 'SCENE'::character varying, 'DETAIL'::character varying, 'SIZE_GUIDE'::character varying, 'OTHER'::character varying])::text[]))),
+    CONSTRAINT catalog_media_video_check CHECK ((((video_url IS NULL) AND (video_state IS NULL) AND (video_reviewed_by IS NULL) AND (video_reviewed_at IS NULL)) OR ((video_url ~ '^https://'::text) AND (is_active = false) AND (video_state IS NOT NULL) AND (((video_state = 'PENDING'::text) AND (video_reviewed_by IS NULL) AND (video_reviewed_at IS NULL)) OR ((video_state = ANY (ARRAY['APPROVED'::text, 'REJECTED'::text])) AND (video_reviewed_by IS NOT NULL) AND (video_reviewed_at IS NOT NULL))))))
 );
 
 
@@ -23548,6 +23553,13 @@ CREATE UNIQUE INDEX uq_users_email ON public.users USING btree (email) WHERE (em
 --
 
 CREATE UNIQUE INDEX ux_catalog_media_source_identity ON public.catalog_media USING btree (product_id, source_media_id) WHERE (source_media_id IS NOT NULL);
+
+
+--
+-- Name: ux_catalog_media_video; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_catalog_media_video ON public.catalog_media USING btree (product_id) WHERE (video_url IS NOT NULL);
 
 
 --
