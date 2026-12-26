@@ -15085,7 +15085,6 @@ body.k-id-scroll-lock { overflow: hidden; }
 /* Photo absente : la case reste, sinon la grille glisse et le nom de l'article disparaît. */
 .ck-recap-item-img--empty {
   display: block;
-  background: var(--sand-dark);
 }
 
 .ck-recap-item.is-excluded .ck-recap-item-img,
