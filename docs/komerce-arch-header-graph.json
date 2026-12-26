@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2575,
-    "edges": 12450,
+    "edges": 12452,
     "dbTables": 291,
     "doctrines": 927,
     "impactAreas": 219,
@@ -20301,6 +20301,7 @@
       "usedBy": [],
       "dbRead": [
         "invoices",
+        "refunds",
         "transaction_documents",
         "orders",
         "markets",
@@ -37550,6 +37551,7 @@
       ],
       "dbRead": [
         "disputes",
+        "incidents",
         "markets",
         "cash_collections",
         "cash_deposits",
@@ -86504,6 +86506,12 @@
     },
     {
       "from": "services/documents/communications-registry.js",
+      "to": "db:refunds",
+      "type": "db-read",
+      "label": "refunds"
+    },
+    {
+      "from": "services/documents/communications-registry.js",
       "to": "db:transaction_documents",
       "type": "db-read",
       "label": "transaction_documents"
@@ -116942,6 +116950,12 @@
       "to": "db:disputes",
       "type": "db-read",
       "label": "disputes"
+    },
+    {
+      "from": "services/signal-service.js",
+      "to": "db:incidents",
+      "type": "db-read",
+      "label": "incidents"
     },
     {
       "from": "services/signal-service.js",
@@ -150073,6 +150087,7 @@
       "ownedFiles": [],
       "dbRead": [
         "invoices",
+        "refunds",
         "transaction_documents",
         "orders",
         "markets",
@@ -150100,6 +150115,7 @@
         "db:markets",
         "db:notification_log",
         "db:orders",
+        "db:refunds",
         "db:transaction_documents",
         "db:users",
         "doctrine:market_scope_server_resolved",
@@ -168298,6 +168314,7 @@
       "ownedFiles": [],
       "dbRead": [
         "disputes",
+        "incidents",
         "markets",
         "cash_collections",
         "cash_deposits",
@@ -168341,6 +168358,7 @@
         "db:disputes",
         "db:hub_physical_unit_placements",
         "db:hub_purchase_allocations",
+        "db:incidents",
         "db:markets",
         "db:order_items",
         "db:orders",
