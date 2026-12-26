@@ -47,14 +47,20 @@ async function visit(key, url, apiPart, accept = () => true) {
   const { page } = sessions[key];
   // Le corps est lu à l’instant de la réponse : une navigation cliente ultérieure le rendrait illisible.
   let captured = null;
+  // En échec, le message dit ce que la page affichait et appelait : un rouge de nuit doit s'expliquer seul.
+  const seen = [];
   const handler = async r => {
+    if (r.url().includes('/api/')) seen.push(`${r.status()} ${new URL(r.url()).pathname}`);
     if (!r.url().includes(apiPart) || r.request().method() !== 'GET') return;
-    try { const json = await r.json(); if (accept(json)) captured = { status: r.status(), json }; } catch (_) { /* corps déjà libéré : on attend la prochaine réponse */ }
+    try { const json = await r.json(); if (accept(json)) captured = { status: r.status(), json }; } catch (e) { seen.push(`illisible : ${e.message.split('\n')[0]}`); /* corps déjà libéré : on attend la prochaine réponse */ }
   };
   page.on('response', handler);
   try {
     await page.goto(url);
-    await expect.poll(() => captured !== null, { timeout: 20000, message: `${key} ${url} : aucune réponse ${apiPart}` }).toBe(true);
+    await expect.poll(() => captured !== null, { timeout: 20000 }).toBe(true).catch(async () => {
+      const shown = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 600);
+      throw new Error(`${key} ${url} : aucune réponse ${apiPart}. Page ${page.url()} — appels : ${seen.join(', ') || 'aucun'} — affiché : ${shown}`);
+    });
   } finally { page.off('response', handler); }
   expect(captured.status, `${key} ${url}`).toBe(200);
   await expect(page.locator('body')).not.toContainText('Chargement', { timeout: 15000 }).catch(() => {});
@@ -335,11 +341,11 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     const { api: ac, text } = await visit('managerA', `/admin/action-center?market=${M.A}`, '/action-center/market/');
     prove('Action Center', 'Urgent / critique', M.A, 'manager A', await sigN(A, 'critical'), ac.summary.urgent, after(text, 'Urgent / critique', { gap: 6 }));
     prove('Action Center', 'Avertissements', M.A, 'manager A', await sigN(A, 'warning'), ac.summary.warning, after(text, 'Avertissements', { gap: 6 }));
-    prove('Action Center', 'Signaux actifs', M.A, 'manager A', await sigN(A, null), ac.summary.total_active, after(text, 'Signaux actifs', { gap: 6 }));
+    prove('Action Center', 'Signaux actifs', M.A, 'manager A', await sigN(A, null), ac.summary.total_active, after(text, 'Total à traiter', { gap: 6 }));
     // Le délégué en lecture voit les mêmes faits mais aucun bouton d’action ; l’API refuse aussi.
     await open(browser, 'viewerA');
     const v = await visit('viewerA', `/admin/action-center?market=${M.A}`, '/action-center/market/');
-    expect(after(v.text, 'Signaux actifs', { gap: 6 })).toBe(await sigN(A, null));
+    expect(after(v.text, 'Total à traiter', { gap: 6 })).toBe(await sigN(A, null));
     expect(await sessions.viewerA.page.locator('[data-action-center-action="resolve"], [data-action-center-action="snooze"], [data-action-center-action="acknowledge"]').count()).toBe(0);
     report.states.push('Action Center : le délégué en lecture voit les signaux (même total que la base) sans aucun bouton d’action');
     const refA = (await q(`SELECT signal_ref FROM signals WHERE market_id = $1 AND severity = 'warning'`, [A])).rows[0].signal_ref;
@@ -361,7 +367,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     }
     const { api: p, text: pt } = await visit('managerB', `/admin/pilotage?market=${M.B}`, '/unified/market/');
     prove('Pilotage', 'Alertes critiques ouvertes', M.B, 'manager B', await sigN(B, 'critical'), kpi(p.kpis_global, 'alertes_critiques'), after(pt, 'CRITIQUES OUVERTES'));
-    prove('Pilotage', 'Commandes actives', M.B, 'manager B', await orderN(B, 'status::text = ANY($2)', [ACTIVE]), kpi(p.kpis_global, 'cmds_actives'), after(pt, 'COMMANDES ACTIVES'));
+    prove('Pilotage', 'Commandes actives', M.B, 'manager B', await orderN(B, 'status::text = ANY($2)', [ACTIVE]), kpi(p.kpis_global, 'cmds_actives'), before(pt, 'Commandes actives'));
     const { api: f, text: ft } = await visit('managerB', `/admin/finance?market=${M.B}`, '/finance/market/');
     prove('Finance', 'Commandes payées — part hors avoir (XAF = KMF × 4/3)', M.B, 'manager B', XAF(await paidKmf(B)), kpi(f.kpis, 'ca_encaisse'), after(ft, 'COMMANDES PAYÉES — PART HORS AVOIR', { gap: 12 }));
     for (const forbidden of [String(XAF(await paidKmf(fx.marketA.id))).replace(/\B(?=(\d{3})+(?!\d))/g, ' '), `${PREFIX}-${tag}-A`]) {
@@ -376,9 +382,9 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     const { api: r, text } = await visit('agentRelaisC', '/admin/relais-live?view=overview', '/relay/dashboard');
     expect([r.kpi.en_transit, r.kpi.disponibles, r.kpi.cash_a_encaisser, r.kpi.montant_cash_pending]).toEqual([0, 0, 0, 0]);
     expect(await sqlN(`SELECT COUNT(*) n FROM orders WHERE relais_id = $1`, [(await q(`SELECT id FROM relais WHERE name LIKE $1`, [`${PREFIX} Relais C vide ${tag}`])).rows[0].id])).toBe(0);
-    expect(text).toContain('Aucun colis à traiter');
+    expect(text).toContain('Flux sans commande active');
     expect(text).not.toMatch(/tout est (en ordre|à jour)|aucun problème|succès/i);
-    report.states.push('Relais Live d’un relais sans activité : zéros confirmés par la base, message « Aucun colis à traiter », aucun vocabulaire de réussite');
+    report.states.push('Relais Live d’un relais sans activité : zéros confirmés par la base, message « Flux sans commande active », aucun vocabulaire de réussite');
     // Erreur de lecture : l’écran doit le dire, jamais afficher un chiffre faux ou un zéro rassurant.
     const { page } = sessions.managerA;
     await page.route('**/api/admin/dashboard/finance/market/**', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'panne simulée' }) }));
@@ -401,7 +407,10 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     page.removeAllListeners('dialog');
     page.on('dialog', d => d.accept('E2E preuve : écart cash rapproché avec le relais'));
     const done = page.waitForResponse(r => r.url().includes(`/signals/${ref}/resolve`) && r.request().method() === 'POST');
-    await page.locator(`[data-action-center-action="resolve"][data-signal-ref="${ref}"]`).click();
+    // Le geste est rangé dans le menu « ⋯ » de la fiche.
+    const resolve = page.locator(`[data-action-center-action="resolve"][data-signal-ref="${ref}"]`);
+    await page.locator('details', { has: resolve }).locator('summary').first().click();
+    await resolve.click();
     expect((await done).status()).toBe(200);
     // PostgreSQL → API → écran.
     const row = (await q(`SELECT status, resolved_by, resolved_at FROM signals WHERE signal_ref = $1`, [ref])).rows[0];
@@ -409,7 +418,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     expect(await sqlN(`SELECT COUNT(*) n FROM market_delegation_audit WHERE actor_user_id = $1 AND market_id = $2 AND action = 'DECISION_SIGNAL_RESOLVED' AND occurred_at >= to_timestamp($3)`, [who.managerA.id, A, t0 / 1000 - 5])).toBe(1);
     const { api: ac, text } = await visit('managerA', `/admin/action-center?market=${M.A}`, '/action-center/market/');
     prove('Action Center (après résolution)', 'Urgent / critique', M.A, 'manager A', await sigN(A, 'critical'), ac.summary.urgent, after(text, 'Urgent / critique', { gap: 6 }));
-    prove('Action Center (après résolution)', 'Signaux actifs', M.A, 'manager A', await sigN(A, null), ac.summary.total_active, after(text, 'Signaux actifs', { gap: 6 }));
+    prove('Action Center (après résolution)', 'Signaux actifs', M.A, 'manager A', await sigN(A, null), ac.summary.total_active, after(text, 'Total à traiter', { gap: 6 }));
     const { api: p, text: pt } = await visit('managerA', `/admin/pilotage?market=${M.A}`, '/unified/market/');
     prove('Pilotage (après résolution)', 'Alertes critiques ouvertes', M.A, 'manager A', 0, kpi(p.kpis_global, 'alertes_critiques'), after(pt, 'CRITIQUES OUVERTES'));
     expect(Date.parse(p.data_quality.generated_at)).toBeGreaterThanOrEqual(t0);
@@ -418,52 +427,45 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     report.actions.push('Action Center : manager A résout le signal critique KSG via l’écran → base (resolved, résolveur, audit), API, écran et Pilotage passent de 1 à 0 critique ; Market B inchangé');
   });
 
-  test('10 · Opérations workspace → nouvelle vérité : remise d’un colis au client par un délégué habilité', async () => {
+  test('10 · Remise d’un colis par un délégué : refusée sans droit, puis sans le code du client ; écrans inchangés', async () => {
     const A = fx.marketA.id;
-    const { page } = sessions.managerA;
     const pa3 = (await q(`SELECT reference FROM parcels WHERE order_id = $1`, [ids.o.a3])).rows[0].reference;
     const pa6 = (await q(`SELECT reference FROM parcels WHERE order_id = $1`, [ids.o.a6])).rows[0].reference;
     refuse('viewer A ne peut pas remettre un colis (API)', await call('viewerA', 'POST', `/api/admin/workspaces/operations/market/${M.A}/parcels/${pa6}/collect`, {}));
     refuse('manager B ne peut pas remettre un colis du Market A', await call('managerB', 'POST', `/api/admin/workspaces/operations/market/${M.A}/parcels/${pa6}/collect`, {}));
     expect(await sqlN(`SELECT COUNT(*) n FROM parcels WHERE reference = $1 AND status = 'available'`, [pa6])).toBe(1);
     const cashBefore = await sqlN(`SELECT COALESCE(SUM(amount_kmf),0) n FROM cash_collections cc JOIN orders o ON o.id = cc.order_id WHERE o.market_id = $1`, [A]);
-    await visit('managerA', `/admin/workspaces/operations?market=${M.A}`, '/workspaces/operations/market/');
-    page.removeAllListeners('dialog');
-    page.on('dialog', d => d.accept());
-    await page.getByText('Relais', { exact: true }).first().click();
-    const clickCollect = async () => {
-      const response = page.waitForResponse(r => r.url().includes(`/parcels/${pa3}/collect`) && r.request().method() === 'POST');
-      await page.locator('tr', { hasText: pa3 }).locator('[data-workspace-action="collect"]').click();
-      return response;
-    };
+    // La remise se fait au comptoir du relais avec le code du client (gestes joués par le robot de recette).
+    // Ici, la vraie session du délégué tente l'ancienne route : elle ne doit jamais contourner ce code.
+    const collect = () => call('managerA', 'POST', `/api/admin/workspaces/operations/market/${M.A}/parcels/${pa3}/collect`, {});
     // 1) Sans la capability d’exécution, le serveur refuse — quoi qu’affiche l’écran — et rien ne bouge.
-    const denied = await clickCollect();
-    report.refusals.push({ name: 'manager A sans execution.parcel.collect : remise refusée par le serveur (clic écran)', status: denied.status(), code: (await denied.json().catch(() => ({}))).code || null });
-    expect(denied.status()).toBe(403);
+    const denied = await collect();
+    report.refusals.push({ name: 'manager A sans execution.parcel.collect : remise refusée par le serveur', status: denied.status, code: denied.json?.code || null });
+    expect(denied.status).toBe(403);
     expect(await sqlN(`SELECT COUNT(*) n FROM parcels WHERE reference = $1 AND status = 'available'`, [pa3])).toBe(1);
     // 2) La capability est accordée par le mécanisme de délégation (membership + projection), puis l’action aboutit.
     await q(`INSERT INTO assignment_capability_ceiling(assignment_id,capability,granted_by) VALUES ($1,'execution.parcel.collect',$2) ON CONFLICT DO NOTHING`, [fx.assignmentA.id, fx.central.id]);
     await q(`INSERT INTO membership_capabilities(membership_id,capability,granted_by) VALUES ($1,'execution.parcel.collect',$2)`, [fx.managerAMembership.id, fx.central.id]);
     await projectAssignment(db, fx.assignmentA.id);
-    const collectRes = await clickCollect();
-    expect(collectRes.status(), JSON.stringify(await collectRes.json().catch(() => ({})))).toBe(200);
-    const st = (await q(`SELECT p.status AS parcel, o.status AS ord FROM parcels p JOIN orders o ON o.id = p.order_id WHERE p.id IN (SELECT id FROM parcels WHERE reference = $1)`, [pa3])).rows[0];
-    expect(st.parcel).toBe('collected');
-    expect(await sqlN(`SELECT COUNT(*) n FROM scan_events WHERE parcel_id = (SELECT id FROM parcels WHERE reference = $1) AND event_type ILIKE '%collect%'`, [pa3]), 'trace de scan append-only').toBeGreaterThanOrEqual(1);
-    // Aucune monnaie fantôme : remettre un colis ne crée ni ne déplace de cash.
+    // Même habilité, le délégué ne remet rien sans le code de retrait du client.
+    const noCode = await collect();
+    refuse('manager A habilité, sans code de retrait du client : remise refusée', noCode, [409]);
+    expect(noCode.json?.code).toBe('PICKUP_CODE_REQUIRED');
+    const st = (await q(`SELECT status FROM parcels WHERE reference = $1`, [pa3])).rows[0];
+    expect(st.status).toBe('available');
+    expect(await sqlN(`SELECT COUNT(*) n FROM scan_events WHERE parcel_id = (SELECT id FROM parcels WHERE reference = $1) AND event_type ILIKE '%collect%'`, [pa3]), 'aucune trace de remise').toBe(0);
+    // Un refus ne crée ni ne déplace de cash.
     expect(await sqlN(`SELECT COALESCE(SUM(amount_kmf),0) n FROM cash_collections cc JOIN orders o ON o.id = cc.order_id WHERE o.market_id = $1`, [A])).toBe(cashBefore);
-    // Nouvelle vérité aux écrans.
+    // Les écrans disent toujours la même chose que la base.
     const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live?view=overview', '/relay/dashboard');
     const parcels = st_ => sqlN(`SELECT COUNT(*) n FROM parcels WHERE relais_id = $1 AND status::text = ANY($2)`, [ids.rel.A, st_]);
-    prove('Relais Live (après remise)', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(['available']), r.kpi.disponibles, after(text, 'DISPONIBLES', { anchor: 'Du colis annoncé', gap: 6 }));
+    prove('Relais Live (après refus)', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(['available']), r.kpi.disponibles, after(text, 'DISPONIBLES', { anchor: 'Du colis annoncé', gap: 6 }));
     const { api: o, text: ot } = await visit('managerA', `/admin/operations?market=${M.A}`, '/operations/market/');
     const keyRelais = (o.control_chain.stages.find(s => s.label.toUpperCase() === 'RELAIS') || {}).key;
-    prove('Opérations (après remise)', 'Commandes à l’étape RELAIS', M.A, 'manager A', await orderN(A, `status = 'available'`), o.control_chain.orders.filter(x => x.stage === keyRelais).length, after(ot, 'RELAIS', { anchor: 'Chaîne logistique', gap: 6, flags: '' }));
-    const { api: acc } = await visit('managerA', `/admin/workspaces/accounting?market=${M.A}`, '/accounting/market/');
-    expect(acc.reconciliation.held_kmf, 'le cash détenu ne bouge pas à la remise du colis').toBe(cashBefore);
-    report.observations = report.observations || [];
-    report.observations.push('Opérations (workspace) : le bouton « Remis au client » est affiché à un lecteur sans execution.parcel.collect ; le serveur refuse (403 MARKET_CAPABILITY_REQUIRED). À traiter par une source d’autorité unique des actions autorisées (décision d’architecture).');
-    report.actions.push('Opérations : manager A remet le colis de A3 au client via le workspace → colis collected, trace de scan, Relais Live et Opérations décrémentent ; cash détenu inchangé (aucune monnaie créée)');
+    prove('Opérations (après refus)', 'Commandes à l’étape RELAIS', M.A, 'manager A', await orderN(A, `status = 'available'`), o.control_chain.orders.filter(x => x.stage === keyRelais).length, after(ot, 'RELAIS', { anchor: 'Chaîne logistique', gap: 6, flags: '' }));
+    const { json: acc } = await call('managerA', 'GET', `/api/admin/workspaces/accounting/market/${M.A}`);
+    expect(acc.reconciliation.held_kmf, 'le cash détenu ne bouge pas').toBe(cashBefore);
+    report.actions.push('Remise : manager A refusé sans droit (403), puis sans code de retrait du client (409) → colis toujours disponible, aucune trace de scan, cash inchangé, Relais Live et Opérations conformes à la base');
   });
 
   test('11 · Aucun effet externe pendant toute la recette', async () => {
