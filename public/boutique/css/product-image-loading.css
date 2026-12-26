@@ -61,3 +61,36 @@
 @keyframes k-product-image-sheen {
   to { transform: translateX(100%); }
 }
+
+
+/* ── Photos fondues dans le décor ─────────────────────────────
+   Les photos fournisseurs arrivent sur fond blanc. Multipliées sur le fond de page, leur blanc
+   disparaît ; un vrai décor garde ses couleurs. Vaut pour toute photo présente ou future. */
+.k-card-slide-img,
+.k-card-img-wrap img[data-k-product-image="1"],
+.k-sug-card-img img,
+.k-cart-item-img-el,
+.k-sc-item-img,
+.kpill-pop-img,
+#k-modal .k-modal-slide,
+#k-modal .k-modal-swap-veil img {
+  mix-blend-mode: multiply;
+}
+/* Découpe au contour réel de la photo (--photo-ratio, posé au chargement par product-image-loading-ux.js) :
+   retire le liseré laissé par certains fournisseurs et arrondit les photos qui ont un vrai décor. */
+.k-card-slide,
+#k-modal .k-modal-carousel { container-type: size; }
+.k-card-slide-img.is-framed,
+#k-modal .k-modal-slide.is-framed {
+  --photo-pad: 0px;
+  --photo-w: calc(100cqw - 2 * var(--photo-pad));
+  --photo-h: calc(100cqh - 2 * var(--photo-pad));
+  --photo-trim: 3px;
+  clip-path: inset(
+    calc(var(--photo-pad) + max(0px, (var(--photo-h) - var(--photo-w) / var(--photo-ratio)) / 2) + var(--photo-trim))
+    calc(var(--photo-pad) + max(0px, (var(--photo-w) - var(--photo-h) * var(--photo-ratio)) / 2) + var(--photo-trim))
+    round 14px);
+}
+.k-card-slide-img.is-framed { --photo-pad: 8px; --photo-trim: 2px; }
+/* La piste est un calque à part (transform) : sans fond, la photo n'aurait rien sur quoi se fondre. */
+#k-modal .k-modal-carousel-track { background: var(--page-bg); }

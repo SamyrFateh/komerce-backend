@@ -21,7 +21,7 @@
     gap: 0;
     border: 0;
     border-radius: 0;
-    background: var(--white);
+    background: var(--page-bg);
     box-shadow: none;
   }
 
@@ -100,7 +100,7 @@
   .k-sc-items {
     padding: 8px 12px 10px;
     gap: 8px;
-    background: var(--white);
+    background: var(--page-bg);
   }
 
   .k-sc-item {
@@ -216,7 +216,7 @@
   .k-sc-header {
     padding: 10px 12px 12px;
     gap: 7px;
-    background: var(--white);
+    background: var(--page-bg);
     border-top: 0;
   }
 

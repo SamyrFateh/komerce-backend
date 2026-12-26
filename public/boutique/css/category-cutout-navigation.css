@@ -13,7 +13,7 @@
 .k-shelf-rail {
   gap: 6px;
   padding: 7px 10px 9px;
-  background: var(--white);
+  background: var(--page-bg);
 }
 
 /* Modifier visuel explicite : .k-chip reste le contrat fonctionnel historique. */
@@ -213,7 +213,7 @@
     scrollbar-width: none;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
-    background: var(--white);
+    background: var(--page-bg);
     /* Surface/ombre finale possédée par mobile-catalog-convergence.css. */
   }
 
@@ -491,7 +491,7 @@
     z-index: 2;
     margin-top: 1px;
     padding: 0 2px 2px;
-    background: var(--white);
+    background: var(--page-bg);
     color: var(--catalog-nav-muted);
     font-size: 12px;
     font-weight: 620;

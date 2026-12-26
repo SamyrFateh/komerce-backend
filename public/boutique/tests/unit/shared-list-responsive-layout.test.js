@@ -173,7 +173,7 @@ describe('liste partageable — navigation desktop unifiée', () => {
       /@media \(min-width: 900px\)[\s\S]*?#k-cart-surface-switch\.k-cart-tabs::after\s*\{[^}]*top:\s*14px[^}]*bottom:\s*14px[^}]*left:\s*50%[^}]*width:\s*1px[^}]*background:\s*var\(--stone-border\)/s
     );
     expect(desktopPolishCss).toMatch(
-      /@media \(min-width: 900px\)[\s\S]*?#k-cart-surface-switch\.k-cart-tabs\s*\{[^}]*background:\s*var\(--white\)/s
+      /@media \(min-width: 900px\)[\s\S]*?#k-cart-surface-switch\.k-cart-tabs\s*\{[^}]*background:\s*var\(--page-bg\)/s
     );
     expect(desktopPolishCss).toMatch(
       /#k-cart-surface-switch\.k-cart-tabs::after\s*\{\s*display:\s*none;\s*\}/
