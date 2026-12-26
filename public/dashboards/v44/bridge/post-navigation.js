@@ -51,6 +51,7 @@
       shipping:market ? 'Douane' : 'Expéditions internationales',
       relay:market ? 'Suivi des relais' : 'Relais',
       markets:market ? 'Organisation du marché' : 'Marchés',
+      providers:'Prestataires', eco:'Atelier économique',
       ...(market?{eco:'Atelier économique',hub:'Supervision Hub',cash:'Finance & caisse',ops:'Chaîne opérationnelle'}:{}),
     };
     return {home:groups[0]?.keys[0],groups,labels};
@@ -84,7 +85,7 @@
   // Reference import journey, not a workflow state machine or an entitlement.
   const valueChain = Object.freeze([
     ['offer', 'Sourcing & offre'], ['sale', 'Commande'], ['payment', 'Paiement'],
-    ['purchase', 'Achats fournisseurs'], ['hub', 'Hub : réception & KomBox'],
+    ['purchase', 'Achats fournisseurs'], ['hub', 'Hub : réception & KOMBOX'],
     ['transport', 'Transport international'], ['customs', 'Douane'],
     ['local', 'Logistique locale'], ['relay', 'Réception relais'],
     ['delivery', 'Remise client'], ['close', 'Clôture financière'],
@@ -172,7 +173,7 @@
   function mockMenu(role, destinations, caps = {}) {
     const allowed = new Set(destinations);
     if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['finance','Finance & caisse','cash'],['customs','Douane','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
-    if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Finance & économie',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Atelier économique',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='agent_relais')return [
       ['post','Comptoir client','relay-tracking'],
       ['receipt','Réception & tri','relay-tri'],
@@ -273,7 +274,7 @@
       mainMenu.append(control);
     }
     const missing=entries.filter(entry=>!entry.page).map(entry=>entry.label);
-    status.textContent=contract.message || (missing.length?'Lecteurs non raccordés : '+missing.join(', ')+'.':'');
+    status.textContent=contract.message || (missing.length?'Votre compte n’est encore rattaché à aucun marché pour ce métier. Demandez à l’administrateur de vous donner l’accès : '+missing.join(', ')+'.':'');
     const button = (text,handler,current,action) => {
       const node=doc.createElement('button');
       node.type='button'; node.textContent=text; node.dataset.kmClick=handler;

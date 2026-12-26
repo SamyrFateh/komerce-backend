@@ -60,11 +60,11 @@ describe('vues d\'Expéditions & douane V43 : rendu par le module extrait', () =
     const el = out(); views.render(el, { ...base, role: 'agent_transitaire', scopes: ['KM'] }, '');
     expect(el.innerHTML).not.toContain('Manifestes'); expect(el.innerHTML).not.toContain('Coûts documentés'); expect(slot.innerHTML).not.toContain('Dossiers de douane'); expect(slot.innerHTML).toBe(''); expect(el.innerHTML).toContain('data-wform="boxScan"');
   });
-  test('marché refusé par le serveur : « Non projeté », jamais un compteur ; aucune valeur absente affichée comme zéro', () => {
+  test('marché refusé par le serveur : « Non disponible », jamais un compteur ; aucune valeur absente affichée comme zéro', () => {
     const el = out(); views.render(el, { ...base, scopes: ['KM'], transit: null, customs: null }, '');
     expect(el.innerHTML).toContain('data-projection="non-projete"'); expect(el.innerHTML).not.toContain('<select'); expect(slot.innerHTML).toBe('');
     const np = out(); views.render(np, { ...base, transit: { ready: [parcel('K1', null)], inTransit: [] } }, '');
-    expect(np.innerHTML).toContain('Non projeté'); expect(np.innerHTML).not.toMatch(/<td>0<\/td>/);
+    expect(np.innerHTML).toContain('Non disponible'); expect(np.innerHTML).not.toMatch(/<td>0<\/td>/);
   });
 });
 

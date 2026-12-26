@@ -5,7 +5,7 @@ root.V43CommerceReference=function(E){
 let role=E.role,market=E.market,page='commerce',period=E.period,drill=null;
 const rights=E.rights,visibleMarkets=()=>E.visible,scopeName=()=>E.scopeLabel(),contextKey=()=>'';
 const pages={commerce:["Commerce","Comprendre la demande, les ventes payées et l’assortiment."]};
-const metrics={paid:['Ventes payées',()=>E.metric('paid'),'Cohorte création · wallet inclus','commerce.paid_sales_wallet_included','commerce'],
+const metrics={paid:['Ventes payées',()=>E.metric('paid'),'Commandes créées sur la période, portefeuille inclus','commerce.paid_sales_wallet_included','commerce'],
 orders:['Commandes créées',()=>E.metric('orders'),'Flux sur la période','commerce.orders_created','orders'],
 buyers:['Acheteurs payants',()=>E.metric('buyers'),E.buyersNote(),'clients.paid_buyers','clients'],
 pendingPay:['Paiements en attente',()=>E.metric('pendingPay'),'File actuelle','ops.pending_payments','orders']};
@@ -20,9 +20,9 @@ card=k=>oldCard(k).replace('class="card"','class="card v4-kpi"').replace('</butt
 const oldMetricCard=card;
 card=k=>oldMetricCard(k).replace('data-km-metric="',`data-kpi="${k}" aria-expanded="${drill?.key===k&&drill?.context===contextKey()}" data-km-metric="`).replace('</button>','<div class="kpi-hint">'+(drill?.key===k&&drill?.context===contextKey()?'Réduire ↑':'Afficher le détail ↓')+'</div></button>');
 function simpleTable(cols,rows){return `<div class="sheet"><table class="table"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
-metrics.paid[2]='Cohorte création · wallet inclus';
-for(const k of ['orders','pendingPay']){if(!E.has(k)){metrics[k][1]=()=> 'Non certifié';metrics[k][2]='Population justificative à raccorder';}}
-function commerceV4(){return band('Ventes et demande',period+' · cohorte création')+cards(['paid','orders','buyers'])+band('Points de vigilance','Stocks · maintenant')+cards(['pendingPay'])+panel('Assortiment · ventes lignes',simpleTable(['Produit','Unités vendues','Valeur lignes'],E.assortment()))+panel('Décisions catalogue',link('Prix LOCAL_ACTIVE manquant',E.NP,'catalog')+link('Remboursements','Taux non certifié · dénominateur à qualifier','orders'));}
+metrics.paid[2]='Commandes créées sur la période, portefeuille inclus';
+for(const k of ['orders','pendingPay']){if(!E.has(k)){metrics[k][1]=()=> 'Non certifié';metrics[k][2]='Calcul pas encore disponible';}}
+function commerceV4(){return band('Ventes et demande',period+' · commandes créées')+cards(['paid','orders','buyers'])+band('Points de vigilance','Stocks · maintenant')+cards(['pendingPay'])+panel('Assortiment · ventes lignes',(E.assortment().length?simpleTable(['Produit','Unités vendues','Valeur lignes'],E.assortment()):'<p class="note">Aucune vente sur cette période.</p>'))+panel('Décisions catalogue',link('Prix pays manquant',E.NP,'catalog')+link('Remboursements','Taux pas encore calculé','orders'));}
 return {heading:()=>`<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}</span></div>`,body:()=>commerceV4()};
 };
 })(typeof window!=='undefined'?window:globalThis);

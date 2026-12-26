@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T00:44:24.712Z",
+  "generatedAt": "2026-12-26T01:38:28.174Z",
   "sources": {
     "backend": {
       "nodes": 2565
@@ -1604,7 +1604,8 @@
       ],
       "tables": [
         "invoices",
-        "orders"
+        "orders",
+        "users"
       ]
     },
     "/api/admin/dashboard/logistics": {
@@ -4831,6 +4832,7 @@
         "routes/auth.js",
         "routes/cash.js",
         "routes/hub.js",
+        "routes/invoices.js",
         "routes/logistics.js",
         "routes/market-delegation-catalog.js",
         "routes/market-delegation-session.js",

@@ -10,7 +10,7 @@ const { v44CashAction } = require('../../scripts/recette/canonical/actors/v44-re
 const { taskLeases } = require('./fixtures/v44-task-leases');
 const { mountRelay, apiFromRows, RELAY } = require('./pixel-v43/app-relay');
 
-test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ page }) => {
+test('la V44 reçoit la KOMBOX et remet la commande payée via V35', async ({ page }) => {
   const ref = 'KTEST01';
   const sid = '3f2b8c1e-0000-4000-8000-000000000001';
   const api = apiFromRows([{

@@ -3,7 +3,7 @@
  * @feature dashboard
  * @brief Candidat V43 R1 (/admin/v43, API simulée) : shell horizontal unique (6 domaines), navigation entre destinations avec retour de
  * contexte (marché, période, destination), Hub hébergé (iframe same-origin alimenté par l'adaptateur V42), rôle non habilité refusé,
- * destinations sans lecture raccordée = « Non projeté ». Lecture seule : toute écriture reçoit 405.
+ * destinations sans lecture raccordée = « Non disponible ». Lecture seule : toute écriture reçoit 405.
  */
 'use strict';
 const path = require('path');
@@ -64,7 +64,7 @@ test('admin : shell horizontal unique, 6 domaines, session lue sur le serveur', 
   await expect(page.locator('#nav')).toHaveCount(1);
   await expect(page.locator('select#role, #actor, #resetPanel')).toHaveCount(0);
   await expect(page.locator('#market option')).toHaveText(['Tous les marchés autorisés', 'Marché CM', 'Marché KM']);
-  // Pilotage (destination d'arrivée) est un module extrait : lectures absentes de l'API simulée -> « Non projeté » dans le cadre, jamais un zéro.
+  // Pilotage (destination d'arrivée) est un module extrait : lectures absentes de l'API simulée -> « Non disponible » dans le cadre, jamais un zéro.
   await expect(page.frameLocator('iframe[title="Pilotage"]').locator('[data-projection="non-projete"]')).toBeVisible();
   expect(writes).toEqual([]);
 });

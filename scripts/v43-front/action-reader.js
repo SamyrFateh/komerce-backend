@@ -1,10 +1,10 @@
 /**
  * Lecteurs purs d'Alertes & exceptions V43 : environnement `E` du module extrait (action-reference.js). Ils PROJETTENT l'état de l'adaptateur vers les noms que le rendu
- * de la référence attend. Aucune opération métier : libellés par table de correspondance, totaux = ceux du serveur (pagination, summary), valeur absente = « Non projeté ».
+ * de la référence attend. Aucune opération métier : libellés par table de correspondance, totaux = ceux du serveur (pagination, summary), valeur absente = « Non disponible ».
  */
 (function (root) {
   'use strict';
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   const SEVERITY = { critical: 'Critique', urgent: 'Urgent', warning: 'À surveiller', info: 'Information' };
   const STATUS = { open: 'Ouvert', acknowledged: 'En cours', snoozed: 'Reporté', resolved: 'Résolu' };
   const OWNER = { admin: 'Direction / admin', hub: 'Responsable Hub', finance: 'Finance', sourcing: 'Sourcing', customs: 'Transitaire', relais: 'Agent relais', purchasing: 'Achats' };
@@ -16,7 +16,7 @@
       owner: o => (o ? OWNER[o] || o : NP),
       post: () => NP,
       rows: () => rows(S.active, false).concat(rows(S.history, true)),
-      /** Total affiché : la liste chargée si elle est complète, sinon le total serveur (pagination, onglet En cours) ; sinon « Non projeté » ; sinon « Non projeté ». */
+      /** Total affiché : la liste chargée si elle est complète, sinon le total serveur (pagination, onglet En cours) ; sinon « Non disponible » ; sinon « Non disponible ». */
       count: (tab, n) => {
         if (tab === 'En retard' || tab === 'Déléguées') return NP;
         const a = S.active, hi = S.history;

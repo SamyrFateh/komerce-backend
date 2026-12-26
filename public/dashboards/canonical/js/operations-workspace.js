@@ -432,7 +432,7 @@
   // V42 : les identités techniques restent dans les requêtes et la traçabilité.
   function receiptDisplayReference(reference) {
     const value=String(reference??'').trim();
-    if(!value)return 'Non projeté';
+    if(!value)return 'Non disponible';
     if(/^SUPPLIER_PACKAGE-/i.test(value)||/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))return 'Réception fournisseur';
     return value;
   }
@@ -441,7 +441,7 @@
     if(rail==='SEA_STANDARD')return 'Maritime';
     if(rail==='AIR_EXPRESS')return 'Aérien';
     if(rail===null)return 'À affecter';
-    return 'Non projeté';
+    return 'Non disponible';
   }
 
   function receptionMessage(result) {
@@ -1140,10 +1140,10 @@
       const body=doc.createElement('tbody');
       for(const unit of units){
         const tr=doc.createElement('tr');tr.setAttribute('data-hub-article-unit',unit.alias);
-        const articleCell=text(doc,'td','',line.product||'Article · Non projeté');
+        const articleCell=text(doc,'td','',line.product||'Article · Non disponible');
         const image=doc.createElement('img');image.src=unit.src;image.alt='QR '+unit.alias;image.width=144;image.height=144;
         articleCell.appendChild(image);
-        const status=text(doc,'td','','Étiquette émise · vérification individuelle non projetée');
+        const status=text(doc,'td','','Étiquette émise · vérification individuelle non disponible');
         tr.append(articleCell,text(doc,'td','',unit.destination),text(doc,'td','',unit.alias),status);
         body.appendChild(tr);
         scanTargets.set(unit.alias,{line,status});
@@ -1209,11 +1209,11 @@
         const row=doc.createElement('div');
         row.className='kmc-workspace-receive-footer';
         const details=doc.createElement('div');details.className='kmc-hub-label-row-details';
-        details.append(text(doc,'strong','',line.product||'Article · Non projeté'),
-          text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)),
+        details.append(text(doc,'strong','',line.product||'Article · Non disponible'),
+          text(doc,'small','',(line.order_ref||'Commande non disponible')+' · '+(line.relais_code||'Relais non disponible')+' · '+requestedRailLabel(line.requested_transport_rail)),
           text(doc,'span','',String(line.quantity)+' unité(s) à placer (quantités chargées)'));
         const issued=Number.isSafeInteger(line.issued_label_count)&&line.issued_label_count>=0?line.issued_label_count:null;
-        const status=text(doc,'span','kmc-workspace-note',issued===null?'Émission QR : Non projeté':issued===0?'Aucun QR émis':issued+' QR émis pour cette allocation');
+        const status=text(doc,'span','kmc-workspace-note',issued===null?'Émission QR : Non disponible':issued===0?'Aucun QR émis':issued+' QR émis pour cette allocation');
         status.setAttribute('data-hub-article-label-status','');
         details.appendChild(status);row.appendChild(details);
         const issue=makeActionButton(doc,'Préparer les étiquettes','issue-article-labels');
@@ -1269,7 +1269,7 @@
       row.appendChild(text(doc,'strong','',receiptDisplayReference(receipt.reference)+' · '+receipt.qty+' unité(s)'));
       const next={RECEIVED:'IDENTIFIED',IDENTIFIED:'QUALITY_CHECKED'}[receipt.state];
       if(!next){
-        row.appendChild(text(doc,'p','kmc-workspace-note',sourceQualityChecked({source_state:receipt.state})?'Contrôle qualité attesté':({SUPERSEDED:'Remplacée',QUARANTINED:'En quarantaine',PACKED:'Fermée',DISPATCHED:'Expédiée'})[receipt.state]||'Non projeté'));section.appendChild(row);continue;
+        row.appendChild(text(doc,'p','kmc-workspace-note',sourceQualityChecked({source_state:receipt.state})?'Contrôle qualité attesté':({SUPERSEDED:'Remplacée',QUARANTINED:'En quarantaine',PACKED:'Fermée',DISPATCHED:'Expédiée'})[receipt.state]||'Non disponible'));section.appendChild(row);continue;
       }
       if(!receipt.single_purchase_order){
         row.appendChild(text(doc,'p','kmc-workspace-note','Colis multi-PO : contrôle de tout le colis requis, pas de validation partielle depuis cette ligne.'));
@@ -1298,7 +1298,7 @@
       if(!quantity)continue;
       const sku=String(line.product_sku_id||'');
       if(!sku)throw Error('Variante attendue non identifiée');
-      const current=bySku.get(sku)||{sku,name:line.product_name||'Article · Non projeté',quantity:0};
+      const current=bySku.get(sku)||{sku,name:line.product_name||'Article · Non disponible',quantity:0};
       current.quantity+=quantity;bySku.set(sku,current);
     }
     return [...bySku.values()];
@@ -1403,7 +1403,7 @@
     section.appendChild(text(doc,'h3','','Retours fournisseur'));
     for(const line of checks||[]){
       if(!Number(line.rejected_quantity))continue;
-      const name=(po.lines||[]).find(x=>String(x.product_sku_id)===String(line.product_sku_id))?.product||'Article · Non projeté';
+      const name=(po.lines||[]).find(x=>String(x.product_sku_id)===String(line.product_sku_id))?.product||'Article · Non disponible';
       const row=doc.createElement('div');
       row.appendChild(text(doc,'strong','',name+' · '+line.to_return_quantity+' à retourner · '+line.returned_quantity+' retourné(s)'));
       const remaining=Number(line.to_return_quantity);
@@ -2004,9 +2004,9 @@
           const po=(d.purchase_orders||[]).find(p=>String(p.id)===String(c.purchase_order_id));
           const line=(po?.lines||[]).find(l=>String(l.line_id)===String(c.line_id));
           const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
-          row.append(text(doc,'strong','',line?.product||c.product||'Article · Non projeté'),
-            text(doc,'span','',(c.order_ref||'Commande non projetée')+' · '+String(c.qty??'Non projeté')),
-            text(doc,'small','',po?.ref||'PO non projetée'));
+          row.append(text(doc,'strong','',line?.product||c.product||'Article · Non disponible'),
+            text(doc,'span','',(c.order_ref||'Commande non disponible')+' · '+String(c.qty??'Non disponible')),
+            text(doc,'small','',po?.ref||'PO non disponible'));
           if(c.allocation_id&&Number(c.issued_label_count)>0&&!previewedAllocations.has(String(c.allocation_id))){
             previewedAllocations.add(String(c.allocation_id));
             row.appendChild(qrPreview('articles',c.allocation_id,box.unit_id));
@@ -2340,7 +2340,7 @@
         for(const line of fillable){const key=String(line.allocation_id),prior=byAllocation.get(key);if(prior)prior.quantity+=Number(line.quantity||0);else byAllocation.set(key,{...line,quantity:Number(line.quantity||0)});}
         for(const line of byAllocation.values()){
           const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
-          row.append(text(doc,'strong','',line.product||'Article · Non projeté'),text(doc,'span','',String(line.quantity)+' disponible(s)'),text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)));
+          row.append(text(doc,'strong','',line.product||'Article · Non disponible'),text(doc,'span','',String(line.quantity)+' disponible(s)'),text(doc,'small','',(line.order_ref||'Commande non disponible')+' · '+(line.relais_code||'Relais non disponible')+' · '+requestedRailLabel(line.requested_transport_rail)));
           if(Number(line.issued_label_count)>0&&line.allocation_id)row.appendChild(articleLabelLinks(doc,context).qrPreview('articles',line.allocation_id,'available'));
           availablePanel.appendChild(row);
         }
@@ -2436,9 +2436,9 @@
       for(const line of availableLines){
         const po=(dossier.purchase_orders||[]).find(p=>String(p.id)===String(line.purchase_order_id));
         const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
-        row.append(text(doc,'strong','',line.product||'Article · Non projeté'),
+        row.append(text(doc,'strong','',line.product||'Article · Non disponible'),
           text(doc,'span','',String(line.quantity)+' disponible(s)'),
-          text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(po?.ref||'PO non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)));
+          text(doc,'small','',(line.order_ref||'Commande non disponible')+' · '+(po?.ref||'PO non disponible')+' · '+(line.relais_code||'Relais non disponible')+' · '+requestedRailLabel(line.requested_transport_rail)));
         // The authorized print route filters labels with no active placement.
         if(Number(line.issued_label_count)>0&&line.allocation_id)
           row.appendChild(articleLabelLinks(doc,context).qrPreview('articles',line.allocation_id,'available'));
@@ -2462,7 +2462,7 @@
   }
 
   // Totaux du manifeste uniquement : ne jamais inventer un poids ni compter
-  // une ligne comme un article. Un poids manquant rend le total non projeté.
+  // une ligne comme un article. Un poids manquant rend le total non disponible.
   function departureManifestTotals(boxes){
     if(!Array.isArray(boxes))return {boxes:null,articles:null,weightKg:null};
     const quantities=boxes.flatMap(b=>Array.isArray(b.contents)?b.contents.map(c=>c.qty??c.quantity):[null]);
@@ -2562,11 +2562,11 @@
           const status=box.state==='PACKED'?'Sortie à scanner':box.shipment_ref?'À remettre':'Sortie attestée';
           const totals=departureManifestTotals([box]);
           const identity=text(doc,'td','',box.reference);
-          const numbers=text(doc,'small','kmc-workspace-note',(totals.articles==null?'Articles : Non projeté':totals.articles+' article(s)')+' · '+(totals.weightKg==null?'Poids : Non projeté':formatNumber(totals.weightKg)+' kg'));
+          const numbers=text(doc,'small','kmc-workspace-note',(totals.articles==null?'Articles : Non disponible':totals.articles+' article(s)')+' · '+(totals.weightKg==null?'Poids : Non disponible':formatNumber(totals.weightKg)+' kg'));
           numbers.setAttribute('data-hub-departure-box-totals','');
           identity.appendChild(doc.createElement('br'));identity.appendChild(numbers);
           row.appendChild(identity);
-          for(const value of [status,box.shipment_ref||'Non projeté'])row.appendChild(text(doc,'td','',value));
+          for(const value of [status,box.shipment_ref||'Non disponible'])row.appendChild(text(doc,'td','',value));
           const cell=doc.createElement('td');
           if(box.state==='PACKED'){
             const button=makeActionButton(doc,'Scanner','open-compact-departure');button.setAttribute('aria-label','Scanner '+box.reference);
@@ -2606,7 +2606,7 @@
       const sync=()=>{
         create.disabled=!picked.size||!refInput.value.trim();
         const totals=departureManifestTotals(eligible.filter(b=>picked.has(String(b.unit_id))));
-        selectedSummary.textContent=totals.boxes+' KOMBOX sélectionnée(s) · '+(totals.articles==null?'Articles : Non projeté':totals.articles+' article(s)')+' · '+(totals.weightKg==null?'Poids : Non projeté':formatNumber(totals.weightKg)+' kg');
+        selectedSummary.textContent=totals.boxes+' KOMBOX sélectionnée(s) · '+(totals.articles==null?'Articles : Non disponible':totals.articles+' article(s)')+' · '+(totals.weightKg==null?'Poids : Non disponible':formatNumber(totals.weightKg)+' kg');
       };
       refInput.addEventListener('input',()=>{newReference=refInput.value;sync();});
       create.addEventListener('click',()=>{
@@ -2669,7 +2669,7 @@
         const totals=departureManifestTotals(detail.hub_units);
         const summary=doc.createElement('section');summary.className='kmc-hub-workshop-metrics';
         summary.setAttribute('data-hub-departure-manifest-summary','');
-        for(const [label,value] of [['Transitaire',detail.shipment.forwarder_name||'À désigner'],['KOMBOX rattachées',totals.boxes??'Non projeté'],['Articles',totals.articles??'Non projeté'],['Poids total',totals.weightKg==null?'Non projeté':formatNumber(totals.weightKg)+' kg']]){
+        for(const [label,value] of [['Transitaire',detail.shipment.forwarder_name||'À désigner'],['KOMBOX rattachées',totals.boxes??'Non disponible'],['Articles',totals.articles??'Non disponible'],['Poids total',totals.weightKg==null?'Non disponible':formatNumber(totals.weightKg)+' kg']]){
           const metric=doc.createElement('div');metric.append(text(doc,'strong','',value),text(doc,'span','',label));summary.appendChild(metric);
         }
         slot.appendChild(summary);

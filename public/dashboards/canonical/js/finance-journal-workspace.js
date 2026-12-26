@@ -316,7 +316,7 @@
       if(v43)await authorize();
       const data=await request(prefix+'/finance-queue?limit=50&offset='+offset);
       if(!current()||n!==seq)return;
-      if(!Array.isArray(data.payments))throw new Error('File Finance non projetée.');
+      if(!Array.isArray(data.payments))throw new Error('File Finance non disponible.');
       const saved=v43?recovery.load():null;
       blocked=!!saved;
       for(const p of leasePanels.values())p.lease.dispose();leasePanels.clear();
@@ -390,7 +390,7 @@
         card.appendChild(text(doc,'p','', 'Attendu : '+row.expected_amount+' '+row.currency+' · Consigné : '+row.recorded_amount+' '+row.currency));
         // La route dossier PO est réservée à Achats/Hub. En V43 Finance
         // conserve l'identité et les preuves projetées par sa propre file.
-        if(v43)card.appendChild(text(doc,'p','muted','PO : '+(row.purchase_order_id||'Non projeté')));
+        if(v43)card.appendChild(text(doc,'p','muted','PO : '+(row.purchase_order_id||'Non disponible')));
         else {
           const po=text(doc,'a','kmc-workspace-action','Dossier PO / preuves');
           po.href='/admin/workspaces/purchasing?po='+encodeURIComponent(row.purchase_order_id);card.appendChild(po);

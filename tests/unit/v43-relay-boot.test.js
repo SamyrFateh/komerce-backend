@@ -116,7 +116,7 @@ test('C24 : une caisse relue sans ses encaissements retire le bouton de confirma
   expect(t.calls).toEqual(['cash']);
 });
 
-test('un contrôle KomBox ouvert préserve le brouillon et bloque les autres écritures sans requête', async () => {
+test('un contrôle KOMBOX ouvert préserve le brouillon et bloque les autres écritures sans requête', async () => {
   const receiptDraft = { box: 'KB1' };
   const t = await mount(true, { tab: 'tri', relay: { receiptDraft } });
   await t.receive();

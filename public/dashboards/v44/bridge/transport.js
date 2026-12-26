@@ -5,7 +5,7 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
-  const stageLabel = stage => window.KomerceInternationalJourneyPanel?.STAGE_LABEL?.[stage] || ({hub_ready:'En préparation au Hub',handed_over:'Remis au transitaire',forwarder_received:'Réceptionné par le transitaire',in_transit:'En transit',arrived:'Arrivé à destination',customs_released:'Mainlevée confirmée',local_delivery:'Acheminement local',relay_received:'Réception relais attestée'})[stage] || 'Étape non projetée';
+  const stageLabel = stage => window.KomerceInternationalJourneyPanel?.STAGE_LABEL?.[stage] || ({hub_ready:'En préparation au Hub',handed_over:'Remis au transitaire',forwarder_received:'Réceptionné par le transitaire',in_transit:'En transit',arrived:'Arrivé à destination',customs_released:'Mainlevée confirmée',local_delivery:'Acheminement local',relay_received:'Réception relais attestée'})[stage] || 'Étape non disponible';
   const input = (name, label, attributes = '') =>
     '<label>' + label + '<input name="' + name + '" autocomplete="off" ' + attributes + '></label>';
   const checkbox = (name, label) => '<label><input type="checkbox" name="' + name + '">' + label + '</label>';
@@ -36,9 +36,9 @@
     const projectedBoxes = detail.box_journey?.boxes;
     const boxes = Array.isArray(projectedBoxes) ? projectedBoxes : [];
     const weights = new Map((detail.hub_units || []).map(unit => [unit.unit_id, unit.gross_weight_kg]));
-    const value = (data, suffix = '') => data == null || data === '' ? 'Non projeté' : escape(data) + suffix;
+    const value = (data, suffix = '') => data == null || data === '' ? 'Non disponible' : escape(data) + suffix;
     const counts = presentation?.manifestCounts(projectedBoxes) || [['Au manifeste',null],['Prises en charge',null],['Chargées',null]];
-    return '<section class="v44-logistics-manifest" aria-label="Manifeste des KomBox"><p>Suivi ' + value(ship.tracking_reference) + (ship.transport_mode !== 'air' ? ' · Conteneur ' + value(ship.container_reference) : '') +
+    return '<section class="v44-logistics-manifest" aria-label="Manifeste des KOMBOX"><p>Suivi ' + value(ship.tracking_reference) + (ship.transport_mode !== 'air' ? ' · Conteneur ' + value(ship.container_reference) : '') +
       ' · ' + (ship.transport_mode === 'air' ? 'LTA ' : ship.transport_mode === 'sea' ? 'Connaissement maritime ' : 'Document de transport ') + value(ship.bill_of_lading_ref) + '</p>' +
       '<div class="v44-logistics-counts" aria-label="Progression des scans">' + counts.map(([label, count]) =>
         '<div class="panel v44-physical-metric"><span>' + escape(label) + '</span> <strong class="value">' + value(count) + '</strong></div>').join('') + '</div>' +
@@ -49,7 +49,7 @@
           ' · Acteur ' + value(event.actor_id) + ' · ' + value(event.occurred_at) +
           (event.transport ? ' · Suivi ' + value(event.transport.tracking_reference || event.transport.bill_of_lading_ref) +
             ' · Conteneur ' + value(event.transport.container_reference) : '') + '</span></div>').join('') +
-        '</details></li>').join('') + '</ul>' : (Array.isArray(projectedBoxes)?'<p>Aucune KomBox dans le manifeste.</p>':'<p>Manifeste non projeté.</p>')) + '</section>';
+        '</details></li>').join('') + '</ul>' : (Array.isArray(projectedBoxes)?'<p>Aucune KOMBOX dans le manifeste.</p>':'<p>Manifeste non disponible.</p>')) + '</section>';
   }
 
   // The server owns authorization and state transitions. This map only projects the
@@ -65,18 +65,18 @@
   };
   const hidden = (name, value) => '<input type="hidden" name="' + name + '" value="' + escape(value) + '">';
   const taskLabels = {
-    hub_ready: ['HUB_HANDOVER', 'Remettre une KomBox au transitaire', 'handed_over', 'Confirmer la remise du dossier'],
-    handed_over: ['CARRIER_ACCEPTED', 'Réceptionner une KomBox du Hub', 'forwarder_received', 'Confirmer la réception du dossier'],
-    forwarder_received: ['CARRIER_LOADED', 'Charger une KomBox', 'in_transit', 'Confirmer le départ du dossier'],
+    hub_ready: ['HUB_HANDOVER', 'Remettre une KOMBOX au transitaire', 'handed_over', 'Confirmer la remise du dossier'],
+    handed_over: ['CARRIER_ACCEPTED', 'Réceptionner une KOMBOX du Hub', 'forwarder_received', 'Confirmer la réception du dossier'],
+    forwarder_received: ['CARRIER_LOADED', 'Charger une KOMBOX', 'in_transit', 'Confirmer le départ du dossier'],
     in_transit: [null, null, 'arrived', 'Confirmer l’arrivée à destination'],
     customs_released: [null, null, 'local_delivery', 'Confirmer l’acheminement local'],
   };
   const descriptions = {
-    hub_ready: 'Remise des KomBox puis confirmation du dossier.',
+    hub_ready: 'Remise des KOMBOX puis confirmation du dossier.',
     handed_over: 'Réception physique puis confirmation de la prise en charge.',
     forwarder_received: 'Suivi du transport, chargement, départ physique puis confirmation du dossier.',
     in_transit: 'Confirmer l’arrivée effective à destination.',
-    customs_released: 'Acheminer les KomBox libérées vers les relais.',
+    customs_released: 'Acheminer les KOMBOX libérées vers les relais.',
   };
   const transportStages = ['handed_over','forwarder_received','in_transit'];
   const pastStages = ['forwarder_received','in_transit','arrived','customs_released','local_delivery','relay_received'];
@@ -116,7 +116,7 @@
     const rows = entries.map(row => {
       const mine = mode !== 'history' && roles[row.stage] && (state.role === 'admin' || roles[row.stage] === state.role);
       return [row.reference, (post ? '' : (mine ? 'À traiter · ' : '') + row.reference) +
-        (row.stage ? (post?'':' · ') + stageLabel(row.stage) + ' · ' + (owner[row.stage] || 'Responsable non projeté') : ''), Boolean(mine)];
+        (row.stage ? (post?'':' · ') + stageLabel(row.stage) + ' · ' + (owner[row.stage] || 'Responsable non disponible') : ''), Boolean(mine)];
     });
     const ref = reference ? input('reference', 'Dossier international', 'required readonly value="' + escape(reference) + '"')
       : pick('reference', 'Choisir un dossier international', rows, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', active) +
@@ -129,7 +129,7 @@
     const reader = controls('readJourney', mode==='history'?'Dossiers avec prise en charge attestée':post?'Expéditions':'Dossiers internationaux', readerFields, 'Ouvrir le dossier', !reference && !rows.length).replace('<section data-wform="readJourney">','<section data-wform="readJourney"'+(post&&queue?' data-v44-transport-queue-only':'')+'>').replace(post&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" class="primary" data-w="readJourney"');
     const heading = post ? '<div data-v44-transport-current="'+escape(mode)+'"><div class="v44-transport-menu"'+(state.role==='agent_transitaire'?' hidden aria-hidden="true" style="display:none!important"':'')+'>'+
       [['work','Transport en cours'],['history','Historique transport']].map(([key,label])=>'<button type="button" data-v44-transport-view="'+key+'" aria-pressed="'+(mode===key)+'">'+label+'</button>').join('')+'</div>'+
-      (mode==='work'?'<div class="v44-transport-metrics">'+transportFilters.map(([stage,label])=>'<button type="button" data-v44-transport-filter="'+stage+'" aria-pressed="'+(filter===stage)+'"><strong>'+ (Array.isArray(state.journeys)?transportRows(state.journeys,'work',stage).length:'Non projeté')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Chargement et départ sont distingués dans les preuves par KomBox du dossier, pas dans le compteur global.</p>':'')+
+      (mode==='work'?'<div class="v44-transport-metrics">'+transportFilters.map(([stage,label])=>'<button type="button" data-v44-transport-filter="'+stage+'" aria-pressed="'+(filter===stage)+'"><strong>'+ (Array.isArray(state.journeys)?transportRows(state.journeys,'work',stage).length:'Non disponible')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Chargement et départ sont distingués dans les preuves par KOMBOX du dossier, pas dans le compteur global.</p>':'')+
       '<p class="muted">'+(mode==='history'?'Consultation des prises en charge attestées, sans intervention.':'Dossiers sous responsabilité transitaire.')+' · 100 derniers dossiers au maximum.</p></div>' : '';
     const layout = (left,right) => heading + workspace(left,right,Boolean(reference&&active===reference&&state.role==='agent_hub'&&ship?.stage==='hub_ready'));
     // Historical per-parcel action is distinct from international custody.
@@ -145,11 +145,11 @@
     const task = taskLabels[stage];
     const canAct = mode!=='history' && task && !(options.localInCustoms&&stage==='customs_released') && (state.role === roles[stage] || state.role === 'admin');
     // Current state is sufficient here; the shell already exposes the value chain.
-    const context = '<div class="v44-logistics-context"><div class="v44-dossier-identity"><h3>' + escape(active) + '</h3></div><p><strong>' + escape(owner[stage] || 'Non projeté') + '</strong> · <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p></div>';
-    const details = '<details class="v44-logistics-secondary"><summary>Manifeste, suivi et preuves des KomBox</summary>' +
+    const context = '<div class="v44-logistics-context"><div class="v44-dossier-identity"><h3>' + escape(active) + '</h3></div><p><strong>' + escape(owner[stage] || 'Non disponible') + '</strong> · <span data-v44-stage="' + escape(stage) + '">' + escape(stageLabel(stage)) + '</span></p></div>';
+    const details = '<details class="v44-logistics-secondary"><summary>Manifeste, suivi et preuves des KOMBOX</summary>' +
       manifest(state.journey) + '</details>';
     const history = post ? '<details class="v44-logistics-secondary"'+(mode==='history'?' open':'')+'><summary>Historique et preuves</summary>'+
-      (Array.isArray(state.journey.events)?(state.journey.events.length?state.journey.events.map(event=>'<p>'+escape(event.event_type)+' · '+escape(event.occurred_at||'Non projeté')+' · Preuve : '+escape(event.proof_ref||'Non projeté')+'</p>').join(''):'<p>Aucun événement projeté.</p>'):'<p>Historique non projeté.</p>')+'</details>' : '';
+      (Array.isArray(state.journey.events)?(state.journey.events.length?state.journey.events.map(event=>'<p>'+escape(event.event_type)+' · '+escape(event.occurred_at||'Non disponible')+' · Preuve : '+escape(event.proof_ref||'Non disponible')+'</p>').join(''):'<p>Aucun événement projeté.</p>'):'<p>Historique non disponible.</p>')+'</details>' : '';
     if (!canAct || (!reference && state.journeys === null)) return layout(reader, context + (options.localInCustoms&&stage==='customs_released'?'<p>La confirmation de l’acheminement local se trouve dans Douane &amp; acheminement local.</p>':'') + details + history + legacy);
     const actionRef = hidden('reference', active);
     const sea = ship.transport_mode === 'sea';
@@ -158,12 +158,12 @@
     // At this one stage loading and departure are different, valid per-box facts.
     // Keep an explicit choice because a dossier may contain several boxes at different scan states.
     const scans = stage === 'forwarder_received'
-      ? select('event_type', 'Opération physique sur la KomBox', [['CARRIER_LOADED', 'Charger la KomBox'], ['CARRIER_DEPARTED', 'Attester le départ de la KomBox']])
+      ? select('event_type', 'Opération physique sur la KOMBOX', [['CARRIER_LOADED', 'Charger la KOMBOX'], ['CARRIER_DEPARTED', 'Attester le départ de la KOMBOX']])
       : hidden('event_type', scan);
-    const scanForm = scan ? controls('boxScan', stage === 'forwarder_received' ? 'Chargement et départ des KomBox' : scanLabel,
+    const scanForm = scan ? controls('boxScan', stage === 'forwarder_received' ? 'Chargement et départ des KOMBOX' : scanLabel,
       actionRef + scans + (stage === 'forwarder_received' && sea ? stageFields('CARRIER_DEPARTED', seal) : '') +
-      input('qr_code', 'QR de la KomBox', 'required') + input('proof_ref', 'Justificatif du scan physique', 'maxlength="240"') +
-      checkbox('confirmed', 'Je confirme le geste physique après scan'), scanLabel === 'Charger une KomBox' ? 'Confirmer l’opération physique' : 'Confirmer le scan', false) : '';
+      input('qr_code', 'QR de la KOMBOX', 'required') + input('proof_ref', 'Justificatif du scan physique', 'maxlength="240"') +
+      checkbox('confirmed', 'Je confirme le geste physique après scan'), scanLabel === 'Charger une KOMBOX' ? 'Confirmer l’opération physique' : 'Confirmer le scan', false) : '';
     const tracking = stage === 'forwarder_received' || stage === 'in_transit'
       ? controls('tracking', 'Documenter le transport', actionRef +
         input('tracking_reference', 'Référence de suivi', 'maxlength="160"') +
@@ -184,12 +184,12 @@
     }
     if(post){
       const next=carrierAction(state.journey);
-      const labels={CARRIER_ACCEPTED:'Réceptionner une KomBox',CARRIER_LOADED:'Charger une KomBox',CARRIER_DEPARTED:'Attester le départ de la KomBox'};
+      const labels={CARRIER_ACCEPTED:'Réceptionner une KOMBOX',CARRIER_LOADED:'Charger une KOMBOX',CARRIER_DEPARTED:'Attester le départ de la KOMBOX'};
       const primary=labels[next]?controls('boxScan',labels[next],
         actionRef+hidden('event_type',next)+(next==='CARRIER_DEPARTED'&&sea?seal:'')+
-        input('qr_code','QR de la KomBox','required')+input('proof_ref','Justificatif du scan physique','maxlength="240"')+
+        input('qr_code','QR de la KOMBOX','required')+input('proof_ref','Justificatif du scan physique','maxlength="240"')+
         checkbox('confirmed','Je confirme le geste physique après scan'),'Confirmer le scan',false)
-        :next==='tracking'?tracking:next==='transition'?transition:'<p role="status">Preuves de garde non projetées. Actualisez le dossier.</p>';
+        :next==='tracking'?tracking:next==='transition'?transition:'<p role="status">Preuves de garde non disponible. Actualisez le dossier.</p>';
       return layout(reader,context+'<div data-v44-transport-primary>'+primary+'</div>'+details+history+
         (tracking&&next!=='tracking'?'<details class="v44-logistics-secondary"><summary>Actualiser le suivi du transport</summary>'+tracking+'</details>':'')+legacy);
     }

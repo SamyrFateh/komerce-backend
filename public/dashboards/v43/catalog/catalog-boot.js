@@ -288,7 +288,7 @@
       const target=rows=>cat?child(rows,cat.key,row.key):find(rows,row.key),url='/categories/'+encodeURIComponent(cat?cat.key:row.key)+(cat?'/subcategories/'+encodeURIComponent(row.key):'');
       const group=add(parent,'div');group.className='km-taxonomy-entry';
       const label=field(group,'Libellé · '+row.key,row.label||'');
-      add(group,'p',row.is_active===true?'Actif':row.is_active===false?'Inactif':'État non projeté');
+      add(group,'p',row.is_active===true?'Actif':row.is_active===false?'Inactif':'État non disponible');
       button(group,'Enregistrer le libellé',()=>{const l=label.value.trim();if(!l||l===row.label){status.textContent='Libellé inchangé ou vide.';return;}void write(url+'/update',{label:l},rows=>target(rows)?.label===l,rows=>target(rows)?.label===row.label);});
       if(typeof row.is_active==='boolean'){
         const l=add(group,'label','Je confirme '+(row.is_active?'la désactivation':'la réactivation')+' de '+row.key);const check=add(l,'input');check.type='checkbox';
@@ -301,7 +301,7 @@
     create(slot,null);
     for(const category of categories){
       if(!keyValid(category.key||''))continue;
-      const section=add(slot,'details');add(section,'summary',(category.label||category.key)+' · '+category.key+' · '+(category.is_active===true?'Actif':category.is_active===false?'Inactif':'Non projeté'));
+      const section=add(slot,'details');add(section,'summary',(category.label||category.key)+' · '+category.key+' · '+(category.is_active===true?'Actif':category.is_active===false?'Inactif':'Non disponible'));
       edit(section,category,null);if(category.is_active===true)create(section,category);
       for(const sub of category.subcategories||[]){if(!keyValid(sub.key||''))continue;const detail=add(section,'details');add(detail,'summary',sub.label||sub.key);edit(detail,sub,category);}
     }

@@ -12,6 +12,7 @@ jest.mock('../../services/financial-journal-reporting', () => ({ customerCashSub
 
 const mockMetrics = {
   getCAEncaisse: jest.fn(),
+  getPaiementsEnAttente: jest.fn(async () => ({ key: 'paiements_en_attente', value: 4 })),
   getCmdsCreees: jest.fn(),
   getMargeConsolidee: jest.fn(),
   getProduitsActifsVendus: jest.fn(),
@@ -166,6 +167,8 @@ describe('dashboard-commerce', () => {
     expect(mockPricingMarketCorridor.buildMarketCorridor).toHaveBeenCalledWith({ market, productRef: 'PRD-1' });
     expect(mockLocalStockDecision.getDecisionAvailabilityEvidence).toHaveBeenCalledWith('product-cm-1', 'market-cm-id');
 
+    expect(result.pending_payments).toBe(4);
+    expect(mockMetrics.getPaiementsEnAttente.mock.calls.at(-1)[0].from).toBeUndefined();
     expect(result.kpis.map(item => item.key)).toEqual([
       'ca_encaisse', 'cmds_creees', 'panier_moyen', 'marge_consolidee', 'produits_actifs_vendus', 'quantites_vendues',
     ]);

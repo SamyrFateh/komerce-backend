@@ -1,8 +1,8 @@
 /**
  * @e2e v43-commerce.spec.js
  * @feature dashboard
- * @brief Commerce V43 (/dashboards/v43/commerce/) : lectures seules (GET /api/admin/dashboard/commerce/market/:code) ; refus par rôle (responsable marché, agent relais : accès refusé, aucun appel) et par marché (403 : « Non projeté ») ;
- * aucun KPI inventé (indicateur sans lecture = « Non certifié » / « Non projeté », jamais zéro) ; aucune écriture, aucun calcul. Fixture dérivée du seed de la référence gelée.
+ * @brief Commerce V43 (/dashboards/v43/commerce/) : lectures seules (GET /api/admin/dashboard/commerce/market/:code) ; refus par rôle (responsable marché, agent relais : accès refusé, aucun appel) et par marché (403 : « Non disponible ») ;
+ * aucun KPI inventé (indicateur sans lecture = « Non certifié » / « Non disponible », jamais zéro) ; aucune écriture, aucun calcul. Fixture dérivée du seed de la référence gelée.
  * Parité pixel contre la page Commerce de la référence : PIXEL_V43=1.
  */
 'use strict';
@@ -35,7 +35,7 @@ test('admin : ventes payées, commandes créées et assortiment lus sur le serve
   await expect(page.locator('.card[data-kpi="orders"]')).toContainText(km.orders);
   for (const [name] of km.products) await expect(page.locator('#main')).toContainText(name);
   await expect(page.locator('.card[data-kpi="pendingPay"]')).toContainText('Non certifié');
-  await expect(page.locator('.card[data-kpi="buyers"]')).toContainText('Non projeté');
+  await expect(page.locator('.card[data-kpi="buyers"]')).toContainText('Non disponible');
   await page.locator('#market').selectOption('CM');
   await expect(page.locator('#main')).toContainText(models.CM.paid);
   expect(writes).toEqual([]);
@@ -49,7 +49,7 @@ test('responsable marché et agent relais : accès refusé, aucune lecture du ta
     expect(reads.filter(u => u.includes('/dashboard/'))).toEqual([]);
   }
 });
-test('marché refusé par le serveur : « Non projeté », jamais un zéro', async ({ page }) => {
+test('marché refusé par le serveur : « Non disponible », jamais un zéro', async ({ page }) => {
   await mountCommerce(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
   await expect(page.locator('#main .card')).toHaveCount(0);

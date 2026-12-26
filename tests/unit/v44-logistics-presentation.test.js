@@ -6,7 +6,7 @@ test('progression: seule l’étape attestée est active, pas de preuve inventé
  expect(html).toContain('aria-current="step">Arrivée');
  expect(html.match(/aria-current="step"/g)).toHaveLength(1);
  expect(progression('unknown')).not.toContain('aria-current');
- expect(progression('unknown')).toContain('non projetée');
+ expect(progression('unknown')).toContain('non disponible');
 });
 test('registre KOMBOX: une ouverte parmi treize n’est pas treize ouvertes',()=>{
  expect(boxSummary([{state:'open'},...Array.from({length:12},()=>({state:'sealed'}))])).toBe('13 KOMBOX · 1 ouverte(s) · 12 fermée(s)');
@@ -22,9 +22,9 @@ test('miniature physique : uniquement le média projeté sur la même origine, j
 });
 
 
-test('contexte KOMBOX : un rail absent reste non projeté, jamais undefined',()=>{
+test('contexte KOMBOX : un rail absent reste non disponible, jamais undefined',()=>{
  const {boxContext}=require('../../public/dashboards/v44/bridge/logistics-presentation');
- expect(boxContext('CG|—|')).toBe('CG · Relais non projeté · Transport non projeté');
+ expect(boxContext('CG|—|')).toBe('CG · Relais non disponible · Transport non disponible');
  expect(boxContext('KM|AJ01|SEA')).toBe('KM · AJ01 · Maritime');
  expect(boxContext('CM|R1|AIR')).toBe('CM · R1 · Aérien express');
  expect(boxContext('CG|undefined|null')).not.toMatch(/undefined|null/);
@@ -38,12 +38,12 @@ test('physical manifests: missing projection is not zero, only exact proof event
  expect(manifestCounts([{proofs:[{event_type:'CARRIER_ACCEPTED'},{event_type:'CARRIER_ACCEPTED'}]},{proofs:[]}])).toEqual([['Au manifeste',2],['Prises en charge',1],['Chargées',0]]);
  expect(manifestCounts([{proofs:[]},{}])).toEqual([['Au manifeste',2],['Prises en charge',null],['Chargées',null]]);
  expect(boxStatusLabel('loaded_awaiting_departure')).toContain('départ du dossier à confirmer');
- expect(boxStatusLabel('constructor')).toBe('Non projeté');
+ expect(boxStatusLabel('constructor')).toBe('Non disponible');
  expect(proofLabel('CARRIER_LOADED')).toBe('Chargement');
  expect(proofLabel('constructor')).toBe('Événement non reconnu');
 });
 
 test('Hub board group labels preserve missing destination without exposing undefined',()=>{
  const {boxContext}=require('../../public/dashboards/v44/bridge/logistics-presentation');
- expect(boxContext('KM||')).toBe('KM · Relais non projeté · Transport non projeté');
+ expect(boxContext('KM||')).toBe('KM · Relais non disponible · Transport non disponible');
 });

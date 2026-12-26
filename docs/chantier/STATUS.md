@@ -18,6 +18,17 @@ Total output lines: 292
 - **Preuve locale (technique) :** 21 tests PostgreSQL, 47 contrôles Chromium, guide de 39 gestes joué intégralement.
 - **Prochaine action :** fusion, puis workflow « Hub Scan First recette Chromium (staging) », puis recette guidée du propriétaire et des partenaires.
 
+## Back-office : audit complet, écrans puis serveur — 26/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `claude/backoffice-audit-ecrans`, puis une PR serveur. Mandat propriétaire du 26/12 : lister, corriger, fusionner. Zone réservée : `scripts/v43-front/**`, `public/dashboards/v43/**`, `public/dashboards/v44/bridge/**`.
+- **Chiffres :** un marché sans commande affiche 0 dans la chaîne des opérations ; compteur Emballage sans la carte permanente ; Opérations et Finance annoncent le pays affiché quand « Groupe » est choisi.
+- **Relais :** l'écran suit le pays choisi (il montrait le relais du Congo partout).
+- **Mots :** table unique `scripts/lib/v43-wording.js`, appliquée par le builder, empreintes recalculées ; « Non projeté » devient « Non disponible », KOMBOX a une seule orthographe, heures locales, dates françaises.
+- **Preuve locale (technique) :** Chromium sur banc jetable, 20 pages, 7 métiers ; injection de code dans les noms neutralisée sur toutes les pages visitées.
+- **Statut :** écrans #5904 fusionnée le 26/12 ; serveur #5905.
+- **Serveur (branche `claude/backend-cloisonnement-relais`) :** l'agent relais n'accède plus aux vues centrales `/api/v2/orders`, `/api/v2/ops`, au Kanban global ni aux factures d'un autre relais ; facture inconnue = 404 ; nom de l'agent retiré de la liste publique des relais ; « Paiements en attente » raccordé dans Commerce.
+- **À décider (propriétaire) :** droits `pricing.read` et `finance.read` accordés aux comptes relais et Hub ; retrait de l'ancien back-office `admin-legacy`.
+
 ## Boutique : trouver, charger vite, cartes (audit, lots 1 à 3) — 26/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `claude/boutique-lot1-trouver`. Accord propriétaire du 26/12 sur l'audit boutique (91 corrections, neuf lots). Zone réservée : `public/boutique/**`.
@@ -26,7 +37,7 @@ Total output lines: 292
 - **Cartes :** boutons 44 px, nom sur deux lignes, trois colonnes dès 220 px par carte, libellés 12 px, rayons ordinateur centrés, bulle conseiller replacée à chaque rendu.
 - **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture seule, KM, CM et CG, de 320 à 1440 px. Pas d'essai sur téléphone réel.
 - **Hors lot :** regroupement des scripts et styles (18 à 20), pagination serveur (21), libellés « Bricol. » et « Perso. » (donnée d'administration).
-- **Prochaine action :** validation du propriétaire avant fusion, puis lots 4 et 5.
+- **Statut :** #5902 fusionnée le 26/12, accord du propriétaire. Prochaine action : lots 4 à 9.
 
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
 

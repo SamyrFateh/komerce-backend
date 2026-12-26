@@ -7,7 +7,7 @@
   'use strict';
   const R = () => root.V43OpsReader || require('./ops-reader.js');
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NP = '<div class="note" data-projection="non-projete">Non projeté : la lecture de la chaîne n’est pas fournie par le serveur pour ce marché.</div>';
+  const NP = '<div class="note" data-projection="non-projete">Non disponible : la lecture de la chaîne n’est pas fournie par le serveur pour ce marché.</div>';
   /** Instancie le module extrait sur l'état courant ; `filter` = { phase, health } du détail en cours. */
   function instance(s, filter) {
     const E = R().make(s, { esc }, s.scope && s.scope.name ? s.scope.name : 'Marché ' + s.market);
@@ -39,7 +39,7 @@
     }
     if(s.drill?.total==null){
       const note=el.ownerDocument.createElement('p');note.setAttribute('role','status');
-      note.textContent='Détail non projeté. Actualisez le périmètre avant de conclure à une file vide.';
+      note.textContent='Détail non disponible. Actualisez le périmètre avant de conclure à une file vide.';
       detail.append(note);
       const table=detail.querySelector('.sheet');if(table)table.hidden=true;
     }
@@ -57,7 +57,7 @@
     }
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
     const d = s.drill;
-    if (slot) slot.innerHTML = d && d.rows ? '<p class="muted" data-ops-shown>Lignes affichées : ' + esc(d.rows.length) + ' sur ' + esc(d.total == null ? 'Non projeté' : d.total) + ' (première page du serveur).</p>' : '';
+    if (slot) slot.innerHTML = d && d.rows ? '<p class="muted" data-ops-shown>Lignes affichées : ' + esc(d.rows.length) + ' sur ' + esc(d.total == null ? 'Non disponible' : d.total) + ' (première page du serveur).</p>' : '';
     return E;
   }
   const api = { render, instance, canOpenOrder, bindOrderLinks };

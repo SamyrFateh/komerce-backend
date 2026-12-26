@@ -5,7 +5,7 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
-  const stageLabel = stage => window.KomerceInternationalJourneyPanel?.STAGE_LABEL?.[stage] || ({hub_ready:'En préparation au Hub',handed_over:'Remis au transitaire',forwarder_received:'Réceptionné par le transitaire',in_transit:'En transit',arrived:'Arrivé à destination',customs_released:'Mainlevée confirmée',local_delivery:'Acheminement local',relay_received:'Réception relais attestée'})[stage] || 'Étape non projetée';
+  const stageLabel = stage => window.KomerceInternationalJourneyPanel?.STAGE_LABEL?.[stage] || ({hub_ready:'En préparation au Hub',handed_over:'Remis au transitaire',forwarder_received:'Réceptionné par le transitaire',in_transit:'En transit',arrived:'Arrivé à destination',customs_released:'Mainlevée confirmée',local_delivery:'Acheminement local',relay_received:'Réception relais attestée'})[stage] || 'Étape non disponible';
   const input = (name, label, attributes = '') =>
     '<label>' + label + '<input name="' + name + '" ' + attributes + '></label>';
   // Choix lisible d'un objet existant (jamais de saisie libre d'identifiant) : liste vide ou illisible = message + geste désactivé.
@@ -29,7 +29,7 @@
       const form = row.held
         ? box('releaseCustoms', 'Lever la retenue de ' + escape(row.ref), hidden('reference', row.ref) + input('note', 'Note (facultative)', 'maxlength="500"'), 'Libérer la retenue')
         : box('holdCustoms', 'Retenir ' + escape(row.ref), hidden('reference', row.ref) + input('reason', 'Motif de retenue', 'required minlength="3" maxlength="500"'), 'Placer en retenue');
-      return '<tr data-customs-ref="' + escape(row.ref) + '"><td data-label="Dossier">'+escape(row.ref)+'</td><td data-label="Expédition">'+escape(row.journey||'Non projeté')+'</td><td data-label="Retenue"><strong>'+(row.held?'Retenu':'Non retenu')+'</strong></td><td data-label="Motif">'+escape(row.holdReason||'—')+'</td><td data-label="Action autorisée">'+(supervise ? '<details name="v44-customs-supervision"><summary>'+(row.held?'Lever la retenue':'Retenir le dossier')+'</summary>'+form+'</details>' : 'Consultation')+'</td></tr>';
+      return '<tr data-customs-ref="' + escape(row.ref) + '"><td data-label="Dossier">'+escape(row.ref)+'</td><td data-label="Expédition">'+escape(row.journey||'Non disponible')+'</td><td data-label="Retenue"><strong>'+(row.held?'Retenu':'Non retenu')+'</strong></td><td data-label="Motif">'+escape(row.holdReason||'—')+'</td><td data-label="Action autorisée">'+(supervise ? '<details name="v44-customs-supervision"><summary>'+(row.held?'Lever la retenue':'Retenir le dossier')+'</summary>'+form+'</details>' : 'Consultation')+'</td></tr>';
     });
     return '<section class="v44-customs-supervision" aria-label="Dossiers douaniers actifs"><p class="muted">La levée de retenue ne constitue pas une mainlevée douanière.</p>' + (rows.length ? '<div class="v44-history-table-wrap"><table class="v44-business-table" data-v44-list-layout="cards"><thead><tr><th scope="col">Dossier</th><th scope="col">Expédition</th><th scope="col">Retenue</th><th scope="col">Motif</th><th scope="col">Action autorisée</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '<p>Aucun dossier de douane actif.</p>') + '</section>';
   };
@@ -38,9 +38,9 @@
     in_transit: 'Agent transitaire', arrived: 'Responsable de marché · Douane',
     customs_released: 'Responsable de marché · Livraison locale', local_delivery: 'Agent relais', relay_received: 'Parcours terminé',
   };
-  const customsStatus = value => ({open:'Ouvert',pending:'En attente',declared:'Déclaré',confirmed:'Confirmé',closed:'Clos'})[value] || 'État non projeté';
-  const eventLabel = value => ({HUB_HANDOVER:'Remise par le Hub',CARRIER_ACCEPTED:'Prise en charge',CARRIER_LOADED:'Chargement',CARRIER_DEPARTED:'Départ attesté'})[value] || 'Événement non projeté';
-  const boxStatus = value => ({not_started:'En attente de remise',hub_handed_over:'Remise par le Hub',carrier_accepted:'Prise en charge confirmée',loaded_awaiting_departure:'Chargée',in_transit:'En transit',arrived_awaiting_relay:'Arrivée · en attente du relais',relay_received:'Reçue au relais'})[value] || 'État non projeté';
+  const customsStatus = value => ({open:'Ouvert',pending:'En attente',declared:'Déclaré',confirmed:'Confirmé',closed:'Clos'})[value] || 'État non disponible';
+  const eventLabel = value => ({HUB_HANDOVER:'Remise par le Hub',CARRIER_ACCEPTED:'Prise en charge',CARRIER_LOADED:'Chargement',CARRIER_DEPARTED:'Départ attesté'})[value] || 'Événement non disponible';
+  const boxStatus = value => ({not_started:'En attente de remise',hub_handed_over:'Remise par le Hub',carrier_accepted:'Prise en charge confirmée',loaded_awaiting_departure:'Chargée',in_transit:'En transit',arrived_awaiting_relay:'Arrivée · en attente du relais',relay_received:'Reçue au relais'})[value] || 'État non disponible';
   const workspace = (reader, detail) =>
     '<div class="v44-post-workspace"><div class="v44-post-queue" aria-label="File de dossiers">' + reader +
     '</div><div class="v44-post-detail" aria-label="Dossier sélectionné">' + detail + '</div></div>';
@@ -71,9 +71,9 @@
       ['Arrivés · douane', ['arrived']],
       ['Après mainlevée', ['customs_released','local_delivery','relay_received']],
     ];
-    const overview = grouped?'<div class="v44-transport-metrics" aria-label="Filtres Douane et acheminement local">'+[['before','Avant arrivée'],['arrived','À dédouaner'],['retained','Retenues'],['local','À acheminer'],['history','Historique']].map(([key,label])=>'<button type="button" data-v44-customs-filter="'+key+'" aria-pressed="'+(filter===key)+'"><strong>'+(Array.isArray(state.journeys)&&(key!=='retained'||Array.isArray(state.customs?.shipments))?allRows.filter(row=>matches(row,key)).length:'Non projeté')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Comptage des dossiers projetés par le serveur. Les retenues peuvent recouper les autres files.</p>':'<div class="v44-post-stage-strip" aria-label="Situation des expéditions pour la douane">' +
+    const overview = grouped?'<div class="v44-transport-metrics" aria-label="Filtres Douane et acheminement local">'+[['before','Avant arrivée'],['arrived','À dédouaner'],['retained','Retenues'],['local','À acheminer'],['history','Historique']].map(([key,label])=>'<button type="button" data-v44-customs-filter="'+key+'" aria-pressed="'+(filter===key)+'"><strong>'+(Array.isArray(state.journeys)&&(key!=='retained'||Array.isArray(state.customs?.shipments))?allRows.filter(row=>matches(row,key)).length:'Non disponible')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Comptage des dossiers projetés par le serveur. Les retenues peuvent recouper les autres files.</p>':'<div class="v44-post-stage-strip" aria-label="Situation des expéditions pour la douane">' +
       groups.map(([label, stages]) => '<div class="v44-post-stage-card"><strong>' +
-        (Array.isArray(state.journeys) ? state.journeys.filter(row => row?.reference && stages.includes(row.stage)).length : 'Non projeté') +
+        (Array.isArray(state.journeys) ? state.journeys.filter(row => row?.reference && stages.includes(row.stage)).length : 'Non disponible') +
         '</strong><span>' + label + '</span></div>').join('') +
       '</div><p class="muted">Les actions de douane concernent uniquement les dossiers arrivés. Comptage limité aux dossiers projetés par le serveur.</p>';
     const queue=window.KomerceV44LogisticsPresentation?.journeyQueue(journeys,shipment?.reference)||'';
@@ -84,14 +84,14 @@
       (state.journeys===null?'<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>':''),'Ouvrir le dossier',!journeys.length)
       .replace(grouped&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" style="display:none!important" class="primary" data-w="readJourney"');
     if (!shipment?.reference || grouped&&!journeys.some(row=>row[0]===shipment.reference)) return workspace(reader, '<p role="status">Sélectionnez une expédition pour consulter son dossier.</p>');
-    const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
+    const paid = shipment.customs_paid_kmf == null ? 'Non disponible' : escape(shipment.customs_paid_kmf) + ' KMF';
     const controls = '<div class="v44-logistics-context"><div class="v44-dossier-identity"><span class="muted">Expédition sélectionnée</span><h3>' + escape(shipment.reference) + '</h3></div><p><strong>Responsable actuel : ' +
-      escape(owner[shipment.stage] || 'Non projeté') + '</strong></p><p>État : <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>' +
+      escape(owner[shipment.stage] || 'Non disponible') + '</strong></p><p>État : <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>' +
       (shipment.customs_reference ? '<p>Douane ' + escape(shipment.customs_reference) + ' · Droits et taxes ' + paid + '</p>' : '') +
       (grouped?'<details class="v44-logistics-secondary"><summary>Parcours du dossier</summary>'+(window.KomerceV44LogisticsPresentation?.progression(shipment.stage)||'')+'</details>':(window.KomerceV44LogisticsPresentation?.progression(shipment.stage)||'')) + '</div>';
     const projectedBoxes = state.journey.box_journey?.boxes; const boxes = Array.isArray(projectedBoxes) ? projectedBoxes : [];
-    const manifest = boxes.length ? '<details class="v44-logistics-secondary"><summary>Manifeste et preuves des KomBox</summary><ul class="v44-logistics-boxes" aria-label="Manifeste des KomBox">' + boxes.map(box =>
-      '<li data-carrier-box="' + escape(box.reference) + '"><details class="v44-box-detail"><summary class="v44-box-identity">' + escape(box.reference) + '</summary><p>État : ' + escape(window.KomerceV44LogisticsPresentation?.boxStatusLabel(box.status?.key) || boxStatus(box.status?.key)) + '</p>' + (box.proofs || []).map(event=>'<p class="v44-proof-event">'+escape(window.KomerceV44LogisticsPresentation?.proofLabel(event.event_type) || eventLabel(event.event_type))+' · '+escape(event.proof_ref || 'Non projeté')+'</p>').join('') + '</details></li>').join('') + '</ul></details>' : Array.isArray(projectedBoxes) ? '<p>Aucune KomBox dans le manifeste.</p>' : '<p>Manifeste non projeté.</p>';
+    const manifest = boxes.length ? '<details class="v44-logistics-secondary"><summary>Manifeste et preuves des KOMBOX</summary><ul class="v44-logistics-boxes" aria-label="Manifeste des KOMBOX">' + boxes.map(box =>
+      '<li data-carrier-box="' + escape(box.reference) + '"><details class="v44-box-detail"><summary class="v44-box-identity">' + escape(box.reference) + '</summary><p>État : ' + escape(window.KomerceV44LogisticsPresentation?.boxStatusLabel(box.status?.key) || boxStatus(box.status?.key)) + '</p>' + (box.proofs || []).map(event=>'<p class="v44-proof-event">'+escape(window.KomerceV44LogisticsPresentation?.proofLabel(event.event_type) || eventLabel(event.event_type))+' · '+escape(event.proof_ref || 'Non disponible')+'</p>').join('') + '</details></li>').join('') + '</ul></details>' : Array.isArray(projectedBoxes) ? '<p>Aucune KOMBOX dans le manifeste.</p>' : '<p>Manifeste non disponible.</p>';
     if (state.journeys === null) return workspace(reader, controls + '<p role="status">Aucune action tant que la liste des dossiers est indisponible.</p>' + manifest);
     if(grouped&&shipment.stage==='customs_released'){
       const linked=state.customs?.shipments?.find(row=>row.ref===shipment.customs_reference);

@@ -590,7 +590,7 @@ main[data-pilot-shell-context] > .km-compact-hero{gap:8px;align-items:flex-start
 /* V44 supervision: native cards and phase arrows in one horizontal row.
    Scroll only this strip when six readable cards cannot fit. */
 [data-v44-post-load].ops52-flow {
-  display:grid; grid-template-columns:repeat(6,minmax(175px,1fr));
+  display:grid; grid-template-columns:repeat(6,minmax(132px,1fr));
   grid-template-rows:auto; grid-auto-flow:column; gap:14px; align-items:stretch;
   max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
 }

@@ -3,7 +3,7 @@
  * Lectures (routes/admin-dashboard-market.js, projection services/dashboard-operations.js + logistics-control-chain-projection.js) :
  * GET /api/admin/dashboard/operations/market/:code (chaîne 1-6 : population_census, orders, kpis, work_queues) et, pour le détail d'une phase,
  * la même route avec ?chain_drill=<PHASE>&page=1&token=<jeton du recensement>[&health=]. Aucune écriture (@db-write none).
- * Aucun calcul : les compteurs sont ceux du recensement serveur ; une valeur absente ou un refus = null (« Non projeté »), jamais zéro.
+ * Aucun calcul : les compteurs sont ceux du recensement serveur ; une valeur absente ou un refus = null (« Non disponible »), jamais zéro.
  * Contrat de champs : tests/unit/v43-ops-adapter-contract.test.js (variables `$`).
  */
 (function (root) {

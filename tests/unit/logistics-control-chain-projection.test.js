@@ -394,7 +394,7 @@ describe('logistics-control-chain-projection', () => {
     await expect(projection.getControlChain({market:{id:'cm'},drill})).rejects.toMatchObject({status:409});
   });
 
-  test('drill refuse remise non projetée, scope recette, état invalide et pagination ambiguë',()=>{
+  test('drill refuse remise non disponible, scope recette, état invalide et pagination ambiguë',()=>{
     const valid={chain_drill:'ORDER',page:'1',token:'a'.repeat(32)};
     for (const bad of [{chain_drill:'HANDOFF'},{health:'BAD'},{page:'0'},{page:'1.5'},{page:['1']},{token:'bad'},{simulation_scope:'bad'}]) {
       expect(()=>projection.parseChainDrill({...valid,...bad})).toThrow('invalid_control_chain_drill');

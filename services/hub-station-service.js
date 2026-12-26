@@ -211,7 +211,7 @@ async function stationView(q, stationId) {
         ? (pending.printed ? `Étiquette imprimée : ${label.short_alias} · scanner le QR posé` : 'Planche préimprimée : choisir un QR libre de cette variante · ou IMPRIMER')
         : `Isoler la pièce · ${BIN_TEXT[pending.kind]}`;
   } else if (transfer) {
-    instruction = transfer.code ? 'Scanner une pièce de la voie' : 'Scanner la KomBox de destination'; detail = transfer.code || 'Transfert voie → KomBox';
+    instruction = transfer.code ? 'Scanner une pièce de la voie' : 'Scanner la KOMBOX de destination'; detail = transfer.code || 'Transfert voie → KOMBOX';
   } else {
     instruction = s.parcel_unit_id ? 'Scanner l’article' : closed ? 'Colis terminé' : 'Scanner le colis'; detail = 'Une pièce à la fois';
   }
@@ -517,13 +517,13 @@ async function interpret(q, ctx, code) {
   if (code === 'TERMINE') return closeParcel(q, ctx);
   if (!pending && code === 'TRANSFERT') {
     if (station.parcel_unit_id) refuse('Terminer le colis avant transfert');
-    return { signal: 'warn', message: 'Scanner la KomBox de destination', mode: { transfer: {} } };
+    return { signal: 'warn', message: 'Scanner la KOMBOX de destination', mode: { transfer: {} } };
   }
   if (!pending && code === 'FIN TRANSFERT') return { signal: 'warn', message: 'Transfert terminé', mode: {} };
   if (mode.transfer && !pending) {
     if (mode.transfer.alias) return transferPiece(q, ctx, code);
     const box = await findContainer(q, code, marketIds);
-    if (!box || box.kind !== 'BOX' || box.full_at) refuse('KomBox indisponible');
+    if (!box || box.kind !== 'BOX' || box.full_at) refuse('KOMBOX indisponible');
     return { signal: 'warn', message: 'Scanner les pièces de la voie', mode: { transfer: { alias: box.short_alias, code: box.code } } };
   }
   const looksLikeParcel = /^KOM-(IN|RCV)-/.test(code);
