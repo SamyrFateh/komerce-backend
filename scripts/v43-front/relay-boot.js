@@ -217,7 +217,10 @@
     const readSession = async (allowClosed = false) => {
       const q = await W0().run(fetch, W0().sessionRead(SES.id()));
       if (!q.ok) {
-        if ([401,403,404,410].includes(q.status)) SES.clear(); else SES.suspend();
+        const busyServer = q.status === 0 || q.status === 429 || q.status >= 500;
+        if ([401,403,404,410].includes(q.status)) SES.clear();
+        else if (busyServer && SES.authorized() || SES.waiting()) SES.hold();
+        else SES.suspend();
         throw new Error((q.code ? q.code + ' · ' : '') + (q.message || 'Lecture de session impossible.'));
       }
       if (!q.data || q.data.sessionId !== SES.id() || !Array.isArray(q.data.orders)) {
@@ -228,6 +231,22 @@
         SES.clear();
         if (!allowClosed || !q.data.status) throw new Error('Session de retrait non ouverte : ' + String(q.data.status || 'état inconnu'));
       }
+    };
+    // Relit seule la remise en attente ; rien n'est rejoué, seul le GET est répété.
+    let heldRead = null;
+    const readWhenFree = c => {
+      if (heldRead) return;
+      const id = SES.id(); let left = 60;
+      const next = () => { heldRead = setTimeout(async () => {
+        heldRead = null;
+        if (SES.id() !== id || !SES.waiting()) return;
+        if (busy) return next();
+        busy = true;
+        try { await readSession(); c.render(); c.tell('Remise relue par le serveur, vous pouvez continuer.'); }
+        catch (e) { if (SES.waiting() && --left > 0) next(); else { if (SES.waiting()) SES.suspend(); c.render(); c.tell(e.message, true); } }
+        finally { busy = false; }
+      }, 5000); };
+      next();
     };
     const currentTab = () => app.querySelector('.v43-nav .tab.active button')?.dataset.id || '';
     // V44_RELAY_RECEIPT_LEASE_V1: scoped to the currently consulted receipt draft.
@@ -445,6 +464,7 @@
           catch (e) {
             if (!SES.id()) { invalidate(); return; }
             c.render();
+            if (SES.waiting()) { readWhenFree(c); return c.tell('Enregistré. Serveur momentanément occupé : la remise se relit toute seule, ne scannez rien.', true); }
             return c.tell('Enregistré par le serveur ; session non relue. ' + e.message + ' Utilisez Vérifier le code sans saisir de nouveau code.', true);
           }
           try { await reread(); if (g.verify && !g.verify()) throw new Error('Réception non confirmée par la file serveur.'); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }

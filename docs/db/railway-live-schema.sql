@@ -8884,6 +8884,8 @@ CREATE TABLE public.hub_scan_stations (
     actor_id uuid,
     last_scan_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    activity text DEFAULT 'SORT'::text NOT NULL,
+    CONSTRAINT hub_scan_stations_activity_check CHECK ((activity = ANY (ARRAY['SORT'::text, 'PACK'::text, 'SHIP'::text]))),
     CONSTRAINT hub_scan_stations_code_check CHECK ((code ~ '^POSTE [0-9]{2}$'::text))
 );
 

@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-26T02:30:32.846Z",
+  "generatedAt": "2026-12-26T11:04:32.936Z",
   "summary": {
-    "modules": 112,
-    "withHeader": 112,
-    "events": 27,
-    "declaredActive": 44,
+    "modules": 113,
+    "withHeader": 113,
+    "events": 28,
+    "declaredActive": 45,
     "declaredDead": 9,
     "cssBundles": 7,
     "endpoints": 72,
@@ -686,7 +686,9 @@
       "usedBy": [],
       "emits": [],
       "listens": [],
-      "imports": [],
+      "imports": [
+        "session-hint"
+      ],
       "bodyClasses": [],
       "emitCalls": []
     },
@@ -849,6 +851,7 @@
       ],
       "listens": [],
       "imports": [
+        "session-hint",
         "b-utils",
         "b-identity",
         "b-bus",
@@ -1320,13 +1323,16 @@
       "depends": [],
       "usedBy": [],
       "emits": [
-        "modal:open"
+        "modal:open",
+        "modal:prepare"
       ],
       "listens": [],
       "imports": [
         "b-bus",
         "b-store",
-        "catalog-visible-order"
+        "catalog-visible-order",
+        "b-utils",
+        "b-scroll-owner"
       ],
       "bodyClasses": [],
       "emitCalls": [
@@ -1336,6 +1342,14 @@
         },
         {
           "name": "modal:open",
+          "hasArg": true
+        },
+        {
+          "name": "modal:open",
+          "hasArg": true
+        },
+        {
+          "name": "modal:prepare",
           "hasArg": true
         }
       ]
@@ -1356,6 +1370,7 @@
       "depends": [
         "b-bus.js",
         "b-store.js",
+        "b-utils.js",
         "b-modal-mobile-product.js",
         "b-modal-desktop-product.js",
         "view-models/modal-selection-model.js",
@@ -1370,11 +1385,14 @@
       ],
       "listens": [
         "modal:opened",
+        "modal:selection-rendered",
+        "modal:prepare",
         "modal:closed"
       ],
       "imports": [
         "b-bus",
         "b-store",
+        "b-utils",
         "modal-selection-model",
         "b-scroll-owner",
         "b-modal-mobile-product",
@@ -2074,6 +2092,7 @@
       "emits": [],
       "listens": [],
       "imports": [
+        "session-hint",
         "b-store",
         "b-cart-core",
         "b-cart",
@@ -3518,6 +3537,23 @@
       "emitCalls": []
     },
     {
+      "file": "public/boutique/js/session-hint.js",
+      "id": "session-hint",
+      "hasHeader": true,
+      "role": "session-hint",
+      "domain": "catalog",
+      "layer": "utility",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [],
+      "imports": [],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
       "file": "public/boutique/js/shop-schema.js",
       "id": "shop-schema",
       "hasHeader": true,
@@ -3908,7 +3944,8 @@
       ],
       "listeners": [
         "b-modal-cart",
-        "b-modal-product"
+        "b-modal-product",
+        "b-modal-product-detail-bootstrap"
       ]
     },
     "modal:discovery-opened": {
@@ -3967,6 +4004,14 @@
       ],
       "listeners": [
         "b-modal-image-ux"
+      ]
+    },
+    "modal:prepare": {
+      "emitters": [
+        "b-modal-nav"
+      ],
+      "listeners": [
+        "b-modal-product-detail-bootstrap"
       ]
     },
     "modal:suggestions-rendered": {
@@ -4882,6 +4927,7 @@
       "modal:suggestions-rendered",
       "carousel:changed",
       "carousel:fullscreen-return",
+      "modal:prepare",
       "modal:detail-ready",
       "modal:selection-rendered",
       "nav:goto-track",

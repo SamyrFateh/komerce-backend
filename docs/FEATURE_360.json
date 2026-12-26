@@ -1541,6 +1541,7 @@
           "provider": "catalog",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },
@@ -2632,7 +2633,7 @@
             ]
           },
           "boutique": {
-            "count": 43,
+            "count": 44,
             "files": [
               {
                 "declared": "css/categories.css",
@@ -2822,6 +2823,11 @@
               {
                 "declared": "js/render/render-product-card.js",
                 "resolvedPath": "public/boutique/js/render/render-product-card.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/session-hint.js",
+                "resolvedPath": "public/boutique/js/session-hint.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5382,7 +5388,7 @@
             ]
           }
         },
-        "totalFiles": 537,
+        "totalFiles": 538,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 33,
@@ -6434,6 +6440,7 @@
           "consumer": "auth-identity",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },
@@ -17410,7 +17417,7 @@
             ]
           },
           "ci": {
-            "count": 46,
+            "count": 47,
             "files": [
               {
                 "declared": ".github/CODEOWNERS",
@@ -17635,6 +17642,11 @@
               {
                 "declared": ".github/workflows/v43-snapshot-sync-proof.yml",
                 "resolvedPath": ".github/workflows/v43-snapshot-sync-proof.yml",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": ".github/workflows/v44-commande-complete-staging.yml",
+                "resolvedPath": ".github/workflows/v44-commande-complete-staging.yml",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -18205,7 +18217,7 @@
             ]
           },
           "scripts": {
-            "count": 133,
+            "count": 134,
             "files": [
               {
                 "declared": ".claude/settings.json",
@@ -18783,6 +18795,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "scripts/recette/v44-commande-complete-staging-chromium.js",
+                "resolvedPath": "scripts/recette/v44-commande-complete-staging-chromium.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "scripts/refine-komerce-arch-quality.js",
                 "resolvedPath": "scripts/refine-komerce-arch-quality.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18900,7 +18917,7 @@
             ]
           },
           "tests": {
-            "count": 113,
+            "count": 114,
             "files": [
               {
                 "declared": "tests/e2e-api/infrastructure.audit-logic-detectors.e2e.test.js",
@@ -19458,6 +19475,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v44-commande-complete-staging.test.js",
+                "resolvedPath": "tests/unit/v44-commande-complete-staging.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v44-front.test.js",
                 "resolvedPath": "tests/unit/v44-front.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -19510,7 +19532,7 @@
             ]
           }
         },
-        "totalFiles": 451,
+        "totalFiles": 454,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -21348,7 +21370,7 @@
             ]
           },
           "ci": {
-            "count": 36,
+            "count": 37,
             "files": [
               {
                 "declared": ".github/workflows/g3-isolated-local-chromium-relay.yml",
@@ -21383,6 +21405,11 @@
               {
                 "declared": ".github/workflows/hub-h1h9-closure-sonnet.yml",
                 "resolvedPath": ".github/workflows/hub-h1h9-closure-sonnet.yml",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": ".github/workflows/hub-scan-first-staging.yml",
+                "resolvedPath": ".github/workflows/hub-scan-first-staging.yml",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -21823,7 +21850,7 @@
             ]
           },
           "services": {
-            "count": 71,
+            "count": 72,
             "files": [
               {
                 "declared": "public/dashboards/canonical/js/hub-focus-toggle.js",
@@ -21903,6 +21930,11 @@
               {
                 "declared": "services/hub-combox-destination-guard.js",
                 "resolvedPath": "services/hub-combox-destination-guard.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/hub-dispatch-station.js",
+                "resolvedPath": "services/hub-dispatch-station.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -22183,7 +22215,7 @@
             ]
           },
           "tests": {
-            "count": 140,
+            "count": 142,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
@@ -22441,6 +22473,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/hub-dispatch-station.test.js",
+                "resolvedPath": "tests/unit/hub-dispatch-station.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/hub-dubai-projection.test.js",
                 "resolvedPath": "tests/unit/hub-dubai-projection.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -22553,6 +22590,11 @@
               {
                 "declared": "tests/unit/hub-scan.test.js",
                 "resolvedPath": "tests/unit/hub-scan.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/hub-station.test.js",
+                "resolvedPath": "tests/unit/hub-station.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -22908,7 +22950,7 @@
             ]
           }
         },
-        "totalFiles": 305,
+        "totalFiles": 309,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -33264,6 +33306,16 @@
       ],
       "implementation": {
         "byCategory": {
+          "bootstrap": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "bootstrap/storefront-bundle.js",
+                "resolvedPath": "bootstrap/storefront-bundle.js",
+                "status": "resolved-in-technical-graph"
+              }
+            ]
+          },
           "boutique": {
             "count": 6,
             "files": [
@@ -33400,7 +33452,7 @@
             ]
           },
           "tests": {
-            "count": 23,
+            "count": 24,
             "files": [
               {
                 "declared": "tests/integration/alerts-contract-real-db.test.js",
@@ -33508,6 +33560,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/storefront-bundle.test.js",
+                "resolvedPath": "tests/unit/storefront-bundle.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/validators.test.js",
                 "resolvedPath": "tests/unit/validators.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -33520,7 +33577,7 @@
             ]
           }
         },
-        "totalFiles": 45,
+        "totalFiles": 47,
         "boutiqueManifest": "platform-ops",
         "boutiqueFiles": {
           "count": 28,

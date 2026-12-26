@@ -30,7 +30,7 @@ describe('mobile catalog convergence', () => {
     expect(css).toMatch(/\.k-card-img-wrap\s*\{[^}]*aspect-ratio:\s*4 \/ 3/s);
     expect(css).toMatch(/\.k-card-info\s*\{[^}]*padding:\s*6px 8px 7px/s);
     expect(css).toMatch(/\.k-card-name\s*\{[^}]*font-size:\s*13px[^}]*font-weight:\s*500[^}]*line-height:\s*1\.2;[^}]*-webkit-line-clamp:\s*2/s);
-    expect(css).toMatch(/\.k-card-price-col\s*\{[^}]*min-height:\s*62px/s);
+    expect(css).toMatch(/\.k-card-price-col\s*\{[^}]*min-height:\s*56px/s);
     expect(css).toMatch(/\.k-card-price\s*\{[^}]*font-size:\s*17px/s);
     expect(css).not.toMatch(/\n\s*\.k-card\s*\{/);
     expect(css).not.toContain('.k-card-fav');

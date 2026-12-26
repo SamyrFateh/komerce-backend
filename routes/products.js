@@ -118,7 +118,7 @@ router.get('/', async (req, res, next) => {
       `SELECT ${publicProductColumns('p')}
          FROM products p
         WHERE ${where}
-        ORDER BY p.sort_order ASC, p.created_at DESC
+        ORDER BY p.sort_order ASC, p.created_at DESC, p.id ASC
         LIMIT $${pi} OFFSET $${pi + 1}`,
       [...params, safeLimit, Number(offset)]
     );

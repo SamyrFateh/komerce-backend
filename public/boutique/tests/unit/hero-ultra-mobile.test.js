@@ -135,9 +135,9 @@ describe('hero ultra mobile contract', () => {
     expect(css).toMatch(/orientation: landscape\) and \(max-height: 500px\) \{\s*\.k-hero \{ display: none; \}/);
   });
 
-  test('P-04 : un seul préchargement d’image, celui du visuel commun', () => {
+  test('P-04 : sur mobile, une seule image préchargée, celle des mains', () => {
     const imgPreloads = indexHtml.match(/<link rel="preload" as="image"[^>]*>/g) || [];
-    expect(imgPreloads).toHaveLength(1);
+    expect(imgPreloads.filter(tag => !tag.includes('(min-width: 900px)'))).toHaveLength(1);
     expect(imgPreloads[0]).toContain('/images/komerce-hero-trajet-mobile.webp');
   });
 });

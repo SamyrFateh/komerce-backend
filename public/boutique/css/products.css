@@ -122,22 +122,34 @@
 /* Bouton favori */
 .k-card-fav {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 44px;
-  height: 44px;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
   background: var(--surface-sand-94);
   border: none;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 17px;
+  font-size: 15px;
   color: var(--ocean-dark);
   box-shadow: var(--elev-1);
   transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s var(--ease);
   cursor: pointer;
   z-index: 3;
+}
+
+/* Compromis mobile (26/12/2026) : rond discret à l'œil, zone de toucher de 44 px. */
+.k-card-fav::after,
+.k-card-add-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
 }
 
 .k-card-fav:active {
@@ -165,8 +177,8 @@
   position: absolute;
   bottom: 6px;
   right: 6px;
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   background: var(--action-commerce);
   border-radius: 50%;
   box-shadow: var(--action-commerce-shadow);
@@ -186,6 +198,7 @@
    reset global button{border:none;background:none;}, cf. reset.css) décalait
    le glyphe "+" hors du centre optique du cercle. */
 .k-card-add-trigger {
+  position: relative;
   width: 100%;
   height: 100%;
   padding: 0;
@@ -210,9 +223,9 @@
 /* État "dans le panier" : stepper inline, pilule verte pleine */
 .k-card-add.in-cart {
   width: auto;
-  min-width: 108px;
-  max-width: 108px;
-  height: 44px;
+  min-width: 92px;
+  max-width: 92px;
+  height: 34px;
   padding: 0;
   background: var(--state-positive);
   border: 0;
@@ -234,8 +247,10 @@
 
 .k-card-add.in-cart .k-add-minus,
 .k-card-add.in-cart .k-add-plus-ic {
-  flex: 0 0 44px;
+  position: relative;
+  flex: 0 0 34px;
   height: 100%;
+  padding: 0 0 5px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -247,6 +262,14 @@
   -webkit-user-select: none;
   border-radius: 0;
   transition: background .15s;
+}
+
+/* Au toucher, « − » et « + » débordent de la pilule jusqu'à 44 px, sans se recouvrir. */
+.k-card-add.in-cart .k-add-minus::after,
+.k-card-add.in-cart .k-add-plus-ic::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
 }
 
 .k-card-add.in-cart .k-add-minus:active,
@@ -334,6 +357,8 @@
   font-weight: 900;
   color: var(--text);
   line-height: 1;
+  /* Le signe est dessiné bas dans la police : recentrage optique. */
+  transform: translateY(-.16em);
   pointer-events: none;
 }
 
@@ -407,7 +432,7 @@
 .k-card-desc {
   font-family: var(--font);
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-muted-md);
   line-height: 1.28;
   margin-top: 4px;
   display: -webkit-box;
@@ -836,6 +861,22 @@
 /* Mode sections : la grille passe en display:block pour afficher les .k-cat-section */
 .k-grid.k-grid-has-sections { display:block; grid-template-columns:none; gap:0; padding:0; }
 
+/* Ordinateur large : les petits rayons vont par deux. */
+@media (min-width: 1200px) {
+  .k-grid.k-grid-has-sections:has(> .k-cat-section--half) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .k-grid > .k-cat-section { grid-column: 1 / -1; min-width: 0; }
+  .k-grid > .k-cat-section--half { grid-column: auto; }
+
+  .k-grid.k-grid-has-sections > .k-cat-section--half > .k-sec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* En mode pager catégories, display:flex l'emporte sur display:block */
 #k-grid.k-grid-has-sections.k-grid-cat-pager:not(.k-grid-flat-subcat) {
   display: flex;
@@ -902,8 +943,8 @@
     overflow: hidden;
   }
   html.k-mobile-premium-v1 .k-wa-fab {
-    width: 50px;
-    height: 50px;
+    width: 36px;
+    height: 36px;
     right: 16px;
     bottom: 98px;
     box-shadow: 0 12px 30px color-mix(in srgb, var(--whatsapp) 28%, transparent);

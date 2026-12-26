@@ -213,6 +213,18 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       };
     }
 
+    /**
+     * Sans produit précédent, « retour » et la croix font la même chose : fermer. Le mobile
+     * n'affiche alors que la croix (CSS, .k-modal-back--exit) ; le desktop garde « Catalogue ».
+     */
+    function _syncBackButton() {
+      const returns = state.modalHistory.length > 0;
+      if (dom.modalBackLabel) dom.modalBackLabel.textContent = returns ? 'Retour' : 'Catalogue';
+      if (!dom.modalBack) return;
+      dom.modalBack.classList.toggle('k-modal-back--exit', !returns);
+      dom.modalBack.setAttribute('aria-label', returns ? 'Retour au produit précédent' : 'Retour au catalogue');
+    }
+
     function _openDiscoveryModal(id, options) {
       const kind = options.kind;
       const detail = options.detail;
@@ -235,7 +247,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       state.modalSubcatFilter = null;
 
       dom.modal.classList.add('k-modal--discovery');
-      if (dom.modalBackLabel) dom.modalBackLabel.textContent = 'Catalogue';
+      _syncBackButton();
       updateCartBadge();
 
       dom.modalOverlay.classList.add('open');
@@ -368,7 +380,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       modalFavBtn.setAttribute('aria-label', favState ? 'Retirer des favoris' : 'Ajouter aux favoris');
     }
 
-    dom.modalBackLabel.textContent = state.modalHistory.length > 0 ? 'Retour' : 'Catalogue';
+    _syncBackButton();
     updateCartBadge();
 
     // Compteur de position dans la liste + boutons ← →
@@ -892,7 +904,28 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     let imgWrap = dom.modal.querySelector('.k-modal-img-wrap');
     let track = dom.modalCarouselTrack;
     let modal = dom.modal;
-    let startX, startY, isDragging, direction; // 'h' | 'v' | null
+    let startX, startY, isDragging, direction, scrolledAtStart; // 'h' | 'v' | null
+
+    // Fiche déjà défilée : tirer vers le bas remonte la lecture, il ne ferme rien.
+    const isModalScrolled = () => (modal.querySelector('.k-modal-scroll')?.scrollTop || 0) > 0;
+    const pullMove = (e, dy) => {
+      if (e.cancelable) e.preventDefault(); // pas de rechargement de la page par le navigateur
+      modal.style.transform = 'translateY(' + (dy * 0.4) + 'px)';
+      modal.style.transition = 'none';
+      modal.style.opacity = String(Math.max(0.6, 1 - dy / 500));
+    };
+    const pullEnd = (dy) => {
+      modal.style.transition = 'transform .25s var(--ease), opacity .25s';
+      modal.style.opacity = '';
+      if (dy > 100) {
+        modal.style.transform = 'translateY(100%)';
+        setTimeout(function() { modal.style.transform = ''; closeModal(); }, 260);
+      } else {
+        modal.style.transform = '';
+      }
+    };
+    const info = modal.querySelector('.k-modal-info');
+    if (info) setupInfoPull(info, { isModalScrolled, pullMove, pullEnd });
 
     imgWrap.addEventListener('touchstart', function(e) {
       if (_isImageZoneInteractiveTarget(e.target)) {
@@ -904,6 +937,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       startY = e.touches[0].clientY;
       isDragging = true;
       direction = null;
+      scrolledAtStart = isModalScrolled();
     }, { passive: true });
 
     imgWrap.addEventListener('touchmove', function(e) {
@@ -920,15 +954,13 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       if (direction === 'h' && state.carouselCount > 1) {
         e.preventDefault();
         track.style.transition = 'none';
-        let offset = -state.carouselIndex * 100 + (dx / imgWrap.offsetWidth) * 100;
+        // Au bout des photos, la photo résiste : le produit voisin s'annonce sur sa flèche.
+        const atEnd = dx < 0 ? state.carouselIndex >= state.carouselCount - 1 : state.carouselIndex <= 0;
+        let offset = -state.carouselIndex * 100 + (dx / imgWrap.offsetWidth) * (atEnd ? 25 : 100);
         track.style.transform = 'translateX(' + offset + '%)';
       }
       // Vertical down → pull-to-close
-      else if (direction === 'v' && dy > 0) {
-        modal.style.transform = 'translateY(' + (dy * 0.4) + 'px)';
-        modal.style.transition = 'none';
-        modal.style.opacity = String(Math.max(0.6, 1 - dy / 500));
-      }
+      else if (direction === 'v' && dy > 0 && !scrolledAtStart) pullMove(e, dy);
     }, { passive: false });
 
     imgWrap.addEventListener('touchend', function(e) {
@@ -952,19 +984,35 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
           goToSlide(state.carouselIndex); // snap back
         }
       } else if (direction === 'v') {
-        modal.style.transition = 'transform .25s var(--ease), opacity .25s';
-        modal.style.opacity = '';
-        if (dy > 100) {
-          modal.style.transform = 'translateY(100%)';
-          setTimeout(function() { modal.style.transform = ''; closeModal(); }, 260);
-        } else {
-          modal.style.transform = '';
-        }
+        if (!scrolledAtStart) pullEnd(dy);
       } else if (direction === null) {
         // TAP court (pas de mouvement significatif) → fullscreen image avec pinch-zoom natif
         openCurrentImageFullscreen(state.carouselIndex);
       }
     });
+  }
+
+  /** Même fermeture vers le bas depuis le titre et le prix, sur mobile, fiche tout en haut. */
+  function setupInfoPull(info, { isModalScrolled, pullMove, pullEnd }) {
+    let start = null;
+    let pulled = 0;
+    info.addEventListener('touchstart', (e) => {
+      const usable = !isDesktop() && e.touches.length === 1 && !isModalScrolled() && !_isImageZoneInteractiveTarget(e.target);
+      start = usable ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      pulled = 0;
+    }, { passive: true });
+    info.addEventListener('touchmove', (e) => {
+      if (!start) return;
+      const dy = e.touches[0].clientY - start.y;
+      const dx = Math.abs(e.touches[0].clientX - start.x);
+      if (!pulled && (dy < -4 || dx > Math.max(8, dy))) { start = null; return; }
+      if (!pulled && dy < 8) return;
+      pulled = Math.max(1, dy);
+      pullMove(e, pulled);
+    }, { passive: false });
+    const release = (close) => { if (pulled) pullEnd(close ? pulled : 0); start = null; pulled = 0; };
+    info.addEventListener('touchend', () => release(true));
+    info.addEventListener('touchcancel', () => release(false));
   }
 
   // Visionneuse unique : b-modal-image-ux.js, sur les médias du SKU rendu.

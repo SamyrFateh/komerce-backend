@@ -517,6 +517,27 @@ describe('b-modal-mobile-product — sélecteur Couleur (M2, spec §5.4)', () =>
     eventSpy.mockRestore();
   });
 
+  test.each([['AVAILABLE', true], ['OUT_OF_STOCK', false]])(
+    'choix unique %s : une simple ligne seulement s’il est retenu et disponible', (value, single) => {
+      const axis = { ...colorAxis(), values: colorAxis().values.slice(0, 1) };
+      renderMobileProductDetail(
+        baseDetail({ inventory_model: 'SKU', option_axes: [axis], sellable_units: [skuUnit()] }),
+        baseSelection({
+          selection_supported: true,
+          selected_options: { couleur: 'Bleu' },
+          selected_sku_id: 'sku-1',
+          option_states: { couleur: [{ value: 'Bleu', state: value }] },
+        })
+      );
+      const group = document.querySelector('.k-vg[data-axis-key="couleur"]');
+      expect(group.classList.contains('k-vg--single')).toBe(single);
+      expect(group.querySelectorAll('button')).toHaveLength(single ? 0 : 1);
+      expect(group.querySelector('.k-vg-label-val').textContent).toBe('Bleu');
+      const root = document.querySelector('.k-mdm-root');
+      const order = [...root.children].map(el => el.className);
+      expect(order.findIndex(c => c.includes('k-mdm-trust'))).toBeGreaterThan(order.findIndex(c => c.includes('k-vg')));
+    });
+
   test('LEGACY (selection_supported=false) : aucun sélecteur Couleur, même si option_axes est fourni', () => {
     const detail = baseDetail({
       inventory_model: 'LEGACY_VARIANTS',

@@ -8,7 +8,7 @@
  * @purpose       Poste agent Hub à la douchette (maquette V6) : un code scanné → une instruction. L'état du poste est persistant ; chaque effet physique est délégué à la boundary HUB-001 et aux étiquettes opaques.
  * @inputs        poste, code scanné, clé de requête, acteur authentifié et marchés autorisés
  * @outputs       signal (accepté, déjà compté, refusé) et état affichable du poste
- * @depends       services/hub-physical-identity.js, services/hub-piece-custody.js, services/hub-opaque-labels.js, services/hub-physical-codes.js, services/hub-box-article-removal.js, services/hub-supplier-receipt-quality.js, services/hub-reference.js
+ * @depends       services/hub-physical-identity.js, services/hub-piece-custody.js, services/hub-opaque-labels.js, services/hub-physical-codes.js, services/hub-box-article-removal.js, services/hub-dispatch-station.js, services/hub-supplier-receipt-quality.js, services/hub-reference.js
  * @used-by       routes/hub-station.js, services/hub-station-supervision.js
  * @db-read       hub_scan_labels, hub_scan_stations, hub_station_parcels, hub_piece_results, hub_station_settings, hub_sort_lanes, hub_physical_units, hub_physical_unit_placements, hub_custody_events, hub_unit_supplier_aliases, purchase_orders, purchase_lines, order_items, orders, products, product_skus, product_sku_media, catalog_media, relais, markets, hub_purchase_allocations, hub_scan_label_box_scans
  * @db-write      hub_scan_stations, hub_station_parcels, hub_piece_results, hub_station_scans, hub_sort_lanes
@@ -28,6 +28,7 @@ const labels = require('./hub-opaque-labels');
 const physicalCodes = require('./hub-physical-codes');
 const { effectiveRail } = require('./hub-combox-destination-guard');
 const { parseInboundTag, generatePhysicalReference } = require('./hub-reference');
+const dispatch = require('./hub-dispatch-station');
 
 const RED = 'BAC ROUGE';
 const YELLOW = 'BAC JAUNE';
@@ -102,7 +103,8 @@ async function nextFreeLabel(q, { poId, skuId, stationId }) {
 
 async function settingsOf(q) {
   const { rows: [row] } = await q.query('SELECT direct_box_allowed, lanes_allowed, printer_available FROM hub_station_settings WHERE id = 1');
-  return row;
+  // Base reconstruite depuis le schéma : la ligne unique n'existe pas encore, les valeurs par défaut de la table s'appliquent.
+  return row || { direct_box_allowed: true, lanes_allowed: true, printer_available: true };
 }
 
 // Destination d'une KOMBOX : son contenu réel, sinon l'atelier déclaré à sa création.
@@ -192,6 +194,7 @@ async function loadStation(q, stationId, { lock = false } = {}) {
 // Vue affichée : mêmes états et mêmes phrases que la maquette V6.
 async function stationView(q, stationId) {
   const s = await loadStation(q, stationId);
+  if (s.activity !== 'SORT') return dispatch.view(q, s);
   const settings = await settingsOf(q);
   const pending = s.pending;
   const transfer = s.mode.transfer || null;
@@ -210,10 +213,10 @@ async function stationView(q, stationId) {
   } else if (transfer) {
     instruction = transfer.code ? 'Scanner une pièce de la voie' : 'Scanner la KOMBOX de destination'; detail = transfer.code || 'Transfert voie → KOMBOX';
   } else {
-    instruction = s.parcel_unit_id ? 'Scanner l’article' : closed ? 'Colis terminé' : 'Scanner le colis'; detail = 'Une pièce à la fois';
+    instruction = s.parcel_unit_id ? 'Scanner l’article' : closed ? 'Colis terminé' : 'Scanner le colis'; detail = closed ? 'Scanner le colis suivant' : 'Une pièce à la fois';
   }
   return {
-    station: { id: s.id, code: s.code },
+    station: { id: s.id, code: s.code, activity: s.activity },
     context: s.parcel_unit_id ? `${s.parcel_ref.slice(0, 14)} · ${poRef(s.purchase_order_id)}` : closed ? `${closed} · TERMINÉ` : 'Aucun colis ouvert',
     parcel_open: Boolean(s.parcel_unit_id),
     instruction, detail,
@@ -544,17 +547,19 @@ async function saveScan(q, { station, requestKey, actorId, code, outcome }) {
   const has = (k) => Object.prototype.hasOwnProperty.call(outcome, k);
   // Le transfert en cours et le dernier colis clos restent affichés ; les confirmations ne valent que pour le scan suivant.
   const kept = Object.fromEntries(['transfer', 'closed'].filter((k) => station.mode[k]).map((k) => [k, station.mode[k]]));
-  const nextMode = has('mode') ? outcome.mode : { ...kept, ...(outcome.flags || {}), ...(outcome.signal === 'bad' && station.mode.full ? { full: true } : {}) };
+  // Fermeture et Départ : un refus garde l'expédition ouverte ; seule la confirmation d'un départ partiel doit être refaite.
+  const nextMode = has('mode') ? outcome.mode : station.activity !== 'SORT' ? { ...station.mode, partial: undefined } : { ...kept, ...(outcome.flags || {}), ...(outcome.signal === 'bad' && station.mode.full ? { full: true } : {}) };
+  const pending = has('pending') ? outcome.pending : station.pending;
   await q.query(
     `UPDATE hub_scan_stations SET parcel_unit_id=$2, pending=$3::jsonb, mode=$4::jsonb, last_result_id=$5, actor_id=$6, last_scan_at=clock_timestamp() WHERE id=$1`,
-    [station.id, has('parcel') ? outcome.parcel : station.parcel_unit_id, JSON.stringify(has('pending') ? outcome.pending : station.pending),
+    [station.id, has('parcel') ? outcome.parcel : station.parcel_unit_id, pending ? JSON.stringify(pending) : null, // NULL SQL, jamais le JSON null : sinon le poste paraît occupé
       JSON.stringify(nextMode), has('last') ? outcome.last : station.last_result_id, actorId]);
   await q.query('INSERT INTO hub_station_scans(request_key,station_id,actor_id,code,signal,message,result_id) VALUES($1,$2,$3,$4,$5,$6,$7)',
     [requestKey, station.id, actorId, code.slice(0, 200), outcome.signal, outcome.message, outcome.result || null]);
 }
 
 /** Un scan. `transaction` ouvre une transaction ; un refus annule tout effet puis est journalisé. */
-async function scan({ stationId, code: raw, requestKey, actorId, marketIds }, { transaction }) {
+async function scan({ stationId, code: raw, requestKey, actorId, role, marketIds }, { transaction }) {
   const code = normalize(raw);
   if (!code || code.length > 200) throw new StationError(400, 'HUB_STATION_CODE_REQUIRED', 'Code vide');
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(requestKey || ''))) throw new StationError(400, 'HUB_STATION_REQUEST_KEY_REQUIRED', 'Clé de scan requise');
@@ -573,6 +578,7 @@ async function scan({ stationId, code: raw, requestKey, actorId, marketIds }, { 
   let outcome;
   try {
     outcome = await run(async (q, station) => {
+      if (station.activity !== 'SORT') return dispatch.interpret(q, { station, actorId, role, marketIds }, code, refuse);
       // Tous les postes d'une même PO passent l'un après l'autre : jamais deux réceptions pour une identité.
       if (station.purchase_order_id) await q.query('SELECT id FROM purchase_orders WHERE id = $1 FOR UPDATE', [station.purchase_order_id]);
       return interpret(q, { station, actorId, marketIds }, code);

@@ -118,3 +118,22 @@ export function orderedOptions(axis) {
   if (ranked.some(entry => !entry.rank) || new Set(ranked.map(entry => entry.rank[0])).size !== 1) return values;
   return ranked.sort((a, b) => a.rank[1] - b.rank[1] || a.rank[2] - b.rank[2]).map(entry => entry.option);
 }
+
+/**
+ * Photo d'un choix. Une couleur numérotée (« 1 », « 2 ») ne dit rien au client : si chaque
+ * numéro mène à une seule photo, différente des autres, on la montre. Sinon, rien n'est supposé.
+ */
+export function optionThumbnail(detail, axis, option) {
+  if (option.thumbnail_url) return option.thumbnail_url;
+  if (!supplierColourRef(axis, option.value)) return null;
+  const photos = new Map();
+  for (const { value } of axis.values) {
+    const ids = new Set((detail?.sellable_units || [])
+      .filter(unit => unit.option_values?.[axis.key] === value)
+      .map(unit => unit.media_ids?.[0]));
+    const url = ids.size === 1 && detail.media?.find(media => media.id === [...ids][0])?.url;
+    if (!url) return null;
+    photos.set(value, url);
+  }
+  return new Set(photos.values()).size === photos.size ? photos.get(option.value) : null;
+}

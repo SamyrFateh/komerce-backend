@@ -14,9 +14,9 @@ Ce fichier répond à une seule question : **quand je touche X, qu'est-ce que j'
 | Composant | Fichiers CSS (sélecteurs) | Owners | État |
 |-----------|---------------------------|:------:|:----:|
 | **Modal produit** `.k-modal*` | modal-shell.css (37), modal-product.css (4), interactions.css (2), boutique-desktop.css (1), discovery-rail.css (1), modal-mobile-canonical.css (1) | 6 | 🔴 |
-| **Side-cart desktop** `.k-side-cart*` | boutique-desktop.css (10), layout.css (7), shared-list-side-cart.css (4), hero.css (3), responsive-desktop-matrix.css (2) | 5 | 🔴 |
+| **Side-cart desktop** `.k-side-cart*` | boutique-desktop.css (10), layout.css (7), shared-list-side-cart.css (4), hero.css (2), responsive-desktop-matrix.css (2) | 5 | 🔴 |
 | **Carte produit** `.k-card*` | products.css (26), critical-home.css (15), categories.css (9), boutique-desktop.css (2), discovery-rail.css (1), layout.css (1) | 6 | 🔴 |
-| **Grille produits** `.k-grid*` | products.css (16), critical-home.css (7), layout.css (6), interactions.css (3), cart.css (2), responsive-desktop-matrix.css (2) | 6 | 🔴 |
+| **Grille produits** `.k-grid*` | products.css (20), critical-home.css (7), layout.css (6), interactions.css (3), cart.css (2), responsive-desktop-matrix.css (2) | 6 | 🔴 |
 | **Header** `.k-header*` | mobile-shell-convergence.css (30), layout.css (23), hero.css (1), tokens.css (1) | 4 | 🔴 |
 | **Hero** `.k-hero*` | hero.css (10), hero-ultra-mobile.css (4), critical-home.css (2), mobile-catalog-convergence.css (2), cart.css (1) | 5 | 🔴 |
 | **Chips catégories** `.k-chip*` | categories.css (70), critical-home.css (42), layout.css (2), category-cutout-navigation-desktop.css (1), category-cutout-navigation.css (1), interactions.css (1) | 6 | 🔴 |
@@ -33,7 +33,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-checkout.js` | 122 | 7 | 0/5 | Bottom-nav mobile |
 | `b-cart.js` | 96 | 24 | 5/7 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
 | `b-modal-desktop-product.js` | 106 | 1 | 0/2 | Modal produit |
-| `b-modal-mobile-product.js` | 92 | 1 | 0/1 | Modal produit |
+| `b-modal-mobile-product.js` | 95 | 1 | 0/1 | Modal produit |
 | `b-checkout-render.js` | 78 | 0 | 0/0 | — |
 | `b-modal-core.js` | 9 | 65 | 4/5 | Modal produit, Side-cart desktop, Carte produit, Grille produits |
 | `boutique.js` | 15 | 49 | 3/1 | Modal produit, Grille produits, Header, Chips catégories, Bottom-nav mobile |
@@ -43,17 +43,17 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-phone.js` | 16 | 17 | 0/0 | — |
 | `b-komerce.js` | 31 | 0 | 0/1 | Section catalogue |
 | `b-modal-image-ux.js` | 11 | 14 | 2/2 | Modal produit |
+| `b-modal-nav.js` | 15 | 10 | 1/6 | Modal produit |
 | `b-cart-pill.js` | 6 | 18 | 3/0 | Grille produits, Section catalogue |
 | `b-wallet.js` | 24 | 0 | 0/0 | Section catalogue |
 | `b-mini-cart.js` | 4 | 19 | 2/0 | Panier |
 | `b-modal-buybox-shared.js` | 22 | 0 | 0/1 | Modal produit |
 | `b-pager.js` | 1 | 20 | 0/1 | Grille produits, Header, Hero, Chips catégories, Bottom-nav mobile |
 | `b-catalog.js` | 16 | 2 | 3/3 | Carte produit, Grille produits, Hero, Chips catégories, Section catalogue |
-| `b-modal-nav.js` | 8 | 10 | 1/4 | Modal produit |
 | `b-identity.js` | 11 | 5 | 0/0 | — |
 | `b-passkey-security.js` | 15 | 0 | 0/0 | — |
 | `b-subcat.js` | 4 | 9 | 0/0 | Carte produit, Grille produits, Header, Hero, Section catalogue |
-| `b-modal-product-detail-bootstrap.js` | 9 | 0 | 2/2 | Modal produit |
+| `b-modal-product-detail-bootstrap.js` | 10 | 0 | 4/2 | Modal produit |
 | `b-modal-social-proof.js` | 9 | 0 | 0/0 | Modal produit |
 | `b-nav.js` | 5 | 3 | 4/1 | Panier, Carte produit, Grille produits, Header, Hero, Panier groupe, Bottom-nav mobile, Section catalogue |
 | `b-notifications.js` | 8 | 0 | 0/2 | — |
@@ -96,7 +96,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 
 | Fichier CSS | Breakpoints utilisés | Violations |
 |-------------|----------------------|:----------:|
-| hero.css | 900px, 1200px, 899px, 140px | 🔴 899px, 140px |
+| hero.css | 900px, 899px, 140px, 1200px | 🔴 899px, 140px |
 | cart.css | 900px, 899px | 🔴 899px |
 | categories.css | 900px, 1200px, 899px | 🔴 899px |
 | category-cutout-navigation.css | 899px | 🔴 899px |
@@ -117,7 +117,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | modal-shell.css | 900px, 899px, 1200px | 🔴 899px |
 | notifications.css | 899px | 🔴 899px |
 | on-demand.css | 899px | 🔴 899px |
-| products.css | 900px, 899px | 🔴 899px |
+| products.css | 900px, 1200px, 899px | 🔴 899px |
 | service-detail.css | 899px, 900px | 🔴 899px |
 | shared-list-lists-tab.css | 899px | 🔴 899px |
 | shared-list-side-cart.css | 900px, 899px | 🔴 899px |

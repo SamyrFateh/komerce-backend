@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 906,
-    "filesWithFullHeaders": 824,
-    "filesWithLiteHeaders": 82,
-    "filesWithAnyHeaders": 906,
+    "scannedCodeFiles": 909,
+    "filesWithFullHeaders": 826,
+    "filesWithLiteHeaders": 83,
+    "filesWithAnyHeaders": 909,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2570,
-    "edges": 12386,
+    "graphNodes": 2575,
+    "edges": 12448,
     "dbTables": 291,
-    "doctrines": 925,
+    "doctrines": 927,
     "impactAreas": 219,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -32,17 +32,17 @@
   "byDomain": {
     "infrastructure": 26,
     "bootstrap": 2,
-    "catalog": 146,
+    "platform-ops": 3,
+    "catalog": 147,
     "notification": 22,
     "auth": 15,
     "market-delegation": 49,
-    "platform-ops": 2,
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
     "economic-engine": 78,
     "sourcing": 45,
-    "logistics": 86,
+    "logistics": 87,
     "boutique": 25,
     "checkout": 4,
     "shared-cart": 25,
@@ -84,7 +84,7 @@
   },
   "byLayer": {
     "route-manifest": 1,
-    "bootstrap": 9,
+    "bootstrap": 10,
     "cron": 1,
     "composition-root": 1,
     "manual-test": 1,
@@ -115,15 +115,15 @@
     "ui-adapter": 1,
     "ui-behavior": 1,
     "state-store": 1,
+    "utility": 3,
     "schema": 1,
     "route": 146,
     "entrypoint": 1,
-    "service": 564,
+    "service": 565,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
     "machine": 1,
-    "utility": 2,
     "service-policy": 1,
     "data-service": 1,
     "validators": 1
@@ -131,8 +131,8 @@
   "byCriticality": {
     "critical": 134,
     "medium": 165,
-    "high": 513,
-    "low": 92,
+    "high": 515,
+    "low": 93,
     "unknown": 2
   },
   "nodes": [
@@ -564,6 +564,45 @@
         "bootstrap"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "bootstrap/storefront-bundle.js",
+      "file": "bootstrap/storefront-bundle.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "storefront-bundle",
+      "domain": "platform-ops",
+      "layer": "bootstrap",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "public/boutique/index.html",
+        "public/boutique/build/dist/manifest.json"
+      ],
+      "outputs": [
+        "page de la boutique pointant vers les fichiers regroupés"
+      ],
+      "depends": [
+        "utils/logger"
+      ],
+      "usedBy": [
+        "server.js",
+        "bootstrap/html-routes.js",
+        "bootstrap/storefront-pages.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "repli_automatique_sur_les_sources"
+      ],
+      "impactAreas": [
+        "boutique",
+        "performance"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "bootstrap/storefront-pages.js",
@@ -3485,6 +3524,7 @@
       "depends": [
         "b-bus.js",
         "b-store.js",
+        "b-utils.js",
         "b-modal-mobile-product.js",
         "b-modal-desktop-product.js",
         "view-models/modal-selection-model.js",
@@ -6161,6 +6201,32 @@
         "product-discovery"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "public/boutique/js/session-hint.js",
+      "file": "public/boutique/js/session-hint.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "session-hint",
+      "domain": "catalog",
+      "layer": "utility",
+      "criticality": "low",
+      "owner": "public/boutique/js/b-greeting.js",
+      "purpose": "mémorise un jour que ce navigateur n'a pas de compte ouvert, pour ne pas interroger le serveur à chaque visite ; simple indice, jamais une autorisation",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "boutique",
+        "account"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/shop-schema.js",
@@ -10416,6 +10482,9 @@
         "planches HTML imprimables"
       ],
       "depends": [
+        "services/hub-dispatch-station.js",
+        "services/hub-operations.js",
+        "services/hub-opaque-labels.js",
         "services/hub-station-service.js",
         "services/hub-station-supervision.js",
         "services/purchasing-completion-service.js",
@@ -10427,8 +10496,9 @@
       ],
       "dbRead": [
         "markets",
-        "hub_piece_results",
-        "hub_scan_stations"
+        "relais",
+        "hub_scan_stations",
+        "hub_piece_results"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -23013,7 +23083,8 @@
         "db"
       ],
       "usedBy": [
-        "routes/hub.js"
+        "routes/hub.js",
+        "services/hub-dispatch-station.js"
       ],
       "dbRead": [
         "hub_physical_units",
@@ -23137,6 +23208,103 @@
         "market"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "services/hub-dispatch-station.js",
+      "file": "services/hub-dispatch-station.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "hub-dispatch-station",
+      "domain": "logistics",
+      "layer": "service",
+      "criticality": "high",
+      "owner": "backend-core",
+      "purpose": "Postes agent Fermeture (KomBox, pesée, étiquette) et Départ (expédition, chargement, remise au transitaire) à la douchette. Aucun moteur propre : fermeture, rattachement, sortie du Hub et remise passent par les services canoniques.",
+      "inputs": [
+        "poste verrouillé",
+        "code scanné",
+        "acteur authentifié",
+        "marchés autorisés"
+      ],
+      "outputs": [
+        "signal et instruction ; mêmes enveloppe",
+        "journal et idempotence que le poste de tri"
+      ],
+      "depends": [
+        "services/hub-piece-custody.js",
+        "services/hub-physical-identity.js",
+        "services/hub-box-shipment-service.js",
+        "services/hub-box-custody-scans.js",
+        "services/international-shipment-journey.js",
+        "services/hub-task-leases.js",
+        "services/hub-combox-destination-guard.js"
+      ],
+      "usedBy": [
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js",
+        "routes/hub-station.js"
+      ],
+      "dbRead": [
+        "hub_physical_units",
+        "hub_physical_unit_placements",
+        "hub_scan_stations",
+        "hub_scan_labels",
+        "hub_custody_events",
+        "hub_box_effective_placements",
+        "purchase_orders",
+        "hub_purchase_allocations",
+        "hub_piece_results",
+        "purchase_lines",
+        "order_items",
+        "orders",
+        "relais",
+        "markets",
+        "users",
+        "international_shipments",
+        "international_shipment_hub_units"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "hub-physical-identity",
+          "tables": [
+            "hub_physical_units",
+            "hub_custody_events"
+          ]
+        },
+        {
+          "via": "hub-box-shipment-service",
+          "tables": [
+            "international_shipment_hub_units",
+            "international_shipment_events"
+          ]
+        },
+        {
+          "via": "hub-box-custody-scans",
+          "tables": [
+            "hub_box_custody_scans"
+          ]
+        },
+        {
+          "via": "international-shipment-journey",
+          "tables": [
+            "international_shipments",
+            "international_shipment_events"
+          ]
+        }
+      ],
+      "dbTxn": [
+        "transaction du scan",
+        "ouverte par hub-station-service"
+      ],
+      "doctrine": [
+        "HUB-001 ; agent_execute_responsable_decide ; poids_facultatif_en_maritime ; badge_plus_confirmation_explicite"
+      ],
+      "impactAreas": [
+        "hub",
+        "transport"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/hub-dubai-projection.js",
@@ -23684,7 +23852,7 @@
       "layer": "service",
       "criticality": "high",
       "owner": "backend-core",
-      "purpose": "Hub Scan First : annuler la réception d'une seule pièce et constater qu'une KOMBOX est pleine, avec les primitives et la custody de HUB-001.",
+      "purpose": "Hub Scan First : annuler la réception d'une seule pièce, constater qu'une KOMBOX est pleine et la fermer, avec les primitives et la custody de HUB-001.",
       "inputs": [
         "transaction appelante",
         "unité physique",
@@ -23697,13 +23865,20 @@
         "événement de custody"
       ],
       "depends": [
-        "services/hub-physical-identity.js"
+        "services/hub-physical-identity.js",
+        "services/hub-combox-destination-guard.js"
       ],
       "usedBy": [
-        "services/hub-station-service.js"
+        "services/hub-station-service.js",
+        "services/hub-dispatch-station.js",
+        "routes/admin-operations-workspace.js"
       ],
       "dbRead": [
-        "hub_physical_unit_placements"
+        "hub_physical_unit_placements",
+        "hub_physical_units",
+        "hub_box_effective_placements",
+        "hub_purchase_allocations",
+        "order_items"
       ],
       "dbWrite": [
         "hub_physical_units",
@@ -24008,6 +24183,7 @@
         "services/hub-opaque-labels.js",
         "services/hub-physical-codes.js",
         "services/hub-box-article-removal.js",
+        "services/hub-dispatch-station.js",
         "services/hub-supplier-receipt-quality.js",
         "services/hub-reference.js"
       ],
@@ -45498,14 +45674,14 @@
       "table": "parcel_events"
     },
     {
-      "id": "db:hub_piece_results",
-      "type": "db-table",
-      "table": "hub_piece_results"
-    },
-    {
       "id": "db:hub_scan_stations",
       "type": "db-table",
       "table": "hub_scan_stations"
+    },
+    {
+      "id": "db:hub_piece_results",
+      "type": "db-table",
+      "table": "hub_piece_results"
     },
     {
       "id": "db:supplier_oauth_connections",
@@ -46411,6 +46587,11 @@
       "id": "doctrine:composition_root_only",
       "type": "doctrine",
       "doctrine": "composition_root_only"
+    },
+    {
+      "id": "doctrine:repli_automatique_sur_les_sources",
+      "type": "doctrine",
+      "doctrine": "repli_automatique_sur_les_sources"
     },
     {
       "id": "doctrine:une page produit ne montre que ce que le catalogue public montre déjà",
@@ -48953,6 +49134,11 @@
       "doctrine": "market_operator_scoping (GAP-1)"
     },
     {
+      "id": "doctrine:HUB-001 ; agent_execute_responsable_decide ; poids_facultatif_en_maritime ; badge_plus_confirmation_explicite",
+      "type": "doctrine",
+      "doctrine": "HUB-001 ; agent_execute_responsable_decide ; poids_facultatif_en_maritime ; badge_plus_confirmation_explicite"
+    },
+    {
       "id": "doctrine:read_model_minimal_for_hub_reception",
       "type": "doctrine",
       "doctrine": "read_model_minimal_for_hub_reception"
@@ -51068,6 +51254,11 @@
       "area": "admin-dashboard"
     },
     {
+      "id": "impact:performance",
+      "type": "impact-area",
+      "area": "performance"
+    },
+    {
       "id": "impact:catalog",
       "type": "impact-area",
       "area": "catalog"
@@ -51171,11 +51362,6 @@
       "id": "impact:quality",
       "type": "impact-area",
       "area": "quality"
-    },
-    {
-      "id": "impact:performance",
-      "type": "impact-area",
-      "area": "performance"
     },
     {
       "id": "impact:hero",
@@ -54015,6 +54201,48 @@
       "to": "impact:bootstrap",
       "type": "impact",
       "label": "bootstrap"
+    },
+    {
+      "from": "bootstrap/storefront-bundle.js",
+      "to": "utils/logger.js",
+      "type": "depends",
+      "label": "utils/logger"
+    },
+    {
+      "from": "server.js",
+      "to": "bootstrap/storefront-bundle.js",
+      "type": "uses",
+      "label": "server.js"
+    },
+    {
+      "from": "bootstrap/html-routes.js",
+      "to": "bootstrap/storefront-bundle.js",
+      "type": "uses",
+      "label": "bootstrap/html-routes.js"
+    },
+    {
+      "from": "bootstrap/storefront-pages.js",
+      "to": "bootstrap/storefront-bundle.js",
+      "type": "uses",
+      "label": "bootstrap/storefront-pages.js"
+    },
+    {
+      "from": "bootstrap/storefront-bundle.js",
+      "to": "doctrine:repli_automatique_sur_les_sources",
+      "type": "doctrine",
+      "label": "repli_automatique_sur_les_sources"
+    },
+    {
+      "from": "bootstrap/storefront-bundle.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
+    },
+    {
+      "from": "bootstrap/storefront-bundle.js",
+      "to": "impact:performance",
+      "type": "impact",
+      "label": "performance"
     },
     {
       "from": "bootstrap/storefront-pages.js",
@@ -58555,6 +58783,12 @@
     },
     {
       "from": "public/boutique/js/b-modal-product-detail-bootstrap.js",
+      "to": "public/boutique/js/b-utils.js",
+      "type": "depends",
+      "label": "b-utils.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-product-detail-bootstrap.js",
       "to": "public/boutique/js/b-modal-mobile-product.js",
       "type": "depends",
       "label": "b-modal-mobile-product.js"
@@ -62998,6 +63232,24 @@
       "to": "impact:product-discovery",
       "type": "impact",
       "label": "product-discovery"
+    },
+    {
+      "from": "public/boutique/js/session-hint.js",
+      "to": "public/boutique/js/b-greeting.js",
+      "type": "owned-by",
+      "label": "public/boutique/js/b-greeting.js"
+    },
+    {
+      "from": "public/boutique/js/session-hint.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
+    },
+    {
+      "from": "public/boutique/js/session-hint.js",
+      "to": "impact:account",
+      "type": "impact",
+      "label": "account"
     },
     {
       "from": "public/boutique/js/b-catalog.js",
@@ -70092,6 +70344,24 @@
     },
     {
       "from": "routes/hub-station.js",
+      "to": "services/hub-dispatch-station.js",
+      "type": "depends",
+      "label": "services/hub-dispatch-station.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "services/hub-operations.js",
+      "type": "depends",
+      "label": "services/hub-operations.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "services/hub-opaque-labels.js",
+      "type": "depends",
+      "label": "services/hub-opaque-labels.js"
+    },
+    {
+      "from": "routes/hub-station.js",
       "to": "services/hub-station-service.js",
       "type": "depends",
       "label": "services/hub-station-service.js"
@@ -70134,15 +70404,21 @@
     },
     {
       "from": "routes/hub-station.js",
-      "to": "db:hub_piece_results",
+      "to": "db:relais",
       "type": "db-read",
-      "label": "hub_piece_results"
+      "label": "relais"
     },
     {
       "from": "routes/hub-station.js",
       "to": "db:hub_scan_stations",
       "type": "db-read",
       "label": "hub_scan_stations"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "db:hub_piece_results",
+      "type": "db-read",
+      "label": "hub_piece_results"
     },
     {
       "from": "routes/hub-station.js",
@@ -91454,6 +91730,12 @@
       "label": "routes/hub.js"
     },
     {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/hub-box-shipment-service.js",
+      "type": "uses",
+      "label": "services/hub-dispatch-station.js"
+    },
+    {
       "from": "services/hub-box-shipment-service.js",
       "to": "db:hub_physical_units",
       "type": "db-read",
@@ -91674,6 +91956,241 @@
       "to": "impact:market",
       "type": "impact",
       "label": "market"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "owner:backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/hub-piece-custody.js",
+      "type": "depends",
+      "label": "services/hub-piece-custody.js"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/hub-physical-identity.js",
+      "type": "depends",
+      "label": "services/hub-physical-identity.js"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/hub-box-shipment-service.js",
+      "type": "depends",
+      "label": "services/hub-box-shipment-service.js"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/hub-box-custody-scans.js",
+      "type": "depends",
+      "label": "services/hub-box-custody-scans.js"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/international-shipment-journey.js",
+      "type": "depends",
+      "label": "services/international-shipment-journey.js"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/hub-task-leases.js",
+      "type": "depends",
+      "label": "services/hub-task-leases.js"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/hub-combox-destination-guard.js",
+      "type": "depends",
+      "label": "services/hub-combox-destination-guard.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-dispatch-station.js",
+      "type": "uses",
+      "label": "services/hub-station-service.js"
+    },
+    {
+      "from": "services/hub-station-supervision.js",
+      "to": "services/hub-dispatch-station.js",
+      "type": "uses",
+      "label": "services/hub-station-supervision.js"
+    },
+    {
+      "from": "routes/hub-station.js",
+      "to": "services/hub-dispatch-station.js",
+      "type": "uses",
+      "label": "routes/hub-station.js"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_physical_units",
+      "type": "db-read",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_physical_unit_placements",
+      "type": "db-read",
+      "label": "hub_physical_unit_placements"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_scan_stations",
+      "type": "db-read",
+      "label": "hub_scan_stations"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-read",
+      "label": "hub_scan_labels"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_custody_events",
+      "type": "db-read",
+      "label": "hub_custody_events"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_box_effective_placements",
+      "type": "db-read",
+      "label": "hub_box_effective_placements"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_piece_results",
+      "type": "db-read",
+      "label": "hub_piece_results"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:purchase_lines",
+      "type": "db-read",
+      "label": "purchase_lines"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:international_shipments",
+      "type": "db-read",
+      "label": "international_shipments"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:international_shipment_hub_units",
+      "type": "db-read",
+      "label": "international_shipment_hub_units"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_physical_units",
+      "type": "db-write-via",
+      "label": "hub_physical_units",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_custody_events",
+      "type": "db-write-via",
+      "label": "hub_custody_events",
+      "via": "hub-physical-identity"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:international_shipment_hub_units",
+      "type": "db-write-via",
+      "label": "international_shipment_hub_units",
+      "via": "hub-box-shipment-service"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:international_shipment_events",
+      "type": "db-write-via",
+      "label": "international_shipment_events",
+      "via": "hub-box-shipment-service"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:hub_box_custody_scans",
+      "type": "db-write-via",
+      "label": "hub_box_custody_scans",
+      "via": "hub-box-custody-scans"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:international_shipments",
+      "type": "db-write-via",
+      "label": "international_shipments",
+      "via": "international-shipment-journey"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "db:international_shipment_events",
+      "type": "db-write-via",
+      "label": "international_shipment_events",
+      "via": "international-shipment-journey"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "doctrine:HUB-001 ; agent_execute_responsable_decide ; poids_facultatif_en_maritime ; badge_plus_confirmation_explicite",
+      "type": "doctrine",
+      "label": "HUB-001 ; agent_execute_responsable_decide ; poids_facultatif_en_maritime ; badge_plus_confirmation_explicite"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
+      "from": "services/hub-dispatch-station.js",
+      "to": "impact:transport",
+      "type": "impact",
+      "label": "transport"
     },
     {
       "from": "services/hub-dubai-projection.js",
@@ -92652,16 +93169,58 @@
       "label": "services/hub-physical-identity.js"
     },
     {
+      "from": "services/hub-piece-custody.js",
+      "to": "services/hub-combox-destination-guard.js",
+      "type": "depends",
+      "label": "services/hub-combox-destination-guard.js"
+    },
+    {
       "from": "services/hub-station-service.js",
       "to": "services/hub-piece-custody.js",
       "type": "uses",
       "label": "services/hub-station-service.js"
     },
     {
+      "from": "services/hub-dispatch-station.js",
+      "to": "services/hub-piece-custody.js",
+      "type": "uses",
+      "label": "services/hub-dispatch-station.js"
+    },
+    {
+      "from": "routes/admin-operations-workspace.js",
+      "to": "services/hub-piece-custody.js",
+      "type": "uses",
+      "label": "routes/admin-operations-workspace.js"
+    },
+    {
       "from": "services/hub-piece-custody.js",
       "to": "db:hub_physical_unit_placements",
       "type": "db-read",
       "label": "hub_physical_unit_placements"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "db:hub_physical_units",
+      "type": "db-read",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "db:hub_box_effective_placements",
+      "type": "db-read",
+      "label": "hub_box_effective_placements"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "services/hub-piece-custody.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
     },
     {
       "from": "services/hub-piece-custody.js",
@@ -93215,6 +93774,12 @@
       "to": "services/hub-box-article-removal.js",
       "type": "depends",
       "label": "services/hub-box-article-removal.js"
+    },
+    {
+      "from": "services/hub-station-service.js",
+      "to": "services/hub-dispatch-station.js",
+      "type": "depends",
+      "label": "services/hub-dispatch-station.js"
     },
     {
       "from": "services/hub-station-service.js",
@@ -128420,6 +128985,7 @@
         "bootstrap"
       ],
       "mustCheck": [
+        "bootstrap/storefront-bundle.js",
         "bootstrap/storefront-pages.js",
         "bootstrap/v44-front.js",
         "doctrine:resolve_before_behavior_change",
@@ -128549,6 +129115,42 @@
         "utils/logger.js"
       ]
     },
+    "bootstrap/storefront-bundle.js": {
+      "role": "storefront-bundle",
+      "domain": "platform-ops",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "utils/logger.js"
+      ],
+      "directUsedBy": [
+        "server.js",
+        "bootstrap/html-routes.js",
+        "bootstrap/storefront-pages.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "repli_automatique_sur_les_sources"
+      ],
+      "impactAreas": [
+        "boutique",
+        "performance"
+      ],
+      "mustCheck": [
+        "bootstrap/html-routes.js",
+        "bootstrap/storefront-pages.js",
+        "doctrine:repli_automatique_sur_les_sources",
+        "impact:boutique",
+        "impact:performance",
+        "server.js",
+        "utils/logger.js"
+      ]
+    },
     "bootstrap/storefront-pages.js": {
       "role": "storefront-public-pages",
       "domain": "catalog",
@@ -128582,6 +129184,7 @@
       ],
       "mustCheck": [
         "bootstrap/html-routes.js",
+        "bootstrap/storefront-bundle.js",
         "db:markets",
         "db:products",
         "doctrine:une page produit ne montre que ce que le catalogue public montre déjà",
@@ -130931,7 +131534,9 @@
       "purpose": "supports public/boutique/js/b-catalog.js",
       "directDependsOn": [],
       "directUsedBy": [],
-      "ownedFiles": [],
+      "ownedFiles": [
+        "public/boutique/js/session-hint.js"
+      ],
       "dbRead": [],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -130941,7 +131546,8 @@
       ],
       "mustCheck": [
         "impact:boutique",
-        "public/boutique/js/b-catalog.js"
+        "public/boutique/js/b-catalog.js",
+        "public/boutique/js/session-hint.js"
       ]
     },
     "public/boutique/js/b-group-banner.js": {
@@ -131715,6 +132321,7 @@
       "directDependsOn": [
         "public/boutique/js/b-bus.js",
         "public/boutique/js/b-store.js",
+        "public/boutique/js/b-utils.js",
         "public/boutique/js/b-modal-mobile-product.js",
         "public/boutique/js/b-modal-desktop-product.js",
         "public/boutique/js/view-models/modal-selection-model.js",
@@ -131755,6 +132362,7 @@
         "public/boutique/js/b-modal-mobile-product.js",
         "public/boutique/js/b-scroll-owner.js",
         "public/boutique/js/b-store.js",
+        "public/boutique/js/b-utils.js",
         "public/boutique/js/main.js",
         "public/boutique/js/market-context.js",
         "public/boutique/js/product-store.js",
@@ -133205,6 +133813,7 @@
         "public/boutique/js/b-modal-desktop-product.js",
         "public/boutique/js/b-modal-discovery-detail.js",
         "public/boutique/js/b-modal-mobile-product.js",
+        "public/boutique/js/b-modal-product-detail-bootstrap.js",
         "public/boutique/js/b-modal-product-fields.js",
         "public/boutique/js/b-modal-product.js",
         "public/boutique/js/b-modal-suggestions.js",
@@ -134679,6 +135288,30 @@
         "public/boutique/js/product-image-loading-ux.js",
         "public/boutique/js/render/render-home-sections.js",
         "public/boutique/js/shop-schema.js"
+      ]
+    },
+    "public/boutique/js/session-hint.js": {
+      "role": "session-hint",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/boutique/js/b-greeting.js",
+      "purpose": "mémorise un jour que ce navigateur n'a pas de compte ouvert, pour ne pas interroger le serveur à chaque visite ; simple indice, jamais une autorisation",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "boutique",
+        "account"
+      ],
+      "mustCheck": [
+        "impact:account",
+        "impact:boutique",
+        "public/boutique/js/b-greeting.js"
       ]
     },
     "public/boutique/js/shop-schema.js": {
@@ -136233,6 +136866,7 @@
         "services/hub-global-board.js",
         "services/hub-opaque-labels.js",
         "services/hub-physical-identity.js",
+        "services/hub-piece-custody.js",
         "services/hub-procurement-dossier.js",
         "services/hub-supplier-receipt-quality.js",
         "services/hub-task-leases.js",
@@ -139129,6 +139763,9 @@
       "owner": "owner:backend-core",
       "purpose": "API des trois surfaces Hub Scan First : poste agent, Kanban géant, supervision du responsable Hub.",
       "directDependsOn": [
+        "services/hub-dispatch-station.js",
+        "services/hub-operations.js",
+        "services/hub-opaque-labels.js",
         "services/hub-station-service.js",
         "services/hub-station-supervision.js",
         "services/purchasing-completion-service.js",
@@ -139141,8 +139778,9 @@
       "ownedFiles": [],
       "dbRead": [
         "markets",
-        "hub_piece_results",
-        "hub_scan_stations"
+        "relais",
+        "hub_scan_stations",
+        "hub_piece_results"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -139158,12 +139796,16 @@
         "db:hub_piece_results",
         "db:hub_scan_stations",
         "db:markets",
+        "db:relais",
         "doctrine:server_derived_market_scope ; kanban_projection_only",
         "impact:dashboard",
         "impact:hub",
         "middleware/auth.js",
         "middleware/upload-hub.js",
         "owner:backend-core",
+        "services/hub-dispatch-station.js",
+        "services/hub-opaque-labels.js",
+        "services/hub-operations.js",
         "services/hub-station-service.js",
         "services/hub-station-supervision.js",
         "services/purchasing-completion-service.js"
@@ -143188,6 +143830,7 @@
         "bootstrap/security.js",
         "bootstrap/server-lifecycle.js",
         "bootstrap/startup-migrations.js",
+        "bootstrap/storefront-bundle.js",
         "bootstrap/storefront-pages.js",
         "db:currency_parities",
         "doctrine:raw_body_webhook_intact",
@@ -152426,6 +153069,7 @@
         "doctrine:scan_is_not_a_transition",
         "routes/admin-shipping-customs-workspace.js",
         "routes/scan-terminal.js",
+        "services/hub-dispatch-station.js",
         "services/hub-opaque-labels.js",
         "services/international-shipment-journey.js"
       ]
@@ -152441,7 +153085,8 @@
         "db.js"
       ],
       "directUsedBy": [
-        "routes/hub.js"
+        "routes/hub.js",
+        "services/hub-dispatch-station.js"
       ],
       "ownedFiles": [],
       "dbRead": [
@@ -152470,7 +153115,8 @@
         "doctrine:Allocation & Custody; une KOM-BOX appartient à au plus une expédition du même marché",
         "doctrine:HUB-001 Physical Identity",
         "impact:logistics",
-        "routes/hub.js"
+        "routes/hub.js",
+        "services/hub-dispatch-station.js"
       ]
     },
     "services/hub-combox-destination-guard.js": {
@@ -152510,7 +153156,9 @@
         "doctrine:same-market destination isolation",
         "impact:logistics",
         "impact:market",
+        "services/hub-dispatch-station.js",
         "services/hub-physical-identity.js",
+        "services/hub-piece-custody.js",
         "services/hub-procurement-dossier.js",
         "services/transport-pricing.js"
       ]
@@ -152576,6 +153224,120 @@
         "routes/hub-dashboard.js",
         "services/operations-relay-projection.js",
         "utils/logger.js"
+      ]
+    },
+    "services/hub-dispatch-station.js": {
+      "role": "hub-dispatch-station",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": "owner:backend-core",
+      "purpose": "Postes agent Fermeture (KomBox, pesée, étiquette) et Départ (expédition, chargement, remise au transitaire) à la douchette. Aucun moteur propre : fermeture, rattachement, sortie du Hub et remise passent par les services canoniques.",
+      "directDependsOn": [
+        "services/hub-piece-custody.js",
+        "services/hub-physical-identity.js",
+        "services/hub-box-shipment-service.js",
+        "services/hub-box-custody-scans.js",
+        "services/international-shipment-journey.js",
+        "services/hub-task-leases.js",
+        "services/hub-combox-destination-guard.js"
+      ],
+      "directUsedBy": [
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js",
+        "routes/hub-station.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "hub_physical_units",
+        "hub_physical_unit_placements",
+        "hub_scan_stations",
+        "hub_scan_labels",
+        "hub_custody_events",
+        "hub_box_effective_placements",
+        "purchase_orders",
+        "hub_purchase_allocations",
+        "hub_piece_results",
+        "purchase_lines",
+        "order_items",
+        "orders",
+        "relais",
+        "markets",
+        "users",
+        "international_shipments",
+        "international_shipment_hub_units"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "hub-physical-identity",
+          "tables": [
+            "hub_physical_units",
+            "hub_custody_events"
+          ]
+        },
+        {
+          "via": "hub-box-shipment-service",
+          "tables": [
+            "international_shipment_hub_units",
+            "international_shipment_events"
+          ]
+        },
+        {
+          "via": "hub-box-custody-scans",
+          "tables": [
+            "hub_box_custody_scans"
+          ]
+        },
+        {
+          "via": "international-shipment-journey",
+          "tables": [
+            "international_shipments",
+            "international_shipment_events"
+          ]
+        }
+      ],
+      "doctrines": [
+        "HUB-001 ; agent_execute_responsable_decide ; poids_facultatif_en_maritime ; badge_plus_confirmation_explicite"
+      ],
+      "impactAreas": [
+        "hub",
+        "transport"
+      ],
+      "mustCheck": [
+        "db:hub_box_custody_scans",
+        "db:hub_box_effective_placements",
+        "db:hub_custody_events",
+        "db:hub_physical_unit_placements",
+        "db:hub_physical_units",
+        "db:hub_piece_results",
+        "db:hub_purchase_allocations",
+        "db:hub_scan_labels",
+        "db:hub_scan_stations",
+        "db:international_shipment_events",
+        "db:international_shipment_hub_units",
+        "db:international_shipments",
+        "db:markets",
+        "db:order_items",
+        "db:orders",
+        "db:purchase_lines",
+        "db:purchase_orders",
+        "db:relais",
+        "db:users",
+        "doctrine:HUB-001 ; agent_execute_responsable_decide ; poids_facultatif_en_maritime ; badge_plus_confirmation_explicite",
+        "impact:hub",
+        "impact:transport",
+        "owner:backend-core",
+        "routes/hub-station.js",
+        "services/hub-box-custody-scans.js",
+        "services/hub-box-shipment-service.js",
+        "services/hub-combox-destination-guard.js",
+        "services/hub-physical-identity.js",
+        "services/hub-piece-custody.js",
+        "services/hub-station-service.js",
+        "services/hub-station-supervision.js",
+        "services/hub-task-leases.js",
+        "services/international-shipment-journey.js"
       ]
     },
     "services/hub-dubai-projection.js": {
@@ -152886,6 +153648,7 @@
         "impact:relay",
         "impact:scanning",
         "routes/admin-operations-workspace.js",
+        "routes/hub-station.js",
         "routes/scan-terminal.js",
         "services/hub-box-article-removal.js",
         "services/hub-box-custody-scans.js",
@@ -152972,6 +153735,7 @@
         "impact:incident-management",
         "impact:logistics",
         "impact:purchasing",
+        "routes/hub-station.js",
         "routes/hub.js",
         "routes/scans.js",
         "services/catalog-product-mutation-service.js",
@@ -153114,6 +153878,7 @@
         "services/g6-hub-recipe-closure.js",
         "services/hub-box-article-removal.js",
         "services/hub-combox-destination-guard.js",
+        "services/hub-dispatch-station.js",
         "services/hub-opaque-labels.js",
         "services/hub-operations.js",
         "services/hub-physical-proof.js",
@@ -153161,16 +153926,23 @@
       "criticality": "high",
       "headerType": "full",
       "owner": "owner:backend-core",
-      "purpose": "Hub Scan First : annuler la réception d'une seule pièce et constater qu'une KOMBOX est pleine, avec les primitives et la custody de HUB-001.",
+      "purpose": "Hub Scan First : annuler la réception d'une seule pièce, constater qu'une KOMBOX est pleine et la fermer, avec les primitives et la custody de HUB-001.",
       "directDependsOn": [
-        "services/hub-physical-identity.js"
+        "services/hub-physical-identity.js",
+        "services/hub-combox-destination-guard.js"
       ],
       "directUsedBy": [
-        "services/hub-station-service.js"
+        "services/hub-station-service.js",
+        "services/hub-dispatch-station.js",
+        "routes/admin-operations-workspace.js"
       ],
       "ownedFiles": [],
       "dbRead": [
-        "hub_physical_unit_placements"
+        "hub_physical_unit_placements",
+        "hub_physical_units",
+        "hub_box_effective_placements",
+        "hub_purchase_allocations",
+        "order_items"
       ],
       "dbWrite": [
         "hub_physical_units",
@@ -153192,13 +153964,19 @@
         "hub"
       ],
       "mustCheck": [
+        "db:hub_box_effective_placements",
         "db:hub_custody_events",
         "db:hub_physical_unit_placements",
         "db:hub_physical_units",
+        "db:hub_purchase_allocations",
+        "db:order_items",
         "doctrine:Allocation & Custody ; aucune_suppression_d_historique",
         "doctrine:HUB-001 Physical Identity",
         "impact:hub",
         "owner:backend-core",
+        "routes/admin-operations-workspace.js",
+        "services/hub-combox-destination-guard.js",
+        "services/hub-dispatch-station.js",
         "services/hub-physical-identity.js",
         "services/hub-station-service.js"
       ]
@@ -153494,6 +154272,7 @@
         "services/hub-opaque-labels.js",
         "services/hub-physical-codes.js",
         "services/hub-box-article-removal.js",
+        "services/hub-dispatch-station.js",
         "services/hub-supplier-receipt-quality.js",
         "services/hub-reference.js"
       ],
@@ -153599,6 +154378,7 @@
         "owner:backend-core",
         "routes/hub-station.js",
         "services/hub-box-article-removal.js",
+        "services/hub-dispatch-station.js",
         "services/hub-opaque-labels.js",
         "services/hub-physical-codes.js",
         "services/hub-physical-identity.js",
@@ -153709,6 +154489,7 @@
         "impact:purchasing",
         "owner:backend-core",
         "routes/hub-station.js",
+        "services/hub-dispatch-station.js",
         "services/hub-label-pdf.js",
         "services/hub-opaque-labels.js",
         "services/hub-station-service.js"
@@ -153832,6 +154613,7 @@
         "impact:sourcing",
         "routes/admin-operations-workspace.js",
         "services/global-task-leases.js",
+        "services/hub-dispatch-station.js",
         "services/purchasing-engagement-service.js",
         "services/relay-order-task-leases.js"
       ]
@@ -154423,6 +155205,7 @@
         "doctrine:market_scope_server_owned",
         "doctrine:no_customs_clearance_inferred",
         "services/hub-box-custody-scans.js",
+        "services/hub-dispatch-station.js",
         "services/parcel-shipment-handover.js"
       ]
     },
@@ -174377,6 +175160,7 @@
         "bootstrap/html-routes.js",
         "bootstrap/server-lifecycle.js",
         "bootstrap/startup-migrations.js",
+        "bootstrap/storefront-bundle.js",
         "db.js",
         "doctrine:resolve_before_behavior_change",
         "impact:unknown",

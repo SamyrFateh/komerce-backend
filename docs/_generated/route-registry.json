@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-25T19:33:53.209Z",
+  "generatedAt": "2026-12-26T11:21:55.188Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1034,
+  "count": 1043,
   "routes": [
     {
       "method": "GET",
@@ -6230,6 +6230,46 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/hub-station/boxes",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/boxes/:id/approve-close",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes/:id/approve-close",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/boxes/:id/label",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes/:id/label",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/boxes/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/hub-station/commands/sheet",
       "mountPrefix": "/api/hub-station",
@@ -6244,6 +6284,16 @@
       "fullPath": "/api/hub-station/containers/:kind/:id",
       "mountPrefix": "/api/hub-station",
       "localPath": "/containers/:kind/:id",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/forwarders/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/forwarders/sheet",
       "routeFile": "routes/hub-station.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -6340,6 +6390,26 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/hub-station/shipments",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/shipments",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/shipments/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/shipments/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/hub-station/stations",
       "mountPrefix": "/api/hub-station",
@@ -6361,6 +6431,16 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/hub-station/stations/:id",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "PATCH",
       "fullPath": "/api/hub-station/stations/:id",
       "mountPrefix": "/api/hub-station",
       "localPath": "/stations/:id",
@@ -9454,6 +9534,16 @@
       "fullPath": "/api/relay/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/start",
       "mountPrefix": "/api/relay",
       "localPath": "/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/start",
+      "routeFile": "routes/relay-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/relay/orders/details",
+      "mountPrefix": "/api/relay",
+      "localPath": "/orders/details",
       "routeFile": "routes/relay-dashboard.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

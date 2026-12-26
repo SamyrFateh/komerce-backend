@@ -1,14 +1,15 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KOMERCE Hub</title>
 <link rel="stylesheet" href="/hub/scan-first/hub-scan.css"></head>
-<body><header><div class="brand"><strong>KOMERCE</strong><span>HUB OPERATIONS</span></div><nav><a href="/admin/hub-poste" data-tab="agent">Agent</a><a href="/admin/hub-mural" data-tab="wall">Mural</a><a href="/admin/hub-responsable" data-tab="boss" hidden>Responsable</a></nav></header>
+<body><header><div class="brand"><strong>KOMERCE</strong><span>HUB OPERATIONS</span></div><nav><a href="/admin/hub-poste" data-tab="agent">Agent</a><a href="/admin/hub-mural" data-tab="wall">Mural</a><a href="/admin/hub-responsable" data-tab="boss" hidden>Responsable</a><a href="/admin#dossiers-hub" data-tab="office" hidden>Achats et dossiers</a></nav></header>
 <main>
-<div id="agent" hidden><div class="agentstats"><div class="ok">Conformes<b id="statok">–</b></div><div class="ex">Exceptions<b id="statex">–</b></div><div class="left">Restants attendus<b id="statleft">–</b></div></div>
-<section class="station"><small id="context"></small><div class="scanmark" aria-hidden="true">▥</div><div id="product"></div><h1 id="instruction"></h1><p id="detail"></p><video id="camera" playsinline muted hidden></video><div id="station-choice" hidden></div><div id="feedback" role="status" aria-live="polite"></div></section>
-<div class="stationfoot"><span id="stationname"></span><span id="progress"></span></div>
+<div id="agent" hidden><div class="agentstats"><div class="ok"><span id="labok">Conformes</span><b id="statok">–</b></div><div class="ex"><span id="labex">Exceptions</span><b id="statex">–</b></div><div class="left"><span id="lableft">Restants attendus</span><b id="statleft">–</b></div></div>
+<section class="station"><small id="context"></small><div class="scanmark" aria-hidden="true">▥</div><div id="product"></div><h1 id="instruction"></h1><p id="detail"></p><video id="camera" playsinline muted hidden></video><div id="station-choice" hidden></div><div id="weigh" hidden><button type="button" id="weigh-open">Balance en panne : saisir le poids</button><div id="pad" hidden><output id="pad-value" aria-live="polite">0</output><div id="pad-keys"></div></div></div><div id="feedback" role="status" aria-live="polite"></div></section>
+<div class="stationfoot"><span id="stationname"></span><span id="progress"></span></div><div class="stationfoot" id="who" hidden><span id="agentname"></span><button type="button" id="leave">Quitter le poste</button></div>
 <form id="form"><input id="scan" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" aria-label="Code scanné"></form></div>
 <div id="wall" hidden><div id="stale" role="status" hidden></div><section class="dark"><h2>HUB LIVE · Travail restant</h2><div class="grid" id="metrics"></div><h2 style="margin-top:24px">Contenants</h2><div class="grid" id="tiles"></div><h2 style="margin-top:24px">Blocages et retards</h2><div id="alerts"></div></section></div>
 <div id="boss" hidden><p id="bossmsg" role="status" aria-live="polite"></p>
 <section id="settings"><h2>Configuration responsable</h2><label><input type="checkbox" id="direct"> Dépôt direct autorisé</label> <label><input type="checkbox" id="ways"> Voies autorisées</label><p><label><input type="checkbox" id="printer"> Imprimante disponible</label></p><div id="containers"></div><div id="lanes"></div></section>
+<section><h2>Expéditions à charger</h2><div id="shipments"></div></section>
 <section><h2>Exceptions à traiter</h2><div id="exceptions"></div></section>
 <section><h2>Réaffectations possibles</h2><p>Aucune réaffectation n’est automatique. Même PO, même prix d’achat, pièce encore en voie.</p><div id="reassign"></div></section>
 <section><h2>Colis et postes</h2><div id="parcels"></div></section>

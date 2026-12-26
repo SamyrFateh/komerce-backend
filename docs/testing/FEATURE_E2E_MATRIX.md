@@ -39,7 +39,7 @@ E2E navigateur : 63 specs Playwright, dont 22 sous `authenticated/`.
 |---|---|---|---|---|---|---|---|
 | `customs` | feature / feature | production | 24 | 0/3 | e2e-api:1 integration:5 unit:11 | `PROVEN` | 3/3 invariant(s) non exécutable(s). |
 | `inventory` | feature / feature | staging | 8 | 2/2 | e2e-api:1 unit:2 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). |
-| `logistics` | feature / feature | production | 104 | 20/32 | autre:6 e2e-api:6 integration:22 unit:106 | `PROVEN` | 12/32 invariant(s) non exécutable(s). |
+| `logistics` | feature / feature | production | 104 | 20/32 | autre:6 e2e-api:6 integration:22 unit:108 | `PROVEN` | 12/32 invariant(s) non exécutable(s). |
 | `loyalty` | feature / feature | production | 12 | 0/2 | integration:1 unit:5 | `PARTIAL` | Aucun E2E fonctionnel possédé. 2/2 invariant(s) non exécutable(s). |
 | `purchasing` | feature / feature | production | 45 | 48/54 | e2e-api:2 integration:19 unit:89 | `PROVEN` | 6/54 invariant(s) non exécutable(s). |
 | `refunds` | feature / feature | production | 0 | 17/19 | autre:1 e2e-api:10 integration:1 unit:18 | `PROVEN` | 2/19 invariant(s) non exécutable(s). |
@@ -56,9 +56,9 @@ E2E navigateur : 63 specs Playwright, dont 22 sous `authenticated/`.
 | `documents` | feature / feature | production | 12 | 0/7 | e2e-api:1 integration:2 unit:18 | `PROVEN` | 7/7 invariant(s) non exécutable(s). |
 | `economic-engine` | feature / feature | production | 159 | 0/11 | integration:14 unit:110 | `PARTIAL` | Aucun E2E fonctionnel possédé. 11/11 invariant(s) non exécutable(s). |
 | `incident-management` | feature / transversal | production | 0 | 0/10 | integration:2 unit:6 | `PARTIAL` | Aucun E2E fonctionnel possédé. 10/10 invariant(s) non exécutable(s). |
-| `infrastructure` | feature / transversal | production | 6 | 12/16 | autre:3 e2e-api:2 integration:8 unit:100 | `PROVEN` | 4/16 invariant(s) non exécutable(s). |
+| `infrastructure` | feature / transversal | production | 6 | 12/16 | autre:3 e2e-api:2 integration:8 unit:101 | `PROVEN` | 4/16 invariant(s) non exécutable(s). |
 | `notifications` | feature / feature | production | 6 | 0/9 | autre:1 notifications:5 unit:20 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 9/9 invariant(s) non exécutable(s). |
-| `platform-ops` | feature / transversal | production | 33 | 0/3 | integration:8 unit:15 | `PARTIAL` | Aucun E2E fonctionnel possédé. 3/3 invariant(s) non exécutable(s). |
+| `platform-ops` | feature / transversal | production | 33 | 0/3 | integration:8 unit:16 | `PARTIAL` | Aucun E2E fonctionnel possédé. 3/3 invariant(s) non exécutable(s). |
 | `recommendations` | feature / feature | staging | 1 | 6/7 | unit:5 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 1/7 invariant(s) non exécutable(s). |
 | `sourcing` | feature / feature | production | 66 | 13/35 | integration:12 unit:64 | `PROVEN` | Aucun E2E fonctionnel possédé. 22/35 invariant(s) non exécutable(s). |
 

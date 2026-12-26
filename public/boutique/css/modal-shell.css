@@ -75,6 +75,7 @@
 #k-modal-back-label { display: none; } /* masqué mobile, visible desktop via la règle ≥900px ci-dessous */
 .k-modal-back:active { opacity: .7; }
 #k-modal-nav { display: flex; align-items: center; gap: 6px; }
+.k-modal-side-nav { display: none; } /* mobile seulement : modal-mobile-canonical.css */
 /* PR-D3 — nav-btn pill texte sobre (← produit précédent / → produit suivant) */
 .k-modal-nav-btn {
   display: flex; align-items: center; gap: 4px;
@@ -414,28 +415,16 @@
      (b-modal-core.js — VIS-6)
    ══════════════════════════════════════════════════════════════ */
 @media (max-width: 899px) {
-  /* REF-2026-07e — pager capsule unique : les trois éléments (précédent /
-     compteur / suivant) rejoignent une seule pastille pill, plus trois
-     boutons ronds indépendants. La pill desktop (cf. .k-modal-nav-btn base,
-     ferait déborder la topbar sur écrans ≤390px, d'où cette version compacte
-     mobile ; le style desktop ≥900px n'est pas touché par ce bloc. */
+  /* 2026-12 — sur mobile, la topbar ne garde que le compteur, discret et centré :
+     les flèches sont de part et d'autre de la photo (.k-modal-side-nav,
+     modal-mobile-canonical.css), là où la main ne cache plus le produit. */
   #k-modal-nav {
-    display: flex; align-items: center; gap: 0;
-    background: var(--sand-warm);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    box-shadow: none;
-    padding: 2px;
+    position: absolute; left: 50%; transform: translateX(-50%);
+    pointer-events: none;
   }
-  #k-modal-nav .k-modal-nav-btn {
-    height: 36px; width: 36px; padding: 0; border-radius: 50%;
-    justify-content: center; gap: 0; font-size: 22px; line-height: 1;
-    background: transparent; border: none; box-shadow: none;
-  }
-  /* Zone tactile 44×44 pour un visuel de 36×36 */
-  #k-modal-nav .k-modal-nav-btn { position: relative; }
-  #k-modal-nav .k-modal-nav-btn::after { content: ''; position: absolute; inset: -4px; }
-  #k-modal-nav .k-modal-nav-counter { font-size: 10.5px; min-width: 42px; padding: 0 2px; text-align: center; }
+  #k-modal-nav .k-modal-nav-btn { display: none; }
+  #k-modal-nav .k-modal-nav-counter { font-size: 13px; min-width: 0; font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .6s; }
+  #k-modal-nav .k-modal-nav-counter.is-new { color: var(--text); transition: none; }
 
   /* Retour / fermeture : même langage visuel, cible tactile 40px,
      surface claire translucide très légère, bordure fine, sans ombre. */
@@ -445,6 +434,10 @@
     border-radius: 50%;
     justify-content: center;
   }
+  /* Une seule sortie, à gauche : la croix. Le produit d'où l'on vient est sur la flèche gauche. */
+  #k-modal .k-modal-back { display: none; }
+  #k-modal .k-modal-topbar-right { display: contents; }
+  #k-modal .k-modal-close { order: -1; }
   #k-modal .k-modal-close {
     width: 44px; height: 44px;
     background: var(--surface-white-96);
@@ -452,16 +445,14 @@
     box-shadow: none;
   }
 
-  /* Panier tressé : conteneur transparent, sans cercle ni halo — seule
-     l'image flotte. Cible tactile conservée via le conteneur (40px),
-     rendu visuel sans disque (background/border/shadow neutralisés). */
+  /* Panier à droite, même rond et même ligne que la croix à gauche. */
   #k-modal .k-modal-cart-btn {
-    background: transparent;
-    border: 0;
+    margin-left: auto;
+    background: var(--surface-white-96);
+    border: 1px solid var(--border);
     box-shadow: none;
-    border-radius: 0; /* sans incidence visuelle : plus de fond à arrondir */
+    border-radius: 50%;
   }
-  #k-modal .k-modal-cart-btn:active { background: transparent; }
 
   #k-modal-overlay {
     position: fixed;

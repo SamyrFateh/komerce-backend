@@ -10,6 +10,27 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Boutique mobile : feuilleter les fiches d'une main, fiche épurée — 26/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/boutique-feuilletage-mobile`. Mandat propriétaire du 26/12 (#5427, 8089898932), essai staging, tous marchés ; ordinateur inchangé. Zone réservée : `public/boutique/js/b-modal-*`, `css/modal-*`.
+- **Feuilletage :** flèches de part et d'autre de la photo, sous sa médiane, immobiles d'un produit à l'autre ; compteur seul en haut ; balayage sur la photo unique et le bloc titre, jamais sur une galerie, les options ou les bords de l'écran.
+- **Sans flash :** l'ancienne photo reste posée jusqu'à la suivante ; une seule fiche préparée d'avance, jamais en économie de données.
+- **Épuré :** options avant la réassurance ; choix unique sur une ligne ; stock local sur une ligne ; panier près de la croix ; « ← » seulement s'il ramène à un produit.
+- **Corrigé au passage :** « Déjà en stock aux Comores » s'affichait aussi au Cameroun et au Congo.
+- **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture, 320, 390 et 430 px, KM, CM et CG ; 7 à 12 images vides par changement avant, 0 après ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
+- **Statut :** #5928 fusionnée le 26/12, vérifiée sur staging (`33bbf0abf`), essayée par le propriétaire.
+- **V2 après son essai (branche `opus/fiche-mobile-balayage`, maquette validée par lui le 26/12, avis GPT 8090849917) :** croix à gauche, panier à droite ; favori et partage près du prix ; flèches avec la miniature du voisin ; balayer = photos du produit, puis un geste annonce discrètement le voisin et le suivant y passe ; balayer ne change jamais la couleur ; le choix est retrouvé en revenant sur la fiche ; « Photo illustrative » quand la photo ne prouve pas la couleur ; tirer vers le bas ferme, seulement en haut de fiche.
+- **Preuve locale V2 (technique) :** Chromium tactile à 320, 390 et 430 px sur l'API de staging en lecture ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
+- **Prochaine action :** déploiement staging, puis essai du propriétaire. Aucune promotion en production.
+
+## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
+
+**Responsable : Claude (Opus).** Branche `sonnet/v44-hub-postes-agents`. Décisions propriétaire du 25/12 (#5427). Zone réservée : `services/hub-station-*`, `services/hub-dispatch-station.js`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 512.
+- **Livré :** postes Fermeture et Départ sur les services canoniques, activité portée par le poste, poids facultatif en maritime, « Kanban Hub » remplacé par le mural, agent Hub dirigé vers son poste, ouverture de KomBox et d'expédition par le responsable.
+- **Corrigé (recette staging du 26/12, 36 PASS, 2 FAIL) :** réglages verrouillés dès qu'un poste avait servi ; ancien Kanban encore ouvert par le menu ; base reconstruite sans ligne de réglages ; tables non déclarées dans la carte logistique.
+- **Preuve locale (technique) :** 21 tests PostgreSQL, 47 contrôles Chromium, guide de 39 gestes joué intégralement.
+- **Prochaine action :** fusion, puis workflow « Hub Scan First recette Chromium (staging) », puis recette guidée du propriétaire et des partenaires.
+
 ## Back-office : audit complet, écrans puis serveur — 26/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `claude/backoffice-audit-ecrans`, puis une PR serveur. Mandat propriétaire du 26/12 : lister, corriger, fusionner. Zone réservée : `scripts/v43-front/**`, `public/dashboards/v43/**`, `public/dashboards/v44/bridge/**`.
@@ -36,6 +57,16 @@ Total output lines: 292
 - **Statut :** #5907 fusionnée le 26/12.
 - **Lots 6 à 9 (branche `claude/boutique-lots-6-9`) :** avec plusieurs relais, le client choisit (aucun relais présumé) ; motif visible sous un paiement indisponible ; phrase lisible quand le réseau coupe ; une adresse par produit `/KM/produit/KPR-…` avec aperçu de partage, données pour les moteurs et anciens liens redirigés ; `robots.txt` (fermé aux moteurs hors production), `sitemap.xml`, page « introuvable » en 404 ; « Aide et informations » (relais du pays, questions fréquentes) ; suivi de commande depuis le pied de page ; rapport et fichiers de test retirés du site.
 - **Statut :** #5908 fusionnée le 26/12, servie sur staging (`4353ab39`) : page produit, ancien lien, 404, robots et plan du site vérifiés en lecture. Audit boutique clos côté code ; zone libérée.
+- **Boutons des cartes (branche `claude/boutique-boutons-compromis`) :** retour du propriétaire sur Samsung, 44 px trop gros à l'œil. « + » 36 px, cœur 32 px, « − 2 + » 92 × 34 px, bulle conseiller 36 px ; la zone de toucher reste à 44 px. #5911 fusionnée le 26/12.
+- **Petites corrections (branche `claude/boutique-petites-corrections`) :** points 23, 34, 35 et 39 de l'audit, numéros de la page d'aide. Audit : 81 points sur 91 ; restent 18 à 21 (chantier vitesse) et 12, 62, 82, 83, 86, 87 (propriétaire).
+- **Statut :** #5912 fusionnée le 26/12.
+- **Vitesse, points 18 à 21 (branche `claude/boutique-vitesse`) :** `npm run build` regroupe et allège scripts et styles dans `public/boutique/build/dist/` (non versionné) ; `bootstrap/storefront-bundle.js` les sert, et garde les fichiers d'origine si le build manque. Catalogue : 60 produits d'abord, la suite par pages de 250 ; ordre SQL total. Ancienne copie `public/boutique/dist/` retirée. Banc local, 3G lente : première carte 9,4 s → 3,9 s.
+- **Statut :** #5913 fusionnée le 26/12 ; le regroupement n'a pas tourné sur Railway, car `railway.json` impose sa commande de build. Corrigé dans la PR suivante.
+- **Hero ordinateur à 80 px (branche `claude/boutique-hero-ordinateur`) :** décision propriétaire du 26/12. Slogan, scène et boutons sur une ligne ; première carte de 491 à 366 px (écran de 1366 px). Commande de build Railway complétée.
+- **Statut :** #5914 fusionnée le 26/12.
+- **Hero ordinateur, règle changée (branche `claude/boutique-hero-personnages`) :** décision propriétaire du 26/12, la cliente et l'agent sur ordinateur (112 px), les mains sur mobile ; toujours identique dans tous les pays. `railway.toml` prime sur `railway.json` : le regroupement de la boutique est lancé au démarrage, avec repli.
+- **Statut :** #5915 fusionnée le 26/12 ; staging servi avec les fichiers regroupés (`16932c89`). Audit boutique : 85 points sur 91.
+- **Recherche, panier latéral ouvert (branche `claude/boutique-recherche-panier-ouvert`) :** la barre tombait à 64 px à 1280 px ; l'en-tête passe en icônes selon sa largeur réelle.
 - **À décider (propriétaire) :** textes légaux, newsletter, numéro WhatsApp par pays, e-mail d'assistance, icône du panier.
 
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
@@ -384,3 +415,11 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 ### Governance Full Auto V44 — finalisation (25/12/2026)
 
 **Responsable :** Opus (développement), propriétaire (visas). **Statut :** #5890 et #5891 fusionnées ; convergence finale sur la branche locale `gpt/v44-governance-convergence-final`, sans push ni PR. **Périmètre :** moteur unique poste / hook / CI, décision d'admission par contrôle (`governance/control-admission.json`), transport et vérification de cible. **Non prouvé :** exécution réelle sur GitHub, comparaison Windows ↔ GitHub, transport réel. **Prochaine action :** qualification Windows, PR, lecture du résumé du job preflight, puis visa `siblingJobs`. Mode opératoire : `docs/ci/GOUVERNANCE_PREUVES_LOCALES.md`.
+
+### Recette V44 staging, remise au client, #5821 et #5825 (26/12/2026)
+
+**Responsable :** Claude (Opus). **Périmètre :** `middleware/rate-limit.js` (quota global), `relay-session.js` et `relay-boot.js` (V43), affichage de la remise dans `v44/bridge/relay.js`, robots `scripts/recette/v44-commande-complete-staging-chromium.js` et `c04-guided/gestes.cjs`.
+**Acquis staging :** Hub à la douchette 48/48 (run 51925194277) ; commande complète KM 12/14 (commande KM-IT01-B7NV800, run 51935541544), de l'achat client à la réception au relais. **Acquis local :** KM import, stock local et mixte complets au Chromium.
+**Cause du blocage de la remise :** HTTP 429 sur la relecture de session, quota global de 500 requêtes par 15 min et par IP. Accord propriétaire du 26/12 : quota par personne connectée, `/api/auth` et anonymes toujours par IP, limiteurs dédiés inchangés.
+**#5821 et #5825 :** code de #5827 et #5826 déjà présent sur `main` ; 26 preuves PostgreSQL vertes le 26/12 (`g6-annulation-finance`, `g6-checkout`).
+**Prochaine action :** rejouer la remise sur staging, puis argent et stock, puis une commande CM et une CG.

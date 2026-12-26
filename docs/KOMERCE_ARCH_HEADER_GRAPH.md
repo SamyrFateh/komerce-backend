@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 906
-- Files with full headers: 824
-- Files with lite headers: 82
-- Files with any headers: 906
+- Scanned code files: 909
+- Files with full headers: 826
+- Files with lite headers: 83
+- Files with any headers: 909
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2570
-- Edges: 12386
+- Graph nodes: 2575
+- Edges: 12448
 - DB tables: 291
-- Doctrines: 925
+- Doctrines: 927
 - Impact areas: 219
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 112
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 146
+- catalog: 147
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -46,7 +46,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - infrastructure: 26
 - inventory: 2
 - local-stock: 4
-- logistics: 86
+- logistics: 87
 - logistics,purchasing: 1
 - loyalty: 3
 - market: 10
@@ -60,7 +60,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - orders: 49
 - payment: 32
 - payments: 1
-- platform-ops: 2
+- platform-ops: 3
 - providers-services: 7
 - purchasing: 62
 - recette: 1
@@ -80,7 +80,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 - adapter: 6
 - api-client: 2
-- bootstrap: 9
+- bootstrap: 10
 - composition-root: 1
 - controller: 1
 - cron: 1
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 146
 - route-manifest: 1
 - schema: 1
-- service: 564
+- service: 565
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -119,7 +119,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - unknown: 1
 - util: 32
 - util-ui: 1
-- utility: 2
+- utility: 3
 - validators: 1
 - view-model: 8
 
@@ -260,6 +260,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/user-mutation-service.js — auth-identity-user-mutation-boundary (auth-identity, critical, full)
 - utils/orderParcelLinkRules.js — orders-order-parcel-link-rules (orders, critical, full)
 - bootstrap/feature-wiring.js — feature-boundary-composition-root (bootstrap, high, full)
+- bootstrap/storefront-bundle.js — storefront-bundle (platform-ops, high, full)
 - middleware/auth-guest.js — auth-auth-guest (auth, high, full)
 - middleware/auth.js — auth-auth (auth, high, full)
 - middleware/csrf-origin.js — auth-csrf-origin-guard (auth, high, full)
@@ -520,6 +521,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/hub-administration-board.js — hub-administration-board-reader (purchasing, high, full)
 - services/hub-box-shipment-service.js — hub-box-shipment (logistics, high, full)
 - services/hub-dashboard-queries.js — dashboard-hub-dashboard-queries (dashboard, high, full)
+- services/hub-dispatch-station.js — hub-dispatch-station (logistics, high, full)
 - services/hub-inbound-reconciliation.js — hub-inbound-reconciliation (logistics, high, full)
 - services/hub-internal-invoice-service.js — hub-internal-invoice-lifecycle (settlement, high, full)
 - services/hub-physical-codes.js — hub-physical-codes (logistics, high, full)
@@ -822,6 +824,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/render/render-categories.js -> owner public/boutique/js/b-catalog.js (boutique-render-categories)
 - public/boutique/js/render/render-discovery-rail.js -> owner public/boutique/js/discovery-rail.js (catalog-render-discovery-rail)
 - public/boutique/js/render/render-product-card.js -> owner public/boutique/js/b-catalog.js (catalog-render-product-card)
+- public/boutique/js/session-hint.js -> owner public/boutique/js/b-greeting.js (session-hint)
 - public/boutique/js/taxonomy-no-hardcode.test.js -> owner public/boutique/js/b-catalog.js (catalog-taxonomy-no-hardcode-test)
 - public/boutique/js/view-models/product-card-model.js -> owner public/boutique/js/b-catalog.js (catalog-product-card-model)
 - public/boutique/js/view-models/product-card-view-model.js -> owner public/boutique/js/b-catalog.js (catalog-product-card-view-model)
@@ -1035,7 +1038,9 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-settlement.js -> finance_operation_closures (via market-settlement-service)
 - WRITE services/market-delegation-settlement-service.js -> finance_operation_closures (via market-settlement-service)
 - WRITE routes/scan-terminal.js -> hub_box_custody_scans (via hub-box-custody-scans)
+- WRITE services/hub-dispatch-station.js -> hub_box_custody_scans (via hub-box-custody-scans)
 - WRITE services/g6-hub-recipe-closure.js -> hub_custody_events (via hub-physical-identity)
+- WRITE services/hub-dispatch-station.js -> hub_custody_events (via hub-physical-identity)
 - WRITE services/hub-operations.js -> hub_custody_events (via hub-physical-identity)
 - WRITE services/hub-piece-custody.js -> hub_custody_events (via hub-physical-identity)
 - WRITE services/hub-station-service.js -> hub_custody_events (via hub-physical-identity)
@@ -1045,6 +1050,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/hub-station-service.js -> hub_physical_unit_placements (via hub-physical-identity)
 - WRITE services/hub-station-supervision.js -> hub_physical_unit_placements (via hub-physical-identity)
 - WRITE services/g6-hub-recipe-closure.js -> hub_physical_units (via hub-physical-identity)
+- WRITE services/hub-dispatch-station.js -> hub_physical_units (via hub-physical-identity)
 - WRITE services/hub-operations.js -> hub_physical_units (via hub-physical-identity)
 - WRITE services/hub-station-service.js -> hub_physical_units (via hub-physical-identity)
 - WRITE services/hub-station-supervision.js -> hub_physical_units (via hub-physical-identity)
@@ -1069,6 +1075,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/scan-engine.js -> incidents (via incident-write-service)
 - WRITE services/shipping-customs-workspace.js -> incidents (via scan-engine)
 - WRITE routes/providers-services.js -> inquiries (via providers-inquiry-service)
+- WRITE services/hub-dispatch-station.js -> international_shipment_events (via hub-box-shipment-service)
+- WRITE services/hub-dispatch-station.js -> international_shipment_events (via international-shipment-journey)
+- WRITE services/hub-dispatch-station.js -> international_shipment_hub_units (via hub-box-shipment-service)
+- WRITE services/hub-dispatch-station.js -> international_shipments (via international-shipment-journey)
 - WRITE services/operations-workspace.js -> inventory_items (via inventory-service)
 - WRITE routes/admin/documents.js -> invoices (via document-reconciliation)
 - WRITE services/documents/document-reconciliation.js -> invoices (via invoice-service)
@@ -1096,13 +1106,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-provider.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-settlement.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-structure-event.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-team.js -> market_delegation_audit (via market-delegation-team-service)
-- WRITE routes/market-local-stock.js -> market_delegation_audit (via market-delegation-local-stock-service)
-- WRITE services/cash-custody-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/central-market-operation-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/central-user-operation-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/economic-cost-reference-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/economic-cost-write-authority.js -> market_delegation_audit (via market-delegation-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 

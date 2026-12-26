@@ -447,9 +447,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 537 fichier(s) déclaré(s), boutique: 33 fichier(s)
+**Implementation** : 538 fichier(s) déclaré(s), boutique: 33 fichier(s)
   - bootstrap : 1
-  - boutique : 43
+  - boutique : 44
   - ci : 87
   - config : 1
   - dash : 1
@@ -1006,19 +1006,19 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 451 fichier(s) déclaré(s)
+**Implementation** : 454 fichier(s) déclaré(s)
   - assets : 33
   - bootstrap : 10
-  - ci : 46
+  - ci : 47
   - config : 12
   - db : 16
   - docs : 61
   - middleware : 7
   - migrations : 9
   - routes : 1
-  - scripts : 133
+  - scripts : 134
   - services : 4
-  - tests : 113
+  - tests : 114
   - utils : 5
   - validators : 1
 
@@ -1276,16 +1276,16 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 305 fichier(s) déclaré(s)
+**Implementation** : 309 fichier(s) déclaré(s)
   - boutique : 2
-  - ci : 36
+  - ci : 37
   - dash : 5
   - docs : 8
   - middleware : 1
   - migrations : 19
   - routes : 20
-  - services : 71
-  - tests : 140
+  - services : 72
+  - tests : 142
   - utils : 3
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="logistics"]_
@@ -2089,13 +2089,14 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 45 fichier(s) déclaré(s), boutique: 28 fichier(s)
+**Implementation** : 47 fichier(s) déclaré(s), boutique: 28 fichier(s)
+  - bootstrap : 1
   - boutique : 6
   - compositionRoots : 3
   - middleware : 2
   - routes : 5
   - services : 6
-  - tests : 23
+  - tests : 24
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="platform-ops"]_
 

@@ -39,7 +39,7 @@ import {
 } from './view-models/product-content-model.js';
 import { isModalPurchaseReady } from './view-models/modal-cart-product-model.js';
 import { productShareUrl, shareProduct } from './product-address.js';
-import { displayAxisLabel, displayOption, supplierColourRef, optionSwatch, orderedOptions, OPTION_LIST_THRESHOLD } from './modal-option-display.js';
+import { displayAxisLabel, displayOption, supplierColourRef, optionSwatch, optionThumbnail, orderedOptions, OPTION_LIST_THRESHOLD } from './modal-option-display.js';
 
 let _qtyObserver = null;
 let _qtyObservedEl = null;
@@ -205,6 +205,12 @@ function renderActions(detail, selection) {
   }
 }
 
+/** Contenu unique de la réassurance ; le mobile le place après les options. */
+export const TRUST_MARKUP = `
+    <span class="k-modal-trust-item"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Paiement sécurisé</span>
+    <span class="k-modal-trust-item"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8l4 2v6l-4 2"/></svg>Retrait en relais</span>
+  `;
+
 /**
  * Bandeau de garanties transactionnelles — pas de l'enrichissement éditorial,
  * donc toujours affiché, produit simple ou enrichi. Contenu statique : rendu
@@ -222,10 +228,7 @@ function renderActions(detail, selection) {
 export function renderTrust() {
   const el = document.getElementById('k-modal-trust');
   if (!el || el.childElementCount) return;
-  el.innerHTML = `
-    <span class="k-modal-trust-item"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Paiement sécurisé</span>
-    <span class="k-modal-trust-item"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8l4 2v6l-4 2"/></svg>Retrait en relais</span>
-  `;
+  el.innerHTML = TRUST_MARKUP;
 }
 
 /**
@@ -339,7 +342,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   label.append(type, sep, value);
   group.appendChild(label);
 
-  const photo = isPhotoAxis(axis);
+  const photo = isPhotoAxis(axis) || axis.values.every(option => optionThumbnail(detail, axis, option));
   const wrap = document.createElement('div');
   wrap.className = photo ? 'k-vg-skus' : 'k-vg-sizes';
   const states = new Map(
@@ -366,10 +369,11 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       `${displayAxisLabel(axis)} ${displayOption(axis, option.value)}${unavailable ? ` — ${optionReason(stateValue)}` : ''}`
     );
 
-    if (photo && option.thumbnail_url) {
+    const thumbnail = photo && optionThumbnail(detail, axis, option);
+    if (thumbnail) {
       button.className = `k-sku${active ? ' k-sku--active' : ''}${unavailable ? ' k-vp--out' : ''}`;
       const image = document.createElement('img');
-      image.src = optimizeImgUrl(option.thumbnail_url, 140);
+      image.src = optimizeImgUrl(thumbnail, 140);
       image.alt = '';
       image.loading = 'lazy';
       const name = document.createElement('span');
@@ -404,7 +408,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   });
 
   group.appendChild(wrap);
-  if (axis.values.some(option => supplierColourRef(axis, option.value))) {
+  if (axis.values.some(option => supplierColourRef(axis, option.value) && !optionThumbnail(detail, axis, option))) {
     const note = document.createElement('small');
     note.textContent = 'Les couleurs numérotées sont des références fournisseur.';
     group.appendChild(note);

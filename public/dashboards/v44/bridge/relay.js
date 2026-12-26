@@ -328,11 +328,11 @@
       if (current) {
         const ready = current.authorized;
         detail = '<section class="card pickup-active" id="pickupActive"><div class="row"><h2>' +
-          (ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
-          btn('Quitter la remise', 'pickup-cancel') + '</div><p class="v44-pickup-reference">' + esc(current.ref) + '</p>' +
+          (current.waiting ? 'Remise en attente du serveur' : ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
+          btn('Quitter la remise', 'pickup-cancel') + '</div><p class="v44-pickup-reference">' + esc((ready && session.refs?.().join(' · ')) || current.ref) + '</p>' +
           (ready ? '<p class="v44-pickup-progress">' + session.scanned() + ' / ' + session.total() +
             ' scanné(s)</p>' + localPickupUnits() + (session.total() > 0 && session.scanned() === session.total()
-              ? '<p>Tous les articles disponibles sont scannés</p>' : '') + btn('Confirmer la remise', 'pickup-finish', current.ref, 'good', !session.scanned())
+              ? '<p>Tous les articles disponibles sont scannés</p>' : '') + btn('Confirmer la remise', 'pickup-finish', current.ref, 'good', current.waiting || !session.scanned())
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
       }

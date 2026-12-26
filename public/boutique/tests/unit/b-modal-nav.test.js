@@ -288,3 +288,149 @@ describe('ordre des cartes affichées', () => {
     expect(opened).toEqual(['c']);
   });
 });
+
+describe('feuilletage mobile', () => {
+  const PRODUCTS = [{ id: 'a' }, { id: 'b', image_url: '/b.jpg' }, { id: 'c', image_url: '/c.jpg' }];
+  let opened; let prepared; let onOpen; let onPrepare;
+
+  function touch(target, type, x, y) {
+    const event = new Event(type, { bubbles: true });
+    const point = { clientX: x, clientY: y };
+    event.touches = type === 'touchend' ? [] : [point];
+    event.changedTouches = [point];
+    target.dispatchEvent(event);
+  }
+  function swipe(target, x1, x2, y1 = 300, y2 = 300) {
+    touch(target, 'touchstart', x1, y1);
+    touch(target, 'touchend', x2, y2);
+  }
+
+  beforeEach(() => {
+    window.innerWidth = 390;
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+    dom.modal.innerHTML = '<div class="k-modal-topbar"><div class="k-modal-topbar-right"></div></div>'
+      + '<div class="k-modal-product-zone"><div class="k-modal-img-wrap"><img class="k-modal-slide"></div>'
+      + '<div class="k-modal-info"><h2>t</h2><button>x</button></div><div id="k-modal-variants"><i></i></div></div>';
+    state.products = PRODUCTS;
+    state.carouselCount = 1;
+    opened = []; prepared = [];
+    onOpen = ({ id }) => {
+      opened.push(id);
+      state.modalProduct = PRODUCTS.find(p => p.id === id);
+      updateModalNavArrows(PRODUCTS, PRODUCTS.indexOf(state.modalProduct));
+    };
+    onPrepare = ({ id }) => prepared.push(id);
+    bus.on('modal:open', onOpen);
+    bus.on('modal:prepare', onPrepare);
+    state.modalProduct = PRODUCTS[0];
+    updateModalNavArrows(PRODUCTS, 0);
+  });
+  afterEach(() => {
+    bus.off?.('modal:open', onOpen);
+    bus.off?.('modal:prepare', onPrepare);
+  });
+  const side = name => document.getElementById(`k-modal-side-${name}`);
+
+  it('place les flèches dans la zone photo et bloque celles qui ne mènent nulle part', () => {
+    expect(side('prev').parentElement.className).toBe('k-modal-img-wrap');
+    expect(side('prev').disabled).toBe(true);
+    expect(side('next').disabled).toBe(false);
+    updateModalNavArrows([PRODUCTS[0]], 0);
+    expect(side('next').hidden).toBe(true);
+  });
+
+  it('avance tout de suite à chaque appui et prépare seulement la fiche suivante', () => {
+    side('next').click();
+    expect(prepared).toEqual(['c']);
+    side('next').click();
+    expect(opened).toEqual(['b', 'c']);
+    side('next').click();
+    expect(opened).toEqual(['b', 'c']);
+  });
+
+  it("garde l'ancienne photo posée jusqu'à la suivante, puis la retire", async () => {
+    const slide = dom.modal.querySelector('.k-modal-slide');
+    slide.src = '/a.jpg';
+    Object.defineProperties(slide, { complete: { value: true }, naturalWidth: { value: 10 } });
+    let done;
+    dom.modalImg = { decode: () => new Promise((resolve) => { done = resolve; }) };
+    side('next').click();
+    expect(dom.modal.querySelectorAll('.k-modal-swap-veil')).toHaveLength(1);
+    done();
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    expect(dom.modal.querySelector('.k-modal-swap-veil')).toBeNull();
+  });
+
+  const photo = () => dom.modal.querySelector('.k-modal-slide');
+  const left = () => swipe(photo(), 300, 100);
+  const right = () => swipe(photo(), 100, 300);
+  const announced = () => [...dom.modal.querySelectorAll('.is-announced')].map(b => b.id);
+
+  it('annonce le voisin au premier geste, y passe au second, dans les deux sens', () => {
+    left();
+    expect(opened).toEqual([]);
+    expect(announced()).toEqual(['k-modal-side-next']);
+    left();
+    expect(opened).toEqual(['b']);
+    expect(announced()).toEqual([]);
+    right();
+    expect(opened).toEqual(['b']);
+    right();
+    expect(opened).toEqual(['b', 'a']);
+  });
+
+  it("l'annonce expire : il faut recommencer pour changer de produit", () => {
+    jest.useFakeTimers();
+    left();
+    jest.advanceTimersByTime(3600);
+    expect(announced()).toEqual([]);
+    left();
+    expect(opened).toEqual([]);
+    jest.useRealTimers();
+  });
+
+  it('au milieu des photos, balayer reste dans le produit et efface une annonce', () => {
+    state.carouselCount = 3; state.carouselIndex = 2;
+    left();
+    expect(announced()).toEqual(['k-modal-side-next']);
+    right();
+    state.carouselIndex = 1;
+    left(); left();
+    expect(announced()).toEqual([]);
+    expect(opened).toEqual([]);
+    state.carouselIndex = 0;
+  });
+
+  it("n'annonce rien au bout de la liste", () => {
+    right(); right();
+    expect(announced()).toEqual([]);
+    expect(opened).toEqual([]);
+  });
+
+  it('la flèche porte la miniature et le nom du voisin', () => {
+    const next = side('next');
+    expect(next.querySelector('img').src).toContain('/b.jpg');
+    expect(next.getAttribute('aria-label')).toMatch(/^Produit suivant/);
+    expect(document.getElementById('k-modal-nav-pos').textContent).toBe('Produit 1 sur 3');
+  });
+
+  it("après une suggestion, la flèche gauche ramène au produit d'origine", () => {
+    state.modalHistory = ['c'];
+    updateModalNavArrows(PRODUCTS, 0);
+    expect(side('prev').disabled).toBe(false);
+    side('prev').click();
+    expect(opened).toEqual(['c']);
+    expect(state.modalHistory).toEqual([]);
+  });
+
+  it('ne balaye pas : titre, bouton, options, bord, geste court ou vertical', () => {
+    for (const target of ['h2', '.k-modal-info button', '#k-modal-variants i']) {
+      swipe(dom.modal.querySelector(target), 300, 100);
+    }
+    swipe(photo(), 385, 100);
+    swipe(photo(), 300, 270);
+    swipe(photo(), 300, 200, 100, 300);
+    expect(announced()).toEqual([]);
+    expect(opened).toEqual([]);
+  });
+});

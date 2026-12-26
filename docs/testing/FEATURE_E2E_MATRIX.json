@@ -843,8 +843,8 @@
         ]
       },
       "tests": {
-        "declared": 140,
-        "proofs": 140,
+        "declared": 142,
+        "proofs": 142,
         "byCategory": {
           "unit": [
             "tests/unit/local-relay-receipt-service.test.js",
@@ -854,6 +854,8 @@
             "tests/unit/global-task-leases.test.js",
             "tests/unit/hub-scan.test.js",
             "tests/unit/hub-piece-custody.test.js",
+            "tests/unit/hub-station.test.js",
+            "tests/unit/hub-dispatch-station.test.js",
             "tests/unit/hub-task-leases.test.js",
             "tests/unit/hub-bag-box-evidence-method.test.js",
             "tests/unit/hub-procurement-dossier-sim-scope.test.js",
@@ -2114,8 +2116,8 @@
         ]
       },
       "tests": {
-        "declared": 113,
-        "proofs": 113,
+        "declared": 114,
+        "proofs": 114,
         "byCategory": {
           "unit": [
             "tests/unit/lab-external-mocks.test.js",
@@ -2152,6 +2154,7 @@
             "tests/unit/staging-reset-entrypoint.test.js",
             "tests/unit/staging-e2e-provision.test.js",
             "tests/unit/client-recette-provision.test.js",
+            "tests/unit/v44-commande-complete-staging.test.js",
             "tests/unit/staging-chromium-credentials-preflight.test.js",
             "tests/unit/debt-zero-gate.test.js",
             "tests/unit/feature-360-internal-api-projection.test.js",
@@ -2321,11 +2324,12 @@
         "tests": []
       },
       "tests": {
-        "declared": 23,
-        "proofs": 23,
+        "declared": 24,
+        "proofs": 24,
         "byCategory": {
           "unit": [
             "tests/unit/versioned-asset-cache.test.js",
+            "tests/unit/storefront-bundle.test.js",
             "tests/unit/internal-static-guard.test.js",
             "tests/unit/validators.test.js",
             "tests/unit/config-route.test.js",

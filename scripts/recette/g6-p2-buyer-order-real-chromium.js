@@ -32,7 +32,7 @@ const OUT=path.resolve('test-results/g6-p2-buyer-order');
 const {observe,fullError}=require("./canonical/observability");let OBS=null;
 const {startTraceAfterAuth}=require('./canonical/observability');
 const {replayN08,judgeN08}=require('./canonical/n08-replay');
-const {humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress,humanDoubleClickOnce}=require('./canonical/actors/human-gestures');
+const {humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress,humanDoubleClickOnce,closeProductSheet,quantityButton}=require('./canonical/actors/human-gestures');
 // Scénarios négatifs G6-G4A (N07 double clic, N04 quantité > stock, N33 deux variantes) : gestes en plus du parcours ; NEG=null = parcours inchangé.
 const NEG=['N07','N04','N33','N08'].includes(process.env.G6_CANONICAL_SCENARIO)?process.env.G6_CANONICAL_SCENARIO:null;
 fs.mkdirSync(OUT,{recursive:true});
@@ -254,8 +254,9 @@ async function addLineToCart(page,line,idx){
    const badge=()=>page.locator('#k-modal-cart-badge').innerText().then(t=>Number(String(t).trim())||0).catch(()=>0);
    let q=0;
    // Cycle bouton↔stepper (modal-shell.css) : 1er geste « Ajouter », puis le « + » du stepper qui le remplace (.k-qty).
-   const plus=page.locator('#k-qty-plus');
+   // La fiche se ferme après « Ajouter » : la suite se fait alors au « + » de la ligne du panier.
    while(q<avail+1){
+    const plus=q>0?await quantityButton(page,line.id):null;
     if(q>0){
      const ok=await plus.isVisible().catch(()=>false)&&await plus.isEnabled().catch(()=>false);
      if(!ok){n04.refusal_point='PDP_QTY_CAPPED';n04.capped_at_qty=q;break}
@@ -269,7 +270,7 @@ async function addLineToCart(page,line,idx){
    n04.visible_message=await visibleMessages(page,['#k-modal-name']);
    n04.refusal_visible=!!n04.refusal_point&&!!n04.visible_message;
    await page.screenshot({path:path.join(OUT,'02b-n04-pdp-over-stock.png')});save();
-   await humanClick(null,page.locator('#k-modal-close'));
+   await closeProductSheet(page);
    return;
   }
   const before=Number(await page.locator('#k-modal-cart-badge').innerText().catch(()=>'0'))||0;
@@ -278,14 +279,14 @@ async function addLineToCart(page,line,idx){
   const quantity=Number(line.quantity||1);
   for(let q=1;q<quantity;q++){
    const prior=Number(await page.locator('#k-modal-cart-badge').innerText().catch(()=>'0'))||0;
-   const plus=page.locator('#k-qty-plus');
+   const plus=await quantityButton(page,line.id);
    await plus.waitFor({state:'visible',timeout:5000});
    check(await plus.isEnabled(),'G6_M06_BUYER_QUANTITY_STEPPER_DISABLED');
    await humanClick(null,plus);
    await page.waitForFunction(n=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>n,prior,{timeout:5000});
   }
   if(quantity>1)record('BUYER_QUANTITY_SELECTED'+sfx,{quantity,via:'Chromium quantity stepper'});
-  await humanClick(null,page.locator('#k-modal-close'));
+  await closeProductSheet(page);
 }
 // N04 : quantité supérieure au stock local saisie dans le panier (vrais clics sur le stepper). Lecture seule en PG.
 async function localAvailableQty(productId){
@@ -503,6 +504,32 @@ async function browserCheckout({buyer,phone,code}){
     via:'CHECKOUT_PICKER',selected_name:selectedName,distinct_from_A:true});
    // Relecture du devis canonique apres le changement par le vrai controle utilisateur.
    await page.waitForFunction(()=>{const el=document.getElementById('btn-confirm-order');return el&&!el.disabled},null,{timeout:20000});
+  }
+  // Marché à plusieurs relais : la boutique n'en présélectionne aucun, le client choisit. Préférence au relais du compte agent de la recette.
+  if(await page.locator('#ck-relais-summary.ck-relais-summary--todo').count()){
+   const {rows:[mine]}=await db.query(`SELECT r.name FROM users u JOIN relais r ON r.id=u.relais_id AND r.is_active
+    JOIN markets m ON m.id=r.market_id AND m.code=$2 WHERE lower(u.email)=lower($1) AND u.role::text='agent_relais'`,
+    [process.env.E2E_AGENT_RELAIS_EMAIL||'',MARKET]);
+   const shown=name=>String(name||'').trim().replace(/\s+\d{10,}(?:-[a-z0-9-]+)?$/i,'').trim();
+   const wanted=shown(mine?.name);
+   await humanClick(null,page.locator('#ck-relais-summary'));
+   const picker=page.locator('.ck-relais-overlay.is-open');
+   await picker.waitFor({state:'visible',timeout:10000});
+   const current=async()=>shown(await picker.locator('.ck-relais-auto-name').innerText({timeout:2000}).catch(()=>''));
+   const islands=await picker.locator('button[data-ile]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-ile')).filter(Boolean));
+   const offered=[];let selected='';
+   for(const ile of islands){
+    await humanClick(null,picker.locator('button[data-ile]').filter({hasText:ile}).first());
+    selected=await current();if(selected)offered.push({ile,name:selected});
+    if(selected&&selected===wanted)break;
+   }
+   check(offered.length>0||!!(selected=await current()),'G6_CHECKOUT_NO_SELECTABLE_RELAY');
+   if(offered.length&&selected!==wanted){
+    await humanClick(null,picker.locator('button[data-ile]').filter({hasText:offered[0].ile}).first());selected=await current();
+   }
+   await humanClick(null,picker.locator('.ck-relais-sheet-cta'));
+   check((await page.locator('#ck-relais-summary').innerText()).includes(selected),'G6_CHECKOUT_RELAY_NOT_SELECTED');
+   record('CHECKOUT_RELAY_CHOSEN',{relay:selected,agent_relay:selected===wanted});
   }
   await page.waitForFunction(()=>{const el=document.getElementById('btn-confirm-order');return el&&!el.disabled},null,{timeout:16000});
   check(report.preview_http_statuses.length>0&&report.preview_http_statuses.every(x=>x===200),

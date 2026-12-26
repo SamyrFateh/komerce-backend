@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-26T00:54:32.403Z",
+  "generatedAt": "2026-12-26T11:21:56.144Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1031,
-    "protected": 974,
+    "total": 1040,
+    "protected": 983,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -4675,6 +4675,38 @@
       ]
     },
     {
+      "key": "POST /api/hub-station/boxes/{id}/approve-close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/boxes/{id}/label",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/boxes/sheet",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/boxes",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "GET /api/hub-station/commands/sheet",
       "level": "PROTECTED",
       "roles": [
@@ -4684,6 +4716,14 @@
     },
     {
       "key": "PATCH /api/hub-station/containers/{kind}/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/forwarders/sheet",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4763,6 +4803,22 @@
       ]
     },
     {
+      "key": "GET /api/hub-station/shipments/sheet",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/shipments",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/hub-station/stations/{id}/photo",
       "level": "PROTECTED",
       "roles": [
@@ -4788,6 +4844,14 @@
     },
     {
       "key": "GET /api/hub-station/stations/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "PATCH /api/hub-station/stations/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -6770,6 +6834,15 @@
     },
     {
       "key": "GET /api/relay/orders/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/relay/orders/details",
       "level": "PROTECTED",
       "roles": [
         "admin",

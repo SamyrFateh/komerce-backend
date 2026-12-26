@@ -61,6 +61,7 @@ module.exports = {
       '../js/b-desktop-sidebar.js',
       '../js/b-desktop-upgrade.js',
       '../js/b-greeting.js',
+      '../js/session-hint.js',
       '../js/b-home-premium-v1.js',
       '../js/card-config.js',
       '../js/hero-bootstrap.js',
@@ -106,6 +107,7 @@ module.exports = {
     assets: [
       '../../images/komerce_hero_catalog_canonical_v4.webp',
       '../../images/komerce-hero-trajet-mobile.webp',
+      '../../images/komerce-hero-duo.webp',
       '../categories/cat-all-v3.webp',
       '../categories/cat-soldes-v3.webp',
       '../categories/cat-mode-v3.webp',
@@ -119,6 +121,7 @@ module.exports = {
       '../tests/unit/hero-ultra-mobile.test.js',
       '../tests/unit/b-favs.test.js',
       '../tests/unit/b-greeting.test.js',
+      '../tests/unit/session-hint.test.js',
       '../tests/unit/render-home-sections.test.js',
       '../tests/unit/render-categories.test.js',
       '../tests/unit/discovery-rail.test.js',

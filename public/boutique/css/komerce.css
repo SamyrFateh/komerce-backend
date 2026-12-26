@@ -340,6 +340,8 @@
 .k-help-section p,.k-help-section span{font-size:14px;line-height:1.5}
 .k-help-steps,.k-help-relays{display:grid;gap:12px;margin:0;padding-left:20px}
 .k-help-relays{padding-left:0;list-style:none}
+.k-help-steps{list-style:decimal}
+.k-help-steps li::marker{font-size:14px;font-weight:700;color:var(--cta-green)}
 .k-help-steps strong,.k-help-relays strong{display:block;font-size:14px}
 .k-help-relays span{display:block}
 .k-help-relays a{display:inline-flex;align-items:center;min-height:44px;color:var(--cta-green);font-size:14px;font-weight:600}

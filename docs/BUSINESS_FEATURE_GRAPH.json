@@ -3428,6 +3428,13 @@
       {
         "feature": "catalog",
         "category": "boutique",
+        "declared": "js/session-hint.js",
+        "resolvedPath": "public/boutique/js/session-hint.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "boutique",
         "declared": "js/b-catalog-desktop-enhancers.js",
         "resolvedPath": "public/boutique/js/b-catalog-desktop-enhancers.js",
         "status": "resolved-in-technical-graph"
@@ -13557,6 +13564,13 @@
       {
         "feature": "infrastructure",
         "category": "scripts",
+        "declared": "scripts/recette/v44-commande-complete-staging-chromium.js",
+        "resolvedPath": "scripts/recette/v44-commande-complete-staging-chromium.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
         "declared": "scripts/v43-finance-terminal-pg-proof.js",
         "resolvedPath": "scripts/v43-finance-terminal-pg-proof.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -14971,6 +14985,13 @@
       {
         "feature": "infrastructure",
         "category": "ci",
+        "declared": ".github/workflows/v44-commande-complete-staging.yml",
+        "resolvedPath": ".github/workflows/v44-commande-complete-staging.yml",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "ci",
         "declared": ".github/workflows/staging-g6-cleanup-recette.yml",
         "resolvedPath": ".github/workflows/staging-g6-cleanup-recette.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -15895,6 +15916,13 @@
       {
         "feature": "infrastructure",
         "category": "tests",
+        "declared": "tests/unit/v44-commande-complete-staging.test.js",
+        "resolvedPath": "tests/unit/v44-commande-complete-staging.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "tests",
         "declared": "tests/unit/staging-chromium-credentials-preflight.test.js",
         "resolvedPath": "tests/unit/staging-chromium-credentials-preflight.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -16630,6 +16658,13 @@
       {
         "feature": "logistics",
         "category": "ci",
+        "declared": ".github/workflows/hub-scan-first-staging.yml",
+        "resolvedPath": ".github/workflows/hub-scan-first-staging.yml",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "ci",
         "declared": ".github/workflows/hub-v1-certification-dual-proof.yml",
         "resolvedPath": ".github/workflows/hub-v1-certification-dual-proof.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -17052,6 +17087,13 @@
         "category": "services",
         "declared": "services/hub-station-service.js",
         "resolvedPath": "services/hub-station-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-dispatch-station.js",
+        "resolvedPath": "services/hub-dispatch-station.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -17773,6 +17815,20 @@
         "category": "tests",
         "declared": "tests/unit/hub-piece-custody.test.js",
         "resolvedPath": "tests/unit/hub-piece-custody.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-station.test.js",
+        "resolvedPath": "tests/unit/hub-station.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-dispatch-station.test.js",
+        "resolvedPath": "tests/unit/hub-dispatch-station.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -22894,6 +22950,13 @@
       },
       {
         "feature": "platform-ops",
+        "category": "bootstrap",
+        "declared": "bootstrap/storefront-bundle.js",
+        "resolvedPath": "bootstrap/storefront-bundle.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "platform-ops",
         "category": "compositionRoots",
         "declared": "public/boutique/js/main.js",
         "resolvedPath": "public/boutique/js/main.js",
@@ -23037,6 +23100,13 @@
         "category": "tests",
         "declared": "tests/unit/versioned-asset-cache.test.js",
         "resolvedPath": "tests/unit/versioned-asset-cache.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "platform-ops",
+        "category": "tests",
+        "declared": "tests/unit/storefront-bundle.test.js",
+        "resolvedPath": "tests/unit/storefront-bundle.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -40231,6 +40301,14 @@
       {
         "boutiqueManifest": "catalog",
         "category": "js",
+        "declared": "../js/session-hint.js",
+        "resolvedPath": "public/boutique/js/session-hint.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "js",
         "declared": "../js/b-home-premium-v1.js",
         "resolvedPath": "public/boutique/js/b-home-premium-v1.js",
         "exists": true,
@@ -40625,6 +40703,14 @@
         "category": "tests",
         "declared": "../tests/unit/b-greeting.test.js",
         "resolvedPath": "public/boutique/tests/unit/b-greeting.test.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "tests",
+        "declared": "../tests/unit/session-hint.test.js",
+        "resolvedPath": "public/boutique/tests/unit/session-hint.test.js",
         "exists": true,
         "status": "resolved-on-disk"
       },
@@ -42848,6 +42934,15 @@
         "to": "catalog",
         "channels": [
           {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "public/boutique/js/b-komerce.js",
+                "targetFile": "public/boutique/js/session-hint.js"
+              }
+            ]
+          },
+          {
             "channel": "data-read",
             "evidence": [
               {
@@ -44283,6 +44378,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "bootstrap/storefront-pages.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-catalog.js",
                 "targetFile": "public/boutique/js/b-bus.js"
               },
@@ -44361,6 +44460,10 @@
               {
                 "sourceFileId": "public/boutique/js/b-modal-product-detail-bootstrap.js",
                 "targetFile": "public/boutique/js/b-store.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-product-detail-bootstrap.js",
+                "targetFile": "public/boutique/js/b-utils.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-modal-product-detail-bootstrap.js",
@@ -46515,6 +46618,10 @@
               {
                 "sourceFileId": "routes/admin-operations-workspace.js",
                 "targetFile": "services/hub-physical-identity.js"
+              },
+              {
+                "sourceFileId": "routes/admin-operations-workspace.js",
+                "targetFile": "services/hub-piece-custody.js"
               },
               {
                 "sourceFileId": "routes/admin-operations-workspace.js",
@@ -50487,12 +50594,20 @@
                 "targetFile": "routes/simulator.js"
               },
               {
+                "sourceFileId": "bootstrap/html-routes.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
+              },
+              {
                 "sourceFileId": "server.js",
                 "targetFile": "middleware/internal-static-guard.js"
               },
               {
                 "sourceFileId": "server.js",
                 "targetFile": "middleware/versioned-asset-cache.js"
+              },
+              {
+                "sourceFileId": "server.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
               },
               {
                 "sourceFileId": "tests/unit/v44-front.test.js",
@@ -51644,6 +51759,10 @@
               },
               {
                 "sourceFileId": "tests/unit/hub-box-shipment-service.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/hub-station.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -58056,6 +58175,10 @@
                 "targetFile": "bootstrap/v44-front.js"
               },
               {
+                "sourceFileId": "bootstrap/storefront-bundle.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
                 "sourceFileId": "services/monitoring.js",
                 "targetFile": "utils/logger.js"
               },
@@ -60599,6 +60722,10 @@
               {
                 "sourceFileId": "services/shared-cart-creation.js",
                 "targetFile": "services/catalog-market-exposure-service.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-share-cart.js",
+                "targetFile": "public/boutique/js/session-hint.js"
               }
             ]
           },
@@ -60857,6 +60984,14 @@
               {
                 "sourceFileId": "public/boutique/js/b-modal-nav.js",
                 "targetFile": "public/boutique/js/b-store.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-nav.js",
+                "targetFile": "public/boutique/js/b-utils.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-nav.js",
+                "targetFile": "public/boutique/js/b-scroll-owner.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-modal-cart.js",
@@ -62388,10 +62523,10 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2862
+        "filesObserved": 2869
       },
       "boutique": {
-        "filesObserved": 226,
+        "filesObserved": 228,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -65409,58 +65544,6 @@
       "lifecycleOwner": "logistics",
       "resolution": "declared-table-owner"
     },
-    "hub_scan_stations": {
-      "writers": [
-        {
-          "feature": "logistics",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "logistics",
-      "resolution": "declared-table-owner"
-    },
-    "hub_station_parcels": {
-      "writers": [
-        {
-          "feature": "logistics",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "logistics",
-      "resolution": "declared-table-owner"
-    },
-    "hub_piece_results": {
-      "writers": [
-        {
-          "feature": "logistics",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "logistics",
-      "resolution": "declared-table-owner"
-    },
-    "hub_station_scans": {
-      "writers": [
-        {
-          "feature": "logistics",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "logistics",
-      "resolution": "declared-table-owner"
-    },
     "hub_station_settings": {
       "writers": [
         {
@@ -65487,7 +65570,33 @@
       "lifecycleOwner": "logistics",
       "resolution": "declared-table-owner"
     },
-    "hub_piece_reassignments": {
+    "hub_station_parcels": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_scan_stations": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_piece_results": {
       "writers": [
         {
           "feature": "logistics",
@@ -65501,6 +65610,32 @@
       "resolution": "declared-table-owner"
     },
     "hub_unit_supplier_aliases": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_piece_reassignments": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_station_scans": {
       "writers": [
         {
           "feature": "logistics",
@@ -67139,8 +67274,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 793,
-        "technicalNodesOwned": 793,
+        "technicalNodesTotal": 795,
+        "technicalNodesOwned": 795,
         "technicalOrphans": 0
       },
       "dash": {
@@ -67154,8 +67289,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 113,
-        "technicalNodesOwned": 113,
+        "technicalNodesTotal": 114,
+        "technicalNodesOwned": 114,
         "technicalOrphans": 0
       }
     },

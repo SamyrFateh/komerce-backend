@@ -178,3 +178,23 @@ describe('R-B1 : une seule autorité visible pour le contexte du lecteur', () =>
     expect(src).toContain("market: module.localScope ? null : selectOptions('market')");
   });
 });
+
+describe('arrivée de l’agent Hub', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  const start = src.indexOf("const hubFiles = window.location.hash"); const landing = src.slice(start, src.indexOf('const profile = profiles[caps.role]', start));
+  const run = async (role, posts, hash = '') => {
+    const window = { location: { hash, replace: jest.fn() } }; const fetch = jest.fn(async () => { if (posts instanceof Error) throw posts; return { ok: Boolean(posts), json: async () => posts }; });
+    await new (Object.getPrototypeOf(async () => {}).constructor)('window', 'fetch', 'caps', landing)(window, fetch, { role }); return window.location.replace.mock.calls.map(([url]) => url);
+  };
+  const stations = [{ code: 'POSTE 01' }];
+  test('un agent va à son poste ; le responsable, la Direction et le lien « dossiers » gardent le bureau', async () => {
+    expect(await run('agent_hub', { stations, responsible: false })).toEqual(['/admin/hub-poste']);
+    expect(await run('agent_hub', { stations, responsible: true })).toEqual([]);
+    expect(await run('admin', { stations, responsible: false })).toEqual([]);
+    expect(await run('agent_hub', { stations, responsible: false }, '#dossiers-hub')).toEqual([]);
+  });
+  test('aucun poste ouvert ou service indisponible : l’agent n’est jamais enfermé', async () => {
+    expect(await run('agent_hub', { stations: [], responsible: false })).toEqual([]);
+    expect(await run('agent_hub', null)).toEqual([]); expect(await run('agent_hub', new Error('réseau'))).toEqual([]);
+  });
+});
