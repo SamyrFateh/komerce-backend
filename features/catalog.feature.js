@@ -386,6 +386,7 @@ module.exports = {
     ],
     boutique: [
       'js/b-catalog.js',
+      'js/catalog-search.js',
       'js/b-catalog-desktop-enhancers.js',
       'js/b-product-open-contract.js',
       'js/product-store.js',
@@ -401,6 +402,7 @@ module.exports = {
       'js/b-modal-image-ux.js',
       'js/b-modal-social-proof.js',
       'js/b-modal-nav.js',
+      'js/catalog-visible-order.js',
       'js/b-modal-suggestions.js',
       'js/b-modal-cart.js',
       'js/b-modal-product-detail-bootstrap.js',

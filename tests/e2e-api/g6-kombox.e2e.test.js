@@ -107,7 +107,14 @@ if (!process.env.DATABASE_URL) {
       const partial=await read();
       expect(partial.placements).toHaveLength(1);
       expect(partial.placements[0].quantity).toBe(1);
-      for(const weight of [undefined,0,-1]){
+      // Poids absent : refusé en aérien, facultatif en maritime (décision du 25/12/2026 ; maritime prouvé dans hub-station-postgres). Un poids fourni reste strictement positif.
+      const rail=value=>q('UPDATE order_items SET requested_transport_rail=$2 WHERE id=(SELECT order_item_id FROM hub_purchase_allocations WHERE id=$1) RETURNING requested_transport_rail',[alloc.ART0003,value]);
+      await rail('AIR_EXPRESS');
+      const airless=await close({box_reference_scan:scan});
+      expect(airless.status).toBe(409);expect(airless.body.code).toBe('HUB_BOX_WEIGHT_REQUIRED');
+      expect(await read()).toEqual(partial);
+      await rail(null);
+      for(const weight of [0,-1]){
         const bad=await close({weight_kg:weight,box_reference_scan:scan});
         expect(bad.status).toBe(400);expect(bad.body.code).toBe('HUB_BOX_WEIGHT_REQUIRED');
         expect(await read()).toEqual(partial);

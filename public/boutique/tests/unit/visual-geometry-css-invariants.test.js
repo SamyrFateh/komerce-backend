@@ -497,7 +497,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
       expect(add).toMatch(
         /background\s*:\s*var\(--action-commerce\)/
       );
-      expect(plus).toMatch(/font-size\s*:\s*18px/);
+      expect(plus).toMatch(/font-size\s*:\s*22px/);
       expect(plus).toMatch(/color\s*:\s*var\(--text\)/);
       expect(inCart).toMatch(
         /background\s*:\s*var\(--state-positive\)/

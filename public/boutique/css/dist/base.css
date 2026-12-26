@@ -924,7 +924,8 @@ html {
   cursor: pointer;
   transition: background .15s;
 }
-.k-search-item:hover { background: var(--sand); }
+.k-search-item:hover,
+.k-search-item.is-active { background: var(--sand); }
 .k-search-item img { width: 40px; height: 40px; border-radius: var(--radius-sm); object-fit: cover; }
 .k-search-item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .k-search-item-price { font-size: 12px; color: var(--coral); font-weight: 700; }
@@ -1082,9 +1083,10 @@ html {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 10px;
+  font-size: clamp(10.5px, 3.1vw, 12px);
   font-weight: 600;
-  color: var(--text-light);
+  letter-spacing: -.01em;
+  color: var(--text-muted);
   transition: color .15s;
   position: relative;
 }
@@ -1597,13 +1599,9 @@ body:has(#k-page-scroll.k-pager-active) {
 
 
 @media ((min-width: 1200px)) {
-  /*
-    Padding-bottom du catalogue pour respirer en fin de page.
-    (Ex-justification "sticky sortait proprement avant footer" obsolète
-    depuis PR-SC2 v3.2 — side cart en fixed, pas en sticky.)
-  */
+  /* Respiration en fin de catalogue ; le pied de page porte sa propre marge. */
   #k-desktop-catalog-wrap {
-    padding-bottom: clamp(120px, 18vh, 220px);
+    padding-bottom: 24px;
   }
 
   /*

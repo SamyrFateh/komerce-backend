@@ -702,7 +702,7 @@ body.cart-open .k-wa-fab {
 @media (min-width: 900px) {
   body { padding-bottom: 0; }
   .k-card-add        { width: 34px; height: 34px; bottom: 10px; right: 10px; }
-  .k-card-add.in-cart{ width: 80px; }
+  .k-card-add.in-cart{ width: 80px; min-width: 80px; max-width: 80px; height: 34px; }
   .k-card-fav        { width: 32px; height: 32px; top: 10px; right: 10px; font-size: 15px; }
 }
 

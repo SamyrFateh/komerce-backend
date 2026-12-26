@@ -53,6 +53,8 @@ module.exports = {
       '../js/b-favs.js',
       '../js/b-catalog-desktop-enhancers.js',
       '../js/b-catalog.js',
+      '../js/catalog-search.js',
+      '../js/catalog-visible-order.js',
       '../js/b-desktop-global-cart-access.js',
       '../js/b-desktop-sidebar.js',
       '../js/b-desktop-upgrade.js',

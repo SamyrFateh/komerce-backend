@@ -360,19 +360,6 @@ function _scrollPagerToGhost() {
   return _scrollPagerToCat('all');
 }
 
-function _reshuffleToutInDOM() {
-  const grid = _getGrid();
-  const sec = grid?.querySelector('.k-cat-section[data-cat="all"]:not([data-ghost])');
-  const sg = sec?.querySelector('.k-sec-grid');
-  if (!sg) return;
-  const cards = [...sg.children];
-  for (let i = cards.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [cards[i], cards[j]] = [cards[j], cards[i]];
-  }
-  sg.append(...cards);
-}
-
 function destroyMobilePager() {
   _isProgrammaticScroll = false;
   clearTimeout(_programmaticScrollTimer);
@@ -421,7 +408,6 @@ export {
   _onPagerScroll,
   _scrollPagerToCat,
   _scrollPagerToGhost,
-  _reshuffleToutInDOM,
   _setupInfiniteLoop,
   destroyMobilePager,
 };

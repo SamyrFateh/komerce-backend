@@ -69,7 +69,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `local-stock-badge.js` | 4 | 0 | 0/0 | — |
 | `b-catalog-desktop-enhancers.js` | 0 | 3 | 1/0 | Header, Chips catégories |
 | `b-modal-cart.js` | 1 | 2 | 3/1 | Modal produit |
-| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit |
+| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit, Grille produits |
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
 | `b-utils.js` | 3 | 0 | 0/0 | Carte produit |

@@ -75,6 +75,7 @@ import {
 import { currentMarketCode } from './product-store.js';
 import { renderSuggestions }                 from './b-modal-suggestions.js';
 import { updateModalNavArrows, navigateModal } from './b-modal-nav.js';
+import { getModalNavList } from './catalog-visible-order.js';
 import { _syncModalQtyUI, setupModalCart, resetAddCartButtonState }   from './b-modal-cart.js';
 
 'use strict';
@@ -350,7 +351,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     updateCartBadge();
 
     // Compteur de position dans la liste + boutons ← →
-    const list = state.filtered.length ? state.filtered : state.products;
+    const list = getModalNavList(product.id);
     const currentIdx = list.findIndex(p => p.id === product.id);
     updateModalNavArrows(list, currentIdx);
 

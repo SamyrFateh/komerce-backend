@@ -39,6 +39,7 @@
 
 import { bus }        from './b-bus.js';
 import { state, dom } from './b-store.js';
+import { getModalNavList } from './catalog-visible-order.js';
 
 'use strict';
 
@@ -113,7 +114,7 @@ import { state, dom } from './b-store.js';
    */
   function navigateModal(direction) {
     if (!state.modalProduct) return;
-    const list = state.filtered.length ? state.filtered : state.products;
+    const list = getModalNavList(state.modalProduct.id);
     const currentIdx = list.findIndex(p => p.id === state.modalProduct.id);
     if (currentIdx === -1) return;
     const nextIdx = currentIdx + direction;

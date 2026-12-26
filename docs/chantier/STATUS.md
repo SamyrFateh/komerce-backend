@@ -18,6 +18,16 @@ Total output lines: 292
 - **Preuve locale (technique) :** 21 tests PostgreSQL, 47 contrôles Chromium, guide de 39 gestes joué intégralement.
 - **Prochaine action :** fusion, puis workflow « Hub Scan First recette Chromium (staging) », puis recette guidée du propriétaire et des partenaires.
 
+## Boutique : trouver, charger vite, cartes (audit, lots 1 à 3) — 26/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `claude/boutique-lot1-trouver`. Accord propriétaire du 26/12 sur l'audit boutique (91 corrections, neuf lots). Zone réservée : `public/boutique/**`.
+- **Trouver :** recherche sans accent, au pluriel, par début de mot et par référence, sur tout le catalogue et au clavier ; ordre stable ; « suivant » suit l'écran ; Soldes masqué sans promotion ; un rayon masqué partout cède ses produits au rayon visible qui les déclare (Enfant et Sport → Mode & Beauté, Sur-mesure → Créations).
+- **Charger :** photos réduites chez CJ, AliExpress et ImageKit, 3,8 Mo → 0,3 Mo à l'accueil mobile ; Stripe chargé à la commande ; fichier absent = 404 ; page hors ligne ; repli des photos sans attribut inline, que la CSP bloquait.
+- **Cartes :** boutons 44 px, nom sur deux lignes, trois colonnes dès 220 px par carte, libellés 12 px, rayons ordinateur centrés, bulle conseiller replacée à chaque rendu.
+- **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture seule, KM, CM et CG, de 320 à 1440 px. Pas d'essai sur téléphone réel.
+- **Hors lot :** regroupement des scripts et styles (18 à 20), pagination serveur (21), libellés « Bricol. » et « Perso. » (donnée d'administration).
+- **Prochaine action :** validation du propriétaire avant fusion, puis lots 4 et 5.
+
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `sonnet/v44-hub-scan-first`. Mandat propriétaire du 25/12, maquette V6 et D1–D7 (#5427). Zone réservée : `services/hub-station-*`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 511.

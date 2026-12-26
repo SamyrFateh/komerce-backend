@@ -497,6 +497,11 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
     if (req.path.startsWith('/api')) {
       return res.status(404).json({ error: 'Endpoint introuvable' });
     }
+    // Un fichier absent (photo, plan du site…) n'est jamais remplacé par la
+    // boutique : la page reçue avec un statut 200 masquait l'erreur.
+    if (/\.(?!html$)[a-z0-9]{2,5}$/i.test(req.path)) {
+      return res.status(404).type('text/plain').send('Fichier introuvable');
+    }
     sendHtml(res, path.join(publicDir, 'boutique', 'index.html'));
   });
 }

@@ -61,6 +61,7 @@ jest.mock('../../js/b-utils.js', () => ({
   fmtPrice: jest.fn((n) => String(n)),
   optimizeImgUrl: jest.fn((url) => url),
   productEmoji: jest.fn(() => '📦'),
+  imageRemoveOnErrorAttr: jest.fn((host) => `data-k-remove-on-error=\"${host || ''}\"`),
   productImageFallbackAttr: jest.fn(() => ''),
   _currency: 'KMF',
   apiGet: jest.fn(),
@@ -818,7 +819,7 @@ describe('b-cart', () => {
       expect(row.querySelector('.k-cart-item-img-fallback')).not.toBeNull();
     });
 
-    it('URL image valide : <img> émis avec un onerror de secours vers le fallback', () => {
+    it('URL image valide : <img> émis avec un repli délégué, sans attribut inline (CSP)', () => {
       activateList({ items: [
         { id: 'i1', product_id: 'p1', name: 'Riz', image: 'https://cdn.komerce.co/riz.jpg', quantity: 1, unit_price_kmf: 6500, claimed: false },
       ] });
@@ -826,7 +827,8 @@ describe('b-cart', () => {
       const img = row.querySelector('img');
       expect(img).not.toBeNull();
       expect(img.getAttribute('src')).toBe('https://cdn.komerce.co/riz.jpg');
-      expect(img.getAttribute('onerror')).toContain('is-img-error');
+      expect(img.getAttribute('onerror')).toBeNull();
+      expect(img.dataset.kRemoveOnError).toBe('.k-cart-item-img');
     });
 
     // Correctif archéologie (mandat §12) — une URL relative /uploads/...
