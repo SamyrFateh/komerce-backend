@@ -3014,6 +3014,7 @@ html.k-mobile-premium-v1 .k-chip-label {
 #k-modal-back-label { display: none; } /* masqué mobile, visible desktop via la règle ≥900px ci-dessous */
 .k-modal-back:active { opacity: .7; }
 #k-modal-nav { display: flex; align-items: center; gap: 6px; }
+.k-modal-side-nav { display: none; } /* mobile seulement : modal-mobile-canonical.css */
 /* PR-D3 — nav-btn pill texte sobre (← produit précédent / → produit suivant) */
 .k-modal-nav-btn {
   display: flex; align-items: center; gap: 4px;
@@ -3353,28 +3354,15 @@ html.k-mobile-premium-v1 .k-chip-label {
      (b-modal-core.js — VIS-6)
    ══════════════════════════════════════════════════════════════ */
 @media (max-width: 899px) {
-  /* REF-2026-07e — pager capsule unique : les trois éléments (précédent /
-     compteur / suivant) rejoignent une seule pastille pill, plus trois
-     boutons ronds indépendants. La pill desktop (cf. .k-modal-nav-btn base,
-     ferait déborder la topbar sur écrans ≤390px, d'où cette version compacte
-     mobile ; le style desktop ≥900px n'est pas touché par ce bloc. */
+  /* 2026-12 — sur mobile, la topbar ne garde que le compteur, discret et centré :
+     les flèches sont de part et d'autre de la photo (.k-modal-side-nav,
+     modal-mobile-canonical.css), là où la main ne cache plus le produit. */
   #k-modal-nav {
-    display: flex; align-items: center; gap: 0;
-    background: var(--sand-warm);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    box-shadow: none;
-    padding: 2px;
+    position: absolute; left: 50%; transform: translateX(-50%);
+    pointer-events: none;
   }
-  #k-modal-nav .k-modal-nav-btn {
-    height: 36px; width: 36px; padding: 0; border-radius: 50%;
-    justify-content: center; gap: 0; font-size: 22px; line-height: 1;
-    background: transparent; border: none; box-shadow: none;
-  }
-  /* Zone tactile 44×44 pour un visuel de 36×36 */
-  #k-modal-nav .k-modal-nav-btn { position: relative; }
-  #k-modal-nav .k-modal-nav-btn::after { content: ''; position: absolute; inset: -4px; }
-  #k-modal-nav .k-modal-nav-counter { font-size: 10.5px; min-width: 42px; padding: 0 2px; text-align: center; }
+  #k-modal-nav .k-modal-nav-btn { display: none; }
+  #k-modal-nav .k-modal-nav-counter { font-size: 13px; min-width: 0; font-variant-numeric: tabular-nums; }
 
   /* Retour / fermeture : même langage visuel, cible tactile 40px,
      surface claire translucide très légère, bordure fine, sans ombre. */
@@ -3384,6 +3372,7 @@ html.k-mobile-premium-v1 .k-chip-label {
     border-radius: 50%;
     justify-content: center;
   }
+  #k-modal .k-modal-back--exit { display: none; } /* même effet que la croix */
   #k-modal .k-modal-close {
     width: 44px; height: 44px;
     background: var(--surface-white-96);
@@ -7304,6 +7293,7 @@ html.k-mobile-premium-v1 .k-chip-label {
     display: flex;
     flex-direction: column;
     gap: 0;
+    padding-top: 6px;
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -7501,6 +7491,70 @@ html.k-mobile-premium-v1 .k-chip-label {
   #k-modal .k-modal-trust-item:nth-child(3) {
     display: none;
   }
+
+  /* Mobile : la réassurance suit les options (.k-mdm-trust), pas l'inverse. */
+  #k-modal #k-modal-trust { display: none; }
+
+  /* Un seul choix possible : une ligne, pas un bouton. */
+  #k-modal .k-vg--single .k-vg-label { margin-bottom: 0; padding: 6px 0; }
+  #k-modal .k-vg--single .k-vg-label-val { color: var(--text); }
+
+  /* Stock local : une seule phrase, sans la redite « Disponible maintenant ». */
+  #k-modal .k-local-stock-badge { margin: 2px 0; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--cta-green); }
+  #k-modal .k-local-stock-badge__primary { display: none; }
+
+  /* ── Feuilletage entre produits ──────────────────────────────
+     Dans les marges libres de la photo, sous sa médiane. La hauteur de la zone
+     ne dépend que de l'écran : les flèches ne bougent pas d'un produit à l'autre.
+     Cible 44×44, pastille visible 34px pour ne pas mordre sur la photo carrée. */
+  #k-modal .k-modal-side-nav:not([hidden]) {
+    position: absolute;
+    top: 68%;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #k-modal #k-modal-side-prev { left: 0; }
+  #k-modal #k-modal-side-next { right: 0; }
+  #k-modal .k-modal-side-nav::before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--surface-sand-94);
+    border: 1px solid var(--border-text-10);
+  }
+  #k-modal #k-modal-side-prev::before { left: 3px; }
+  #k-modal #k-modal-side-next::before { right: 3px; }
+  #k-modal .k-modal-side-nav svg { position: relative; width: 20px; height: 20px; }
+  #k-modal #k-modal-side-prev svg { left: -3px; }
+  #k-modal #k-modal-side-next svg { left: 3px; }
+  #k-modal .k-modal-side-nav:active::before { background: var(--sand-dark); }
+  #k-modal .k-modal-side-nav:disabled { opacity: .3; cursor: default; }
+  #k-modal.k-modal--discovery .k-modal-side-nav,
+  #k-modal.k-modal--service .k-modal-side-nav { display: none; }
+
+  /* Photo quittée, posée sur la zone le temps que la suivante soit prête. */
+  #k-modal .k-modal-swap-veil {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: var(--sand);
+    pointer-events: none;
+  }
+  #k-modal .k-modal-swap-veil img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
   /* ── MDM-2 : Media height ──────────────────────────────────── */
 
@@ -11410,12 +11464,12 @@ body.cart-open  #k-section-index { display:none; }
  * - + jaune commerce comme sur l’accueil ;
  * - état ajouté vert ;
  * - stepper dans la même emprise, sans saut de layout ;
- * - panier centré sur mobile ; regroupé avec la fermeture sur desktop ;
+ * - panier regroupé avec la fermeture ; sur mobile, le centre revient au compteur produit ;
  * - badges promotion contenus dans leur média ;
  * - suggestions plus proches du contenu qui les précède.
  */
 
-/* ── Header : panier centré, fermeture seule à droite ────────── */
+/* ── Header : panier et fermeture à droite ───────────────────── */
 
 #k-modal .k-modal-topbar {
   position: relative;
@@ -11424,9 +11478,6 @@ body.cart-open  #k-section-index { display:none; }
 #k-modal .k-modal-topbar-right {
   margin-left: auto;
 }
-
-/* Le panier reste dans le flux normal sur desktop : il rejoint le cluster droit.
-   Son centrage absolu est désormais strictement mobile. */
 
 /* ── Badges promotion : restent dans la zone média ──────────── */
 
@@ -11650,18 +11701,14 @@ body.cart-open  #k-section-index { display:none; }
   }
 
   #k-modal .k-modal-cart-btn {
-    position: absolute;
-    top: 50%;
-    left: calc(50% + 18px);
-    z-index: 2;
-    margin: 0;
-    width: 42px;
-    height: 42px;
-    transform: translate(-50%, -50%);
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
   }
 
   #k-modal .k-modal-cart-btn:active {
-    transform: translate(-50%, -50%) scale(.94);
+    transform: scale(.94);
   }
 
   #k-modal .k-modal-cart-icon {
@@ -11676,10 +11723,7 @@ body.cart-open  #k-section-index { display:none; }
     transform: translate(-50%, -50%);
   }
 
-  /* Le panier garde un ancrage optique légèrement décalé à droite pendant tout le scroll.
-     L'identité produit reste strictement dans la moitié gauche et
-     ne peut jamais passer sous le panier. */
-  /* V4 mini-héro : le panier rejoint le groupe droit UNIQUEMENT au scroll. */
+  /* Au scroll, l'identité produit prend la place du compteur. */
   #k-modal.is-scrolled .k-modal-topbar-product {
     max-width: none;
     min-width: 0;
@@ -11692,16 +11736,6 @@ body.cart-open  #k-section-index { display:none; }
     margin-left: 4px;
     gap: 3px;
   }
-
-  #k-modal.is-scrolled .k-modal-cart-btn {
-    position: relative;
-    top: auto;
-    left: auto;
-    transform: none;
-    flex-shrink: 0;
-  }
-
-  #k-modal.is-scrolled .k-modal-cart-btn:active { transform: scale(.94); }
 
   #k-modal.is-scrolled .k-topbar-thumb {
     appearance: none;

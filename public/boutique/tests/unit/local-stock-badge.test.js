@@ -69,8 +69,18 @@ describe('renderLocalStockBadge', () => {
     const badge = container.querySelector('.k-local-stock-badge');
     expect(badge).not.toBeNull();
     expect(badge.textContent).toContain('Disponible maintenant');
-    expect(badge.textContent).toContain('Déjà en stock aux Comores');
+    expect(badge.textContent).toContain('Déjà en stock sur place');
   });
+
+  it.each([['KM', 'aux Comores'], ['CM', 'au Cameroun'], ['CG', 'au Congo'], ['ZZ', 'sur place']])(
+    'nomme le pays du marché %s, jamais un autre', async (code, place) => {
+      window.KomerceMarket = { get: () => ({ code }) };
+      fetchLocalStockAvailability.mockResolvedValue({ availability: 'AVAILABLE_NOW', exposable: true });
+      const container = document.getElementById('target');
+      await renderLocalStockBadge(container, PRODUCT_ID);
+      delete window.KomerceMarket;
+      expect(container.textContent).toContain(`Déjà en stock ${place}`);
+    });
 
   it('container déjà rempli -> vidé avant tout nouveau rendu, jamais d\'empilement', async () => {
     fetchLocalStockAvailability.mockResolvedValue({ availability: 'AVAILABLE_NOW', exposable: true });

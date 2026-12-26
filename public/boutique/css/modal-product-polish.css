@@ -14,12 +14,12 @@
  * - + jaune commerce comme sur l’accueil ;
  * - état ajouté vert ;
  * - stepper dans la même emprise, sans saut de layout ;
- * - panier centré sur mobile ; regroupé avec la fermeture sur desktop ;
+ * - panier regroupé avec la fermeture ; sur mobile, le centre revient au compteur produit ;
  * - badges promotion contenus dans leur média ;
  * - suggestions plus proches du contenu qui les précède.
  */
 
-/* ── Header : panier centré, fermeture seule à droite ────────── */
+/* ── Header : panier et fermeture à droite ───────────────────── */
 
 #k-modal .k-modal-topbar {
   position: relative;
@@ -28,9 +28,6 @@
 #k-modal .k-modal-topbar-right {
   margin-left: auto;
 }
-
-/* Le panier reste dans le flux normal sur desktop : il rejoint le cluster droit.
-   Son centrage absolu est désormais strictement mobile. */
 
 /* ── Badges promotion : restent dans la zone média ──────────── */
 
@@ -254,18 +251,14 @@
   }
 
   #k-modal .k-modal-cart-btn {
-    position: absolute;
-    top: 50%;
-    left: calc(50% + 18px);
-    z-index: 2;
-    margin: 0;
-    width: 42px;
-    height: 42px;
-    transform: translate(-50%, -50%);
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
   }
 
   #k-modal .k-modal-cart-btn:active {
-    transform: translate(-50%, -50%) scale(.94);
+    transform: scale(.94);
   }
 
   #k-modal .k-modal-cart-icon {
@@ -280,10 +273,7 @@
     transform: translate(-50%, -50%);
   }
 
-  /* Le panier garde un ancrage optique légèrement décalé à droite pendant tout le scroll.
-     L'identité produit reste strictement dans la moitié gauche et
-     ne peut jamais passer sous le panier. */
-  /* V4 mini-héro : le panier rejoint le groupe droit UNIQUEMENT au scroll. */
+  /* Au scroll, l'identité produit prend la place du compteur. */
   #k-modal.is-scrolled .k-modal-topbar-product {
     max-width: none;
     min-width: 0;
@@ -296,16 +286,6 @@
     margin-left: 4px;
     gap: 3px;
   }
-
-  #k-modal.is-scrolled .k-modal-cart-btn {
-    position: relative;
-    top: auto;
-    left: auto;
-    transform: none;
-    flex-shrink: 0;
-  }
-
-  #k-modal.is-scrolled .k-modal-cart-btn:active { transform: scale(.94); }
 
   #k-modal.is-scrolled .k-topbar-thumb {
     appearance: none;
