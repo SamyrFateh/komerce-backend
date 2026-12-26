@@ -480,3 +480,10 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Corrigé :** alertes de paiement, de colis et de perte sans pays, donc invisibles de tous les responsables (`services/signal-service.js`) ; vue Groupe des Alertes qui montrait un pays sans le dire ; perte totale absente du comptoir relais ; âge et propriétaire des alertes ; montant des reçus de remboursement ; total des listes ; libellés techniques.
 - **Contrôle de nuit :** `tests/e2e-cash/backoffice-v43-truth.spec.js` (Commerce, Alertes, Relais).
 - **Reste à savoir :** « Responsable non désigné » pour KM, CM et CG est exact, la désignation n'a pas été faite sur les comptes de recette ; elle est à faire pour chaque pays avant l'ouverture. Une perte n'entre dans les Alertes qu'après son délai de traitement (24 h). Le résultat économique reste « Non disponible » tant que les centres de coûts ne sont pas remplis.
+
+### 26/12 — Fiche mobile sans passage entre produits, auréoles blanches (Opus) · branche `claude/fiche-geste`
+
+- **Décision propriétaire :** sur mobile, on ne passe plus d'un produit à l'autre dans la fiche ; balayer = photos, vers le bas = fermer. Les suggestions et les sous-familles servent à voir d'autres produits. Après une suggestion, une flèche ramène au produit d'origine. Ordinateur inchangé.
+- **Auréoles :** sur Safari et les Chrome plus anciens, le cadre de la photo forme un calque isolé sans fond et le blanc réapparaissait ; il porte désormais le fond de page. Bande blanche à droite des rayons corrigée.
+- **Vérifié :** 2 725 tests boutique ; Safari (WebKit 26) et Chrome avec l'ancien comportement simulé, sur les données du staging.
+- **Reste :** les photos avec un vrai décor ou un fond gris clair ne peuvent pas se fondre ; il faut une autre photo principale ou un détourage.

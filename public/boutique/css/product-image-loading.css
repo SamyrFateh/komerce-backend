@@ -72,8 +72,7 @@
 .k-cart-item-img-el,
 .k-sc-item-img,
 .kpill-pop-img,
-#k-modal .k-modal-carousel-track,
-#k-modal .k-modal-swap-veil img {
+#k-modal .k-modal-carousel-track {
   mix-blend-mode: multiply;
 }
 /* Découpe au contour réel de la photo (--photo-ratio, posé au chargement par product-image-loading-ux.js) :
@@ -92,6 +91,9 @@
     round 14px);
 }
 .k-card-slide-img.is-framed { --photo-pad: 8px; --photo-trim: 2px; }
+/* Safari et les Chrome d'avant 2025 font de ce cadre un calque isolé : sans fond à lui, le blanc de la
+   photo n'aurait rien sur quoi se fondre et reviendrait en auréole. */
+.k-card-slide { background: var(--page-bg); isolation: isolate; }
 /* La piste glisse (transform), donc forme un calque : c'est elle qui se fond, sur le fond fixe du
    cadre. Un fond posé sur la piste ne couvrirait que la première photo. */
 #k-modal .k-modal-carousel { background: var(--page-bg); isolation: isolate; }
