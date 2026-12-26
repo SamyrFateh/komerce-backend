@@ -57,12 +57,17 @@ async function main(env = process.env) {
     check((await one("SELECT current_setting('transaction_read_only') ro")).ro === 'on', 'PG_NON_LECTURE_SEULE');
     report.sha = await version();
     const secret = { relais: 'AGENT_RELAIS_' + MARKET, direction_hub: 'HUB_DIRECTOR', hub: 'AGENT_HUB', transitaire: 'AGENT_TRANSITAIRE', responsable: 'MARKET_OPERATOR_' + MARKET }, A = {};
-    for (const [role, key] of Object.entries(secret)) {
-      const email = env['E2E_' + key + '_EMAIL']; check(email && env['E2E_' + key + '_PASSWORD'], 'COMPTE_ABSENT_' + role.toUpperCase());
-      A[role] = { ...(await one('SELECT u.id,u.role::text,u.relais_id,r.name relais,k.code market FROM users u LEFT JOIN relais r ON r.id=u.relais_id AND r.is_active LEFT JOIN markets k ON k.id=r.market_id WHERE lower(u.email)=lower($1)', [email])), email, password: env['E2E_' + key + '_PASSWORD'] };
-      check(A[role].role === ROLES[role], 'ROLE_INATTENDU_' + role.toUpperCase());
-    }
-    check(A.relais.market === MARKET, 'RELAIS_AUTRE_MARCHE');
+    const account = async (role, key) => {
+      const email = env['E2E_' + key + '_EMAIL'], password = env['E2E_' + key + '_PASSWORD']; if (!email || !password) return null;
+      const a = await one('SELECT u.id,u.role::text,u.relais_id,r.name relais,k.code market FROM users u LEFT JOIN relais r ON r.id=u.relais_id AND r.is_active LEFT JOIN markets k ON k.id=r.market_id WHERE lower(u.email)=lower($1)', [email]);
+      check(a?.role === ROLES[role], 'ROLE_INATTENDU_' + role.toUpperCase()); return { ...a, email, password };
+    };
+    for (const [role, key] of Object.entries(secret)) { A[role] = await account(role, key); check(A[role], 'COMPTE_ABSENT_' + role.toUpperCase()); }
+    // La boutique propose un relais par île, le premier de la liste publique : l'agent retenu est celui de ce relais.
+    const list = await (await fetch(BASE + '/api/relais?market=' + MARKET)).json(), offered = new Map(); for (const r of Array.isArray(list) ? list : list.relais || list.data || []) { const ile = r.island || r.zone || ''; if (!offered.has(ile)) offered.set(ile, r); }
+    const agents = [A.relais, await account('relais', 'AGENT_RELAIS').catch(() => null)].filter(a => a?.market === MARKET);
+    report.relays = { offered: [...offered.values()].map(r => r.name), agents: agents.map(a => a.relais) };
+    A.relais = agents.find(a => [...offered.values()].some(r => r.id === a.relais_id)); check(A.relais, 'AUCUN_AGENT_AU_RELAIS_PROPOSE');
     A.client = await one("SELECT u.id,u.role::text,u.phone,u.email FROM users u JOIN e2e_test_accounts e ON e.user_id=u.id WHERE lower(u.email)=$1 AND u.role='client'", ['recette-client-' + MARKET.toLowerCase() + '@komerce.co']); check(A.client?.phone?.startsWith(DIAL[MARKET]), 'CLIENT_RECETTE_ABSENT');
     const products = [];
     for (const ref of REFS) {
