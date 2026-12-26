@@ -60,9 +60,13 @@ const LABEL_SQL = `
          l.market_id, l.relais_id, pl.purchase_order_id, pl.product_sku_id, oi.order_id, o.status::text AS order_status, oi.requested_transport_rail,
          r.short_code AS relay_code, r.name AS relay_name, m.code AS market_code,
          p.name AS product_name, sku.variant_combo,
-         COALESCE((SELECT cm.url FROM product_sku_media sm JOIN catalog_media cm ON cm.id = sm.media_id
-                    WHERE sm.sku_id = sku.id ORDER BY sm.display_order NULLS LAST, sm.created_at LIMIT 1),
-                  p.image_url, p.images->>0) AS image_url
+         COALESCE(NULLIF(p.image_url, ''), p.images->>0) AS product_image,
+         EXISTS (SELECT 1 FROM product_skus other WHERE other.product_id = p.id AND other.id <> sku.id) AS has_other_variants,
+         ARRAY(SELECT cm.url FROM catalog_media cm
+                 LEFT JOIN product_sku_media sm ON sm.media_id = cm.id AND sm.sku_id = sku.id
+                WHERE cm.product_id = p.id AND cm.is_active AND NULLIF(BTRIM(cm.url), '') IS NOT NULL
+                  AND (sm.sku_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM product_skus other WHERE other.product_id = p.id AND other.id <> sku.id))
+                ORDER BY sm.sku_id IS NULL, sm.display_order NULLS LAST, cm.display_order NULLS LAST, cm.created_at LIMIT 8) AS photos
     FROM hub_scan_labels l
     JOIN purchase_lines pl ON pl.id = l.purchase_line_id
     JOIN order_items oi ON oi.id = pl.order_item_id
@@ -72,8 +76,16 @@ const LABEL_SQL = `
     JOIN relais r ON r.id = l.relais_id
     JOIN markets m ON m.id = l.market_id`;
 
-function shapeLabel(row) {
-  if (!row) return null;
+// Photos de contrôle : celles de la variante attendue, ou toutes si le produit n'en a qu'une. Jamais celles d'une autre
+// variante ; à défaut, la photo générale du produit est montrée et annoncée comme telle.
+function controlPhotos({ photos, product_image: general, has_other_variants: variants, ...row }) {
+  const urls = [...new Set(photos || [])];
+  if (urls.length) return { ...row, image_url: urls[0], image_urls: urls, image_general: false };
+  return { ...row, image_url: general || null, image_urls: general ? [general] : [], image_general: Boolean(general && variants) };
+}
+function shapeLabel(raw) {
+  if (!raw) return null;
+  const row = controlPhotos(raw);
   const rail = effectiveRail(row.requested_transport_rail);
   return { ...row, rail, destination: `${row.relay_name || row.relay_code || row.market_code} · ${railLabel(rail)}` };
 }
@@ -228,6 +240,7 @@ async function stationView(q, stationId) {
     printer_available: settings.printer_available,
     product: label && !(pending.kind === 'litige' && pending.hidden) ? {
       name: label.product_name, variant: variantText(label.variant_combo), image_url: label.image_url,
+      image_urls: label.image_urls, image_general: label.image_general,
       identity: pending.kind === 'label' ? null : label.short_alias, destination: label.destination,
       market: label.market_code, relay: label.relay_code,
     } : null,
