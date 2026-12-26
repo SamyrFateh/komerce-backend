@@ -1199,3 +1199,12 @@ Additif, #5427 D1–D7. Allocations, placements, custody et réceptions restent 
 - `hub_station_scans` : journal, clé primaire = clé de requête (rejeu sans second effet).
 - `order_reference_unit_labels` : `label_id` ne peut changer que si l'ancienne étiquette est retirée.
 <!-- /schema-pending -->
+
+<!-- schema-pending: catalog_media.video_url, catalog_media.video_state, catalog_media.video_reviewed_by, catalog_media.video_reviewed_at (migration 513) -->
+### Vidéo fournisseur (`catalog_media`, migration 513)
+
+- `catalog_media.video_url` : adresse directe de la vidéo fournie avec le produit ; `url` garde l'image de couverture et la ligne reste inactive comme image. Une vidéo au plus par produit.
+- `catalog_media.video_state` : `PENDING`, `APPROVED` ou `REJECTED`. Seule une vidéo `APPROVED` est rendue publique ; aucune valeur ne retient le produit.
+- `catalog_media.video_reviewed_by` : auteur de la décision humaine, vide tant que la vidéo est à valider.
+- `catalog_media.video_reviewed_at` : date de cette décision ; une adresse qui change remet la vidéo à `PENDING`.
+<!-- /schema-pending -->
