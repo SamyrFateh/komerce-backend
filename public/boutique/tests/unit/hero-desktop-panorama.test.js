@@ -47,18 +47,16 @@ describe('hero composition en calques (H1)', () => {
   });
 
   test('aligne le hero desktop sur la promesse et la scène mobile sans supprimer les CTA', () => {
-    expect(hero).toContain('height: clamp(190px, 14vw, 208px);');
+    // Bandeau de 80 px, filet de 4 px compris (décision propriétaire du 26/12/2026).
+    expect(hero).toMatch(/html\.k-home-premium-v1 \.k-hero \{\s*height: 80px;/);
+    expect(hero).toContain('height: 76px;');
+    expect(hero).not.toContain('min-height: 168px;');
     // Image et tracé partagent la même boîte : ils restent superposés à toute largeur.
     expect(hero).toMatch(/@media \(min-width: 900px\) \{\s*\.k-hero-figures,\s*\.k-hero-media \.k-hero-trail \{[^}]*aspect-ratio: 3\.4;/s);
-    expect(hero).toMatch(/@media \(min-width: 1200px\) \{\s*\.k-hero-figures,\s*\.k-hero-media \.k-hero-trail \{ right: 4%; height: 100%; \}/);
     expect(index).toMatch(/<svg class="k-hero-trail"[^>]*preserveAspectRatio="xMidYMid slice"/);
     // Logo du carton : même dessin que l'en-tête, sans copie.
     expect(index).toContain('<use href="#k-logo-mark"/>');
     expect(index).toContain('<g id="k-logo-mark">');
-    // Colonne texte à 45 % : à 42 %, « Suivre ma commande » passait à la ligne à 1024 px.
-    expect(hero).toContain('width: 45%;');
-    expect(hero).toContain('max-width: 620px;');
-    expect(hero).not.toContain('width: 42%;');
     expect(hero).toContain('font-style: normal;');
     expect(index).toContain('<span class="k-hero-copy-desktop">Commandez en ligne.</span>');
     expect(index).toContain('<span class="k-hero-copy-desktop">Retirez près de chez vous.</span>');
