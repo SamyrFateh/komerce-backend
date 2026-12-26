@@ -1,5 +1,5 @@
-# Crée les clients de recette guidée CM et CG (staging uniquement). Répétition annulée obligatoire avant toute écriture.
-name: Staging — clients de recette guidée CM et CG
+# Crée les clients de recette guidée KM, CM et CG (staging uniquement). Répétition annulée obligatoire avant toute écriture.
+name: Staging — clients de recette guidée KM, CM et CG
 on:
   workflow_dispatch:
     inputs:
