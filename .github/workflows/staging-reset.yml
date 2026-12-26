@@ -72,6 +72,8 @@ jobs:
     env:
       KOMERCE_ENV: staging
       NODE_ENV: test
+      # Le rapport JSON est lu tel quel par l'etape suivante : aucune banniere dotenv sur la sortie.
+      DOTENV_CONFIG_QUIET: 'true'
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
