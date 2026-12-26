@@ -23,6 +23,13 @@ Total output lines: 292
 - **Preuve locale V2 (technique) :** Chromium tactile à 320, 390 et 430 px sur l'API de staging en lecture ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
 - **Prochaine action :** déploiement staging, puis essai du propriétaire. Aucune promotion en production.
 
+## Multimédia fournisseur : photos au Tri, puis vidéos — 26/12/2026 (Opus)
+
+**Responsable : Opus.** Accord du propriétaire le 26/12 : exploiter tout le contenu multimédia fourni par le sourcing, sans référentiel parallèle. Plan : #5427, 8097319981. Une PR par étape.
+- **Étape 1 (branche `opus/hub-tri-photos-variante`) :** au poste Tri, les photos actives de la variante attendue défilent toutes les 3 s dans le même cadre ; produit à variante unique, toutes ses photos ; sinon photo générale annoncée « vérifier la variante ». Aucun geste ajouté, D1–D7 inchangées. Import CJ : une photo partagée reste rattachée à chaque variante (effet au prochain import).
+- **Preuve locale (technique) :** 24 tests PostgreSQL du poste, essai Chromium du défilement à 1280 et 600 px sur données simulées.
+- **Étapes suivantes :** photos CJ réellement disponibles contre photos conservées ; vidéos (récupération, contrôle, validation) ; lecture dans la fiche. Staging seulement.
+
 ## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
 
 **Responsable : Claude (Opus).** Branche `sonnet/v44-hub-postes-agents`. Décisions propriétaire du 25/12 (#5427). Zone réservée : `services/hub-station-*`, `services/hub-dispatch-station.js`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 512.
