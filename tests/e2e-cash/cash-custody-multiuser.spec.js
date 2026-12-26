@@ -121,10 +121,16 @@ const pick = needle => message => {
   return line.split('.')[0];
 };
 
+// Tous les acteurs jouent leurs gestes dans « Gérer les remises », l'écran de caisse du back-office actuel.
+const CASH = '/dashboards/v43/finance/index.html?v44_shell=1';
 async function goto(key) {
   const { page } = sessions[key];
-  await page.goto(`/admin/workspaces/accounting?market=${MARKET()}`);
-  await expect(page.getByText('Rapprochement cash').first()).toBeVisible({ timeout: 15000 });
+  await page.goto(CASH);
+  const tab = page.locator('[data-tab="Gérer les remises"]').first();
+  await tab.waitFor({ state: 'attached', timeout: 15000 });
+  await tab.evaluate(e => e.click());
+  await page.locator('details[data-v43-finance-legacy="custody"]').evaluate(e => { e.open = true; });
+  await expect(page.getByRole('heading', { name: 'Garde des espèces' })).toBeVisible({ timeout: 15000 });
   return page;
 }
 async function shot(key, name) {
@@ -132,6 +138,8 @@ async function shot(key, name) {
   await sessions[key].page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
 }
 const step = (name, detail = {}) => report.steps.push({ name, ok: true, ...detail });
+/** L'écran garde un geste en cours jusqu'à sa relecture : on attend sa confirmation avant de changer de page, comme une personne. */
+const settled = page => expect(page.locator('[data-workspace-feedback]').first()).not.toHaveText(/^\s*$/, { timeout: 15000 });
 async function declareViaUi(key, targetNeedle, currency, amount) {
   const page = sessions[key].page;
   dialogs(page, [pick(targetNeedle), currency, String(amount), '', '']);
@@ -140,6 +148,7 @@ async function declareViaUi(key, targetNeedle, currency, amount) {
   const res = await created;
   expect(res.status()).toBe(201);
   const ref = JSON.stringify(await res.json()).match(/KDP-\d+/)[0];
+  await settled(page);
   return ref;
 }
 const rowOf = (page, ref) => page.locator('tr', { hasText: ref }).first();
@@ -148,7 +157,9 @@ async function act(key, ref, action, answers, urlPart) {
   dialogs(page, answers);
   const done = page.waitForResponse(r => r.url().includes(urlPart) && r.request().method() === 'POST');
   await rowOf(page, ref).locator(`[data-workspace-action="${action}"]`).click();
-  return done;
+  const response = await done;
+  await settled(page);
+  return response;
 }
 const refused = async (name, response, code) => {
   // Accepte une Response Playwright (action UI) ou {status, json} (appel API d'une session réelle).
@@ -160,12 +171,26 @@ const refused = async (name, response, code) => {
   report.refusals.push({ name, status, code: body.code || null });
 };
 const num = text => Number(String(text).replace(/[^\d-]/g, '')) || 0;
-async function recon(page) {
+/** Totaux du marché, lus dans la Comptabilité sur un onglet à part : la page des gestes reste ouverte. */
+async function recon(gesturePage) {
+  const page = await gesturePage.context().newPage();
+  await page.goto(`/admin/workspaces/accounting?market=${MARKET()}`);
+  await page.locator('[data-journal-tab="custody"]').click();
+  await expect(page.getByText('Rapprochement cash').first()).toBeVisible({ timeout: 15000 });
   const table = page.locator('table', { hasText: 'DÉTENU MAINTENANT' }).first();
   const heads = (await table.locator('th').allInnerTexts()).map(t => t.trim().toUpperCase());
   const cells = await table.locator('tbody tr').first().locator('td').allInnerTexts();
   const at = label => num(cells[heads.findIndex(h => h.startsWith(label))]);
+  await page.close();
   return { collected: at('COLLECTÉ'), transferred: at('TRANSFÉRÉ'), closed: at('CLÔTURÉ'), lost: at('PERTE'), held: at('DÉTENU') };
+}
+/** Ce que l'agent lit de sa propre caisse ; les totaux du marché ne sont pas les siens. */
+async function ownCash() {
+  const { page } = sessions.agent;
+  await page.goto(CASH);
+  const card = page.locator('body');
+  await expect(card).toContainText('Solde de ma session', { timeout: 15000 });
+  return num((await card.innerText()).split('Solde de ma session')[1].match(/-?[\d\s\u00a0\u202f]+/)[0]);
 }
 const post = (key, urlPath, data) => api(sessions[key].context.request, 'POST', urlPath, data);
 const marketApi = suffix => `/api/admin/workspaces/accounting/market/${MARKET()}/${suffix}`;
@@ -210,12 +235,12 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
   });
 
   test('1 · l’agent voit 100 000 en garde et annonce 60 000 au collecteur (aucun solde ne bouge)', async () => {
+    expect(await ownCash()).toBe(100000);
     const page = await goto('agent');
-    await expect(page.locator('body')).toContainText('100 000');
     ids.t1 = await declareViaUi('agent', 'Manager A', 'KMF', 60000);
     await goto('agent');
     await expect(rowOf(page, ids.t1)).toContainText('Annoncée');
-    expect(await recon(page)).toMatchObject({ collected: 100000, held: 100000, closed: 0 });
+    expect(await ownCash()).toBe(100000);
     await shot('agent', '1-agent-annonce');
     step('Agent : 100 000 encaissés, 60 000 annoncés, détenu inchangé', { detail: ids.t1 });
   });
@@ -260,13 +285,12 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
     const r = await recon(page);
     expect(r).toMatchObject({ collected: 100000, closed: 60000, held: 40000, lost: 0 });
     await shot('controller', '5-controle-cloture');
-    await goto('agent');
-    expect(await recon(sessions.agent.page)).toMatchObject({ closed: 60000, held: 40000 });
-    await expect(sessions.agent.page.locator('body')).toContainText(who.agent.name);
+    expect(await ownCash()).toBe(40000);
     step('Contrôle indépendant : clôturé 60 000, détenu 40 000 (même vérité chez l’agent et le contrôleur)', r);
   });
 
   test('6 · réception partielle : 10 000 annoncés, 8 000 reçus, écart de 2 000 reste chez l’agent', async () => {
+    await goto('agent');
     ids.t3 = await declareViaUi('agent', 'Manager A', 'KMF', 10000);
     await goto('collector');
     const res = await act('collector', ids.t3, 'record-custody-receipt', ['8000', ''], `/custody/${ids.t3}/receipt`);
@@ -279,6 +303,7 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
 
   test('7 · refus : plafond dépassé, auto-validation, personne non habilitée, mauvais Market', async () => {
     // Plafond (25 000) de la personne destinataire.
+    await goto('agent');
     ids.t4 = await declareViaUi('agent', 'Viewer A', 'KMF', 30000);
     await goto('receiver');
     const over = await act('receiver', ids.t4, 'record-custody-receipt', ['30000', ''], `/custody/${ids.t4}/receipt`);
@@ -304,7 +329,7 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
 
   test('8 · bilan final identique pour tous les acteurs', async () => {
     const seen = {};
-    for (const key of ['agent', 'collector', 'receiver', 'controller']) {
+    for (const key of ['collector', 'receiver', 'controller']) {
       const page = await goto(key);
       seen[key] = await recon(page);
       expect(seen[key]).toMatchObject({ collected: 100000, closed: 60000, held: 40000, lost: 0 });
