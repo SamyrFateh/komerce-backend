@@ -61,7 +61,7 @@
     margin-top: 0;
   }
 
-  /* Prix sur sa propre ligne, puis euros à gauche et bouton 44 px à droite. */
+  /* Prix sur sa propre ligne, puis euros à gauche et bouton à droite. */
   .k-card-bottom {
     margin-top: 4px;
     gap: 3px;
@@ -75,7 +75,7 @@
   }
 
   .k-card-price-col {
-    min-height: 62px;
+    min-height: 56px;
   }
 
   .k-card-price-eur {
