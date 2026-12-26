@@ -1,11 +1,11 @@
+'use strict';
+
 /**
- * @komerce-test
- * @feature       logistics
- * @domain        security
- * @role          Un agent relais ne lit ni la vue centrale de tous les pays, ni la facture d'un autre relais.
+ * @test-kind unit
+ * @test-runner jest
  * @test-requires none
  */
-'use strict';
+// Un agent relais ne lit ni la vue centrale de tous les pays, ni la facture d'un autre relais.
 const express = require('express');
 const request = require('supertest');
 const mockUser = { id: 'agent-1', role: 'agent_relais' };
