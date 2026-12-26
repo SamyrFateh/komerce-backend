@@ -67,10 +67,10 @@ module.exports=function cases({G,open,fresh,db,base}){
  ];
  /** Joue toute la liste : un défaut n'empêche que les cas qui en dépendent. Les commandes de test sont neuves à chaque passage. */
  const more=suite({G,T,open,fresh,base,rows,one,order,collected,since,wait,expect,buy,ready,orders,counter,type,scanAll,authorized,api,cancelButton,code,run:RUN});
- /** « only » : ne rejoue que les cas demandés, avec leurs préalables. */
- const run=async(c,{record,shot,only})=>{const all=[...list.map(k=>({k,S})),...more.list.map(k=>({k,S:more.S}))].filter(({k})=>!only||only.includes(k.id)||(k.id==='PREPARATION'?list:k.id==='SUITE'?more.list:[]).some(x=>only.includes(x.id)));for(const {k,S} of all){
+ /** N23 reste le dernier : un mauvais code compte pour le verrou de l'agent. « only » : ne rejoue que les cas demandés, avec leurs préalables. */
+ const run=async(c,{record,shot,only})=>{const all=[...list.slice(0,-1).map(k=>({k,S})),...more.list.map(k=>({k,S:more.S})),{k:list.at(-1),S}].filter(({k})=>!only||only.includes(k.id)||(k.id==='PREPARATION'?list:k.id==='SUITE'?more.list:[]).some(x=>only.includes(x.id)));for(const {k,S} of all){
    let v='PASS',detail='';if(k.needs&&!S[k.needs]){v='BLOCKED';detail='préalable non obtenu';}else try{detail=await k.run(c)||'';}catch(e){v=e.code==='DEFAUT'?'FAIL':'BLOCKED';detail=(e.code==='DEFAUT'?'':(e.code||'GESTE')+' ')+String(e.detail||e.message||'').split('\n').slice(0,2).join(' ').slice(0,420);}
    record({kind:'CAS '+k.id,market:c.market,role:k.role,verdict:v,detail:k.title+' — '+detail,capture:await shot(c.market,k.role,'cas-'+k.id).catch(()=>null)});if(['PREPARATION','SUITE'].includes(k.id)&&v!=='PASS')return;}};
- return {run,list:[...list,...more.list].map(({id,title})=>({id,title}))};
+ return {run,list:[...list.slice(0,-1),...more.list,list.at(-1)].map(({id,title})=>({id,title}))};
 };
 module.exports.own=(campaign,market)=>({...own(campaign,market),...suite.own(RUN,market)});
