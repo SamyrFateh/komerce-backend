@@ -92,9 +92,9 @@ describe('modal-mobile-canonical.css - suggestion responsibilities', () => {
     );
   });
 
-  test('V4 mobile — galerie 5:4, favori 44px overlay, détails hiérarchisés', () => {
+  test('V4 mobile — galerie 5:4, favori et partage 44px près du prix, détails hiérarchisés', () => {
     expect(css).toMatch(/aspect-ratio:\s*5 \/ 4/);
-    expect(css).toMatch(/#k-modal \.k-modal-img-wrap > \.k-modal-fav-btn\s*\{[^}]*position:\s*absolute[^}]*width:\s*44px[^}]*height:\s*44px/s);
+    expect(css).toMatch(/\.k-modal-price-row > \.k-modal-fav-btn,[^{]*\.k-modal-share-fab:not\(\[hidden\]\)\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/s);
     expect(css).toMatch(/\.k-mdm-details-title\s*\{[^}]*font-size:\s*19px/s);
   });
 
@@ -134,9 +134,16 @@ describe('modal-mobile-canonical.css - feuilletage et fiche épurée', () => {
   const css = fs.readFileSync(path.join(__dirname, '../../css/modal-mobile-canonical.css'), 'utf8');
 
   test('les flèches restent dans les marges : une à chaque bord, absentes des services', () => {
-    expect(css).toMatch(/#k-modal-side-prev\s*\{\s*left:\s*0/);
-    expect(css).toMatch(/#k-modal-side-next\s*\{\s*right:\s*0/);
+    expect(css).toMatch(/#k-modal-side-prev\s*\{\s*left:\s*9px/);
+    expect(css).toMatch(/#k-modal-side-next\s*\{\s*right:\s*9px/);
     expect(css).toMatch(/k-modal--service \.k-modal-side-nav\s*\{\s*display:\s*none/);
+  });
+
+  test('le voisin annoncé porte son nom, sans capter le doigt', () => {
+    const hint = css.match(/\.k-modal-side-nav::after\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(hint).toMatch(/attr\(data-name\)/);
+    expect(hint).toMatch(/pointer-events:\s*none/);
+    expect(css).toMatch(/is-announced::after\s*\{\s*opacity:\s*1/);
   });
 
   test('la photo de transition couvre la zone sans capter le doigt', () => {

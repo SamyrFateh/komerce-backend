@@ -423,7 +423,8 @@
     pointer-events: none;
   }
   #k-modal-nav .k-modal-nav-btn { display: none; }
-  #k-modal-nav .k-modal-nav-counter { font-size: 13px; min-width: 0; font-variant-numeric: tabular-nums; }
+  #k-modal-nav .k-modal-nav-counter { font-size: 13px; min-width: 0; font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .6s; }
+  #k-modal-nav .k-modal-nav-counter.is-new { color: var(--text); transition: none; }
 
   /* Retour / fermeture : même langage visuel, cible tactile 40px,
      surface claire translucide très légère, bordure fine, sans ombre. */
@@ -433,7 +434,10 @@
     border-radius: 50%;
     justify-content: center;
   }
-  #k-modal .k-modal-back--exit { display: none; } /* même effet que la croix */
+  /* Une seule sortie, à gauche : la croix. Le produit d'où l'on vient est sur la flèche gauche. */
+  #k-modal .k-modal-back { display: none; }
+  #k-modal .k-modal-topbar-right { display: contents; }
+  #k-modal .k-modal-close { order: -1; }
   #k-modal .k-modal-close {
     width: 44px; height: 44px;
     background: var(--surface-white-96);
@@ -441,16 +445,14 @@
     box-shadow: none;
   }
 
-  /* Panier tressé : conteneur transparent, sans cercle ni halo — seule
-     l'image flotte. Cible tactile conservée via le conteneur (40px),
-     rendu visuel sans disque (background/border/shadow neutralisés). */
+  /* Panier à droite, même rond et même ligne que la croix à gauche. */
   #k-modal .k-modal-cart-btn {
-    background: transparent;
-    border: 0;
+    margin-left: auto;
+    background: var(--surface-white-96);
+    border: 1px solid var(--border);
     box-shadow: none;
-    border-radius: 0; /* sans incidence visuelle : plus de fond à arrondir */
+    border-radius: 50%;
   }
-  #k-modal .k-modal-cart-btn:active { background: transparent; }
 
   #k-modal-overlay {
     position: fixed;

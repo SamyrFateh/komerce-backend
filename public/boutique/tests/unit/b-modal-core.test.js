@@ -593,6 +593,47 @@ describe('b-modal-core', () => {
       expect(modalEl.style.transform).toBe('');
     });
 
+    it('fiche déjà défilée : tirer la photo vers le bas ne ferme pas', () => {
+      const scroller = document.createElement('div');
+      scroller.className = 'k-modal-scroll';
+      dom.modal.appendChild(scroller);
+      Object.defineProperty(scroller, 'scrollTop', { value: 80, configurable: true });
+      imgWrap.dispatchEvent(touchEvent('touchstart', 100, 100));
+      imgWrap.dispatchEvent(touchEvent('touchmove', 100, 260));
+      expect(modalEl.style.transform).toBe('');
+      scroller.remove();
+    });
+
+    it('sur mobile, tirer le titre vers le bas ferme ; un petit geste ou un balayage non', () => {
+      jest.useFakeTimers();
+      const info = document.createElement('div');
+      info.className = 'k-modal-info';
+      dom.modal.querySelector('.k-modal-info')?.remove();
+      dom.modal.appendChild(info);
+      setupImageZoneTouch();
+      const drag = (x, y) => {
+        info.dispatchEvent(touchEvent('touchstart', 100, 100));
+        info.dispatchEvent(touchEvent('touchmove', x, y));
+        const during = modalEl.style.transform;
+        info.dispatchEvent(touchEvent('touchend', x, y));
+        return during;
+      };
+      expect(drag(200, 110)).toBe('');
+      expect(drag(100, 40)).toBe('');
+      expect(drag(100, 140)).toBe('translateY(16px)');
+      expect(modalEl.style.transform).toBe('');
+      drag(100, 260);
+      expect(modalEl.style.transform).toBe('translateY(100%)');
+      jest.advanceTimersByTime(260);
+      jest.useRealTimers();
+    });
+
+    it('au bout des photos, la photo résiste au lieu de suivre le doigt', () => {
+      imgWrap.dispatchEvent(touchEvent('touchstart', 100, 100));
+      imgWrap.dispatchEvent(touchEvent('touchmove', 200, 100));
+      expect(parseFloat(track.style.transform.replace(/[^0-9.-]/g, ''))).toBeCloseTo(8.33, 1);
+    });
+
     it('tap court sans mouvement significatif → ouvre l\'image en plein écran', () => {
       state.modalProduct = makeProduct({ images: ['a.jpg', 'b.jpg'] });
       imgWrap.dispatchEvent(touchEvent('touchstart', 100, 100));

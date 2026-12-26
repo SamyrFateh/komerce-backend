@@ -18,7 +18,10 @@ Total output lines: 292
 - **Épuré :** options avant la réassurance ; choix unique sur une ligne ; stock local sur une ligne ; panier près de la croix ; « ← » seulement s'il ramène à un produit.
 - **Corrigé au passage :** « Déjà en stock aux Comores » s'affichait aussi au Cameroun et au Congo.
 - **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture, 320, 390 et 430 px, KM, CM et CG ; 7 à 12 images vides par changement avant, 0 après ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
-- **Prochaine action :** déploiement staging, puis essai du propriétaire sur son téléphone. Aucune promotion en production.
+- **Statut :** #5928 fusionnée le 26/12, vérifiée sur staging (`33bbf0abf`), essayée par le propriétaire.
+- **V2 après son essai (branche `opus/fiche-mobile-balayage`, maquette validée par lui le 26/12, avis GPT 8090849917) :** croix à gauche, panier à droite ; favori et partage près du prix ; flèches avec la miniature du voisin ; balayer = photos du produit, puis un geste annonce discrètement le voisin et le suivant y passe ; balayer ne change jamais la couleur ; le choix est retrouvé en revenant sur la fiche ; « Photo illustrative » quand la photo ne prouve pas la couleur ; tirer vers le bas ferme, seulement en haut de fiche.
+- **Preuve locale V2 (technique) :** Chromium tactile à 320, 390 et 430 px sur l'API de staging en lecture ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
+- **Prochaine action :** déploiement staging, puis essai du propriétaire. Aucune promotion en production.
 
 ## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
 
