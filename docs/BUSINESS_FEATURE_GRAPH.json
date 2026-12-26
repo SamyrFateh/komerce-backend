@@ -3428,6 +3428,13 @@
       {
         "feature": "catalog",
         "category": "boutique",
+        "declared": "js/session-hint.js",
+        "resolvedPath": "public/boutique/js/session-hint.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "boutique",
         "declared": "js/b-catalog-desktop-enhancers.js",
         "resolvedPath": "public/boutique/js/b-catalog-desktop-enhancers.js",
         "status": "resolved-in-technical-graph"
@@ -40259,6 +40266,14 @@
       {
         "boutiqueManifest": "catalog",
         "category": "js",
+        "declared": "../js/session-hint.js",
+        "resolvedPath": "public/boutique/js/session-hint.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "js",
         "declared": "../js/b-home-premium-v1.js",
         "resolvedPath": "public/boutique/js/b-home-premium-v1.js",
         "exists": true,
@@ -40653,6 +40668,14 @@
         "category": "tests",
         "declared": "../tests/unit/b-greeting.test.js",
         "resolvedPath": "public/boutique/tests/unit/b-greeting.test.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "tests",
+        "declared": "../tests/unit/session-hint.test.js",
+        "resolvedPath": "public/boutique/tests/unit/session-hint.test.js",
         "exists": true,
         "status": "resolved-on-disk"
       },
@@ -42875,6 +42898,15 @@
         "from": "auth-identity",
         "to": "catalog",
         "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "public/boutique/js/b-komerce.js",
+                "targetFile": "public/boutique/js/session-hint.js"
+              }
+            ]
+          },
           {
             "channel": "data-read",
             "evidence": [
@@ -60635,6 +60667,10 @@
               {
                 "sourceFileId": "services/shared-cart-creation.js",
                 "targetFile": "services/catalog-market-exposure-service.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-share-cart.js",
+                "targetFile": "public/boutique/js/session-hint.js"
               }
             ]
           },
@@ -62427,7 +62463,7 @@
         "filesObserved": 2865
       },
       "boutique": {
-        "filesObserved": 226,
+        "filesObserved": 228,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -67190,8 +67226,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 113,
-        "technicalNodesOwned": 113,
+        "technicalNodesTotal": 114,
+        "technicalNodesOwned": 114,
         "technicalOrphans": 0
       }
     },

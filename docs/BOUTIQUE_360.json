@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T02:30:32.846Z",
+  "generatedAt": "2026-12-26T07:22:09.004Z",
   "summary": {
-    "modules": 112,
-    "withHeader": 112,
+    "modules": 113,
+    "withHeader": 113,
     "events": 27,
     "declaredActive": 44,
     "declaredDead": 9,
@@ -686,7 +686,9 @@
       "usedBy": [],
       "emits": [],
       "listens": [],
-      "imports": [],
+      "imports": [
+        "session-hint"
+      ],
       "bodyClasses": [],
       "emitCalls": []
     },
@@ -849,6 +851,7 @@
       ],
       "listens": [],
       "imports": [
+        "session-hint",
         "b-utils",
         "b-identity",
         "b-bus",
@@ -2074,6 +2077,7 @@
       "emits": [],
       "listens": [],
       "imports": [
+        "session-hint",
         "b-store",
         "b-cart-core",
         "b-cart",
@@ -3514,6 +3518,23 @@
         "product-card-view-model",
         "shop-schema"
       ],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
+      "file": "public/boutique/js/session-hint.js",
+      "id": "session-hint",
+      "hasHeader": true,
+      "role": "session-hint",
+      "domain": "catalog",
+      "layer": "utility",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [],
+      "imports": [],
       "bodyClasses": [],
       "emitCalls": []
     },
