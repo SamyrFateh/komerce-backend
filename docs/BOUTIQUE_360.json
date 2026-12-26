@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T02:08:16.312Z",
+  "generatedAt": "2026-12-26T02:30:32.846Z",
   "summary": {
-    "modules": 110,
-    "withHeader": 110,
+    "modules": 112,
+    "withHeader": 112,
     "events": 27,
     "declaredActive": 44,
     "declaredDead": 9,
@@ -719,6 +719,25 @@
       "emitCalls": []
     },
     {
+      "file": "public/boutique/js/b-help.js",
+      "id": "b-help",
+      "hasHeader": true,
+      "role": "boutique-help",
+      "domain": "account",
+      "layer": "ui-component",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [],
+      "imports": [
+        "b-store"
+      ],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
       "file": "public/boutique/js/b-home-premium-v1.js",
       "id": "b-home-premium-v1",
       "hasHeader": true,
@@ -1058,7 +1077,8 @@
         "b-modal-suggestions",
         "b-modal-nav",
         "catalog-visible-order",
-        "b-modal-cart"
+        "b-modal-cart",
+        "product-address"
       ],
       "bodyClasses": [
         "modal-open",
@@ -1159,6 +1179,7 @@
         "b-modal-product-fields",
         "product-content-model",
         "modal-cart-product-model",
+        "product-address",
         "modal-option-display"
       ],
       "bodyClasses": [],
@@ -2483,7 +2504,9 @@
       "usedBy": [
         "public/boutique/index.html"
       ],
-      "emits": [],
+      "emits": [
+        "modal:open"
+      ],
       "listens": [
         "modal:opened",
         "checkout:open"
@@ -2503,12 +2526,19 @@
         "b-tracking",
         "b-pager",
         "b-scroll-owner",
-        "b-share-cart"
+        "b-share-cart",
+        "b-help",
+        "product-address"
       ],
       "bodyClasses": [
         "k-view-shop"
       ],
-      "emitCalls": []
+      "emitCalls": [
+        {
+          "name": "modal:open",
+          "hasArg": true
+        }
+      ]
     },
     {
       "file": "public/boutique/js/card-config.js",
@@ -3282,6 +3312,23 @@
       "emitCalls": []
     },
     {
+      "file": "public/boutique/js/product-address.js",
+      "id": "product-address",
+      "hasHeader": true,
+      "role": "product-address",
+      "domain": "catalog",
+      "layer": "domain-helper",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [],
+      "imports": [],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
       "file": "public/boutique/js/product-image-loading-ux.js",
       "id": "product-image-loading-ux",
       "hasHeader": true,
@@ -3722,6 +3769,7 @@
         "b-checkout",
         "b-modal-nav",
         "b-modal-suggestions",
+        "boutique",
         "group-side-cart"
       ],
       "listeners": [

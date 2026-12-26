@@ -447,8 +447,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 533 fichier(s) déclaré(s), boutique: 33 fichier(s)
-  - boutique : 42
+**Implementation** : 537 fichier(s) déclaré(s), boutique: 33 fichier(s)
+  - bootstrap : 1
+  - boutique : 43
   - ci : 87
   - config : 1
   - dash : 1
@@ -459,7 +460,8 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - schemas : 5
   - scripts : 35
   - services : 89
-  - tests : 219
+  - tests : 220
+  - ui : 1
   - utils : 1
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="catalog"]_

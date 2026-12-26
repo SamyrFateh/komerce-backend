@@ -6,25 +6,25 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 903
-- Files with full headers: 823
-- Files with lite headers: 80
-- Files with any headers: 903
+- Scanned code files: 906
+- Files with full headers: 824
+- Files with lite headers: 82
+- Files with any headers: 906
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2564
-- Edges: 12367
+- Graph nodes: 2570
+- Edges: 12386
 - DB tables: 291
-- Doctrines: 924
-- Impact areas: 217
+- Doctrines: 925
+- Impact areas: 219
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 112
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
 
-- account: 2
+- account: 3
 - admin-dashboard: 39
 - auth: 15
 - auth-identity: 13
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 144
+- catalog: 146
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -80,12 +80,12 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 - adapter: 6
 - api-client: 2
-- bootstrap: 8
+- bootstrap: 9
 - composition-root: 1
 - controller: 1
 - cron: 1
 - data-service: 1
-- domain-helper: 3
+- domain-helper: 4
 - domain-logic: 1
 - entrypoint: 1
 - external-adapter: 2
@@ -106,7 +106,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-behavior: 1
 - ui-bootstrap: 4
 - ui-boundary: 2
-- ui-component: 42
+- ui-component: 43
 - ui-controller: 3
 - ui-enhancer: 3
 - ui-helper: 1
@@ -782,6 +782,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/b-desktop-sidebar.js -> owner public/boutique/js/b-catalog.js (boutique-b-desktop-sidebar)
 - public/boutique/js/b-desktop-upgrade.js -> owner public/boutique/js/b-catalog.js (boutique-b-desktop-upgrade)
 - public/boutique/js/b-greeting.js -> owner public/boutique/js/b-catalog.js (boutique-b-greeting)
+- public/boutique/js/b-help.js -> owner public/boutique/js/boutique.js (boutique-help)
 - public/boutique/js/b-home-premium-v1.js -> owner public/boutique/js/b-catalog.js (boutique-b-home-premium-v1)
 - public/boutique/js/b-market-price-format.js -> owner public/boutique/js/b-utils.js (market-local-price-format)
 - public/boutique/js/b-modal-cart.js -> owner public/boutique/js/b-modal-core.js (boutique-b-modal-cart)
@@ -814,6 +815,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/market-hydration.js -> owner public/boutique/js/market-context.js (boutique-market-hydration)
 - public/boutique/js/modal-option-display.js -> owner public/boutique/js/b-modal-desktop-product.js (modal-option-display)
 - public/boutique/js/preload-css-swap.js -> owner public/boutique/index.html (preload-css-swap)
+- public/boutique/js/product-address.js -> owner public/boutique/js/b-modal-core.js (product-address)
 - public/boutique/js/product-image-loading-ux.js -> owner public/boutique/js/render/render-product-card.js (boutique-product-image-loading-ux)
 - public/boutique/js/providers-services-api.js -> owner public/boutique/js/providers-services-api.js (providers-services-api)
 - public/boutique/js/render/category-shelf-visuals.js -> owner public/boutique/js/render/render-categories.js (category-shelf-visual-registry)
