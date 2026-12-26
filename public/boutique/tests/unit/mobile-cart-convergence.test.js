@@ -14,7 +14,7 @@ const css = fs.readFileSync(path.resolve(__dirname, '../../css/mobile-cart-conve
 describe('mobile cart convergence', () => {
   test('renforce le titre et ouvre le chrome du drawer', () => {
     expect(css).toContain('@media (max-width: 899px)');
-    expect(css).toMatch(/\.k-cart-header\s*\{[^}]*border-bottom:\s*0[^}]*background:\s*var\(--white\)/s);
+    expect(css).toMatch(/\.k-cart-header\s*\{[^}]*border-bottom:\s*0[^}]*background:\s*var\(--page-bg\)/s);
     expect(css).toMatch(/#k-cart-header-title\s*\{[^}]*font-size:\s*15px[^}]*font-weight:\s*800/s);
   });
 

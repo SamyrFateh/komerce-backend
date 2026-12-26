@@ -436,7 +436,7 @@
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
-  background: var(--white);
+  background: var(--page-bg);
   border-top: 1px solid var(--overlay-black-xs);
 }
 .k-subcats-rail::-webkit-scrollbar { display: none; }
@@ -763,7 +763,7 @@
     width: 296px; /* libellés et contrôles restent lisibles sans retour artificiel */
     height: 100dvh;
     border-radius: 0;
-    background: var(--white);
+    background: var(--page-bg);
     /* Surface blanche ouverte : l'alignement et les accents fonctionnels
        suffisent ; aucun cadre ni halo ne redessine une boîte autour. */
     border: none;
@@ -1348,7 +1348,7 @@
     gap: 0;
     border: 0;
     border-radius: 0;
-    background: var(--white);
+    background: var(--page-bg);
     box-shadow: none;
   }
 
@@ -1427,7 +1427,7 @@
   .k-sc-items {
     padding: 8px 12px 10px;
     gap: 8px;
-    background: var(--white);
+    background: var(--page-bg);
   }
 
   .k-sc-item {
@@ -1543,7 +1543,7 @@
   .k-sc-header {
     padding: 10px 12px 12px;
     gap: 7px;
-    background: var(--white);
+    background: var(--page-bg);
     border-top: 0;
   }
 
@@ -1675,7 +1675,7 @@
     height: auto;
     padding: 7px 18px 9px;
     overflow: visible;
-    background: var(--white);
+    background: var(--page-bg);
     border: 0;
     box-shadow: none;
   }

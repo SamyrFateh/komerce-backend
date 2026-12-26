@@ -30,7 +30,18 @@ export function markProductImageReady(image) {
   return true;
 }
 
+const FRAMED_PHOTO = '.k-card-slide-img, #k-modal .k-modal-slide';
+
+/** Donne au CSS le rapport réel de la photo : il découpe à son contour, et non à celui de la zone qui l'entoure. */
+export function framePhoto(image) {
+  if (!image?.matches?.(FRAMED_PHOTO) || !(image.naturalWidth > 0) || !(image.naturalHeight > 0)) return false;
+  image.style.setProperty('--photo-ratio', (image.naturalWidth / image.naturalHeight).toFixed(4));
+  image.classList.add('is-framed');
+  return true;
+}
+
 function inspectLoadedImages(root = document) {
+  root.querySelectorAll?.(FRAMED_PHOTO).forEach((image) => { if (image.complete) framePhoto(image); });
   root.querySelectorAll?.('img[data-k-product-image="1"]').forEach((image) => {
     if (image.complete && image.naturalWidth > 0 && image.naturalHeight > 0) {
       markProductImageReady(image);
@@ -45,6 +56,7 @@ export function installProductImageLoadingUX() {
   root.dataset.kProductImageLoadingBound = '1';
 
   document.addEventListener('load', (event) => {
+    framePhoto(event.target);
     if (isManagedProductImage(event.target)) markProductImageReady(event.target);
   }, true);
 
@@ -56,6 +68,7 @@ export function installProductImageLoadingUX() {
         for (const record of records) {
           for (const node of record.addedNodes || []) {
             if (node.nodeType !== 1) continue;
+            if (node.complete) framePhoto(node);
             if (isManagedProductImage(node)) {
               if (node.complete && node.naturalWidth > 0 && node.naturalHeight > 0) {
                 markProductImageReady(node);

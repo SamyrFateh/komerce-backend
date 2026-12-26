@@ -707,7 +707,7 @@ body:has(#k-page-scroll.k-pager-active) {
 /* ── Fond global boutique ───────────────────────────────────── */
 html,
 body {
-  background: var(--white);
+  background: var(--page-bg);
 }
 
 /* Pas de voile de touche du navigateur (propriété héritée) : sur le lien Komerce,
@@ -718,7 +718,7 @@ html {
 
 #k-page-scroll,
 #k-catalog-section {
-  background: var(--white);
+  background: var(--page-bg);
 }
 
 /* ── HERO FIXED WRAP — mobile : fixe en haut sous le header ─── */
@@ -735,7 +735,7 @@ html {
 /* ── HEADER ─────────────────────────────────────────────────── */
 @media (max-width: 899px) {
   #k-hero-fixed-wrap {
-    background-color: var(--white);
+    background-color: var(--page-bg);
   }
 
   /* Empty states scroll inside the same viewport as populated categories. */
@@ -1173,7 +1173,7 @@ html {
 .k-card-skeleton {
   border-radius: var(--radius);
   overflow: hidden;
-  background: var(--white);
+  background: var(--page-bg);
   box-shadow: 0 1px 4px var(--overlay-black-xs);
 }
 .k-skel-img,
@@ -1784,7 +1784,7 @@ body:has(#k-page-scroll.k-pager-active) {
     transform: translateY(1px);
   }
   .k-header-nav-btn.active {
-    background: rgba(255,255,255,.96);
+    background: var(--surface-sand-97);
     border-color: rgba(42,33,23,.10);
     box-shadow: 0 3px 10px rgba(42,33,23,.06);
     font-weight: 700;
@@ -1836,11 +1836,11 @@ body:has(#k-page-scroll.k-pager-active) {
   }
 
 
-  /* Header blanc fluide : le contenu et le scroll portent la hiérarchie,
+  /* Header fluide : le contenu et le scroll portent la hiérarchie,
      sans filet ni ombre de coque permanente. */
   .k-header {
     z-index: 220;
-    background: rgba(255,255,255,.94);
+    background: var(--surface-sand-97);
     border-bottom: 0;
     box-shadow: none;
     -webkit-backdrop-filter: blur(14px) saturate(140%);
@@ -2403,7 +2403,7 @@ body:has(#k-page-scroll.k-pager-active) {
 /* ── Premium desktop home — hero (rapatrié de b-home-premium-v1.js, Lot 3) ── */
 @media (min-width: 900px) {
   html.k-home-premium-v1 #k-hero-fixed-wrap {
-    background: var(--white);
+    background: var(--page-bg);
   }
 
   html.k-home-premium-v1 .k-hero-media {
@@ -3155,7 +3155,7 @@ body:has(#k-page-scroll.k-pager-active) {
   }
 
   .k-bnav {
-    background: rgba(255,255,255,.96);
+    background: var(--surface-sand-97);
     border-top: 0;
     box-shadow: 0 -8px 24px var(--border-text-06);
   }

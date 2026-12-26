@@ -632,7 +632,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
       expect(block).not.toMatch(/green-bg|cta-green|green-text/);
     });
 
-    it('LOT10-c : le shell desktop est blanc avec profondeur neutre', () => {
+    it('LOT10-c : le shell desktop suit le fond commun avec profondeur neutre', () => {
       const blocks = [...layout.matchAll(/\.k-header\s*\{([^}]+)\}/gs)]
         .map(m => m[1]);
 
@@ -640,7 +640,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
         blocks.find(b => /z-index\s*:\s*220/.test(b)) || '';
 
       expect(desktop).toMatch(
-        /background\s*:\s*rgba\(255,255,255,\.94\)/
+        /background\s*:\s*var\(--surface-sand-97\)/
       );
       expect(desktop).toMatch(/border-bottom\s*:\s*0/);
       expect(desktop).toMatch(/box-shadow\s*:\s*none/);
