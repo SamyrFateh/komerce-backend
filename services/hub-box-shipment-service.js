@@ -7,7 +7,7 @@
  * @inputs        physical_unit_id, shipment_reference, actor
  * @outputs       box_shipment_link
  * @depends       db
- * @used-by       routes/hub.js
+ * @used-by       routes/hub.js, services/hub-dispatch-station.js
  * @db-read       hub_physical_units, international_shipments, international_shipment_hub_units
  * @db-write      international_shipment_hub_units, international_shipment_events
  * @db-txn        service_owned
@@ -86,12 +86,12 @@ async function insertBoxLinks(client, { shipmentId, units, actor = null }) {
   }
 }
 
-async function attachBoxToShipment({ unitId, shipmentReference, expectedMarketId = null, actor = null, taskSession }) {
+async function attachBoxToShipment({ unitId, shipmentReference, expectedMarketId = null, actor = null, taskSession, database = db }) {
   const unit = requireUuid(unitId, 'unit_id');
   const reference = String(shipmentReference || '').trim();
   if (!reference) throw failure(400, 'HUB_OPERATOR_TEXT_INVALID', 'shipment_reference est requis');
   try {
-    return await db.withTransaction(async (client) => {
+    return await database.withTransaction(async (client) => {
       if (expectedMarketId) {
         const { rows: [box] } = await client.query('SELECT market_id FROM hub_physical_units WHERE id = $1', [unit]);
         if (!box) throw failure(404, 'HUB_BOX_NOT_FOUND', 'Carton introuvable');
@@ -127,10 +127,10 @@ async function attachBoxToShipment({ unitId, shipmentReference, expectedMarketId
   }
 }
 
-async function detachBoxFromShipment({ unitId, expectedMarketId = null, actor = null, taskSession }) {
+async function detachBoxFromShipment({ unitId, expectedMarketId = null, actor = null, taskSession, database = db }) {
   const unit = requireUuid(unitId, 'unit_id');
   try {
-    return await db.withTransaction(async (client) => {
+    return await database.withTransaction(async (client) => {
       const {rows:[linked]}=await client.query(
         'SELECT h.shipment_id,s.stage,s.market_id,s.reference FROM international_shipment_hub_units h JOIN international_shipments s ON s.id=h.shipment_id WHERE h.physical_unit_id=$1 FOR UPDATE OF s',
         [unit]);

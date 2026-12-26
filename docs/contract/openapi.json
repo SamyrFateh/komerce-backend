@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 0,
-    "total_routes": 927,
+    "total_routes": 952,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -42696,6 +42696,1168 @@
                       "x-observed": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/stations": {
+      "get": {
+        "summary": "GET /api/hub-station/stations",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "stations": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "responsible": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "agent": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/hub-station/stations",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "activity": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/stations/{id}": {
+      "get": {
+        "summary": "GET /api/hub-station/stations/{id}",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "station": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "context": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "parcel_open": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "instruction": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "detail": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "phase": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "target": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "awaiting_photo": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "print": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "product": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "stats": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "patch": {
+        "summary": "PATCH /api/hub-station/stations/{id}",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/stations/{id}/scan": {
+      "post": {
+        "summary": "POST /api/hub-station/stations/{id}/scan",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "signal": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "replayed": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "capture": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "view": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/stations/{id}/photo": {
+      "post": {
+        "summary": "POST /api/hub-station/stations/{id}/photo",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "signal": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "view": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/labels/{id}": {
+      "get": {
+        "summary": "GET /api/hub-station/labels/{id}",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "market": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "relay": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "qr": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/wall": {
+      "get": {
+        "summary": "GET /api/hub-station/wall",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "metrics": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "dispatch": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "containers": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "alerts": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "purchase_orders": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/supervision": {
+      "get": {
+        "summary": "GET /api/hub-station/supervision",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "settings": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "boxes": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "lanes": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "exceptions": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "parcels": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "stations": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "relays": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "purchase_orders": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "shipments": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "forwarders": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "reassignments": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "load": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "metrics": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "alerts": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/boxes/{id}/label": {
+      "get": {
+        "summary": "GET /api/hub-station/boxes/{id}/label",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "market": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "relay": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "rail": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "pieces": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "qr": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/boxes": {
+      "post": {
+        "summary": "POST /api/hub-station/boxes",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/boxes/sheet": {
+      "get": {
+        "summary": "GET /api/hub-station/boxes/sheet",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "x-contract-status": "route-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/boxes/{id}/approve-close": {
+      "post": {
+        "summary": "POST /api/hub-station/boxes/{id}/approve-close",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/shipments": {
+      "post": {
+        "summary": "POST /api/hub-station/shipments",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "reference": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "stage": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "hub_draft": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "hub_units": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/shipments/sheet": {
+      "get": {
+        "summary": "GET /api/hub-station/shipments/sheet",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "x-contract-status": "route-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/forwarders/sheet": {
+      "get": {
+        "summary": "GET /api/hub-station/forwarders/sheet",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "x-contract-status": "route-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/settings": {
+      "put": {
+        "summary": "PUT /api/hub-station/settings",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "direct_box_allowed": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "lanes_allowed": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "printer_available": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/lanes": {
+      "post": {
+        "summary": "POST /api/hub-station/lanes",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/containers/{kind}/{id}": {
+      "patch": {
+        "summary": "PATCH /api/hub-station/containers/{kind}/{id}",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/stations/{id}/release": {
+      "post": {
+        "summary": "POST /api/hub-station/stations/{id}/release",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "completed": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/parcels/{id}/reopen": {
+      "post": {
+        "summary": "POST /api/hub-station/parcels/{id}/reopen",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/pieces/{id}/resolve": {
+      "post": {
+        "summary": "POST /api/hub-station/pieces/{id}/resolve",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "replacement_alias": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/pieces/{id}/reassign": {
+      "post": {
+        "summary": "POST /api/hub-station/pieces/{id}/reassign",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "unit_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "new_label_alias": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "lane": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "waiting_order": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/purchase-orders/{id}/unit-aliases": {
+      "post": {
+        "summary": "POST /api/hub-station/purchase-orders/{id}/unit-aliases",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/pieces/{id}/photo": {
+      "post": {
+        "summary": "POST /api/hub-station/pieces/{id}/photo",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/purchase-orders/{id}/sheet": {
+      "get": {
+        "summary": "GET /api/hub-station/purchase-orders/{id}/sheet",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "x-contract-status": "route-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/commands/sheet": {
+      "get": {
+        "summary": "GET /api/hub-station/commands/sheet",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "x-contract-status": "route-read"
                 }
               }
             }

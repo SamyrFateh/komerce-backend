@@ -129,6 +129,12 @@
     }
     if (!response.ok) throw new Error(response.status === 403 ? 'Accès refusé.' : 'Session indisponible.');
     const caps = await response.json();
+    // L'agent Hub travaille à la douchette : il arrive sur son poste. Le responsable Hub garde ce bureau (achats, dossiers, exceptions).
+    const hubFiles = window.location.hash === '#dossiers-hub';
+    if (caps.role === 'agent_hub' && !hubFiles) {
+      const posts = await fetch('/api/hub-station/stations', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (posts?.stations?.length && posts.responsible === false) { window.location.replace('/admin/hub-poste'); return; }
+    }
     const profile = profiles[caps.role];
     const destinations = Array.isArray(caps.destinations)
       ? caps.destinations.filter(key => Object.hasOwn(pages, key)) : [];
@@ -139,7 +145,7 @@
       await loadScript('/dashboards/v44/bridge/post-navigation.js');
       postNavigation = window.KomerceV44PostNavigation.compose(caps.role, destinations);
     } catch { /* Preserve the native authorized navigation. */ }
-    const home = postNavigation?.home || (caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0]);
+    const home = (hubFiles && destinations.includes('hub') ? 'hub' : null) || postNavigation?.home || (caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0]);
 
     for (const key of Object.keys(rights)) rights[key] = [];
     // Contextual destinations remain outside the main navigation.

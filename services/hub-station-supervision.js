@@ -23,6 +23,7 @@
 
 const QRCode = require('qrcode');
 const station = require('./hub-station-service');
+const dispatch = require('./hub-dispatch-station');
 const labels = require('./hub-opaque-labels');
 const { effectiveRail } = require('./hub-combox-destination-guard');
 
@@ -49,6 +50,8 @@ async function wall(q, { marketIds, now = new Date() }) {
   const { rows: pos } = await q.query(
     `SELECT purchase_order_id AS id, bool_or(status = 'OPEN') AS open, MAX(closed_at) AS closed_at FROM hub_station_parcels
       WHERE market_id = ANY($1::uuid[]) GROUP BY 1 ORDER BY MIN(opened_at)`, [marketIds]);
+  const docked = await dispatch.dock(q, marketIds);
+  const shipments = await dispatch.openShipments(q, marketIds);
   const orders = [];
   for (const po of pos) {
     const p = await station.progress(q, po.id);
@@ -86,6 +89,7 @@ async function wall(q, { marketIds, now = new Date() }) {
   return {
     at: now.toISOString(),
     metrics: { expected: sum('expected'), received: sum('treated'), remaining: sum('remaining'), photos, unknown: bins.filter((b) => ['UNKNOWN', 'EXCESS'].includes(b.kind)).length },
+    dispatch: { to_close: boxes.filter((b) => b.full_at).length, dock: docked.length, loading: shipments.reduce((n, s) => n + s.boxes, 0) },
     containers, alerts, purchase_orders: orders.map((o) => ({ ref: o.ref, treated: o.treated, expected: o.expected, open: o.open })),
   };
 }
@@ -110,7 +114,7 @@ async function supervision(q, { marketIds }) {
        FROM hub_station_parcels p JOIN hub_physical_units u ON u.id = p.unit_id JOIN markets m ON m.id = p.market_id LEFT JOIN hub_scan_stations s ON s.parcel_unit_id = p.unit_id
       WHERE p.market_id = ANY($1::uuid[]) ORDER BY p.status DESC, COALESCE(p.closed_at, p.opened_at) DESC LIMIT 30`, [marketIds]);
   const { rows: stations } = await q.query(
-    `SELECT s.id, s.code, s.last_scan_at, s.pending->>'kind' AS pending, u.reference AS parcel,
+    `SELECT s.id, s.code, s.activity, s.mode->>'shipment' AS shipment, s.last_scan_at, s.pending->>'kind' AS pending, u.reference AS parcel,
             (SELECT COUNT(*)::int FROM hub_piece_results h WHERE h.station_id = s.id AND h.voided_at IS NULL AND h.accepted_at > now() - interval '1 hour') AS pieces_last_hour
        FROM hub_scan_stations s LEFT JOIN hub_station_parcels p ON p.unit_id = s.parcel_unit_id LEFT JOIN hub_physical_units u ON u.id = p.unit_id
       WHERE p.market_id IS NULL OR p.market_id = ANY($1::uuid[]) ORDER BY s.code`, [marketIds]);
@@ -129,6 +133,7 @@ async function supervision(q, { marketIds }) {
     exceptions: exceptions.map((e) => ({ ...e, po: poRef(e.purchase_order_id), variant: variantText(e.variant_combo), variant_combo: undefined })),
     parcels: parcels.map((p) => ({ ...p, po: poRef(p.purchase_order_id) })), stations, relays,
     purchase_orders: purchaseOrders.map((p) => ({ id: p.id, market: p.market, ref: poRef(p.id) })),
+    shipments: await dispatch.openShipments(q, marketIds), forwarders: await dispatch.forwarders(q),
     reassignments: reassignable, load: board.purchase_orders, metrics: board.metrics, alerts: board.alerts,
   };
 }
@@ -172,11 +177,19 @@ async function updateContainer(q, { kind, id, full, active, marketIds, actorId }
   if (typeof full === 'boolean') await station.markFull(q, { ...lane, kind: 'LANE' }, full, actorId);
   return null;
 }
-async function createStation(q) {
+const ACTIVITIES = ['SORT', 'PACK', 'SHIP'];
+const activityOf = (value) => { if (!ACTIVITIES.includes(value)) fail(400, 'HUB_STATION_ACTIVITY_INVALID', 'Activité invalide'); return value; };
+/** L'activité appartient au poste, jamais à l'agent : le responsable la change quand le poste est libre. */
+async function setActivity(q, { stationId, activity }) {
+  const s = await station.loadStation(q, uuid(stationId, 'Poste'), { lock: true });
+  if (s.parcel_unit_id || s.pending) fail(409, 'HUB_STATION_BUSY', `${s.code} a un travail en cours`);
+  await q.query("UPDATE hub_scan_stations SET activity=$2, mode='{}'::jsonb, last_result_id=NULL WHERE id=$1", [s.id, activityOf(activity)]);
+}
+async function createStation(q, activity = 'SORT') {
   await q.query("SELECT pg_advisory_xact_lock(hashtext('hub_scan_stations'))");
   const { rows: [n] } = await q.query("SELECT COALESCE(MAX(substring(code from 7)::int),0)+1 AS next FROM hub_scan_stations");
   if (n.next > 99) fail(409, 'HUB_STATION_LIMIT', '99 postes au maximum');
-  return (await q.query('INSERT INTO hub_scan_stations(code) VALUES($1) RETURNING id, code', [`POSTE ${String(n.next).padStart(2, '0')}`])).rows[0];
+  return (await q.query('INSERT INTO hub_scan_stations(code, activity) VALUES($1, $2) RETURNING id, code, activity', [`POSTE ${String(n.next).padStart(2, '0')}`, activityOf(activity)])).rows[0];
 }
 // Poste abandonné : la pièce présentée n'a rien produit, elle sera rescannée. Le colis redevient disponible.
 async function releaseStation(q, { stationId, reason, marketIds, actorId }) {
@@ -348,13 +361,37 @@ async function purchaseOrderSheet(q, { poId, marketIds, actorId }) {
   }
   return page(`Planche ${po.market}-${poRef(po.id)}`, body);
 }
-const COMMANDS = ['TERMINE', 'ANNULER', 'PLEIN', 'SANS ETIQUETTE', 'IMPRIMER', 'LITIGE', 'INCONNU', 'EXCEDENT', 'DEFAUT', 'DEFAUT CASSE', 'DEFAUT TACHE', 'DEFAUT COUTURE', 'DEFAUT INCOMPLET', 'PHOTO', RED, YELLOW, 'TRANSFERT', 'FIN TRANSFERT'];
+const COMMANDS = ['TERMINE', 'ANNULER', 'PLEIN', 'SANS ETIQUETTE', 'IMPRIMER', 'LITIGE', 'INCONNU', 'EXCEDENT', 'DEFAUT', 'DEFAUT CASSE', 'DEFAUT TACHE', 'DEFAUT COUTURE', 'DEFAUT INCOMPLET', 'PHOTO', RED, YELLOW, 'TRANSFERT', 'FIN TRANSFERT', 'RETIRER', 'PRISE EN CHARGE'];
 async function commandSheet(q, { marketIds }) {
   const cells = []; for (const c of [...COMMANDS, ...(await station.lanes(q, marketIds)).map((l) => l.code)]) cells.push(`<div class="c"><b>${esc(c)}</b><img src="${await qr(c)}" alt=""></div>`);
   return page('Codes du poste Hub', `<div class="grid">${cells.join('')}</div>`);
 }
 
+async function approveClose(q, { boxId, reason, marketIds, actorId }) {
+  const box = await dispatch.approveClose(q, { boxId: uuid(boxId, 'KomBox'), reason: note(reason), marketIds, actorId });
+  if (!box) fail(409, 'HUB_BOX_CLOSE_NOT_APPROVABLE', 'KomBox vide, fermée ou hors de vos marchés');
+  return { code: box.code };
+}
+async function createShipment(q, { marketId, marketIds, actor }) {
+  const { rows: [market] } = await q.query('SELECT id, code FROM markets WHERE id = ANY($1::uuid[]) AND code = $2', [marketIds, String(marketId || '')]);
+  if (!market) fail(404, 'HUB_MARKET_NOT_FOUND', 'Marché introuvable');
+  return dispatch.createShipment(q, { market, actor });
+}
+/** Codes à imprimer : une expédition ouverte par feuille, et les badges des transitaires. */
+async function shipmentSheet(q, { marketIds }) {
+  const cells = []; for (const s of await dispatch.openShipments(q, marketIds)) cells.push(`<div class="c"><b>${esc(s.reference)}<br>${esc(s.market)}</b><img src="${await qr(s.reference)}" alt=""></div>`);
+  return page('Expéditions à charger', `<div class="grid">${cells.join('') || 'Aucune expédition ouverte.'}</div>`);
+}
+async function boxSheet(q, { marketIds }) {
+  const cells = []; for (const b of (await station.openBoxes(q, marketIds)).filter((x) => !x.full_at)) cells.push(`<div class="c"><b>${esc(b.code)}<br>${esc([b.market_code, b.relay_code, b.rail ? railLabel(b.rail) : ''].filter(Boolean).join(' · '))}</b><img src="${await qr(b.qr_value)}" alt=""></div>`);
+  return page('KomBox ouvertes', `<div class="grid">${cells.join('') || 'Aucune KomBox ouverte.'}</div>`);
+}
+async function badgeSheet(q) {
+  const cells = []; for (const f of await dispatch.forwarders(q)) cells.push(`<div class="c"><b>${esc(f.name)}<br>TRANSITAIRE</b><img src="${await qr(f.badge)}" alt=""></div>`);
+  return page('Badges transitaires', `<div class="grid">${cells.join('') || 'Aucun compte transitaire.'}</div>`);
+}
+
 module.exports = {
-  wall, supervision, updateSettings, createLane, updateContainer, createStation, releaseStation, reopenParcel, completePhoto, resolvePiece, reassignmentOptions, reassign,
+  setActivity, approveClose, createShipment, shipmentSheet, boxSheet, badgeSheet, wall, supervision, updateSettings, createLane, updateContainer, createStation, releaseStation, reopenParcel, completePhoto, resolvePiece, reassignmentOptions, reassign,
   linkSupplierAlias, purchaseOrderSheet, commandSheet, COMMANDS,
 };

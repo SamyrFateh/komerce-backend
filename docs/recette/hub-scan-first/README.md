@@ -11,6 +11,15 @@
 | Kanban géant (aucun clic) | `/admin/hub-mural` | Agent Hub, admin |
 | Supervision | `/admin/hub-responsable` | Admin, ou agent Hub à qui la Direction a confié une autorisation nominative |
 
+Depuis le lot « postes agents », chaque poste porte une activité : **Tri**, **Fermeture** ou **Départ**. L'agent Hub arrive directement sur son poste ; « Kanban Hub » ouvre le mural ; l'ancien lecteur V44 ne sert plus qu'aux achats et dossiers du responsable (`/admin#dossiers-hub`).
+
+| Poste | Gestes | Fin |
+|---|---|---|
+| Fermeture | KomBox → poids (facultatif en maritime) → étiquette collée puis rescannée | `Porter au départ` |
+| Départ | Expédition → KomBox une à une → `TERMINE` → badge du transitaire → `PRISE EN CHARGE` | `Départ remis` |
+
+Balance : mode clavier (HID), comme une douchette ; elle envoie `12.45 KG` puis Entrée. En panne : « Balance en panne : saisir le poids », tracé `SAISIE`.
+
 ## Conformité D1–D7
 
 « Publié » = #5427. « Mandat » = exigence du mandat d'implémentation du 25/12/2026.
@@ -54,6 +63,12 @@ node scripts/recette/hub-scan-first-local-chromium.js   # captures dans test-res
 
 Preuve technique locale. La certification fonctionnelle reste celle du staging (AGENTS §0.3).
 
+## Recette sur le staging et recette guidée
+
+GitHub → Actions → « Hub Scan First recette Chromium (staging) » → *Run workflow*. Lots fictifs isolés (commandes de simulation, relais, client et produits dédiés), réglages rendus à la fin.
+- **recette** : parcours complet KM, CM, CG dans Chromium, avec `resultat.json` et captures.
+- **guide** : prépare un lot intact par marché demandé (`KM`, ou `KM CM CG`). Puis `node scripts/recette/hub-scan-first-guide-page.js guide.json guide.html` produit la page de recette guidée : un geste à la fois, son QR, le résultat attendu et le visa.
+
 ## Essai physique avec une vraie douchette
 
 **Matériel :** une douchette USB en mode clavier (HID) réglée pour envoyer **Entrée** après chaque code, un écran de poste, un grand écran, une imprimante 80 mm, une webcam, deux bacs, deux KomBox.
@@ -64,9 +79,10 @@ Preuve technique locale. La certification fonctionnelle reste celle du staging (
 3. Impression sans fenêtre : lancer Chrome avec `--kiosk-printing` et choisir l'imprimante 80 mm par défaut.
 
 **Préparation (responsable)**
-1. Supervision → « Ouvrir un nouveau poste ».
+1. Supervision → « Ouvrir un nouveau poste », puis choisir son activité.
 2. « Planches et codes » : imprimer les codes de commande et la planche d'une PO.
-3. Créer deux KomBox dans l'atelier V44, coller leurs étiquettes à l'ouverture du carton.
+3. « Ouvrir une KomBox » deux fois, imprimer « Codes des KomBox ouvertes », les coller à l'ouverture du carton.
+4. « Ouvrir une expédition », imprimer sa feuille et les badges des transitaires.
 
 **Déroulé (agent, sans souris)**
 

@@ -8,9 +8,9 @@
  * @purpose       API des trois surfaces Hub Scan First : poste agent, Kanban géant, supervision du responsable Hub.
  * @inputs        session authentifiée, code scanné, décisions motivées
  * @outputs       JSON privé, planches HTML imprimables
- * @depends       services/hub-station-service.js, services/hub-station-supervision.js, services/purchasing-completion-service.js, middleware/auth.js, middleware/upload-hub.js
+ * @depends       services/hub-dispatch-station.js, services/hub-operations.js, services/hub-opaque-labels.js, services/hub-station-service.js, services/hub-station-supervision.js, services/purchasing-completion-service.js, middleware/auth.js, middleware/upload-hub.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       markets, hub_piece_results, hub_scan_stations
+ * @db-read       markets, relais, hub_scan_stations, hub_piece_results
  * @db-write      none
  * @db-txn        une transaction par geste
  * @doctrine      server_derived_market_scope ; kanban_projection_only
@@ -20,6 +20,7 @@
 'use strict';
 
 const express = require('express');
+const crypto = require('crypto');
 const fs = require('fs');
 const db = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
@@ -29,7 +30,11 @@ const { hasGrant } = require('../services/hub-authorization-service');
 const { completeOrdersForPhysicalUnit } = require('../services/purchasing-completion-service');
 const station = require('../services/hub-station-service');
 const supervision = require('../services/hub-station-supervision');
-const { LabelError } = require('../services/hub-opaque-labels');
+const dispatch = require('../services/hub-dispatch-station');
+const hubLabels = require('../services/hub-opaque-labels');
+const hubOps = require('../services/hub-operations');
+
+const { LabelError } = hubLabels;
 const { HubPhysicalError } = require('../services/hub-physical-identity');
 const QRCode = require('qrcode');
 
@@ -76,15 +81,15 @@ async function completeParcel(parcelId, actorId) {
 
 // ── Poste agent ─────────────────────────────────────────────────────────────────────────────────────────────
 router.get('/stations', handle(async (req, res) => {
-  const { rows } = await db.query('SELECT id, code FROM hub_scan_stations ORDER BY code');
-  res.json({ stations: rows, responsible: await isResponsible(req.user) });
+  const { rows } = await db.query('SELECT id, code, activity FROM hub_scan_stations ORDER BY code');
+  res.json({ stations: rows, responsible: await isResponsible(req.user), agent: req.user.full_name || req.user.name || req.user.email || null });
 }));
 router.post('/stations', responsible, handle(async (req, res) => {
-  res.status(201).json(await db.withTransaction((q) => supervision.createStation(q)));
+  res.status(201).json(await db.withTransaction((q) => supervision.createStation(q, req.body?.activity || 'SORT')));
 }));
 router.get('/stations/:id', handle(async (req, res) => res.json(await station.stationView(db, req.params.id))));
 router.post('/stations/:id/scan', handle(async (req, res) => {
-  const outcome = await station.scan({ stationId: req.params.id, code: req.body?.code, requestKey: req.get('Idempotency-Key'), ...scope(req) }, { transaction: db.withTransaction });
+  const outcome = await station.scan({ stationId: req.params.id, code: req.body?.code, requestKey: req.get('Idempotency-Key'), role: req.user.role, ...scope(req) }, { transaction: db.withTransaction });
   if (outcome.completed) await completeParcel(outcome.completed, req.user.id);
   res.json({ signal: outcome.signal, message: outcome.message, replayed: Boolean(outcome.replayed), capture: Boolean(outcome.capture), view: await station.stationView(db, req.params.id) });
 }));
@@ -113,6 +118,30 @@ const gesture = (work, after) => handle(async (req, res) => {
   if (after) await after(result, req);
   res.json({ ok: true, ...(result && typeof result === 'object' ? result : {}) });
 });
+// Ticket d'une KomBox en fermeture : destination lisible et QR déjà attribué.
+router.get('/boxes/:id/label', handle(async (req, res) => {
+  const box = /^[0-9a-f-]{36}$/i.test(req.params.id) ? await dispatch.boxById(db, req.params.id) : null;
+  if (!box || !req.hubMarketIds.includes(box.market_id)) throw new station.StationError(404, 'HUB_BOX_NOT_FOUND', 'KomBox introuvable');
+  res.json({ alias: box.short_alias, market: box.market_code, relay: box.relay_code, rail: dispatch.RAIL[box.rail] || '', pieces: box.pieces, qr: await QRCode.toDataURL(box.qr_value, { errorCorrectionLevel: 'M', margin: 2, width: 270 }) });
+}));
+// Même écrivain et même clé d'idempotence que l'atelier V44 ; l'identité QR naît avec la KomBox.
+router.post('/boxes', responsible, handle(async (req, res) => {
+  const { rows: [relay] } = await db.query('SELECT id, short_code, market_id FROM relais WHERE id::text = $1 AND is_active AND short_code IS NOT NULL AND market_id = ANY($2::uuid[])', [String(req.body?.relais_id || ''), req.hubMarketIds]);
+  if (!relay || !['AIR_EXPRESS', 'SEA_STANDARD'].includes(req.body?.rail)) throw new station.StationError(400, 'HUB_BOX_DESTINATION_INVALID', 'Choisir un relais et un transport');
+  const out = await hubOps.createOperatorUnitCommand({ unit_type: 'MARKET_PARCEL' }, req.user.id, {
+    idempotencyKey: req.get('Idempotency-Key') || crypto.randomUUID(), idempotencyScope: relay.market_id, marketId: relay.market_id, workshop: { market_id: relay.market_id, relay: relay.short_code, rail: req.body.rail } });
+  if (out.status >= 300) return res.status(out.status).json(out.body);
+  const label = await db.withTransaction((q) => hubLabels.issueBoxLabel(q, { boxId: out.body.physical_unit.id, marketId: relay.market_id, actorId: req.user.id }));
+  return res.status(201).json({ id: out.body.physical_unit.id, code: `KOMBOX ${label.short_alias}` });
+}));
+router.get('/boxes/sheet', responsible, handle(async (req, res) => { res.type('html').send(await supervision.boxSheet(db, scope(req))); }));
+router.patch('/stations/:id', responsible, gesture((q, ctx, body) => supervision.setActivity(q, { stationId: ctx.id, activity: body.activity })));
+router.post('/boxes/:id/approve-close', responsible, gesture((q, ctx, body) => supervision.approveClose(q, { ...ctx, boxId: ctx.id, reason: body.reason })));
+router.post('/shipments', responsible, handle(async (req, res) => {
+  res.status(201).json(await db.withTransaction((q) => supervision.createShipment(q, { ...scope(req), marketId: req.body?.market, actor: { id: req.user.id, role: req.user.role } })));
+}));
+router.get('/shipments/sheet', responsible, handle(async (req, res) => { res.type('html').send(await supervision.shipmentSheet(db, scope(req))); }));
+router.get('/forwarders/sheet', responsible, handle(async (_req, res) => { res.type('html').send(await supervision.badgeSheet(db)); }));
 router.put('/settings', responsible, gesture((q, ctx, body) => supervision.updateSettings(q, { ...ctx, patch: body })));
 router.post('/lanes', responsible, gesture((q, ctx, body) => supervision.createLane(q, { ...ctx, relaisId: body.relais_id, rail: body.rail })));
 router.patch('/containers/:kind/:id', responsible, gesture(async (q, ctx, body) => { await supervision.updateContainer(q, { ...ctx, kind: ctx.kind === 'box' ? 'BOX' : 'LANE', full: body.full, active: body.active }); }));

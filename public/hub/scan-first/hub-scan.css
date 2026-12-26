@@ -23,3 +23,8 @@ body[data-view=boss] #boss button.on{background:#ffedd5;color:#9a3412;border-col
 #boss label.file{display:inline-block;padding:10px;border-radius:8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:14px;cursor:pointer}#boss label.file input{display:none}
 @media(max-width:650px){#product img,#product .nophoto{width:90px;height:90px;font-size:12px}}
 @media print{body[data-view=agent] header,body[data-view=agent] main{display:none!important}body[data-view=agent] #ticket{display:flex;flex-direction:column;align-items:center;gap:4mm;width:72mm;font:700 23px Arial}#ticket img{width:54mm;height:54mm;image-rendering:pixelated}#ticket code{font:700 17px monospace;letter-spacing:2px}}
+
+/* ── Postes Fermeture et Départ, prise de poste. ── */
+#weigh{margin-top:18px}#pad output{display:block;font-size:44px;font-weight:700;margin:8px 0}#pad-keys{display:grid;grid-template-columns:repeat(3,92px);gap:8px;justify-content:center}
+body[data-view=agent] #weigh button{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;font-size:18px;margin:0;min-height:52px}#pad-keys [data-key=Valider]{grid-column:span 2}
+.stationfoot{align-items:center}body[data-view=agent] #leave{background:transparent;color:#475569;border-color:#cbd5e1}
