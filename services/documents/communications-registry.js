@@ -7,7 +7,7 @@
  * @inputs        server_authorized_market_ids, canonical_market_code, pagination, stable_client_id
  * @outputs       whitelisted client communication metadata, existing immutable PDF bytes
  * @depends       db.js
- * @db-read       invoices, transaction_documents, orders, markets, users, notification_log, client_notifications
+ * @db-read       invoices, refunds, transaction_documents, orders, markets, users, notification_log, client_notifications
  * @db-write      none
  * @db-txn        none
  * @doctrine      private_documents, read_only_projection, sent_is_not_delivery, market_scope_server_resolved
