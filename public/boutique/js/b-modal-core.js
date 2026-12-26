@@ -223,6 +223,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       updateCartBadge();
 
       dom.modalOverlay.classList.add('open');
+    enterModalFocus();
       const scrollEl = dom.modal.querySelector('.k-modal-scroll');
       if (scrollEl) scrollEl.scrollTop = 0;
       requestAnimationFrame(function() {
@@ -360,6 +361,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     _fetchAndRenderSuggestions(product);
 
     dom.modalOverlay.classList.add('open');
+    enterModalFocus();
 
     // FIX SCROLL-TO-TOP : scrollTop = 0 doit être posé APRÈS classList.add('open').
     // Quand l'overlay est display:none (fermé), le browser ignore scrollTop sur les
@@ -521,6 +523,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       _modalHistoryPushed = false;
     }
     dom.modalOverlay.classList.remove('open');
+    leaveModalFocus();
     if (dom.modal) dom.modal.classList.remove('k-modal--discovery');
     // Unlock body scroll — CSS class drives layout
     const scrollY = state._savedCatalogScrollY || 0;
@@ -790,9 +793,12 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
     document.addEventListener('keydown', (e) => {
       if (!dom.modalOverlay.classList.contains('open')) return;
       if (e.defaultPrevented || isImageFullscreenOpen()) return; // Escape appartient au zoom.
+      // Dans une liste ou un champ, les flèches servent au champ, pas au produit suivant.
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && e.key !== 'Escape' && e.key !== 'Tab') return;
       if (e.key === 'ArrowRight') navigateModal(1);
       if (e.key === 'ArrowLeft') navigateModal(-1);
       if (e.key === 'Escape') closeModal();
+      if (e.key === 'Tab') keepFocusInModal(e);
     });
   }
 
@@ -810,6 +816,30 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
         '.k-modal-view-full, button, a, input, select, textarea, [role="button"]'
       )
     );
+  }
+
+  /** Au clavier, Tab reste dans la fiche tant qu'elle est ouverte, puis revient à la carte d'où l'on vient. */
+  let _focusBeforeModal = null;
+  function focusableInModal() {
+    return Array.from(dom.modal.querySelectorAll('button, a[href], select, input, textarea, [tabindex="0"]'))
+      .filter((el) => !el.disabled && el.getClientRects().length > 0);
+  }
+  function keepFocusInModal(e) {
+    const items = focusableInModal();
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1], active = document.activeElement;
+    if (!dom.modal.contains(active)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && (active === first || active === dom.modal)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  }
+  function enterModalFocus() {
+    if (!_focusBeforeModal && !dom.modal.contains(document.activeElement)) _focusBeforeModal = document.activeElement;
+    dom.modal.focus?.({ preventScroll: true });
+  }
+  function leaveModalFocus() {
+    const target = _focusBeforeModal;
+    _focusBeforeModal = null;
+    if (target?.isConnected && target !== document.body) target.focus?.({ preventScroll: true });
   }
 
   function setupImageZoneDesktopClick() {

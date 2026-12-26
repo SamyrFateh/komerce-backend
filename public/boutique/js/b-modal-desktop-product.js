@@ -38,48 +38,13 @@ import {
   CONTENT_LABELS,
 } from './view-models/product-content-model.js';
 import { isModalPurchaseReady } from './view-models/modal-cart-product-model.js';
+import { displayAxisLabel, displayOption, supplierColourRef, optionSwatch, orderedOptions, OPTION_LIST_THRESHOLD } from './modal-option-display.js';
 
 let _qtyObserver = null;
 let _qtyObservedEl = null;
 
 function isPhotoAxis(axis) {
   return /couleur|color|coloris|teinte/i.test(axis.key || axis.display_name || '');
-}
-
-/* F5 — Palette de correspondance nom → hex pour les axes couleur sans thumbnail.
-   La clé est le nom normalisé (minuscule, sans accent).
-   Étendue au fil des couleurs rencontrées en production. */
-const COLOR_HEX_MAP = {
-  // Neutres
-  blanc: '#ffffff', white: '#ffffff',
-  noir: '#1a1a1a', black: '#1a1a1a',
-  gris: '#9e9e9e', grey: '#9e9e9e', gray: '#9e9e9e',
-  // Bruns / naturels
-  naturel: '#c4a882', beige: '#f0e0c8', camel: '#c19a6b',
-  marron: '#795548', brun: '#6d4c41', chocolat: '#4e342e',
-  // Rouges
-  rouge: '#d32f2f', red: '#d32f2f', bordeaux: '#7b1fa2',
-  corail: '#ff7043', coral: '#ff7043', rose: '#f48fb1', pink: '#f48fb1',
-  // Oranges
-  orange: '#f57c00', ocre: '#e65100',
-  // Jaunes
-  jaune: '#fbc02d', yellow: '#fbc02d', or: '#ffd54f', gold: '#ffd54f',
-  // Verts
-  vert: '#388e3c', green: '#388e3c', kaki: '#827717', olive: '#827717',
-  // Bleus
-  bleu: '#1565c0', blue: '#1565c0', marine: '#0d47a1', navy: '#0d47a1',
-  turquoise: '#00897b', cyan: '#0097a7',
-  // Violets
-  violet: '#6a1b9a', purple: '#7b1fa2', lilas: '#9c27b0',
-};
-
-function colorNameToHex(name) {
-  if (!name) return '#bdbdbd';
-  // Normalise : minuscule, supprime accents
-  const key = name.toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .trim();
-  return COLOR_HEX_MAP[key] || '#bdbdbd';
 }
 
 function mediaSignature(selection) {
@@ -259,7 +224,6 @@ export function renderTrust() {
   el.innerHTML = `
     <span class="k-modal-trust-item"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Paiement sécurisé</span>
     <span class="k-modal-trust-item"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8l4 2v6l-4 2"/></svg>Retrait en relais</span>
-    <span class="k-modal-trust-item"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Stock garanti</span>
   `;
 }
 
@@ -316,18 +280,38 @@ function renderSelectionMessage(root, selection) {
   root.appendChild(message);
 }
 
-function displayAxisLabel(axis) {
-  const name = String(axis.display_name || axis.key || '');
-  if (/^(compatibility by model|compatible model|model compatibility)$/i.test(name.trim())) return 'Modèle compatible';
-  if (/^(color|colour|couleur|coloris)$/i.test(name.trim())) return 'Couleur';
-  if (/^(size|taille)$/i.test(name.trim())) return 'Taille';
-  return name;
-}
-function supplierColourRef(axis, value) {
-  return displayAxisLabel(axis) === 'Couleur' && /^\d+$/.test(String(value).trim());
-}
-function displayOption(axis, value) {
-  return supplierColourRef(axis, value) ? 'Réf. ' + value : value;
+/**
+ * Liste native à ouvrir pour les axes longs (une vingtaine de modèles de téléphone) : même modèle de sélection que les boutons.
+ * Un choix indisponible reste visible avec son motif, mais ne peut pas être pris.
+ */
+export function renderOptionList(detail, selection, axis, options, states, onSelectionChanged) {
+  const select = document.createElement('select');
+  select.className = 'k-vg-select';
+  select.dataset.optionState = OPTION_STATE.AVAILABLE;
+  select.setAttribute('aria-label', displayAxisLabel(axis));
+  const selected = selection.selected_options[axis.key];
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Choisir';
+  placeholder.disabled = true;
+  placeholder.selected = !selected;
+  select.appendChild(placeholder);
+  options.forEach((option) => {
+    const stateValue = states.get(option.value) || OPTION_STATE.INCOMPATIBLE;
+    const entry = document.createElement('option');
+    entry.value = option.value;
+    entry.textContent = displayOption(axis, option.value) + (stateValue === OPTION_STATE.AVAILABLE ? '' : ` — ${optionReason(stateValue)}`);
+    entry.disabled = stateValue !== OPTION_STATE.AVAILABLE && selected !== option.value;
+    entry.selected = selected === option.value;
+    select.appendChild(entry);
+  });
+  select.addEventListener('change', () => {
+    if (!select.value) return;
+    state.modalSelection = selectModalOption(detail, state.modalSelection, axis.key, select.value);
+    onSelectionChanged();
+    bus.emit('modal:selection-rendered');
+  });
+  return select;
 }
 
 function renderAxis(detail, selection, axis, onSelectionChanged) {
@@ -356,7 +340,13 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
     (selection.option_states[axis.key] || []).map((entry) => [entry.value, entry.state])
   );
 
-  axis.values.forEach((option) => {
+  const options = orderedOptions(axis);
+  if (!photo && options.length > OPTION_LIST_THRESHOLD) {
+    group.appendChild(renderOptionList(detail, selection, axis, options, states, onSelectionChanged));
+    return group;
+  }
+
+  options.forEach((option) => {
     const stateValue = states.get(option.value) || OPTION_STATE.INCOMPATIBLE;
     const active = selection.selected_options[axis.key] === option.value;
     const unavailable = stateValue !== OPTION_STATE.AVAILABLE;
@@ -380,11 +370,11 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       name.className = 'k-sku-name';
       name.textContent = displayOption(axis, option.value);
       button.append(image, name);
-    } else if (photo && !supplierColourRef(axis, option.value)) {
+    } else if (photo && optionSwatch(option.value)) {
       // F5 — Swatch couleur pur (pas de thumbnail) : cercle CSS coloré
       button.className = `k-sku k-sku--color${active ? ' k-sku--active' : ''}${unavailable ? ' k-vp--out' : ''}`;
-      button.style.background = colorNameToHex(option.value);
-      button.title = option.value;
+      button.style.background = optionSwatch(option.value);
+      button.title = displayOption(axis, option.value);
     } else {
       button.className = `k-vp${active ? ' k-vp--active' : ''}${unavailable ? ' k-vp--out' : ''}`;
       button.textContent = displayOption(axis, option.value);

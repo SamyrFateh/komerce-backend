@@ -236,6 +236,19 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
     setTimeout(() => requestAnimationFrame(animateArc), 150);
   }
 
+  /**
+   * Quantité maximale connue pour un produit : celle de la déclinaison choisie, sinon le stock du produit simple.
+   * `null` = aucun plafond connu (article sur commande, produit à déclinaisons non choisi) : on ne bloque jamais sur une supposition.
+   */
+  function knownQuantityLimit(product) {
+    if (!product) return null;
+    const hasSku = (product.sku_id ?? product.selected_sku_id ?? null) != null;
+    const raw = hasSku ? product.available_quantity : (product.has_variants ? null : product.stock);
+    const limit = Number(raw);
+    return raw != null && Number.isInteger(limit) && limit > 0 ? limit : null;
+  }
+  const limitMessage = (limit) => limit === 1 ? 'Il ne reste qu’un exemplaire.' : `Il en reste ${limit} : c’est le maximum pour ce panier.`;
+
   /* ── ADD TO CART ────────────────────────────────────────── */
   /* ── ADD TO CART ────────────────────────────────────────── */
 /**
@@ -310,6 +323,19 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
     if (selectedSkuId == null && lineSkuId != null) return false;
     return comboKey(i.variant_combo) === comboKey(combo);
   });
+
+  const limit = knownQuantityLimit(product);
+  if (limit !== null) {
+    const already = Number(existing?.qty) || 0;
+    if (already >= limit) {
+      showToast(limitMessage(limit), 'error');
+      return;
+    }
+    if (already + qty > limit) {
+      qty = limit - already;
+      showToast(limitMessage(limit), 'error');
+    }
+  }
 
   let cartLine = existing;
   if (cartLine) {
@@ -448,6 +474,13 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
     }
 
     if (newQty < 1) return removeFromCart(pid, item);
+
+    const limit = knownQuantityLimit(item.product);
+    if (limit !== null && newQty > limit && newQty > item.qty) {
+      showToast(limitMessage(limit), 'error');
+      if (item.qty >= limit) return false;
+      newQty = limit;
+    }
 
     item.qty = newQty;
     saveCart();

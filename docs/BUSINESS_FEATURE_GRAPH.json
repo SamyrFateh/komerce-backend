@@ -3400,6 +3400,13 @@
       {
         "feature": "catalog",
         "category": "boutique",
+        "declared": "js/modal-option-display.js",
+        "resolvedPath": "public/boutique/js/modal-option-display.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "boutique",
         "declared": "js/b-catalog-desktop-enhancers.js",
         "resolvedPath": "public/boutique/js/b-catalog-desktop-enhancers.js",
         "status": "resolved-in-technical-graph"
@@ -40132,6 +40139,14 @@
       {
         "boutiqueManifest": "catalog",
         "category": "js",
+        "declared": "../js/modal-option-display.js",
+        "resolvedPath": "public/boutique/js/modal-option-display.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "js",
         "declared": "../js/catalog-visible-order.js",
         "resolvedPath": "public/boutique/js/catalog-visible-order.js",
         "exists": true,
@@ -60493,6 +60508,10 @@
                 "targetFile": "public/boutique/js/view-models/modal-cart-product-model.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-modal-cart.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
+              },
+              {
                 "sourceFileId": "services/shared-cart-creation.js",
                 "targetFile": "services/product-admin-service.js"
               },
@@ -62291,7 +62310,7 @@
         "filesObserved": 2860
       },
       "boutique": {
-        "filesObserved": 223,
+        "filesObserved": 224,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -67054,8 +67073,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 110,
-        "technicalNodesOwned": 110,
+        "technicalNodesTotal": 111,
+        "technicalNodesOwned": 111,
         "technicalOrphans": 0
       }
     },

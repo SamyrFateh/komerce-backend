@@ -26,7 +26,7 @@
 'use strict';
 
 import { state, dom } from './b-store.js';
-import { fmtPrice } from './b-utils.js';
+import { fmt, fmtPrice } from './b-utils.js';
 import { getCurrentPrice } from './b-modal-buybox-shared.js';
 
 export function paintProvisionalFields(product) {
@@ -45,6 +45,7 @@ export function paintProvisionalFields(product) {
   dom.modalDesc.onclick = function () { dom.modalDesc.classList.toggle('is-expanded'); };
   const formattedPrice = fmtPrice(product.price_kmf);
   dom.modalPrice.textContent = formattedPrice;
+  paintEurEquivalent(product.price_kmf);
   state.modalIdentityProjection = { name: product.name, price: formattedPrice };
 
   // PDC-6 : old price vient exclusivement du contrat détail ; le paint
@@ -68,6 +69,12 @@ export function paintProvisionalFields(product) {
     dom.modalStock.textContent = '';
     dom.modalStock.className = 'k-modal-stock';
   }
+}
+
+/** Même équivalent en euros que sur la carte : repère pour la diaspora, jamais le prix payé. */
+function paintEurEquivalent(priceKmf) {
+  const el = document.getElementById('k-modal-eur-price');
+  if (el) el.textContent = Number(priceKmf) > 0 ? `≈ ${fmt(priceKmf, 'EUR')}` : '';
 }
 
 /**
@@ -100,6 +107,7 @@ export function paintDetailFields(detail, selection) {
   const price = getCurrentPrice(detail, selection);
   const formattedPrice = price != null ? fmtPrice(price) : '';
   if (dom.modalPrice) dom.modalPrice.textContent = formattedPrice;
+  paintEurEquivalent(price);
   state.modalIdentityProjection = { name: detail.product.name, price: formattedPrice };
 
   if (dom.modalOldPrice) {

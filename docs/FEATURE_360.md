@@ -447,8 +447,8 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 532 fichier(s) déclaré(s), boutique: 33 fichier(s)
-  - boutique : 41
+**Implementation** : 533 fichier(s) déclaré(s), boutique: 33 fichier(s)
+  - boutique : 42
   - ci : 87
   - config : 1
   - dash : 1

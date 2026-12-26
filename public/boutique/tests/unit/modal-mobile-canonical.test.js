@@ -92,8 +92,8 @@ describe('modal-mobile-canonical.css - suggestion responsibilities', () => {
     );
   });
 
-  test('V4 mobile — galerie 16:9, favori 44px overlay, détails hiérarchisés', () => {
-    expect(css).toMatch(/aspect-ratio:\s*16 \/ 9/);
+  test('V4 mobile — galerie 5:4, favori 44px overlay, détails hiérarchisés', () => {
+    expect(css).toMatch(/aspect-ratio:\s*5 \/ 4/);
     expect(css).toMatch(/#k-modal \.k-modal-img-wrap > \.k-modal-fav-btn\s*\{[^}]*position:\s*absolute[^}]*width:\s*44px[^}]*height:\s*44px/s);
     expect(css).toMatch(/\.k-mdm-details-title\s*\{[^}]*font-size:\s*19px/s);
   });
@@ -113,7 +113,7 @@ describe('modal-mobile-canonical.css - suggestion responsibilities', () => {
       /#k-modal\s+\.k-sku-color-dot\s*\{[^}]*width:\s*30px[^}]*height:\s*30px/s
     );
     expect(css).toMatch(
-      /#k-modal\s+\.k-vp\s*\{[^}]*min-height:\s*34px[^}]*min-width:\s*48px/s
+      /#k-modal\s+\.k-vp\s*\{[^}]*min-height:\s*44px[^}]*min-width:\s*48px/s
     );
     expect(css).toMatch(
       /\.k-mdm-chip--delivery\s*\{[^}]*min-height:\s*40px/s

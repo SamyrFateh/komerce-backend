@@ -60,7 +60,7 @@ import { setupImageUX } from './b-modal-image-ux.js';
 import { wireBuyNowButton } from './b-modal-buybox-shared.js';
 import { reconcileDeliverySelection } from './view-models/delivery-mode-model.js';
 import { paintDetailFields } from './b-modal-product-fields.js';
-import { renderTrust, renderShare } from './b-modal-desktop-product.js';
+import { renderTrust, renderShare, renderOptionList } from './b-modal-desktop-product.js';
 import {
   buildProductContentViewModel,
   shouldOfferReadMore,
@@ -68,6 +68,7 @@ import {
 } from './view-models/product-content-model.js';
 import { isDesktop } from './b-scroll-owner.js';
 import { isModalPurchaseReady } from './view-models/modal-cart-product-model.js';
+import { displayAxisLabel, displayOption, supplierColourRef, optionSwatch, orderedOptions, OPTION_LIST_THRESHOLD } from './modal-option-display.js';
 
 /* ── helpers ──────────────────────────────────────────────────── */
 
@@ -78,29 +79,6 @@ function isMobileViewport() {
 
 function isPhotoAxis(axis) {
   return /couleur|color|coloris|teinte/i.test(axis.key || axis.display_name || '');
-}
-
-/* F5 — Palette nom→hex partagée avec b-modal-desktop-product.js */
-const _COLOR_HEX_MAP = {
-  blanc: '#ffffff', white: '#ffffff',
-  noir: '#1a1a1a', black: '#1a1a1a',
-  gris: '#9e9e9e', grey: '#9e9e9e', gray: '#9e9e9e',
-  naturel: '#c4a882', beige: '#f0e0c8', camel: '#c19a6b',
-  marron: '#795548', brun: '#6d4c41', chocolat: '#4e342e',
-  rouge: '#d32f2f', red: '#d32f2f', bordeaux: '#7b1fa2',
-  corail: '#ff7043', coral: '#ff7043', rose: '#f48fb1', pink: '#f48fb1',
-  orange: '#f57c00', ocre: '#e65100',
-  jaune: '#fbc02d', yellow: '#fbc02d', or: '#ffd54f', gold: '#ffd54f',
-  vert: '#388e3c', green: '#388e3c', kaki: '#827717', olive: '#827717',
-  bleu: '#1565c0', blue: '#1565c0', marine: '#0d47a1', navy: '#0d47a1',
-  'navy blue': '#0d2f56', 'dark blue': '#123b69', 'bleu marine': '#0d2f56',
-  turquoise: '#00897b', cyan: '#0097a7',
-  violet: '#6a1b9a', purple: '#7b1fa2', lilas: '#9c27b0',
-};
-function _colorNameToHex(name) {
-  if (!name) return '#bdbdbd';
-  const key = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-  return _COLOR_HEX_MAP[key] || '#bdbdbd';
 }
 
 function activeUnit(detail, selection) {
@@ -115,11 +93,8 @@ function mediaSignature(selection) {
     .join('|');
 }
 
-function optionMessage(optionState) {
-  if (optionState === OPTION_STATE.OUT_OF_STOCK) return 'Rupture';
-  if (optionState === OPTION_STATE.INCOMPATIBLE) return 'Non proposé';
-  return '';
-}
+/** Motif d'un choix indisponible ; n'est lu que pour ceux-là. */
+const optionMessage = (optionState) => (optionState === OPTION_STATE.OUT_OF_STOCK ? 'Rupture' : 'Non proposé');
 
 /* ── MDM-2 : Media ────────────────────────────────────────────── */
 
@@ -215,20 +190,6 @@ function renderIdentity(detail, selection) {
 
 /* ── MDM-4 : Options SKU + availability ──────────────────────── */
 
-function displayAxisLabel(axis) {
-  const name = String(axis.display_name || axis.key || '');
-  if (/^(compatibility by model|compatible model|model compatibility)$/i.test(name.trim())) return 'Modèle compatible';
-  if (/^(color|colour|couleur|coloris)$/i.test(name.trim())) return 'Couleur';
-  if (/^(size|taille)$/i.test(name.trim())) return 'Taille';
-  return name;
-}
-function supplierColourRef(axis, value) {
-  return displayAxisLabel(axis) === 'Couleur' && /^\d+$/.test(String(value).trim());
-}
-function displayOption(axis, value) {
-  return supplierColourRef(axis, value) ? 'Réf. ' + value : value;
-}
-
 function mobileAxisLabel(axis) { return displayAxisLabel(axis); }
 
 function renderAxis(detail, selection, axis, onSelectionChanged) {
@@ -258,7 +219,13 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
     ])
   );
 
-  axis.values.forEach((option) => {
+  const options = orderedOptions(axis);
+  if (!photo && options.length > OPTION_LIST_THRESHOLD) {
+    group.appendChild(renderOptionList(detail, selection, axis, options, states, onSelectionChanged));
+    return group;
+  }
+
+  options.forEach((option) => {
     const stateValue = states.get(option.value) || OPTION_STATE.INCOMPATIBLE;
     const active = selected === option.value;
     const unavailable = stateValue !== OPTION_STATE.AVAILABLE;
@@ -287,7 +254,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       name.textContent = displayOption(axis, option.value);
       button.appendChild(image);
       button.appendChild(name);
-    } else if (photo && !supplierColourRef(axis, option.value)) {
+    } else if (photo && optionSwatch(option.value)) {
       // Swatch couleur pur : le choix reste lisible sans dépendre
       // uniquement de la teinte. Le rond porte la couleur, le bouton
       // conserve le nom visible et l'aria-label complet.
@@ -297,7 +264,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
 
       const swatch = document.createElement('span');
       swatch.className = 'k-sku-color-dot';
-      swatch.style.background = _colorNameToHex(option.value);
+      swatch.style.background = optionSwatch(option.value);
       swatch.setAttribute('aria-hidden', 'true');
 
       const name = document.createElement('span');
@@ -305,7 +272,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       name.textContent = displayOption(axis, option.value);
 
       button.append(swatch, name);
-      button.title = option.value;
+      button.title = displayOption(axis, option.value);
     } else {
       button.className = `k-vp${active ? ' k-vp--active' : ''}${
         unavailable ? ' k-vp--out' : ''

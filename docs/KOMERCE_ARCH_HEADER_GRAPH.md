@@ -6,15 +6,15 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 902
+- Scanned code files: 903
 - Files with full headers: 823
-- Files with lite headers: 79
-- Files with any headers: 902
+- Files with lite headers: 80
+- Files with any headers: 903
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2563
-- Edges: 12364
+- Graph nodes: 2564
+- Edges: 12367
 - DB tables: 291
 - Doctrines: 924
 - Impact areas: 217
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 143
+- catalog: 144
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -121,7 +121,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - util-ui: 1
 - utility: 2
 - validators: 1
-- view-model: 7
+- view-model: 8
 
 ## Critical And High Files
 
@@ -812,6 +812,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/main.js -> owner public/boutique/js/boutique.js (boutique-main)
 - public/boutique/js/market-context.js -> owner public/boutique/js/market-context.js (boutique-market-context)
 - public/boutique/js/market-hydration.js -> owner public/boutique/js/market-context.js (boutique-market-hydration)
+- public/boutique/js/modal-option-display.js -> owner public/boutique/js/b-modal-desktop-product.js (modal-option-display)
 - public/boutique/js/preload-css-swap.js -> owner public/boutique/index.html (preload-css-swap)
 - public/boutique/js/product-image-loading-ux.js -> owner public/boutique/js/render/render-product-card.js (boutique-product-image-loading-ux)
 - public/boutique/js/providers-services-api.js -> owner public/boutique/js/providers-services-api.js (providers-services-api)

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-25T23:53:30.331Z",
+  "generatedAt": "2026-12-26T02:08:16.312Z",
   "summary": {
-    "modules": 109,
-    "withHeader": 109,
+    "modules": 110,
+    "withHeader": 110,
     "events": 27,
     "declaredActive": 44,
     "declaredDead": 9,
@@ -990,7 +990,8 @@
         "b-bus",
         "b-store",
         "b-cart",
-        "modal-cart-product-model"
+        "modal-cart-product-model",
+        "modal-option-display"
       ],
       "bodyClasses": [],
       "emitCalls": [
@@ -1157,10 +1158,15 @@
         "b-cart-core",
         "b-modal-product-fields",
         "product-content-model",
-        "modal-cart-product-model"
+        "modal-cart-product-model",
+        "modal-option-display"
       ],
       "bodyClasses": [],
       "emitCalls": [
+        {
+          "name": "modal:selection-rendered",
+          "hasArg": false
+        },
         {
           "name": "modal:selection-rendered",
           "hasArg": false
@@ -1270,7 +1276,8 @@
         "b-modal-desktop-product",
         "product-content-model",
         "b-scroll-owner",
-        "modal-cart-product-model"
+        "modal-cart-product-model",
+        "modal-option-display"
       ],
       "bodyClasses": [],
       "emitCalls": [
@@ -3230,6 +3237,23 @@
       "role": "boutique-market-hydration",
       "domain": "catalog",
       "layer": "ui-adapter",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [],
+      "imports": [],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
+      "file": "public/boutique/js/modal-option-display.js",
+      "id": "modal-option-display",
+      "hasHeader": true,
+      "role": "modal-option-display",
+      "domain": "catalog",
+      "layer": "view-model",
       "criticality": null,
       "doctrine": [],
       "depends": [],

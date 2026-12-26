@@ -142,8 +142,12 @@ describe('setupDrawer', () => {
     dom.cartBtn = document.createElement('button');
     dom.cartClear = document.createElement('button');
     state.cart = [{ qty: 1, product: {} }];
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     setupDrawer();
     dom.cartClear.click();
+    expect(clearCart).not.toHaveBeenCalled(); // refus : le panier reste
+    dom.cartClear.click();
+    confirm.mockRestore();
     expect(clearCart).toHaveBeenCalled();
     expect(showToast).toHaveBeenCalledWith(expect.stringContaining('vidé'));
   });
