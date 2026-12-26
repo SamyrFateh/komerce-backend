@@ -417,6 +417,16 @@ describe('b-modal-mobile-product — renderStockPill (M1, spec §5.5)', () => {
     expect(pill().querySelector('.k-mdm-stock-pill-label').textContent).toBe('Épuisé');
   });
 
+  test('sur commande : la pastille le dit, même sans quantité en stock', () => {
+    const detail = baseDetail({ inventory_model: 'SKU', sellable_units: [unit({ stock_status: 'ON_ORDER', available_quantity: 0 })] });
+    const selection = baseSelection({ selection_supported: true, selected_sku_id: 'sku-1' });
+
+    renderMobileProductDetail(detail, selection);
+
+    expect(pill().className).toBe('k-mdm-stock-pill k-mdm-stock-pill--ok');
+    expect(pill().querySelector('.k-mdm-stock-pill-label').textContent).toBe('Sur commande');
+  });
+
   test('aucune unité résolue (sélection incomplète) : pill absent/masqué, aucune donnée inventée', () => {
     const detail = baseDetail({ inventory_model: 'SKU', sellable_units: [unit({ available_quantity: 8 })] });
     const selection = baseSelection({ selection_supported: true, selected_sku_id: null });

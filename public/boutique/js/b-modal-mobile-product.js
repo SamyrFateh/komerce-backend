@@ -93,11 +93,8 @@ function mediaSignature(selection) {
     .join('|');
 }
 
-function optionMessage(optionState) {
-  if (optionState === OPTION_STATE.OUT_OF_STOCK) return 'Rupture';
-  if (optionState === OPTION_STATE.INCOMPATIBLE) return 'Non proposé';
-  return '';
-}
+/** Motif d'un choix indisponible ; n'est lu que pour ceux-là. */
+const optionMessage = (optionState) => (optionState === OPTION_STATE.OUT_OF_STOCK ? 'Rupture' : 'Non proposé');
 
 /* ── MDM-2 : Media ────────────────────────────────────────────── */
 
