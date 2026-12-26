@@ -557,7 +557,6 @@ function mount({root=global.document,document=global.document,fetch:fetchFn=glob
         throw new Error('Seuls les administrateurs et agents relais habilités ont accès au parcours G8.');
       }
       if(userRole==='admin'){
-        ensureExceptionalCancelForm();
         try{
           const readiness=await json('/api/admin/orders/item-refund-readiness');
           if(readiness.enabled===true)ensureItemRefundForm();
@@ -566,6 +565,7 @@ function mount({root=global.document,document=global.document,fetch:fetchFn=glob
           const readiness=await json('/api/admin/orders/n27-remnant-readiness');
           if(readiness.enabled===true)ensureN27RemnantForm();
         }catch(_){}
+        ensureExceptionalCancelForm();
       }
       const compensationEntry = root.querySelector('[data-g6-sav-compensation-entry]');
       if (compensationEntry && userRole === 'admin') compensationEntry.hidden = false;
