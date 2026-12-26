@@ -19,6 +19,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { readStorefront } = require('./storefront-bundle');
 
 const PRODUCT_PATH = /^\/([A-Za-z]{2})\/produit\/([A-Za-z0-9-]{3,60})\/?$/;
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -68,7 +69,6 @@ function injectProductMeta(html, { product, market, origin }) {
 function createStorefrontPages({ publicDir, executor, listPublicMarkets, log }) {
   const { publicCatalogVisibilitySql, publicProductColumns } = require('../services/catalog-public-view');
   const { applyActiveMarketPricesToCatalogRows } = require('../services/market-local-price-resolution-service');
-  const indexPath = path.join(publicDir, 'boutique', 'index.html');
 
   function notFound(res) {
     res.status(404).set('Cache-Control', 'no-store');
@@ -96,7 +96,7 @@ function createStorefrontPages({ publicDir, executor, listPublicMarkets, log }) 
       const canonical = productPath(market.code, found.product_ref);
       if (req.path !== canonical) return res.redirect(301, canonical);
       res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      return res.send(injectProductMeta(await fs.promises.readFile(indexPath, 'utf8'), { product: found, market, origin: siteOrigin() }));
+      return res.send(injectProductMeta(await readStorefront(path.join(publicDir, 'boutique')), { product: found, market, origin: siteOrigin() }));
     } catch (error) {
       log.error({ err: error.message }, 'Page produit indisponible');
       return res.status(503).send('Boutique temporairement indisponible');

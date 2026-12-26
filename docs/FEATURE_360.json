@@ -33291,6 +33291,16 @@
       ],
       "implementation": {
         "byCategory": {
+          "bootstrap": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "bootstrap/storefront-bundle.js",
+                "resolvedPath": "bootstrap/storefront-bundle.js",
+                "status": "resolved-in-technical-graph"
+              }
+            ]
+          },
           "boutique": {
             "count": 6,
             "files": [
@@ -33427,7 +33437,7 @@
             ]
           },
           "tests": {
-            "count": 23,
+            "count": 24,
             "files": [
               {
                 "declared": "tests/integration/alerts-contract-real-db.test.js",
@@ -33535,6 +33545,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/storefront-bundle.test.js",
+                "resolvedPath": "tests/unit/storefront-bundle.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/validators.test.js",
                 "resolvedPath": "tests/unit/validators.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -33547,7 +33562,7 @@
             ]
           }
         },
-        "totalFiles": 45,
+        "totalFiles": 47,
         "boutiqueManifest": "platform-ops",
         "boutiqueFiles": {
           "count": 28,

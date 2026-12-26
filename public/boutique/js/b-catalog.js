@@ -202,16 +202,71 @@ function updateHeroProductCount(count) {
 
 /* ── LOAD PRODUCTS ──────────────────────────────────────────────── */
 
+/** Première page : de quoi remplir l'accueil. Le reste suit pendant que le client regarde. */
+const FIRST_PAGE_SIZE = 60;
+const NEXT_PAGE_SIZE = 250;
+
+const _availableProducts = data => (Array.isArray(data) ? data : data.products || []).filter(p => p.is_available !== false);
+
+/** Suite du catalogue. L'ordre du serveur est total : deux pages ne se recoupent pas ; le dédoublonnage couvre un ajout entre deux lectures. */
+async function _loadRemainingPages(firstPage) {
+  const requests = [];
+  for (let offset = FIRST_PAGE_SIZE; offset < firstPage.total; offset += NEXT_PAGE_SIZE) {
+    requests.push(K.products.list({ limit: NEXT_PAGE_SIZE, offset }));
+  }
+  const byId = new Map();
+  for (const page of [firstPage, ...await Promise.all(requests)]) {
+    for (const product of _availableProducts(page)) byId.set(String(product.id), product);
+  }
+  return [...byId.values()];
+}
+
+function _showFirstPage(products) {
+  setProducts(products);
+  state.products = getAllProducts();
+  state.filtered = [...state.products];
+  setupCats();
+  renderGrid();
+  markAllCartButtons();
+}
+
+/** Le client a pu défiler ou chercher pendant le chargement : on lui rend sa place. */
+function _renderKeepingPlace() {
+  const query = dom.searchInput?.value.trim() || '';
+  if (query.length >= 2) state.filtered = searchProducts(state.products, query);
+  const scroller = () => dom.grid?.querySelector(`.k-cat-section[data-cat="${state.activeCat}"]:not([data-ghost])`);
+  const inSection = scroller()?.scrollTop || 0;
+  const inPage = dom.pageScroll?.scrollTop || 0;
+  renderGrid();
+  requestAnimationFrame(() => {
+    if (inSection && scroller()) scroller().scrollTop = inSection;
+    if (inPage) dom.pageScroll.scrollTop = inPage;
+  });
+}
+
 async function loadProducts() {
+  let firstPageShown = false;
   // Charger via product-store (source unique — cache + normalisation)
   let products;
   try {
     if (typeof K === 'undefined' || !K.products) throw new Error('K non disponible');
-    const data = await K.products.list({ limit: 1000 });
-    const raw = (Array.isArray(data) ? data : data.products || []).filter(p => p.is_available !== false);
+    const data = await K.products.list({ limit: FIRST_PAGE_SIZE });
+    let raw = _availableProducts(data);
+    if (data.total > FIRST_PAGE_SIZE) {
+      _showFirstPage(raw);
+      firstPageShown = true;
+      raw = await _loadRemainingPages(data);
+    }
     writeCache(raw);                       // FIX BUG-C2 : persistance offline
     products = setProducts(raw);           // product-store normalise + met en cache
   } catch (e) {
+    if (firstPageShown) {
+      // La suite n'est pas arrivée : ce qui est affiché reste valable, et le panier n'est pas
+      // comparé à un catalogue incomplet.
+      console.warn('[loadProducts] suite du catalogue indisponible', e?.message);
+      window.addEventListener('online', () => loadProducts(), { once: true });
+      return;
+    }
     console.warn('[loadProducts] API KO → fallback cache product-store');
     // Même clé canonique que writeCache() : ne jamais exposer le cache KM
     // aux visiteurs CM/CG lors d'une coupure API.
@@ -235,7 +290,8 @@ async function loadProducts() {
   // setupCats() re-rend les chips ET repose les listeners de click si le HTML a changé.
   setupCats();
 
-  renderGrid();
+  if (firstPageShown) _renderKeepingPlace();
+  else renderGrid();
   markAllCartButtons();
 
   // Badge favoris en promo

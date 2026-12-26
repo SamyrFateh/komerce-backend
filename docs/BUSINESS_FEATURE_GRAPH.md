@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 794 | 794 | 0 |
+| backend | 36 | 36 | 795 | 795 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 114 | 114 | 0 |
 
@@ -567,11 +567,12 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 > Exposer la sante applicative, la configuration et les modules actifs — infrastructure d'exploitation, pas de service metier.
 
 - middleware: 2
+- bootstrap: 1
 - compositionRoots: 3
 - services: 6
 - routes: 5
 - boutique: 6
-- tests: 23
+- tests: 24
 - tables owned (lifecycle): 2 — `fabrics`, `garment_models`
 - tables written: 6
 - interfaces exposed: 33
@@ -2786,7 +2787,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2865 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2867 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 228 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2841,7 +2842,7 @@ Meta Graph monté : oui.
 | catalog | market-autonomy | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 16 | **DECLARED_AND_OBSERVED** |
-| catalog | platform-ops | static-code | 79 | **DECLARED_AND_OBSERVED** |
+| catalog | platform-ops | static-code | 80 | **DECLARED_AND_OBSERVED** |
 | catalog | purchasing | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
 | catalog | shared-cart | static-code, interface | 13 | **DECLARED_AND_OBSERVED** |
 | catalog | sourcing | static-code, data-read | 40 | **DECLARED_AND_OBSERVED** |
@@ -2956,7 +2957,7 @@ Meta Graph monté : oui.
 | infrastructure | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | infrastructure | orders | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | payments | static-code | 12 | **DECLARED_AND_OBSERVED** |
-| infrastructure | platform-ops | static-code | 8 | **DECLARED_AND_OBSERVED** |
+| infrastructure | platform-ops | static-code | 10 | **DECLARED_AND_OBSERVED** |
 | infrastructure | providers-services | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | purchasing | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | infrastructure | recommendations | static-code | 1 | **DECLARED_AND_OBSERVED** |
@@ -3115,7 +3116,7 @@ Meta Graph monté : oui.
 | platform-ops | documents | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | economic-engine | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| platform-ops | infrastructure | static-code, interface | 33 | **DECLARED_AND_OBSERVED** |
+| platform-ops | infrastructure | static-code, interface | 34 | **DECLARED_AND_OBSERVED** |
 | platform-ops | logistics | static-code, interface, data-read | 14 | **DECLARED_AND_OBSERVED** |
 | platform-ops | notifications | static-code | 3 | **OBSERVED_UNDECLARED** |
 | platform-ops | orders | static-code, interface, data-read | 22 | **DECLARED_AND_OBSERVED** |

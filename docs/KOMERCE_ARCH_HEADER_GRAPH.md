@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 908
-- Files with full headers: 825
+- Scanned code files: 909
+- Files with full headers: 826
 - Files with lite headers: 83
-- Files with any headers: 908
+- Files with any headers: 909
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2573
-- Edges: 12440
+- Graph nodes: 2575
+- Edges: 12447
 - DB tables: 291
-- Doctrines: 926
+- Doctrines: 927
 - Impact areas: 219
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 112
@@ -60,7 +60,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - orders: 49
 - payment: 32
 - payments: 1
-- platform-ops: 2
+- platform-ops: 3
 - providers-services: 7
 - purchasing: 62
 - recette: 1
@@ -80,7 +80,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 - adapter: 6
 - api-client: 2
-- bootstrap: 9
+- bootstrap: 10
 - composition-root: 1
 - controller: 1
 - cron: 1
@@ -260,6 +260,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/user-mutation-service.js — auth-identity-user-mutation-boundary (auth-identity, critical, full)
 - utils/orderParcelLinkRules.js — orders-order-parcel-link-rules (orders, critical, full)
 - bootstrap/feature-wiring.js — feature-boundary-composition-root (bootstrap, high, full)
+- bootstrap/storefront-bundle.js — storefront-bundle (platform-ops, high, full)
 - middleware/auth-guest.js — auth-auth-guest (auth, high, full)
 - middleware/auth.js — auth-auth (auth, high, full)
 - middleware/csrf-origin.js — auth-csrf-origin-guard (auth, high, full)

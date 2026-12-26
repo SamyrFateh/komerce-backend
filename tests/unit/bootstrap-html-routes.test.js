@@ -23,6 +23,8 @@
 'use strict';
 
 const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
+const mockSendStorefront = jest.fn();
+jest.mock('../../bootstrap/storefront-bundle', () => ({ sendStorefront: mockSendStorefront, readStorefront: jest.fn() }));
 jest.mock('../../utils/logger', () => ({ child: () => mockLog }));
 
 const { mountHtmlRoutes } = require('../../bootstrap/html-routes');
@@ -597,10 +599,7 @@ describe('bootstrap/html-routes', () => {
     test.each(['/Komerce_Boutique.html', '/boutique'])('%s sert boutique/index.html', async (routePath) => {
       const res = fakeRes();
       await app._routes[routePath]({query:{}}, res);
-      expect(res.sendFile).toHaveBeenCalledWith(
-        require('path').join(PUBLIC_DIR, 'boutique', 'index.html'),
-        expect.any(Function)
-      );
+      expect(mockSendStorefront).toHaveBeenCalledWith(res, require('path').join(PUBLIC_DIR, 'boutique'));
     });
 
     test('/login.html sert login.html', () => {

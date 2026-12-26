@@ -186,6 +186,7 @@ app.get('/boutique/js/market-registry.js', async (_req, res) => {
 // Adresse de chaque produit, anciens liens de partage, robots.txt et sitemap.xml.
 require('./bootstrap/storefront-pages').mountStorefrontPages(app, __dirname, db);
 
+const { sendStorefront } = require('./bootstrap/storefront-bundle');
 // express.static would otherwise serve /boutique/ and /boutique/index.html
 // BEFORE html-routes. Enforce the same ACTIVE market gate on every storefront
 // entry point; aliases and disabled markets must never bypass the lifecycle.
@@ -196,7 +197,7 @@ app.get(['/', '/boutique', '/boutique/', '/boutique/index.html'], async (req, re
   try {
     const markets = await listPublicMarkets(db);
     if (!markets.some(m => m.code === code)) return res.status(404).send('Marché indisponible');
-    return next();
+    return sendStorefront(res, path.join(__dirname, 'public', 'boutique'));
   } catch (error) {
     log.error({ err: error.message }, '[public-storefront] marché indisponible');
     return res.status(503).send('Boutique temporairement indisponible');
