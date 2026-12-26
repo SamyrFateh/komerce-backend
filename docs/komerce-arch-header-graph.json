@@ -13,15 +13,15 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 909,
+    "scannedCodeFiles": 910,
     "filesWithFullHeaders": 826,
-    "filesWithLiteHeaders": 83,
-    "filesWithAnyHeaders": 909,
+    "filesWithLiteHeaders": 84,
+    "filesWithAnyHeaders": 910,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2575,
-    "edges": 12450,
+    "graphNodes": 2576,
+    "edges": 12455,
     "dbTables": 291,
     "doctrines": 927,
     "impactAreas": 219,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 147,
+    "catalog": 148,
     "notification": 22,
     "auth": 15,
     "market-delegation": 49,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 146,
     "entrypoint": 1,
-    "service": 565,
+    "service": 566,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -132,7 +132,7 @@
     "critical": 134,
     "medium": 165,
     "high": 515,
-    "low": 93,
+    "low": 94,
     "unknown": 2
   },
   "nodes": [
@@ -17082,6 +17082,36 @@
         "local-stock"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "services/catalog-supplier-video.js",
+      "file": "services/catalog-supplier-video.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "catalog-supplier-video",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "catalog",
+      "purpose": "Vidéo fournisseur d'un produit : enregistrement à valider, décision humaine, lecture publique de la seule vidéo validée.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "catalog_media"
+      ],
+      "dbWrite": [
+        "catalog_media"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "version": null
     },
     {
       "id": "services/catalog-taxonomy-audit.js",
@@ -80950,6 +80980,36 @@
       "to": "impact:local-stock",
       "type": "impact",
       "label": "local-stock"
+    },
+    {
+      "from": "services/catalog-supplier-video.js",
+      "to": "feature:catalog",
+      "type": "owned-by",
+      "label": "catalog"
+    },
+    {
+      "from": "services/catalog-supplier-video.js",
+      "to": "db:catalog_media",
+      "type": "db-read",
+      "label": "catalog_media"
+    },
+    {
+      "from": "services/catalog-supplier-video.js",
+      "to": "db:catalog_media",
+      "type": "db-write",
+      "label": "catalog_media"
+    },
+    {
+      "from": "services/catalog-supplier-video.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/catalog-supplier-video.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
     },
     {
       "from": "services/boutique-taxonomy-admin.js",
@@ -146656,6 +146716,35 @@
         "tests/unit/catalog-stock-sync-decision.test.js"
       ]
     },
+    "services/catalog-supplier-video.js": {
+      "role": "catalog-supplier-video",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "feature:catalog",
+      "purpose": "Vidéo fournisseur d'un produit : enregistrement à valider, décision humaine, lecture publique de la seule vidéo validée.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "catalog_media"
+      ],
+      "dbWrite": [
+        "catalog_media"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "mustCheck": [
+        "db:catalog_media",
+        "feature:catalog",
+        "impact:boutique",
+        "impact:catalog"
+      ]
+    },
     "services/catalog-taxonomy-audit.js": {
       "role": "catalog-taxonomy-audit-boundary",
       "domain": "catalog",
@@ -176399,6 +176488,17 @@
       ]
     },
     {
+      "table": "catalog_media",
+      "writerCount": 5,
+      "writers": [
+        "services/catalog-product-mutation-service.js",
+        "services/catalog-promotion.js",
+        "services/catalog-supplier-video.js",
+        "services/catalog-visual-fr-human-review-write.js",
+        "services/catalog-workspace.js"
+      ]
+    },
+    {
       "table": "finance_config",
       "writerCount": 5,
       "writers": [
@@ -176503,16 +176603,6 @@
         "services/cash-operations.js",
         "services/confirm-pickup-cash-payment.js",
         "services/payment-cash-confirm.js"
-      ]
-    },
-    {
-      "table": "catalog_media",
-      "writerCount": 4,
-      "writers": [
-        "services/catalog-product-mutation-service.js",
-        "services/catalog-promotion.js",
-        "services/catalog-visual-fr-human-review-write.js",
-        "services/catalog-workspace.js"
       ]
     },
     {
