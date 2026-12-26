@@ -51096,6 +51096,14 @@
                 "targetFile": "middleware/auth.js"
               },
               {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "utils/auth-cookie.js"
+              },
+              {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "utils/auth-token-policy.js"
+              },
+              {
                 "sourceFileId": "routes/logistics.js",
                 "targetFile": "middleware/auth.js"
               },
@@ -51262,6 +51270,10 @@
               {
                 "sourceFileId": "routes/scan-terminal.js",
                 "targetFile": "config/central-transit-roles.js"
+              },
+              {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "services/simulation-visibility.js"
               },
               {
                 "sourceFileId": "tests/integration/relay-shipment-receipt-postgres.test.js",
