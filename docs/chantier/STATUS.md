@@ -35,6 +35,7 @@ Total output lines: 292
 - **Lots 4 et 5 (branche `claude/boutique-lots-4-5`) :** couleurs, tailles et modèles en français et rangés (`js/modal-option-display.js`), liste au-delà de six choix, photo plus haute, fiche utilisable au clavier et annoncée aux lecteurs d'écran ; panier : cibles de 44 px, quantité plafonnée au stock connu, confirmation avant « Vider ».
 - **Statut :** #5907 fusionnée le 26/12.
 - **Lots 6 à 9 (branche `claude/boutique-lots-6-9`) :** avec plusieurs relais, le client choisit (aucun relais présumé) ; motif visible sous un paiement indisponible ; phrase lisible quand le réseau coupe ; une adresse par produit `/KM/produit/KPR-…` avec aperçu de partage, données pour les moteurs et anciens liens redirigés ; `robots.txt` (fermé aux moteurs hors production), `sitemap.xml`, page « introuvable » en 404 ; « Aide et informations » (relais du pays, questions fréquentes) ; suivi de commande depuis le pied de page ; rapport et fichiers de test retirés du site.
+- **Statut :** #5908 fusionnée le 26/12, servie sur staging (`4353ab39`) : page produit, ancien lien, 404, robots et plan du site vérifiés en lecture. Audit boutique clos côté code ; zone libérée.
 - **À décider (propriétaire) :** textes légaux, newsletter, numéro WhatsApp par pays, e-mail d'assistance, icône du panier.
 
 ## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
