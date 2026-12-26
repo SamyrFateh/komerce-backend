@@ -424,6 +424,11 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 **#5821 et #5825 :** code de #5827 et #5826 déjà présent sur `main` ; 26 preuves PostgreSQL vertes le 26/12 (`g6-annulation-finance`, `g6-checkout`).
 **Prochaine action :** rejouer la remise sur staging, puis argent et stock, puis une commande CM et une CG.
 
+### Certification nocturne réparée (26/12/2026)
+
+**Responsable :** Claude (Opus). **Périmètre :** `tests/e2e-cash/*`, `nightly-e2e-certification.yml`. Les tests ouvraient d'anciens écrans ; aucun chiffre faux trouvé. Les espèces se jouent maintenant dans « Gérer les remises » (écran V43/V44) ; la remise d'un colis par un délégué est prouvée refusée sans le code du client. **Local :** 34/34. **Prochaine action :** lire le premier passage nocturne sur `main`.
+**Constat mise en production :** `bootstrap/v44-front.js` n'active la V44 que sur staging ; décision propriétaire nécessaire pour la production.
+
 ### Robot de recette unique, local et staging (26/12/2026)
 
 **Responsable :** Claude (Opus). **Décision propriétaire :** un seul robot Chromium, `scripts/recette/local/c04-guided/` (`gestes.cjs` partagé). Il crée ses propres fournisseurs, produits, prix et commandes, joue les vrais écrans avec un compte par rôle et relit PostgreSQL.
