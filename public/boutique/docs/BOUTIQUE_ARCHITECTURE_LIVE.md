@@ -15,13 +15,13 @@
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
 | `boutique-desktop.css` | 1320 | desktop.css |
-| `cart.css` | 2430 | components.css |
+| `cart.css` | 2438 | components.css |
 | `categories.css` | 989 | components.css |
 | `category-cutout-navigation.css` | 512 | components.css |
 | `category-cutout-navigation-desktop.css` | 653 | desktop.css |
 | `checkout-desktop-v2.css` | 83 | checkout-desktop-v2.css |
 | `checkout-vertical-rail.css` | 1804 | components.css |
-| `critical-home.css` | 1584 | critical-home.css |
+| `critical-home.css` | 1585 | critical-home.css |
 | `discovery-desktop-v2.css` | 165 | discovery-desktop-v2.css |
 | `discovery-rail.css` | 280 | components.css |
 | `hero.css` | 912 | base.css |
@@ -51,7 +51,7 @@
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 64 | components.css |
-| `products.css` | 1038 | components.css |
+| `products.css` | 1063 | components.css |
 | `reset.css` | 85 | base.css |
 | `responsive-desktop-matrix.css` | 145 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
@@ -69,9 +69,9 @@ Cascade réelle des bundles livrés :
 
 ```
  1. /boutique/css/dist/base.css?v=290
- 2. /boutique/css/dist/critical-home.css?v=7
- 3. /boutique/css/dist/components.css?v=706
- 4. /boutique/css/dist/components.css?v=706
+ 2. /boutique/css/dist/critical-home.css?v=8
+ 3. /boutique/css/dist/components.css?v=710
+ 4. /boutique/css/dist/components.css?v=710
  5. /boutique/css/dist/desktop.css?v=163
 ```
 
@@ -87,8 +87,8 @@ Cascade réelle des bundles livrés :
 | `.k-grid` ⚠️ | `cart.css` (2/0)<br>`layout.css` (0/1)<br>`products.css` (11/2)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-sec-grid` ⚠️ | `categories.css` (1/0)<br>`products.css` (3/2)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-card` ⚠️ | `boutique-desktop.css` (0/1)<br>`categories.css` (9/0)<br>`products.css` (9/16) |
-| `.k-card-add` ⚠️ | `cart.css` (0/2)<br>`products.css` (13/3) |
-| `.k-card-fav` ⚠️ | `cart.css` (0/1)<br>`products.css` (5/3) |
+| `.k-card-add` ⚠️ | `cart.css` (0/2)<br>`products.css` (14/3) |
+| `.k-card-fav` ⚠️ | `cart.css` (0/1)<br>`products.css` (6/3) |
 | `.k-side-cart` ⚠️ | `boutique-desktop.css` (0/6)<br>`layout.css` (2/0)<br>`responsive-desktop-matrix.css` (0/2) |
 | `#k-desktop-catalog-wrap` | `layout.css` (1/6) |
 | `.k-header` ⚠️ | `layout.css` (9/7)<br>`mobile-shell-convergence.css` (27/0) |

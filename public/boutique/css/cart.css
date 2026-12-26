@@ -577,6 +577,14 @@ body.cart-open .k-wa-fab {
   transform: translateY(8px) scale(.96);
 }
 
+/* Bulle conseiller discrete sur mobile, zone de toucher de 44 px. */
+@media (max-width: 899px) {
+  html .k-wa-fab,
+  html.k-mobile-premium-v1 .k-wa-fab { width: 36px; height: 36px; }
+  .k-wa-fab svg { width: 20px; height: 20px; }
+  .k-wa-fab::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+}
+
 /* 900px align� sur layout : bnav masqu�e � 900px, offset mobile bottom:calc(bnav-h+�) devient invalide */
 @media (min-width: 900px) {
   .k-wa-fab {
