@@ -74,6 +74,26 @@ if (!process.env.DATABASE_URL) {
     expect(again).toHaveLength(2); expect(await labelsOf(po.poId)).toHaveLength(3);
   });
 
+  test('photos de contrôle : la variante attendue seule, actives seulement, sinon photo générale annoncée', async () => {
+    const po = await seedPurchaseOrder({ marketCode: 'KM', clients: two, actor: admin });
+    const [first] = await labelsOf(po.poId);
+    const { rows: [sku] } = await q('SELECT id, product_id FROM product_skus WHERE id=$1', [first.product_sku_id]);
+    const { rows: [other] } = await q(`INSERT INTO product_skus(product_id, sku, stock, is_active, source, variant_combo) VALUES ($1, 'AUTRE-' || gen_random_uuid(), 0, true, 'MANUAL', '{"couleur":"Rose"}') RETURNING id`, [sku.product_id]);
+    await q(`UPDATE products SET image_url='https://img.test/generale.jpg' WHERE id=$1`, [sku.product_id]);
+    const shown = async () => { const l = await station.labelById(db, first.id); return { urls: l.image_urls, first: l.image_url, general: l.image_general }; };
+    const media = async (name, order, active, skuId) => {
+      const { rows: [m] } = await q('INSERT INTO catalog_media(product_id,url,display_order,is_active) VALUES ($1,$2,$3,$4) RETURNING id', [sku.product_id, `https://img.test/${name}.jpg`, order, active]);
+      if (skuId) await q('INSERT INTO product_sku_media(sku_id,media_id) VALUES ($1,$2)', [skuId, m.id]);
+    };
+    await media('commune', 0, true); await media('rose', 1, true, other.id);
+    expect(await shown()).toEqual({ urls: ['https://img.test/generale.jpg'], first: 'https://img.test/generale.jpg', general: true });
+    await media('noir-retiree', 2, false, sku.id); await media('noir-face', 3, true, sku.id); await media('noir-dos', 4, true, sku.id);
+    expect(await shown()).toEqual({ urls: ['https://img.test/noir-face.jpg', 'https://img.test/noir-dos.jpg'], first: 'https://img.test/noir-face.jpg', general: false });
+    await q('DELETE FROM product_sku_media WHERE sku_id=$1', [other.id]); await q('DELETE FROM product_skus WHERE id=$1', [other.id]);
+    expect((await shown()).urls).toEqual(['https://img.test/noir-face.jpg', 'https://img.test/noir-dos.jpg', 'https://img.test/commune.jpg', 'https://img.test/rose.jpg']);
+    await q('DELETE FROM catalog_media WHERE product_id=$1', [sku.product_id]);
+  });
+
   test('1. défectueux : identité conservée, bac rouge, photo obligatoire avant décision, remplacement lié', async () => {
     const po = await seedPurchaseOrder({ marketCode: 'KM', clients: two, actor: admin }); await openBox({ po, actor: admin });
     const st = await newStation(); const [first] = await labelsOf(po.poId);

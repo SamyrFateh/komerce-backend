@@ -44,12 +44,29 @@
   }
   function feedback(text, kind, sound = true) { $('feedback').textContent = text; $('feedback').className = kind; if (sound) beep(kind); }
 
+  // Les photos de contrôle défilent seules dans le même cadre. Une photo illisible est sautée, sans jamais vider le cadre.
+  const PHOTO_MS = 3000; let photoTimer = null;
+  function showPhotos(urls) {
+    clearInterval(photoTimer); photoTimer = null;
+    const frame = document.querySelector('#product img'); const ready = [];
+    if (!frame || urls.length < 2) return;
+    urls.forEach((url, rank) => { const image = new Image(); image.onload = () => { ready[rank] = url; }; image.src = url; });
+    let at = 0;
+    photoTimer = setInterval(() => {
+      for (let step = 1; step <= urls.length; step += 1) {
+        const next = (at + step) % urls.length;
+        if (ready[next]) { if (next !== at) { at = next; frame.src = ready[next]; } return; }
+      }
+    }, PHOTO_MS);
+  }
+
   function renderStation(view) {
     current = view;
     const p = view.product;
     $('context').textContent = view.context; $('instruction').textContent = view.instruction; $('detail').textContent = view.detail;
     const b = view.box;
-    $('product').innerHTML = b ? `<div><strong>${esc(b.code)}</strong><br>${esc(b.place)}<br><small>${esc(b.relay)} · ${esc(b.pieces)} pièce(s)${b.extra ? ` · ${esc(b.extra)}` : ''}</small></div>` : p ? `${p.image_url ? `<img src="${esc(p.image_url)}" alt="Produit attendu">` : '<div class="nophoto">Photo indisponible</div>'}<div><strong>${esc(p.name)}</strong><br>${esc(p.variant)}<br><small>${p.identity ? `${esc(p.identity)} · ` : ''}${esc(p.market)} ${esc(p.relay)} · ${esc(p.destination)}</small></div>` : '';
+    $('product').innerHTML = b ? `<div><strong>${esc(b.code)}</strong><br>${esc(b.place)}<br><small>${esc(b.relay)} · ${esc(b.pieces)} pièce(s)${b.extra ? ` · ${esc(b.extra)}` : ''}</small></div>` : p ? `${p.image_url ? `<img src="${esc(p.image_url)}" alt="${p.image_general ? 'Photo générale du produit' : 'Produit attendu'}">` : '<div class="nophoto">Photo indisponible</div>'}<div><strong>${esc(p.name)}</strong><br>${esc(p.variant)}<br><small>${p.image_general ? 'Photo générale, vérifier la variante<br>' : ''}${p.identity ? `${esc(p.identity)} · ` : ''}${esc(p.market)} ${esc(p.relay)} · ${esc(p.destination)}</small></div>` : '';
+    showPhotos(b ? [] : p?.image_urls || []);
     document.querySelector('.scanmark').hidden = !['article', 'parcel', 'transfer', 'box', 'shipment', 'load', 'badge'].includes(view.phase);
     $('statok').textContent = view.stats ? view.stats.ok : '–'; $('statex').textContent = view.stats ? view.stats.exceptions : '–'; $('statleft').textContent = view.stats ? view.stats.left : '–';
     const names = view.labels || ['Conformes', 'Exceptions', 'Restants attendus']; $('labok').textContent = names[0]; $('labex').textContent = names[1]; $('lableft').textContent = names[2];

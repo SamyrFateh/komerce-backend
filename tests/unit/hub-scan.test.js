@@ -41,6 +41,19 @@ test('le mural est passif et le poste n’a aucun bouton métier', () => {
   expect(section('agent', 'wall').match(/<button/g)).toHaveLength(2);
   expect(js.slice(js.indexOf('function startWall'), js.indexOf('// ── Responsable Hub'))).not.toMatch(/method:/);
 });
+test('les photos de contrôle défilent seules, sautent une image illisible et s’arrêtent avec la pièce', () => {
+  jest.useFakeTimers();
+  const source = js.slice(js.indexOf('const PHOTO_MS'), js.indexOf('  function renderStation'));
+  let frame = { src: 'a' };
+  class FakeImage { set src(url) { if (url !== 'illisible') this.onload(); } }
+  const show = new Function('document', 'Image', `${source}; return showPhotos;`)({ querySelector: () => frame }, FakeImage);
+  show(['a', 'illisible', 'c']);
+  jest.advanceTimersByTime(3000); expect(frame.src).toBe('c');
+  jest.advanceTimersByTime(3000); expect(frame.src).toBe('a');
+  show([]); jest.advanceTimersByTime(9000); expect(frame.src).toBe('a');
+  frame = null; expect(() => show(['a', 'c'])).not.toThrow();
+  jest.useRealTimers();
+});
 test('aucun état métier simulé dans l’écran réel', () => {
   expect(js).not.toMatch(/ARTICLE 01|KOMBOX 00|Réinitialiser|records\.push/);
 });
