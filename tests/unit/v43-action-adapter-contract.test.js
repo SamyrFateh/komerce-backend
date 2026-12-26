@@ -78,13 +78,14 @@ describe('Alertes V43 : périmètre, refus, Non disponible, lecture seule', () =
     expect(refused.denied).toBe(false); expect(refused.active).toBeNull(); expect(refused.history).toBeNull();
     const E = reader.make(refused, { esc: x => x }, 'M'); expect(E.rows()).toEqual([]); expect(E.count('En cours', 0)).toBe('Non disponible');
   });
-  test('lecture : actifs et résolus par GET ; totaux serveur ; âge et poste « Non disponible » ; GET uniquement', async () => {
+  test('lecture : actifs et résolus par GET ; totaux serveur ; âge calculé, poste « Non disponible » ; GET uniquement', async () => {
     const calls = [];
     const s = await adapter.load(route(calls), { market: 'KM' });
     expect(calls.slice(1).sort()).toEqual(['/api/admin/action-center/market/KM', '/api/admin/action-center/market/KM?status=resolved']);
     expect(s.active.total).toBe(2); expect(s.history.total).toBe(1);
     const E = reader.make(s, { esc: x => x }, 'M'), rows = E.rows();
-    expect(rows.map(r => [r.priority, r.status, r.age])).toEqual([['Critique', 'Ouvert', 'Non disponible'], ['Urgent', 'Ouvert', 'Non disponible'], ['À surveiller', 'Résolu', 'Non disponible']]);
+    expect(rows.map(r => [r.priority, r.status])).toEqual([['Critique', 'Ouvert'], ['Urgent', 'Ouvert'], ['À surveiller', 'Résolu']]);
+    rows.forEach(r => expect(r.age).toMatch(/^(\d+ (h|j)|moins d’une heure|Non disponible)$/));
     expect(E.owner('customs')).toBe('Transitaire'); expect(E.owner(null)).toBe('Non disponible'); expect(E.post({})).toBe('Non disponible');
     // liste tronquée par la pagination : total serveur (En cours) ou « Non disponible » (jamais le nombre de lignes chargées)
     const part = { ...s, active: { total: 120, rows: s.active.rows } };

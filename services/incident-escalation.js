@@ -81,7 +81,7 @@ async function escalateOneOverdueIncident(client) {
   await signalService.upsertSignal({
     signal_type: SIGNAL_TYPE,
     severity: severityFor(incident),
-    title: incident.title ? `Incident SLA dépassé — ${incident.title}` : `Incident SLA dépassé — ${incident.incident_type}`,
+    title: incident.title ? `Délai de traitement dépassé — ${incident.title}` : `Délai de traitement dépassé — ${incident.incident_type}`,
     summary,
     source_module: 'incident-escalation',
     target_shell: 'bo',

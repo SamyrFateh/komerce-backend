@@ -58,7 +58,7 @@
     const cash = (($col && $col.collections) || []).filter($c => byRef[$c.order_reference]).map($c => ({ id: 'REC-' + safe($c.id).slice(0, 8).toUpperCase(), ref: $c.order_reference,
       at: $c.confirmed_at, amount: money(Number($c.amount_kmf), 'KMF'), by: $c.agent_name || NP }));
     const deposits = (($dep && $dep.deposits) || []).map($x => ({ id: String($x.id), at: $x.deposited_at, amount: money(Number($x.amount_kmf), 'KMF'), proof: $x.reference || NP, status: $x.status, kind: $x.movement_kind || NP }));
-    const cases = (($inc && $inc.incidents) || []).filter($i => byRef[$i.order_reference]).map($i => ({ id: String($i.id), client: byRef[$i.order_reference].client, at: $i.created_at,
+    const cases = (($inc && $inc.incidents) || []).map($i => ({ id: String($i.id), client: byRef[$i.order_reference] ? byRef[$i.order_reference].client : NP, at: $i.created_at,
       type: $i.title || $i.incident_type, status: $i.status }));
     // Garde cash du marché (multihop : habilités -> destinations finales) : lecture finance.read ; refusée (null) = « Non disponible ». account_ref jamais affiché.
     const guard = {};
@@ -184,7 +184,9 @@
         relays[code] = net?.market?.code === code && Array.isArray(net.relais) ? { rows: net.relais.filter(r => r && r.id && r.is_active !== false).map(r => ({ id: String(r.id), name: String(r.name || '') })) } : { error: true };
       } catch (e) { relays[code] = e && (e.status === 401 || e.status === 403) ? null : { error: true }; }
     }
-    return build({ caps, orders, details, incidents, dashboard, collections, deposits, custody, workspaces, shipments, relays });
+    // Le serveur borne aux marchés autorisés ; quand un pays est choisi à l'écran, seules ses pertes comptent.
+    const ofCountry = scoped && incidents ? { ...incidents, incidents: (incidents.incidents || []).filter($i => $i.market_code === scoped) } : incidents;
+    return build({ caps, orders, details, incidents: ofCountry, dashboard, collections, deposits, custody, workspaces, shipments, relays });
   }
 
   /** Marchés à lire : l'agent relais n'a que le marché de son relais affecté (caps.relay.market_code, lu serveur) ; admin / market_operator : leurs marchés autorisés. */

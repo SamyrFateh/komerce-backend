@@ -6,15 +6,15 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 910
+- Scanned code files: 909
 - Files with full headers: 826
-- Files with lite headers: 84
-- Files with any headers: 910
+- Files with lite headers: 83
+- Files with any headers: 909
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2576
-- Edges: 12455
+- Graph nodes: 2575
+- Edges: 12452
 - DB tables: 291
 - Doctrines: 927
 - Impact areas: 219
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 148
+- catalog: 147
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 146
 - route-manifest: 1
 - schema: 1
-- service: 566
+- service: 565
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -831,7 +831,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/catalog-media-visual-fr-proof.js -> owner catalog (catalog-media-visual-fr-proof)
 - services/catalog-qualified-supplier-offer.js -> owner backend-core (catalog-qualified-supplier-offer)
 - services/catalog-refinery-combined-proof.js -> owner catalog (catalog-refinery-combined-proof)
-- services/catalog-supplier-video.js -> owner catalog (catalog-supplier-video)
 - services/catalog-visual-fr-evidence-read.js -> owner catalog (catalog-visual-fr-evidence-read)
 - services/catalog-visual-fr-human-review-write.js -> owner catalog (catalog-visual-fr-human-review-write)
 - services/central-hub-on-order.js -> owner backend-core (central-hub-on-order-eligibility)
@@ -931,7 +930,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/catalog-visual-fr-human-review-write.js -> catalog_media_visual_fr_reviews
 - WRITE services/catalog-product-mutation-service.js -> catalog_media
 - WRITE services/catalog-promotion.js -> catalog_media
-- WRITE services/catalog-supplier-video.js -> catalog_media
 - WRITE services/catalog-visual-fr-human-review-write.js -> catalog_media
 - WRITE services/catalog-workspace.js -> catalog_media
 - WRITE services/catalog-product-quality-service.js -> catalog_product_quality_notes
@@ -984,6 +982,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE bootstrap/crons.js -> economic_snapshots
 - WRITE services/economic-engine-queries.js -> economic_snapshots
 - WRITE services/pricing-period-structure.js -> economic_structure_cost_events
+- WRITE routes/modules.js -> fabrics
 
 ## DB Write-Via Edges (délégation déclarée)
 
@@ -1132,7 +1131,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - shared_cart_events: 6 écrivains directs — services/cart-share-service.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-internals.js, services/shared-cart-lifecycle.js, services/shared-cart-queries.js
 - supplier_execution_payments: 6 écrivains directs — services/supplier-payment-orchestrator.js, services/supplier-payment-proof-persistence.js, services/supplier-payment-state.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-payment-recovery.js, services/suppliers/cj-supplier-payment-runtime.js
 - transaction_documents: 6 écrivains directs — routes/documents.js, services/documents/customs-invoice.js, services/documents/document-service.js, services/documents/pickup-proof.js, services/documents/refund-receipt.js, services/documents/wallet-receipt.js
-- catalog_media: 5 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-supplier-video.js, services/catalog-visual-fr-human-review-write.js, services/catalog-workspace.js
 - finance_config: 5 écrivains directs — bootstrap/startup-migrations.js, routes/admin-costing.js, routes/admin-finance-config.js, services/economic-config.js, services/economic-engine-queries.js
 - invoices: 5 écrivains directs — routes/admin/system.js, routes/documents.js, routes/invoices.js, services/invoice-service.js, services/order-payment-confirmation.js
 - order_item_real_cost_allocations: 5 écrivains directs — services/cost-allocation/_helpers.js, services/cost-allocation/allocate.js, services/cost-allocation/index.js, services/cost-allocation/manual-cost-entry-service.js, services/transport-cost-allocation.js
@@ -1143,6 +1141,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - basket_items: 4 écrivains directs — routes/admin/system.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-user-cleanup.js
 - baskets: 4 écrivains directs — routes/admin/system.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-user-cleanup.js
 - cash_confirmation_controls: 4 écrivains directs — services/cash-confirmation-control-service.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
+- catalog_media: 4 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-visual-fr-human-review-write.js, services/catalog-workspace.js
 - client_notifications: 4 écrivains directs — routes/client-notifications.js, services/client-notification-service.js, services/notifications/order.js, services/purchasing-line-anomaly.js
 - finance_operation_closures: 4 écrivains directs — services/cash-operation-closure.js, services/hub-internal-invoice-service.js, services/market-settlement-service.js, services/supplier-payment-settlement-service.js
 - product_skus: 4 écrivains directs — services/catalog-promotion.js, services/catalog-stock-sync-application.js, services/product-sku-service.js, services/product-stock-service.js
