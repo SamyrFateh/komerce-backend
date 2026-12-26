@@ -26,9 +26,12 @@ describe('hero composition en calques (H1)', () => {
     expect(index).not.toMatch(/<img[^>]+class="k-hero-img"/);
   });
 
-  test('un seul visuel préchargé, commun à tous les écrans', () => {
+  test('un visuel par type d’écran, chacun préchargé seulement là où il sert', () => {
     const preloads = index.match(/<link rel="preload" as="image"[^>]*>/g) || [];
-    expect(preloads).toEqual(['<link rel="preload" as="image" href="/images/komerce-hero-trajet-mobile.webp" type="image/webp" fetchpriority="high">']);
+    expect(preloads.map(tag => [tag.match(/href="([^"]+)/)[1], tag.match(/media="([^"]+)/)[1]])).toEqual([
+      ['/images/komerce-hero-trajet-mobile.webp', '(max-width: 899px)'],
+      ['/images/komerce-hero-duo.webp', '(min-width: 900px)'],
+    ]);
   });
 
   test('aucune variante de hero par marché : ni couleur, ni texte, ni image', () => {
@@ -38,7 +41,8 @@ describe('hero composition en calques (H1)', () => {
     for (const css of [tokens, hero, ultra]) expect(css).not.toMatch(/data-market-code|hero-market/);
     expect(index + hydration).not.toMatch(/k-hero-(badge|sub)/);
     const images = (hero + ultra).match(/\/images\/[^')]+/g);
-    expect(images).toEqual(['/images/komerce-hero-trajet-mobile.webp']);
+    // Personnages sur ordinateur, mains sur mobile : le choix dépend de l'écran, jamais du pays.
+    expect(images).toEqual(['/images/komerce-hero-trajet-mobile.webp', '/images/komerce-hero-duo.webp']);
   });
 
   test('aucun symbole lunaire ne concurrence le K du téléphone', () => {
@@ -47,12 +51,13 @@ describe('hero composition en calques (H1)', () => {
   });
 
   test('aligne le hero desktop sur la promesse et la scène mobile sans supprimer les CTA', () => {
-    // Bandeau de 80 px, filet de 4 px compris (décision propriétaire du 26/12/2026).
-    expect(hero).toMatch(/html\.k-home-premium-v1 \.k-hero \{\s*height: 80px;/);
-    expect(hero).toContain('height: 76px;');
+    // Bandeau de 112 px, filet de 4 px compris (décision propriétaire du 26/12/2026).
+    expect(hero).toMatch(/html\.k-home-premium-v1 \.k-hero \{\s*height: 112px;/);
+    expect(hero).toContain('height: 108px;');
     expect(hero).not.toContain('min-height: 168px;');
-    // Image et tracé partagent la même boîte : ils restent superposés à toute largeur.
-    expect(hero).toMatch(/@media \(min-width: 900px\) \{\s*\.k-hero-figures,\s*\.k-hero-media \.k-hero-trail \{[^}]*aspect-ratio: 3\.4;/s);
+    // Le logo du carton suit la même boîte que les personnages.
+    expect(hero).toMatch(/\.k-hero-figures \{[^}]*aspect-ratio: 520 \/ 150;/s);
+    expect(index).toContain('class="k-hero-duo-logo" viewBox="0 0 520 150"');
     expect(index).toMatch(/<svg class="k-hero-trail"[^>]*preserveAspectRatio="xMidYMid slice"/);
     // Logo du carton : même dessin que l'en-tête, sans copie.
     expect(index).toContain('<use href="#k-logo-mark"/>');
