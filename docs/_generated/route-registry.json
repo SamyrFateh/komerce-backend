@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-25T23:22:34.214Z",
+  "generatedAt": "2026-12-26T11:21:55.188Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1042,
+  "count": 1043,
   "routes": [
     {
       "method": "GET",
@@ -9534,6 +9534,16 @@
       "fullPath": "/api/relay/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/start",
       "mountPrefix": "/api/relay",
       "localPath": "/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/start",
+      "routeFile": "routes/relay-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/relay/orders/details",
+      "mountPrefix": "/api/relay",
+      "localPath": "/orders/details",
       "routeFile": "routes/relay-dashboard.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

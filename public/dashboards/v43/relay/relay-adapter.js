@@ -3,7 +3,7 @@
  * -> état du rendu de la maquette. Aucune autorité côté front : le relais vient de GET /api/market-delegation/session/capabilities (relay.relais_id) ;
  * toute ligne hors périmètre (autre relais, marché non autorisé) est écartée ; une donnée sans lecture serveur reste « Non disponible » (null), jamais zéro.
  * Convention de contrat : lectures serveur via variables `$` (voir tests/unit/v43-relay-adapter-contract.test.js).
- * Lectures : session/capabilities ; GET /api/relay/orders, /api/relay/orders/:id, /api/relay/incidents, /api/relay/dashboard ;
+ * Lectures : session/capabilities ; GET /api/relay/orders, /api/relay/orders/details, /api/relay/incidents, /api/relay/dashboard ;
  * GET /api/cash/collections, /api/cash/deposits ; GET /api/market-delegation/markets/:code/cash-custody (finance.read ; refus = Non disponible).
  * Lectures V35 (lot B1.3-bis) sous /api/admin/workspaces/operations/market/:code : GET '' (files relais), /relay-shipments (expéditions > KOMBOX > commandes > articles),
  * /relay-shipments/:ref/bags/:bag, /relay/labels/resolve?code=, /relay/boxes/scan?code= (lectures pures, agent relais seul pour les deux scans).
@@ -150,7 +150,8 @@
     }
     const details = {};
     const ids = (orders.orders || []).filter($o => inScope(caps, $o)).map($o => $o.id);
-    for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map(async id => { details[id] = await optional('/api/relay/orders/' + encodeURIComponent(id)); }));
+// Une seule lecture pour tous les dossiers : une lecture par commande épuisait le quota de l'agent.
+    for (let i = 0; i < ids.length; i += 100) Object.assign(details, (await optional('/api/relay/orders/details?ids=' + ids.slice(i, i + 100).map(encodeURIComponent).join(',')))?.details || {});
     for (const id of Object.keys(details)) if (!details[id]) delete details[id];
     // Legacy cash lists are restricted by routes/cash.js to admin and relay agents.
     // The delegated finance workspace has its own reader; do not substitute its population here.

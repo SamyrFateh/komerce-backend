@@ -244,7 +244,7 @@ describe('recette Relais avec le véritable adaptateur de lecture', () => {
     const [state] = window.V43HubRender.mock.calls[0];
     expect(state._relay.orders.map(row => row.ref)).toEqual([exact.reference]);
     expect(fetch.mock.calls.map(([url]) => url)).not.toContain('/api/relay/orders?limit=50');
-    expect(fetch.mock.calls.map(([url]) => url).filter(url => url.startsWith('/api/relay/orders/'))).toEqual(['/api/relay/orders/old']);
+    expect(fetch.mock.calls.map(([url]) => url).filter(url => url.startsWith('/api/relay/orders/'))).toEqual(['/api/relay/orders/details?ids=old']);
     expect(click).toHaveBeenCalledWith('[data-do="v43-tab"][data-id="' + tab + '"]');
     expect(status.textContent).toContain('KM · KOLDER');
   });

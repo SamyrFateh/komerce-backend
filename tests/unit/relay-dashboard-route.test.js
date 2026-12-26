@@ -240,6 +240,21 @@ describe('routes/relay-dashboard', () => {
     });
   });
 
+  describe('GET /orders/details', () => {
+    const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222', C = '33333333-3333-4333-8333-333333333333';
+    test('rend en une requête les seules commandes du périmètre, avec le même lecteur que la fiche', async () => {
+      queries.getOrderDetail.mockResolvedValueOnce({ id: A, items: [] }).mockResolvedValueOnce({ forbidden: true }).mockResolvedValueOnce(null);
+      const res = await request(buildApp()).get('/api/relay-dashboard/orders/details').query({ ids: [A, B, C, A].join(',') });
+      expect(res.status).toBe(200); expect(res.body).toEqual({ details: { [A]: { id: A, items: [] } } });
+    });
+    test('refuse une liste vide, invalide ou trop longue', async () => {
+      for (const ids of ['', 'x', Array.from({ length: 101 }, (_, i) => A.slice(0, -3) + String(i).padStart(3, '0')).join(',')]) {
+        const res = await request(buildApp()).get('/api/relay-dashboard/orders/details').query({ ids });
+        expect([res.status, res.body.code]).toEqual([400, 'RELAY_ORDER_IDS_INVALID']);
+      }
+    });
+  });
+
   describe('GET /orders/:id', () => {
     test('404 si commande introuvable', async () => {
       queries.getOrderDetail.mockResolvedValueOnce(null);
