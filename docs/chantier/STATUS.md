@@ -454,3 +454,10 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Règle d'annulation (décision propriétaire du 26/12) :** le client n'annule plus dès que l'achat fournisseur est engagé, même dans les 24 h. La direction peut l'accepter avec un motif tant que rien n'est emballé (page Remboursements, « Annuler une commande déjà achetée ») ; la pièce va au bac jaune, puis « Retour fournisseur ». Prouvé en local par N39-F1, N39-F2, N39-DIR, N39-HUB.
 - **Défauts trouvés et corrigés :** la marchandise d'une commande annulée et remboursée partait au client et bloquait la réception de toute la KomBox (désormais bac jaune au tri, refus à la fermeture) ; un article « disponible maintenant » passait en import sans prévenir (désormais `availability_changed`, seconde confirmation) ; un relais ne pouvait pas déclarer une KomBox vide ; le panier affichait « cj_color : Green ».
 
+### 26/12 — Vérité des chiffres du back-office V44 (Opus) · branche `claude/verite-v44`
+
+- **Méthode :** copie locale de la base du banc, 78 commandes connues (Comores, Cameroun, Congo) ; chaque écran V44 lu dans Chromium et comparé à la base.
+- **Exact dès la première lecture :** ventes payées, encaissements nets, commandes créées et actives, paiements en attente, acheteurs, taux de retrait, remboursements, stocks, par pays et en groupe.
+- **Corrigé :** alertes de paiement, de colis et de perte sans pays, donc invisibles de tous les responsables (`services/signal-service.js`) ; vue Groupe des Alertes qui montrait un pays sans le dire ; perte totale absente du comptoir relais ; âge et propriétaire des alertes ; montant des reçus de remboursement ; total des listes ; libellés techniques.
+- **Contrôle de nuit :** `tests/e2e-cash/backoffice-v43-truth.spec.js` (Commerce, Alertes, Relais).
+- **Reste à savoir :** « Responsable non désigné » pour KM, CM et CG est exact, la désignation n'a pas été faite sur les comptes de recette ; elle est à faire pour chaque pays avant l'ouverture. Une perte n'entre dans les Alertes qu'après son délai de traitement (24 h). Le résultat économique reste « Non disponible » tant que les centres de coûts ne sont pas remplis.

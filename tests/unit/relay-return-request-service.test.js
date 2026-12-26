@@ -114,7 +114,7 @@ test('création une seule fois via le writer disputes, sans argent ni stock', as
   expect(ops.findIndex(x=>/INSERT INTO disputes/.test(x.sql))).toBeLessThan(ops.findIndex(x=>/INSERT INTO signals/.test(x.sql)));
   expect(ops.findIndex(x=>/INSERT INTO signals/.test(x.sql))).toBeLessThan(ops.findIndex(x=>x.sql==='COMMIT'));
   expect(ops.map(x=>x.sql)).toContain('COMMIT');
-  expect(ops.some(x=>/wallet|refund|inventory|stock|parcel/i.test(x.sql))).toBe(false);
+  expect(ops.filter(x=>!/INTO signals/.test(x.sql)).some(x=>/wallet|refund|inventory|stock|parcel/i.test(x.sql))).toBe(false);
   expect(client.release).toHaveBeenCalledTimes(1);
 });
 

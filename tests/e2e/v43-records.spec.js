@@ -95,7 +95,7 @@ test('Client 360 ouvre les émissions du compte et conserve le dossier au retour
 test('Clients : onglet Activité récente et recherche envoyés au lecteur canonique',async({page})=>{
   const queries=await mount(page,core,'/dashboards/v43/clients/index.html');
   await page.getByRole('button',{name:'Activité récente',exact:true}).click();
-  await expect(page.getByText('2026-12-01T10:00:00Z',{exact:true})).toBeVisible();
+  await expect(page.getByText('01/12/2026',{exact:true})).toBeVisible();
   const search=page.getByRole('searchbox',{name:'Rechercher dans les dossiers'});
   await search.fill('Aucun');
   await expect(page.getByText('Aucun résultat.',{exact:true})).toBeVisible();

@@ -47,7 +47,7 @@
         esc(row.currency||'Non disponible'),esc(money(row.paid)),esc(count(row.alerts)),esc(count(row.delays)),
         esc(row.generatedAt?R().utc(row.generatedAt):'Non disponible')
       ]);
-      const economic=(s.comparison||[]).map(row=>[esc(row.name||'Marché '+row.code),esc(row.result?.month?String(row.result.month).slice(0,7):'Non disponible'),esc(money(row.result)),esc(row.result?.status||'Non disponible')]);
+      const economic=(s.comparison||[]).map(row=>[esc(row.name||'Marché '+row.code),esc(row.result?.month?String(row.result.month).slice(0,7):'Non disponible'),esc(money(row.result)),esc({PROVISIONAL:'provisoire',NOT_RECONCILED:'non rapproché',MARKET_RESULT_NOT_RECONCILED:'non rapproché',FINAL:'définitif'}[row.result?.status]||'Non disponible')]);
       return heading+'<p class="muted" data-v44-pilot-scope-note>Exceptions et retards : stocks courants, ventes : période sélectionnée. Commandes payées bloquées : non certifié.</p>'+
         panel('Comparatif des marchés · '+s.period,table(['Marché','Devise native','Ventes payées','Exceptions critiques','Retards critiques','Lu le'],rows))+
         panel('Résultat économique mensuel · par marché',table(['Marché','Mois','Résultat natif','État du rapprochement'],economic))+
