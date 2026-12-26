@@ -60,7 +60,7 @@ import { setupImageUX } from './b-modal-image-ux.js';
 import { wireBuyNowButton } from './b-modal-buybox-shared.js';
 import { reconcileDeliverySelection } from './view-models/delivery-mode-model.js';
 import { paintDetailFields } from './b-modal-product-fields.js';
-import { renderTrust, renderShare, renderOptionList } from './b-modal-desktop-product.js';
+import { renderTrust, renderShare, renderOptionList, TRUST_MARKUP } from './b-modal-desktop-product.js';
 import {
   buildProductContentViewModel,
   shouldOfferReadMore,
@@ -220,6 +220,11 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   );
 
   const options = orderedOptions(axis);
+  // Un seul choix, déjà retenu et disponible : la ligne « Taille · 5,5 m » suffit.
+  if (options.length === 1 && selected === options[0].value && states.get(selected) === OPTION_STATE.AVAILABLE) {
+    group.classList.add('k-vg--single');
+    return group;
+  }
   if (!photo && options.length > OPTION_LIST_THRESHOLD) {
     group.appendChild(renderOptionList(detail, selection, axis, options, states, onSelectionChanged));
     return group;
@@ -787,6 +792,12 @@ export function renderMobileProductDetail(
   // juste après l'identité ; un produit configurable présente d'abord tous
   // ses choix produit puis seulement ses choix logistiques.
   renderInfoStrip(detail, selection, root);
+
+  // Réassurance après les choix : sur petit écran, les options passent avant.
+  const trust = document.createElement('div');
+  trust.className = 'k-modal-trust k-mdm-trust';
+  trust.innerHTML = TRUST_MARKUP;
+  root.appendChild(trust);
 
   // MDM-7: Description below fold
   renderBelowFold(detail, root, contentVm);

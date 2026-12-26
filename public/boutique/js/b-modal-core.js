@@ -213,6 +213,18 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       };
     }
 
+    /**
+     * Sans produit précédent, « retour » et la croix font la même chose : fermer. Le mobile
+     * n'affiche alors que la croix (CSS, .k-modal-back--exit) ; le desktop garde « Catalogue ».
+     */
+    function _syncBackButton() {
+      const returns = state.modalHistory.length > 0;
+      if (dom.modalBackLabel) dom.modalBackLabel.textContent = returns ? 'Retour' : 'Catalogue';
+      if (!dom.modalBack) return;
+      dom.modalBack.classList.toggle('k-modal-back--exit', !returns);
+      dom.modalBack.setAttribute('aria-label', returns ? 'Retour au produit précédent' : 'Retour au catalogue');
+    }
+
     function _openDiscoveryModal(id, options) {
       const kind = options.kind;
       const detail = options.detail;
@@ -235,7 +247,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       state.modalSubcatFilter = null;
 
       dom.modal.classList.add('k-modal--discovery');
-      if (dom.modalBackLabel) dom.modalBackLabel.textContent = 'Catalogue';
+      _syncBackButton();
       updateCartBadge();
 
       dom.modalOverlay.classList.add('open');
@@ -368,7 +380,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       modalFavBtn.setAttribute('aria-label', favState ? 'Retirer des favoris' : 'Ajouter aux favoris');
     }
 
-    dom.modalBackLabel.textContent = state.modalHistory.length > 0 ? 'Retour' : 'Catalogue';
+    _syncBackButton();
     updateCartBadge();
 
     // Compteur de position dans la liste + boutons ← →

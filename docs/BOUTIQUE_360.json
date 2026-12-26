@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-26T07:22:09.004Z",
+  "generatedAt": "2026-12-26T10:03:08.051Z",
   "summary": {
     "modules": 113,
     "withHeader": 113,
-    "events": 27,
-    "declaredActive": 44,
+    "events": 28,
+    "declaredActive": 45,
     "declaredDead": 9,
     "cssBundles": 7,
     "endpoints": 72,
@@ -1323,13 +1323,16 @@
       "depends": [],
       "usedBy": [],
       "emits": [
-        "modal:open"
+        "modal:open",
+        "modal:prepare"
       ],
       "listens": [],
       "imports": [
         "b-bus",
         "b-store",
-        "catalog-visible-order"
+        "catalog-visible-order",
+        "b-utils",
+        "b-scroll-owner"
       ],
       "bodyClasses": [],
       "emitCalls": [
@@ -1339,6 +1342,14 @@
         },
         {
           "name": "modal:open",
+          "hasArg": true
+        },
+        {
+          "name": "modal:open",
+          "hasArg": true
+        },
+        {
+          "name": "modal:prepare",
           "hasArg": true
         }
       ]
@@ -1359,6 +1370,7 @@
       "depends": [
         "b-bus.js",
         "b-store.js",
+        "b-utils.js",
         "b-modal-mobile-product.js",
         "b-modal-desktop-product.js",
         "view-models/modal-selection-model.js",
@@ -1373,11 +1385,13 @@
       ],
       "listens": [
         "modal:opened",
+        "modal:prepare",
         "modal:closed"
       ],
       "imports": [
         "b-bus",
         "b-store",
+        "b-utils",
         "modal-selection-model",
         "b-scroll-owner",
         "b-modal-mobile-product",
@@ -3990,6 +4004,14 @@
         "b-modal-image-ux"
       ]
     },
+    "modal:prepare": {
+      "emitters": [
+        "b-modal-nav"
+      ],
+      "listeners": [
+        "b-modal-product-detail-bootstrap"
+      ]
+    },
     "modal:suggestions-rendered": {
       "emitters": [
         "b-modal-suggestions"
@@ -4903,6 +4925,7 @@
       "modal:suggestions-rendered",
       "carousel:changed",
       "carousel:fullscreen-return",
+      "modal:prepare",
       "modal:detail-ready",
       "modal:selection-rendered",
       "nav:goto-track",
