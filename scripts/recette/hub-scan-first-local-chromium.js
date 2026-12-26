@@ -139,7 +139,7 @@ async function main() {
         const label = all.find((l) => l.order_id === po.orders[1].id && l.product_sku_id === po.skus[1].id);
         await scan(post, label.qr_value); await post.reload(); await post.waitForFunction((c) => instruction.textContent === c, sea.code);
         await scan(post, 'PLEIN'); const s = await scan(post, sea.qr); assert.equal(s.instruction, 'Attendre une destination');
-        if (marketCode === 'KM') { await wall.waitForFunction(() => /en attente : ouvrir une KomBox KM/.test(alerts.textContent)); await shot(wall, '5-mural-blocage'); }
+        if (marketCode === 'KM') { await wall.waitForFunction(() => /en attente : ouvrir une KomBox KM/i.test(alerts.textContent)); await shot(wall, '5-mural-blocage'); }
         const next = await openBox({ po, relay: 1, rail: 'SEA_STANDARD', actor: admin });
         await post.waitForFunction((c) => instruction.textContent === c, next.code); assert.equal((await scan(post, next.qr)).signal, 'good');
       });

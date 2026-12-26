@@ -504,6 +504,32 @@ async function browserCheckout({buyer,phone,code}){
    // Relecture du devis canonique apres le changement par le vrai controle utilisateur.
    await page.waitForFunction(()=>{const el=document.getElementById('btn-confirm-order');return el&&!el.disabled},null,{timeout:20000});
   }
+  // Marché à plusieurs relais : la boutique n'en présélectionne aucun, le client choisit. Préférence au relais du compte agent de la recette.
+  if(await page.locator('#ck-relais-summary.ck-relais-summary--todo').count()){
+   const {rows:[mine]}=await db.query(`SELECT r.name FROM users u JOIN relais r ON r.id=u.relais_id AND r.is_active
+    JOIN markets m ON m.id=r.market_id AND m.code=$2 WHERE lower(u.email)=lower($1) AND u.role::text='agent_relais'`,
+    [process.env.E2E_AGENT_RELAIS_EMAIL||'',MARKET]);
+   const shown=name=>String(name||'').trim().replace(/\s+\d{10,}(?:-[a-z0-9-]+)?$/i,'').trim();
+   const wanted=shown(mine?.name);
+   await humanClick(null,page.locator('#ck-relais-summary'));
+   const picker=page.locator('.ck-relais-overlay.is-open');
+   await picker.waitFor({state:'visible',timeout:10000});
+   const current=async()=>shown(await picker.locator('.ck-relais-auto-name').innerText({timeout:2000}).catch(()=>''));
+   const islands=await picker.locator('button[data-ile]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-ile')).filter(Boolean));
+   const offered=[];let selected='';
+   for(const ile of islands){
+    await humanClick(null,picker.locator('button[data-ile]').filter({hasText:ile}).first());
+    selected=await current();if(selected)offered.push({ile,name:selected});
+    if(selected&&selected===wanted)break;
+   }
+   check(offered.length>0||!!(selected=await current()),'G6_CHECKOUT_NO_SELECTABLE_RELAY');
+   if(offered.length&&selected!==wanted){
+    await humanClick(null,picker.locator('button[data-ile]').filter({hasText:offered[0].ile}).first());selected=await current();
+   }
+   await humanClick(null,picker.locator('.ck-relais-sheet-cta'));
+   check((await page.locator('#ck-relais-summary').innerText()).includes(selected),'G6_CHECKOUT_RELAY_NOT_SELECTED');
+   record('CHECKOUT_RELAY_CHOSEN',{relay:selected,agent_relay:selected===wanted});
+  }
   await page.waitForFunction(()=>{const el=document.getElementById('btn-confirm-order');return el&&!el.disabled},null,{timeout:16000});
   check(report.preview_http_statuses.length>0&&report.preview_http_statuses.every(x=>x===200),
     'G6_AUTHENTICATED_SERVER_QUOTE_NOT_200');

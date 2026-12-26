@@ -75,6 +75,9 @@ module.exports=function gestures({open,fresh,db,gate}){
     if(await p.locator('#k-modal-close').isVisible())await p.locator('#k-modal-close').click({timeout:3000}).catch(()=>{});await p.locator('#k-modal-name').waitFor({state:'hidden',timeout:5000}).catch(()=>{});}
    await p.locator('#k-sc-checkout').click();await p.locator('#k-order-modal.open').waitFor();await p.waitForTimeout(1500);
    const cash=p.locator('input[name="payment_mode"][value="cash_relais"]');if(!await cash.isChecked())await cash.check({force:true});await p.waitForTimeout(1500);
+   if(!(await p.locator('#ck-relais-summary').innerText()).includes(c.relay)){await p.locator('#ck-relais-summary').click();const o=p.locator('.ck-relais-overlay.is-open');await o.waitFor();
+    const at=()=>o.locator('.ck-relais-auto-name').innerText({timeout:2000}).catch(()=>'');for(const i of await o.locator('button[data-ile]').evaluateAll(n=>n.map(x=>x.dataset.ile))){if((await at()).includes(c.relay))break;await o.locator('button[data-ile="'+i+'"]').click();}
+    if((await at()).includes(c.relay))await o.locator('.ck-relais-sheet-cta').click();}
    need((await p.locator('#ck-relais-summary').innerText()).includes(c.relay),'RELAIS_DU_PANIER_DIFFERENT');
    await p.locator('#btn-confirm-order').click();await p.waitForTimeout(3500);},
   RELAY_CASH:async c=>{const p=await go(c.market,'relais');await(await find(p,f=>f.getByPlaceholder('Référence commande ou article'))).fill(c.ref);await btn(p,'Rechercher',2500);await click(p,f=>f.locator('button[data-counter-order="'+c.ref+'"]'),2500);await claim(p);await click(p,'#v43CashConfirmed',500);await btn(p,/^Confirmer l’encaissement/,4000);},
