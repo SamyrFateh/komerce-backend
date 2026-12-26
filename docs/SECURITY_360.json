@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T19:33:53.920Z",
+  "generatedAt": "2026-12-26T00:54:32.403Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
     "total": 1031,
@@ -4873,7 +4873,6 @@
         "admin",
         "agent_hub",
         "market_operator",
-        "agent_relais",
         "finance",
         "sourcing",
         "support"
@@ -7180,8 +7179,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7189,8 +7187,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7198,8 +7195,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7207,8 +7203,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7216,8 +7211,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7247,8 +7241,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7256,8 +7249,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7265,8 +7257,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7274,8 +7265,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7283,8 +7273,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7292,8 +7281,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7301,8 +7289,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7310,8 +7297,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7400,8 +7386,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7409,8 +7394,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7418,8 +7402,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
