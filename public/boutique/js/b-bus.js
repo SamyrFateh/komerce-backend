@@ -90,7 +90,7 @@
  * ajouté ici, pas seulement câblé) :
  *   modal:opened     : b-modal-product-detail-bootstrap.js, boutique.js, b-pdp-curation-suggestions.js, b-pager.js, b-modal-desktop-enhancers.js
  *   modal:discovery-opened : b-modal-discovery-detail.js
- *   modal:closed     : b-modal-product-detail-bootstrap.js, b-modal-discovery-detail.js, b-modal-image-ux.js, b-pager.js, group-side-cart.js, local-stock-badge-mount.js, discovery-rail.js
+ *   modal:closed     : b-modal-product-detail-bootstrap.js, b-modal-discovery-detail.js, b-modal-image-ux.js, b-pager.js, group-side-cart.js, local-stock-badge-mount.js, discovery-rail.js, b-modal-video.js
  *   modal:composition-synced : b-modal-desktop-enhancers.js, b-modal-core.js, b-modal-suggestions.js
  *   discovery:request : discovery-inquiry.js
  *   on-demand:open : b-on-demand.js
