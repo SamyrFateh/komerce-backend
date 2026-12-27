@@ -23,7 +23,6 @@ const { authenticate } = require('../middleware/auth');
 const service = require('../services/market-supplier-service');
 
 const router = express.Router();
-const BASE = '/markets/:marketCode/suppliers';
 
 const handle = (work, status = 200) => async (req, res, next) => {
   try {
@@ -41,16 +40,16 @@ const handle = (work, status = 200) => async (req, res, next) => {
 };
 const done = result => ({ ok: true, result });
 
-router.get(BASE, authenticate, handle(async (c, a) => ({ scope: 'supplier_registry', suppliers: await service.list(c, a) })));
+router.get('/markets/:marketCode/suppliers', authenticate, handle(async (c, a) => ({ scope: 'supplier_registry', suppliers: await service.list(c, a) })));
 router.get('/markets/:marketCode/supplier-products', authenticate, handle(async (c, a, req) => ({ scope: 'supplier_registry', products: await service.searchProducts(c, a, req.query.search) })));
-router.get(BASE + '/:supplierId', authenticate, handle(async (c, a, req) => ({ scope: 'supplier_registry', ...await service.read(c, a, req.params.supplierId) })));
-router.post(BASE, authenticate, handle(async (c, a, req, body) => done(await service.create(c, a, body)), 201));
-router.post(BASE + '/:supplierId/update', authenticate, handle(async (c, a, req, body) => done(await service.change(c, a, req.params.supplierId, 'update', body))));
-router.post(BASE + '/:supplierId/activate', authenticate, handle(async (c, a, req) => done(await service.change(c, a, req.params.supplierId, 'activate', {}))));
-router.post(BASE + '/:supplierId/deactivate', authenticate, handle(async (c, a, req) => done(await service.change(c, a, req.params.supplierId, 'deactivate', {}))));
-router.post(BASE + '/:supplierId/products', authenticate, handle(async (c, a, req, body) => done(await service.attach(c, a, req.params.supplierId, body)), 201));
+router.get('/markets/:marketCode/suppliers/:supplierId', authenticate, handle(async (c, a, req) => ({ scope: 'supplier_registry', ...await service.read(c, a, req.params.supplierId) })));
+router.post('/markets/:marketCode/suppliers', authenticate, handle(async (c, a, req, body) => done(await service.create(c, a, body)), 201));
+router.post('/markets/:marketCode/suppliers/:supplierId/update', authenticate, handle(async (c, a, req, body) => done(await service.change(c, a, req.params.supplierId, 'update', body))));
+router.post('/markets/:marketCode/suppliers/:supplierId/activate', authenticate, handle(async (c, a, req) => done(await service.change(c, a, req.params.supplierId, 'activate', {}))));
+router.post('/markets/:marketCode/suppliers/:supplierId/deactivate', authenticate, handle(async (c, a, req) => done(await service.change(c, a, req.params.supplierId, 'deactivate', {}))));
+router.post('/markets/:marketCode/suppliers/:supplierId/products', authenticate, handle(async (c, a, req, body) => done(await service.attach(c, a, req.params.supplierId, body)), 201));
 // Le responsable propose : les lignes partent en Raffinerie, la Direction approuve la fiche commune à tous les pays.
-router.post(BASE + '/:supplierId/imports', authenticate, async (req, res, next) => {
+router.post('/markets/:marketCode/suppliers/:supplierId/imports', authenticate, async (req, res, next) => {
   try {
     const actor = { actorUserId: req.user.id, actorRole: req.user.role, marketCode: req.params.marketCode };
     const marketId = await db.withTransaction(client => service.requireProposer(client, actor, req.params.supplierId));
