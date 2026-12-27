@@ -659,6 +659,7 @@ module.exports = {
       'market-control-plane (economic-eco-journey lit getControlPlane pour la préparation ECO du marché, sans autorité d’activation)',
       'sourcing (lecture de pricing_global_access_grants, dont le writer admin est le service générique d autorités globales)',
       'local-stock (provenance LOCAL_STOCK : applicabilité de la chaîne import au CDR ; preuve: services/pricing-engine.js -> services/local-stock-service.js)',
+      'purchasing (circuit d approvisionnement lu par le CDR : produit acheté dans ce seul marché ; preuve: services/pricing-engine.js -> services/supplier-source-resolution.js, lecture seule)',
       'refunds (dépendance data cross-feature observée et gouvernée par O5)',
       'platform-ops (dépendance data cross-feature observée et gouvernée par O5)',
       'customs (dépendance data cross-feature observée et gouvernée par O5)',
