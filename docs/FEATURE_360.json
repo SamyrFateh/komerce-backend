@@ -53,15 +53,15 @@
   },
   "summary": {
     "features": 40,
-    "healthy": 40,
+    "healthy": 39,
     "attention": 0,
-    "blocked": 0,
+    "blocked": 1,
     "businessDependencies": 384,
-    "directCrossFeatureImports": 0,
+    "directCrossFeatureImports": 1,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
     "ontologyGaps": 0,
-    "debtItemsTotal": 0,
+    "debtItemsTotal": 1,
     "gateHealthy": 40,
     "gateBlocked": 0
   },
@@ -3433,7 +3433,7 @@
             ]
           },
           "migrations": {
-            "count": 27,
+            "count": 28,
             "files": [
               {
                 "declared": "migrations/098_catalog_refinery_foundation.sql",
@@ -3568,6 +3568,11 @@
               {
                 "declared": "migrations/513_catalog_media_supplier_video.sql",
                 "resolvedPath": "migrations/513_catalog_media_supplier_video.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/517_catalog_glossary_simple_sheet.sql",
+                "resolvedPath": "migrations/517_catalog_glossary_simple_sheet.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -3823,8 +3828,18 @@
             ]
           },
           "services": {
-            "count": 91,
+            "count": 95,
             "files": [
+              {
+                "declared": "config/catalog-fact-icons.js",
+                "resolvedPath": "config/catalog-fact-icons.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "middleware/product-sheet-upload.js",
+                "resolvedPath": "middleware/product-sheet-upload.js",
+                "status": "resolved-in-technical-graph"
+              },
               {
                 "declared": "services/boutique-taxonomy-admin.js",
                 "resolvedPath": "services/boutique-taxonomy-admin.js",
@@ -4001,6 +4016,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/catalog-simple-sheet.js",
+                "resolvedPath": "services/catalog-simple-sheet.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/catalog-stock-sync-application.js",
                 "resolvedPath": "services/catalog-stock-sync-application.js",
                 "status": "resolved-in-technical-graph"
@@ -4023,6 +4043,11 @@
               {
                 "declared": "services/catalog-terminology-memory.js",
                 "resolvedPath": "services/catalog-terminology-memory.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/catalog-to-validate.js",
+                "resolvedPath": "services/catalog-to-validate.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4283,7 +4308,7 @@
             ]
           },
           "tests": {
-            "count": 223,
+            "count": 225,
             "files": [
               {
                 "declared": "tests/e2e-api/products.kmf-numeric.e2e.test.js",
@@ -4328,6 +4353,16 @@
               {
                 "declared": "tests/integration/catalog-supplier-video-postgres.test.js",
                 "resolvedPath": "tests/integration/catalog-supplier-video-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/catalog-to-validate-postgres.test.js",
+                "resolvedPath": "tests/integration/catalog-to-validate-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/product-sheet-postgres.test.js",
+                "resolvedPath": "tests/integration/product-sheet-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -5423,10 +5458,10 @@
             ]
           }
         },
-        "totalFiles": 545,
+        "totalFiles": 552,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
-          "count": 33,
+          "count": 35,
           "files": [
             {
               "declared": "../css/dist/components.css",
@@ -5499,6 +5534,13 @@
               "status": "resolved-on-disk"
             },
             {
+              "declared": "../css/simple-facts.css",
+              "resolvedPath": "public/boutique/css/simple-facts.css",
+              "category": "boutique",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
               "declared": "../js/b-modal-buybox-shared.js",
               "resolvedPath": "public/boutique/js/b-modal-buybox-shared.js",
               "category": "boutique",
@@ -5536,6 +5578,13 @@
             {
               "declared": "../js/b-modal-product-fields.js",
               "resolvedPath": "public/boutique/js/b-modal-product-fields.js",
+              "category": "boutique",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../js/b-simple-facts.js",
+              "resolvedPath": "public/boutique/js/b-simple-facts.js",
               "category": "boutique",
               "exists": true,
               "status": "resolved-on-disk"
@@ -5685,6 +5734,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "catalog_glossary",
+            "resolution": "single-writer"
+          },
+          {
             "table": "catalog_media",
             "resolution": "declared-table-owner"
           },
@@ -5796,6 +5849,12 @@
           },
           {
             "table": "catalog_field_sync_state",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "catalog_glossary",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -5930,10 +5989,6 @@
         "readsTables": [
           {
             "table": "catalog_exclusions",
-            "lifecycleOwner": null
-          },
-          {
-            "table": "catalog_glossary",
             "lifecycleOwner": null
           },
           {
@@ -5993,6 +6048,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "catalog_glossary",
+            "resolution": "single-writer"
+          },
+          {
             "table": "catalog_media",
             "resolution": "declared-table-owner"
           },
@@ -6104,6 +6163,12 @@
           },
           {
             "table": "catalog_field_sync_state",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "catalog_glossary",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -6238,10 +6303,6 @@
         "readsTables": [
           {
             "table": "catalog_exclusions",
-            "lifecycleOwner": null
-          },
-          {
-            "table": "catalog_glossary",
             "lifecycleOwner": null
           },
           {
@@ -6645,9 +6706,14 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 0,
+        "testOnlyRelations": 1,
         "compositionRootRelations": 0,
-        "details": []
+        "details": [
+          {
+            "to": "market-delegation",
+            "family": "NON_RUNTIME_TEST"
+          }
+        ]
       },
       "boundaryHealth": {
         "status": "HEALTHY",
@@ -7488,7 +7554,7 @@
             ]
           },
           "dash": {
-            "count": 362,
+            "count": 363,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9233,6 +9299,11 @@
               {
                 "declared": "dashboards/v44/bridge/suppliers-cockpit.js",
                 "resolvedPath": "public/dashboards/v44/bridge/suppliers-cockpit.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/to-validate.js",
+                "resolvedPath": "public/dashboards/v44/bridge/to-validate.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11293,7 +11364,7 @@
             ]
           }
         },
-        "totalFiles": 769,
+        "totalFiles": 770,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -16335,8 +16406,8 @@
         "details": []
       },
       "boundaryHealth": {
-        "status": "HEALTHY",
-        "directCrossFeatureImports": 0,
+        "status": "BLOCKED",
+        "directCrossFeatureImports": 1,
         "runtimeCycles": 0,
         "unclassifiedDependencies": 0,
         "declaredNotObserved": 0,
@@ -16360,8 +16431,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "DIRECT_CROSS_FEATURE_IMPORT",
+            "severity": "high",
+            "evidence": "1 paire(s) classées CROSS_FEATURE_DIRECT_IMPORT"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",
@@ -35301,7 +35378,7 @@
             ]
           },
           "services": {
-            "count": 63,
+            "count": 64,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -35331,6 +35408,11 @@
               {
                 "declared": "services/procurement-execution-context.js",
                 "resolvedPath": "services/procurement-execution-context.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/product-sheet-service.js",
+                "resolvedPath": "services/product-sheet-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -36171,7 +36253,7 @@
             ]
           }
         },
-        "totalFiles": 215,
+        "totalFiles": 216,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

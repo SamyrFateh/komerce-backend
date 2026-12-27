@@ -6,20 +6,20 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 916
-- Files with full headers: 830
-- Files with lite headers: 86
-- Files with any headers: 916
+- Scanned code files: 921
+- Files with full headers: 834
+- Files with lite headers: 87
+- Files with any headers: 921
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2591
-- Edges: 12533
+- Graph nodes: 2605
+- Edges: 12638
 - DB tables: 294
-- Doctrines: 932
+- Doctrines: 940
 - Impact areas: 219
 - Unresolved code edges: 0
-- Tables multi-écrivains directs (>=2): 113
+- Tables multi-écrivains directs (>=2): 114
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 149
+- catalog: 154
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -93,12 +93,12 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - infrastructure: 1
 - machine: 1
 - manual-test: 1
-- middleware: 29
+- middleware: 30
 - presenter: 1
 - route: 147
 - route-manifest: 1
 - schema: 1
-- service: 569
+- service: 572
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -112,7 +112,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-helper: 1
 - ui-infrastructure: 1
 - ui-page: 5
-- ui-renderer: 11
+- ui-renderer: 12
 - ui-runtime: 2
 - ui-service: 5
 - ui-state: 1
@@ -450,6 +450,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/catalog-publication-decision-audit.js — catalog-publication-decision-audit (catalog, high, full)
 - services/catalog-registry.js — catalog-global-registry-read (catalog, high, full)
 - services/catalog-taxonomy-audit.js — catalog-taxonomy-audit-boundary (catalog, high, full)
+- services/catalog-to-validate.js — catalog-to-validate (catalog, high, full)
 - services/catalog-unified-registry.js — unified-catalog-operator-read (catalog, high, full)
 - services/catalog-workspace.js — canonical-catalog-workspace-service (catalog, high, full)
 - services/central-authority.js — central-authority-single-lookup (market-control-plane, high, full)
@@ -640,6 +641,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/product-price-audit.js — catalog-product-price-audit-boundary (catalog, high, full)
 - services/product-publication-guard.js — catalog-product-publication-guard (catalog, high, full)
 - services/product-sellable-service.js — catalog-product-sellable-service (catalog, high, full)
+- services/product-sheet-service.js — product-sheet-service (catalog, high, full)
 - services/product-sku-service.js — catalog-product-sku-service (catalog, high, full)
 - services/product-variant-service.js — catalog-product-variant-service (catalog, high, full)
 - services/prompts/catalog-enrichment.prompt.js — catalog-enrichment-prompt (catalog, high, full)
@@ -780,6 +782,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Lite Aggregated Files
 
+- middleware/product-sheet-upload.js -> owner catalog (product-sheet-upload)
 - public/boutique/js/anti-fouc.js -> owner public/boutique/js/b-home-premium-v1.js (boutique-anti-fouc)
 - public/boutique/js/b-boutique-wow-style.js -> owner public/boutique/js/boutique.js (boutique-product-image-fallback-polish)
 - public/boutique/js/b-cart-product-open-style.js -> owner public/boutique/js/b-modal-core.js (catalog-b-cart-product-open-style)
@@ -932,6 +935,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/refinery-fr-recheck.js -> catalog_field_overrides
 - WRITE services/catalog-field-sync-application.js -> catalog_field_sync_state
 - WRITE services/global-authority-grants-admin.js -> catalog_global_access_grants
+- WRITE services/catalog-simple-sheet.js -> catalog_glossary
 - WRITE services/catalog-media-recovery.js -> catalog_media_recovery_audit
 - WRITE services/catalog-visual-fr-human-review-write.js -> catalog_media_visual_fr_reviews
 - WRITE services/catalog-product-mutation-service.js -> catalog_media
@@ -988,7 +992,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-sku-rail-selection.js -> economic_sku_rail_selection_events
 - WRITE bootstrap/crons.js -> economic_snapshots
 - WRITE services/economic-engine-queries.js -> economic_snapshots
-- WRITE services/pricing-period-structure.js -> economic_structure_cost_events
 
 ## DB Write-Via Edges (délégation déclarée)
 

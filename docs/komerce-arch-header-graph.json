@@ -13,27 +13,27 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 916,
-    "filesWithFullHeaders": 830,
-    "filesWithLiteHeaders": 86,
-    "filesWithAnyHeaders": 916,
+    "scannedCodeFiles": 921,
+    "filesWithFullHeaders": 834,
+    "filesWithLiteHeaders": 87,
+    "filesWithAnyHeaders": 921,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2591,
-    "edges": 12533,
+    "graphNodes": 2605,
+    "edges": 12638,
     "dbTables": 294,
-    "doctrines": 932,
+    "doctrines": 940,
     "impactAreas": 219,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
-    "multiWriterTables": 113
+    "multiWriterTables": 114
   },
   "byDomain": {
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 149,
+    "catalog": 154,
     "notification": 22,
     "auth": 15,
     "market-delegation": 50,
@@ -88,11 +88,11 @@
     "cron": 1,
     "composition-root": 1,
     "manual-test": 1,
-    "middleware": 29,
+    "middleware": 30,
     "ui-bootstrap": 4,
     "ui-component": 43,
     "ui-enhancer": 4,
-    "ui-renderer": 11,
+    "ui-renderer": 12,
     "ui-page": 5,
     "ui-service": 5,
     "ui-helper": 1,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 147,
     "entrypoint": 1,
-    "service": 569,
+    "service": 572,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -130,9 +130,9 @@
   },
   "byCriticality": {
     "critical": 134,
-    "medium": 165,
-    "high": 518,
-    "low": 97,
+    "medium": 167,
+    "high": 520,
+    "low": 98,
     "unknown": 2
   },
   "nodes": [
@@ -1135,6 +1135,32 @@
         "authorization"
       ],
       "version": "2026-12-a1"
+    },
+    {
+      "id": "middleware/product-sheet-upload.js",
+      "file": "middleware/product-sheet-upload.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "product-sheet-upload",
+      "domain": "catalog",
+      "layer": "middleware",
+      "criticality": "low",
+      "owner": "catalog",
+      "purpose": "Photos et justificatifs d'une fiche produit : contrôlés, téléversés par le serveur, effacés si la création échoue.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "version": null
     },
     {
       "id": "middleware/rate-limit.js",
@@ -3331,6 +3357,7 @@
         "b-scroll-owner.js",
         "b-modal-product.js",
         "b-modal-image-ux.js",
+        "b-simple-facts.js",
         "view-models/modal-selection-model.js",
         "view-models/modal-cart-product-model.js",
         "view-models/product-content-model.js"
@@ -3451,6 +3478,7 @@
         "b-utils.js",
         "b-modal-product.js",
         "b-modal-image-ux.js",
+        "b-simple-facts.js",
         "view-models/modal-selection-model.js",
         "view-models/modal-cart-product-model.js"
       ],
@@ -4452,6 +4480,41 @@
         "boutique"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "public/boutique/js/b-simple-facts.js",
+      "file": "public/boutique/js/b-simple-facts.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "simple-product-facts-renderer",
+      "domain": "catalog",
+      "layer": "ui-renderer",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "product_detail_v1 (content.highlights portant un dessin)"
+      ],
+      "outputs": [
+        "bloc de trois dessins et bouton d'écoute"
+      ],
+      "depends": [],
+      "usedBy": [
+        "b-modal-mobile-product.js",
+        "b-modal-desktop-product.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "docs/doctrine/DOCTRINE_PRODUCT_DETAIL_CONTRACT.md"
+      ],
+      "impactAreas": [
+        "product-modal",
+        "mobile"
+      ],
+      "version": "2026-12-v1"
     },
     {
       "id": "public/boutique/js/b-store.js",
@@ -6751,7 +6814,10 @@
         "middleware/upload.js",
         "services/product-media-storage.js",
         "services/catalog-workspace.js",
-        "services/catalog-product-quality-service.js"
+        "services/catalog-product-quality-service.js",
+        "services/catalog-to-validate.js",
+        "services/product-sheet-service.js",
+        "middleware/product-sheet-upload.js"
       ],
       "usedBy": [
         "bootstrap/api-routes.js"
@@ -11770,7 +11836,9 @@
       "depends": [
         "db.js",
         "middleware/auth.js",
-        "services/market-supplier-service.js"
+        "services/market-supplier-service.js",
+        "services/product-sheet-service.js",
+        "middleware/product-sheet-upload.js"
       ],
       "usedBy": [
         "bootstrap/api-routes.js",
@@ -16311,6 +16379,10 @@
         "catalog_media",
         "catalog_media_visual_fr_reviews",
         "sourcing_candidates",
+        "local_stock",
+        "local_stock_allocations",
+        "local_stock_variants",
+        "markets",
         "product_attributes",
         "product_content_profile",
         "product_content_sections",
@@ -16375,6 +16447,7 @@
       ],
       "dbWrite": [
         "catalog_media",
+        "product_attributes",
         "product_content_profile",
         "product_variants",
         "products"
@@ -16889,6 +16962,9 @@
         "catalog_media",
         "catalog_media_visual_fr_reviews",
         "sourcing_candidates",
+        "local_stock",
+        "local_stock_allocations",
+        "local_stock_variants",
         "markets",
         "product_market_exposure",
         "product_market_price_drafts",
@@ -17100,6 +17176,54 @@
         "admin-dashboard"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "services/catalog-simple-sheet.js",
+      "file": "services/catalog-simple-sheet.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "catalog-simple-sheet",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "titre",
+        "description et catégorie fournisseur ; catalog_glossary (OBJECT et FACT)"
+      ],
+      "outputs": [
+        "proposition de fiche simple : nom court",
+        "trois dessins",
+        "fiabilité"
+      ],
+      "depends": [
+        "services/catalog-candidate-product-service.js"
+      ],
+      "usedBy": [
+        "services/catalog-to-validate.js",
+        "services/product-sheet-service.js"
+      ],
+      "dbRead": [
+        "boutique_categories",
+        "boutique_subcategories",
+        "catalog_glossary",
+        "products"
+      ],
+      "dbWrite": [
+        "catalog_glossary"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "docs/doctrine/DOCTRINE_CATALOGUE.md",
+        "no_paid_ai_api",
+        "glossary_never_proves_customs"
+      ],
+      "impactAreas": [
+        "catalog"
+      ],
+      "version": "2026-12-v1"
     },
     {
       "id": "services/catalog-stock-sync-application.js",
@@ -17314,6 +17438,79 @@
         "staging"
       ],
       "version": "2026-09-v1"
+    },
+    {
+      "id": "services/catalog-to-validate.js",
+      "file": "services/catalog-to-validate.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "catalog-to-validate",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "product_ref",
+        "décision humaine en un geste (nom, dessins, photos gardées, rayon)"
+      ],
+      "outputs": [
+        "file « À valider »",
+        "fiche proposée",
+        "produit approuvé ou motifs en clair"
+      ],
+      "depends": [
+        "db.js",
+        "config/catalog-fact-icons.js",
+        "services/catalog-simple-sheet.js",
+        "services/catalog-workspace.js",
+        "services/catalog-certification.js",
+        "services/catalog-fr-quality.js",
+        "services/catalog-overrides.js",
+        "services/product-sku-service.js",
+        "services/catalog-product-mutation-service.js",
+        "services/catalog-visual-fr-human-review-write.js",
+        "services/sourcing-candidate-actions.js",
+        "services/supplier-registry-service.js",
+        "services/boutique-taxonomy-admin.js",
+        "services/pricing-market-corridor.js",
+        "utils/currency.js"
+      ],
+      "usedBy": [
+        "routes/admin-catalog-workspace.js"
+      ],
+      "dbRead": [
+        "boutique_subcategories",
+        "catalog_media",
+        "catalog_media_visual_fr_reviews",
+        "customs_categories",
+        "local_stock",
+        "markets",
+        "product_market_exposure",
+        "product_skus",
+        "product_suppliers",
+        "products",
+        "sourcing_candidate_events",
+        "sourcing_candidates",
+        "supplier_local_offers",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "yes"
+      ],
+      "doctrine": [
+        "docs/doctrine/DOCTRINE_CATALOGUE.md",
+        "human_approval_required",
+        "no_paid_ai_api",
+        "price_authority_stays_in_pricing"
+      ],
+      "impactAreas": [
+        "catalog",
+        "sourcing"
+      ],
+      "version": "2026-12-v1"
     },
     {
       "id": "services/catalog-unified-registry.js",
@@ -25771,7 +25968,8 @@
         "services/local-stock-service.js"
       ],
       "usedBy": [
-        "routes/local-stock.js"
+        "routes/local-stock.js",
+        "services/public-cart-quote-service.js"
       ],
       "dbRead": [
         "local_stock",
@@ -28105,14 +28303,18 @@
       "depends": [
         "db.js",
         "services/pricing-market-corridor.js",
-        "services/market-local-price-resolution-service.js"
+        "services/market-local-price-resolution-service.js",
+        "services/catalog-public-view.js"
       ],
       "usedBy": [
         "services/market-delegation-catalog-service.js"
       ],
       "dbRead": [
+        "catalog_media",
         "products",
-        "product_market_price_drafts"
+        "product_market_price_drafts",
+        "sourcing_candidates",
+        "suppliers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -28355,7 +28557,8 @@
         "services/supplier-registry-service.js"
       ],
       "usedBy": [
-        "routes/market-delegation-supplier.js"
+        "routes/market-delegation-supplier.js",
+        "services/product-sheet-service.js"
       ],
       "dbRead": [
         "supplier_local_offers",
@@ -34094,6 +34297,74 @@
         "shared-cart"
       ],
       "version": "2026-08 (extrait de product-admin-service.js, LOT 3A — nettoyage architectural)"
+    },
+    {
+      "id": "services/product-sheet-service.js",
+      "file": "services/product-sheet-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "product-sheet-service",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "acteur (Direction ou responsable de marché)",
+        "informations que seul l'humain connaît",
+        "photos",
+        "justificatifs"
+      ],
+      "outputs": [
+        "brouillon Catalogue unique",
+        "fournisseur du registre",
+        "offre locale confirmée",
+        "pièces reçues et tracées"
+      ],
+      "depends": [
+        "db.js",
+        "services/market-supplier-service.js",
+        "services/supplier-registry-service.js",
+        "services/market-delegation-local-stock-service.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-candidate-actions.js",
+        "services/catalog-simple-sheet.js",
+        "config/catalog-fact-icons.js"
+      ],
+      "usedBy": [
+        "routes/market-delegation-supplier.js",
+        "routes/admin-catalog-workspace.js"
+      ],
+      "dbRead": [
+        "boutique_categories",
+        "boutique_subcategories",
+        "local_stock",
+        "markets",
+        "product_skus",
+        "products",
+        "relais",
+        "supplier_local_offers",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "delegated"
+      ],
+      "doctrine": [
+        "one_product_one_sheet",
+        "technical_fields_are_prefilled",
+        "single_supplier_registry",
+        "central_approves_sheet",
+        "supplier_quantity_is_not_stock"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "catalog",
+        "local-stock",
+        "sourcing"
+      ],
+      "version": "2026-12-v2"
     },
     {
       "id": "services/product-sku-service.js",
@@ -46303,6 +46574,16 @@
       "table": "catalog_media_visual_fr_reviews"
     },
     {
+      "id": "db:local_stock_allocations",
+      "type": "db-table",
+      "table": "local_stock_allocations"
+    },
+    {
+      "id": "db:local_stock_variants",
+      "type": "db-table",
+      "table": "local_stock_variants"
+    },
+    {
       "id": "db:product_attributes",
       "type": "db-table",
       "table": "product_attributes"
@@ -46348,6 +46629,11 @@
       "table": "catalog_terminology_reference"
     },
     {
+      "id": "db:supplier_local_offers",
+      "type": "db-table",
+      "table": "supplier_local_offers"
+    },
+    {
       "id": "db:cost_components",
       "type": "db-table",
       "table": "cost_components"
@@ -46361,11 +46647,6 @@
       "id": "db:webauthn_credentials",
       "type": "db-table",
       "table": "webauthn_credentials"
-    },
-    {
-      "id": "db:local_stock_allocations",
-      "type": "db-table",
-      "table": "local_stock_allocations"
     },
     {
       "id": "db:local_stock_economic_lots",
@@ -46648,11 +46929,6 @@
       "table": "inventory_items"
     },
     {
-      "id": "db:local_stock_variants",
-      "type": "db-table",
-      "table": "local_stock_variants"
-    },
-    {
       "id": "db:product_market_price_draft_events",
       "type": "db-table",
       "table": "product_market_price_draft_events"
@@ -46661,11 +46937,6 @@
       "id": "db:market_cost_attributions",
       "type": "db-table",
       "table": "market_cost_attributions"
-    },
-    {
-      "id": "db:supplier_local_offers",
-      "type": "db-table",
-      "table": "supplier_local_offers"
     },
     {
       "id": "db:ceiling_templates",
@@ -48718,6 +48989,16 @@
       "doctrine": "source_handoff_is_not_publication"
     },
     {
+      "id": "doctrine:no_paid_ai_api",
+      "type": "doctrine",
+      "doctrine": "no_paid_ai_api"
+    },
+    {
+      "id": "doctrine:glossary_never_proves_customs",
+      "type": "doctrine",
+      "doctrine": "glossary_never_proves_customs"
+    },
+    {
       "id": "doctrine:docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md",
       "type": "doctrine",
       "doctrine": "docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md"
@@ -48731,6 +49012,16 @@
       "id": "doctrine:source_provenance_required",
       "type": "doctrine",
       "doctrine": "source_provenance_required"
+    },
+    {
+      "id": "doctrine:human_approval_required",
+      "type": "doctrine",
+      "doctrine": "human_approval_required"
+    },
+    {
+      "id": "doctrine:price_authority_stays_in_pricing",
+      "type": "doctrine",
+      "doctrine": "price_authority_stays_in_pricing"
     },
     {
       "id": "doctrine:one_operator_surface_without_cross_domain_write",
@@ -50756,6 +51047,26 @@
       "id": "doctrine:GAP-07",
       "type": "doctrine",
       "doctrine": "GAP-07"
+    },
+    {
+      "id": "doctrine:one_product_one_sheet",
+      "type": "doctrine",
+      "doctrine": "one_product_one_sheet"
+    },
+    {
+      "id": "doctrine:technical_fields_are_prefilled",
+      "type": "doctrine",
+      "doctrine": "technical_fields_are_prefilled"
+    },
+    {
+      "id": "doctrine:central_approves_sheet",
+      "type": "doctrine",
+      "doctrine": "central_approves_sheet"
+    },
+    {
+      "id": "doctrine:supplier_quantity_is_not_stock",
+      "type": "doctrine",
+      "doctrine": "supplier_quantity_is_not_stock"
     },
     {
       "id": "doctrine:docs/specs/DECISION_MODELE_STOCK_SKU.md §A",
@@ -53243,6 +53554,11 @@
       "file": "scripts/catalog-termium-import.js"
     },
     {
+      "id": "config/catalog-fact-icons.js",
+      "type": "repo-file",
+      "file": "config/catalog-fact-icons.js"
+    },
+    {
       "id": "governance/external-provider-registry.json",
       "type": "repo-file",
       "file": "governance/external-provider-registry.json"
@@ -53703,14 +54019,14 @@
       "name": "joi"
     },
     {
-      "id": "owner:backend-core",
-      "type": "owner",
-      "name": "backend-core"
-    },
-    {
       "id": "feature:catalog",
       "type": "feature",
       "name": "catalog"
+    },
+    {
+      "id": "owner:backend-core",
+      "type": "owner",
+      "name": "backend-core"
     },
     {
       "id": "feature:auth-identity",
@@ -55826,6 +56142,24 @@
       "to": "impact:authorization",
       "type": "impact",
       "label": "authorization"
+    },
+    {
+      "from": "middleware/product-sheet-upload.js",
+      "to": "feature:catalog",
+      "type": "owned-by",
+      "label": "catalog"
+    },
+    {
+      "from": "middleware/product-sheet-upload.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "middleware/product-sheet-upload.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
     },
     {
       "from": "middleware/rate-limit.js",
@@ -58878,6 +59212,12 @@
     },
     {
       "from": "public/boutique/js/b-modal-desktop-product.js",
+      "to": "public/boutique/js/b-simple-facts.js",
+      "type": "depends",
+      "label": "b-simple-facts.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-desktop-product.js",
       "to": "public/boutique/js/view-models/modal-selection-model.js",
       "type": "depends",
       "label": "view-models/modal-selection-model.js"
@@ -59055,6 +59395,12 @@
       "to": "public/boutique/js/b-modal-image-ux.js",
       "type": "depends",
       "label": "b-modal-image-ux.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-mobile-product.js",
+      "to": "public/boutique/js/b-simple-facts.js",
+      "type": "depends",
+      "label": "b-simple-facts.js"
     },
     {
       "from": "public/boutique/js/b-modal-mobile-product.js",
@@ -60621,6 +60967,36 @@
       "to": "impact:boutique",
       "type": "impact",
       "label": "boutique"
+    },
+    {
+      "from": "public/boutique/js/b-modal-mobile-product.js",
+      "to": "public/boutique/js/b-simple-facts.js",
+      "type": "uses",
+      "label": "b-modal-mobile-product.js"
+    },
+    {
+      "from": "public/boutique/js/b-modal-desktop-product.js",
+      "to": "public/boutique/js/b-simple-facts.js",
+      "type": "uses",
+      "label": "b-modal-desktop-product.js"
+    },
+    {
+      "from": "public/boutique/js/b-simple-facts.js",
+      "to": "doctrine:docs/doctrine/DOCTRINE_PRODUCT_DETAIL_CONTRACT.md",
+      "type": "doctrine",
+      "label": "docs/doctrine/DOCTRINE_PRODUCT_DETAIL_CONTRACT.md"
+    },
+    {
+      "from": "public/boutique/js/b-simple-facts.js",
+      "to": "impact:product-modal",
+      "type": "impact",
+      "label": "product-modal"
+    },
+    {
+      "from": "public/boutique/js/b-simple-facts.js",
+      "to": "impact:mobile",
+      "type": "impact",
+      "label": "mobile"
     },
     {
       "from": "public/boutique/js/b-store.js",
@@ -64373,6 +64749,24 @@
       "to": "services/catalog-product-quality-service.js",
       "type": "depends",
       "label": "services/catalog-product-quality-service.js"
+    },
+    {
+      "from": "routes/admin-catalog-workspace.js",
+      "to": "services/catalog-to-validate.js",
+      "type": "depends",
+      "label": "services/catalog-to-validate.js"
+    },
+    {
+      "from": "routes/admin-catalog-workspace.js",
+      "to": "services/product-sheet-service.js",
+      "type": "depends",
+      "label": "services/product-sheet-service.js"
+    },
+    {
+      "from": "routes/admin-catalog-workspace.js",
+      "to": "middleware/product-sheet-upload.js",
+      "type": "depends",
+      "label": "middleware/product-sheet-upload.js"
     },
     {
       "from": "bootstrap/api-routes.js",
@@ -72538,6 +72932,18 @@
       "label": "services/market-supplier-service.js"
     },
     {
+      "from": "routes/market-delegation-supplier.js",
+      "to": "services/product-sheet-service.js",
+      "type": "depends",
+      "label": "services/product-sheet-service.js"
+    },
+    {
+      "from": "routes/market-delegation-supplier.js",
+      "to": "middleware/product-sheet-upload.js",
+      "type": "depends",
+      "label": "middleware/product-sheet-upload.js"
+    },
+    {
       "from": "bootstrap/api-routes.js",
       "to": "routes/market-delegation-supplier.js",
       "type": "uses",
@@ -80086,6 +80492,30 @@
     },
     {
       "from": "services/catalog-product-detail.js",
+      "to": "db:local_stock",
+      "type": "db-read",
+      "label": "local_stock"
+    },
+    {
+      "from": "services/catalog-product-detail.js",
+      "to": "db:local_stock_allocations",
+      "type": "db-read",
+      "label": "local_stock_allocations"
+    },
+    {
+      "from": "services/catalog-product-detail.js",
+      "to": "db:local_stock_variants",
+      "type": "db-read",
+      "label": "local_stock_variants"
+    },
+    {
+      "from": "services/catalog-product-detail.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/catalog-product-detail.js",
       "to": "db:product_attributes",
       "type": "db-read",
       "label": "product_attributes"
@@ -80263,6 +80693,12 @@
       "to": "db:catalog_media",
       "type": "db-write",
       "label": "catalog_media"
+    },
+    {
+      "from": "services/catalog-product-mutation-service.js",
+      "to": "db:product_attributes",
+      "type": "db-write",
+      "label": "product_attributes"
     },
     {
       "from": "services/catalog-product-mutation-service.js",
@@ -80932,6 +81368,24 @@
     },
     {
       "from": "services/catalog-public-view.js",
+      "to": "db:local_stock",
+      "type": "db-read",
+      "label": "local_stock"
+    },
+    {
+      "from": "services/catalog-public-view.js",
+      "to": "db:local_stock_allocations",
+      "type": "db-read",
+      "label": "local_stock_allocations"
+    },
+    {
+      "from": "services/catalog-public-view.js",
+      "to": "db:local_stock_variants",
+      "type": "db-read",
+      "label": "local_stock_variants"
+    },
+    {
+      "from": "services/catalog-public-view.js",
       "to": "db:markets",
       "type": "db-read",
       "label": "markets"
@@ -81267,6 +81721,78 @@
       "label": "admin-dashboard"
     },
     {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "services/catalog-candidate-product-service.js",
+      "type": "depends",
+      "label": "services/catalog-candidate-product-service.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-simple-sheet.js",
+      "type": "uses",
+      "label": "services/catalog-to-validate.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "services/catalog-simple-sheet.js",
+      "type": "uses",
+      "label": "services/product-sheet-service.js"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "db:boutique_categories",
+      "type": "db-read",
+      "label": "boutique_categories"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "db:boutique_subcategories",
+      "type": "db-read",
+      "label": "boutique_subcategories"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "db:catalog_glossary",
+      "type": "db-read",
+      "label": "catalog_glossary"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "db:catalog_glossary",
+      "type": "db-write",
+      "label": "catalog_glossary"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md",
+      "type": "doctrine",
+      "label": "docs/doctrine/DOCTRINE_CATALOGUE.md"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "doctrine:no_paid_ai_api",
+      "type": "doctrine",
+      "label": "no_paid_ai_api"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "doctrine:glossary_never_proves_customs",
+      "type": "doctrine",
+      "label": "glossary_never_proves_customs"
+    },
+    {
+      "from": "services/catalog-simple-sheet.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
       "from": "services/catalog-stock-sync-application.js",
       "to": "db.js",
       "type": "depends",
@@ -81583,6 +82109,222 @@
       "to": "impact:staging",
       "type": "impact",
       "label": "staging"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "config/catalog-fact-icons.js",
+      "type": "depends",
+      "label": "config/catalog-fact-icons.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-simple-sheet.js",
+      "type": "depends",
+      "label": "services/catalog-simple-sheet.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-workspace.js",
+      "type": "depends",
+      "label": "services/catalog-workspace.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-certification.js",
+      "type": "depends",
+      "label": "services/catalog-certification.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-fr-quality.js",
+      "type": "depends",
+      "label": "services/catalog-fr-quality.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-overrides.js",
+      "type": "depends",
+      "label": "services/catalog-overrides.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/product-sku-service.js",
+      "type": "depends",
+      "label": "services/product-sku-service.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-product-mutation-service.js",
+      "type": "depends",
+      "label": "services/catalog-product-mutation-service.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-visual-fr-human-review-write.js",
+      "type": "depends",
+      "label": "services/catalog-visual-fr-human-review-write.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/sourcing-candidate-actions.js",
+      "type": "depends",
+      "label": "services/sourcing-candidate-actions.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/supplier-registry-service.js",
+      "type": "depends",
+      "label": "services/supplier-registry-service.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/boutique-taxonomy-admin.js",
+      "type": "depends",
+      "label": "services/boutique-taxonomy-admin.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/pricing-market-corridor.js",
+      "type": "depends",
+      "label": "services/pricing-market-corridor.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "utils/currency.js",
+      "type": "depends",
+      "label": "utils/currency.js"
+    },
+    {
+      "from": "routes/admin-catalog-workspace.js",
+      "to": "services/catalog-to-validate.js",
+      "type": "uses",
+      "label": "routes/admin-catalog-workspace.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:boutique_subcategories",
+      "type": "db-read",
+      "label": "boutique_subcategories"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:catalog_media",
+      "type": "db-read",
+      "label": "catalog_media"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:catalog_media_visual_fr_reviews",
+      "type": "db-read",
+      "label": "catalog_media_visual_fr_reviews"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:customs_categories",
+      "type": "db-read",
+      "label": "customs_categories"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:local_stock",
+      "type": "db-read",
+      "label": "local_stock"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:product_market_exposure",
+      "type": "db-read",
+      "label": "product_market_exposure"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:product_suppliers",
+      "type": "db-read",
+      "label": "product_suppliers"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:sourcing_candidate_events",
+      "type": "db-read",
+      "label": "sourcing_candidate_events"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:supplier_local_offers",
+      "type": "db-read",
+      "label": "supplier_local_offers"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md",
+      "type": "doctrine",
+      "label": "docs/doctrine/DOCTRINE_CATALOGUE.md"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "doctrine:human_approval_required",
+      "type": "doctrine",
+      "label": "human_approval_required"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "doctrine:no_paid_ai_api",
+      "type": "doctrine",
+      "label": "no_paid_ai_api"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "doctrine:price_authority_stays_in_pricing",
+      "type": "doctrine",
+      "label": "price_authority_stays_in_pricing"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
     },
     {
       "from": "services/catalog-unified-registry.js",
@@ -97239,6 +97981,12 @@
       "label": "routes/local-stock.js"
     },
     {
+      "from": "services/public-cart-quote-service.js",
+      "to": "services/local-stock-checkout-preview.js",
+      "type": "uses",
+      "label": "services/public-cart-quote-service.js"
+    },
+    {
       "from": "services/local-stock-checkout-preview.js",
       "to": "db:local_stock",
       "type": "db-read",
@@ -101526,10 +102274,22 @@
       "label": "services/market-local-price-resolution-service.js"
     },
     {
+      "from": "services/market-ready-to-sell-projection.js",
+      "to": "services/catalog-public-view.js",
+      "type": "depends",
+      "label": "services/catalog-public-view.js"
+    },
+    {
       "from": "services/market-delegation-catalog-service.js",
       "to": "services/market-ready-to-sell-projection.js",
       "type": "uses",
       "label": "services/market-delegation-catalog-service.js"
+    },
+    {
+      "from": "services/market-ready-to-sell-projection.js",
+      "to": "db:catalog_media",
+      "type": "db-read",
+      "label": "catalog_media"
     },
     {
       "from": "services/market-ready-to-sell-projection.js",
@@ -101542,6 +102302,18 @@
       "to": "db:product_market_price_drafts",
       "type": "db-read",
       "label": "product_market_price_drafts"
+    },
+    {
+      "from": "services/market-ready-to-sell-projection.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
+    },
+    {
+      "from": "services/market-ready-to-sell-projection.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
     },
     {
       "from": "services/market-ready-to-sell-projection.js",
@@ -101909,6 +102681,12 @@
       "to": "services/market-supplier-service.js",
       "type": "uses",
       "label": "routes/market-delegation-supplier.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "services/market-supplier-service.js",
+      "type": "uses",
+      "label": "services/product-sheet-service.js"
     },
     {
       "from": "services/market-supplier-service.js",
@@ -111426,6 +112204,174 @@
       "to": "impact:shared-cart",
       "type": "impact",
       "label": "shared-cart"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "services/market-supplier-service.js",
+      "type": "depends",
+      "label": "services/market-supplier-service.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "services/supplier-registry-service.js",
+      "type": "depends",
+      "label": "services/supplier-registry-service.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "services/market-delegation-local-stock-service.js",
+      "type": "depends",
+      "label": "services/market-delegation-local-stock-service.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "services/sourcing-workspace.js",
+      "type": "depends",
+      "label": "services/sourcing-workspace.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "services/sourcing-candidate-actions.js",
+      "type": "depends",
+      "label": "services/sourcing-candidate-actions.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "services/catalog-simple-sheet.js",
+      "type": "depends",
+      "label": "services/catalog-simple-sheet.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "config/catalog-fact-icons.js",
+      "type": "depends",
+      "label": "config/catalog-fact-icons.js"
+    },
+    {
+      "from": "routes/market-delegation-supplier.js",
+      "to": "services/product-sheet-service.js",
+      "type": "uses",
+      "label": "routes/market-delegation-supplier.js"
+    },
+    {
+      "from": "routes/admin-catalog-workspace.js",
+      "to": "services/product-sheet-service.js",
+      "type": "uses",
+      "label": "routes/admin-catalog-workspace.js"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:boutique_categories",
+      "type": "db-read",
+      "label": "boutique_categories"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:boutique_subcategories",
+      "type": "db-read",
+      "label": "boutique_subcategories"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:local_stock",
+      "type": "db-read",
+      "label": "local_stock"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:supplier_local_offers",
+      "type": "db-read",
+      "label": "supplier_local_offers"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "doctrine:one_product_one_sheet",
+      "type": "doctrine",
+      "label": "one_product_one_sheet"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "doctrine:technical_fields_are_prefilled",
+      "type": "doctrine",
+      "label": "technical_fields_are_prefilled"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "doctrine:single_supplier_registry",
+      "type": "doctrine",
+      "label": "single_supplier_registry"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "doctrine:central_approves_sheet",
+      "type": "doctrine",
+      "label": "central_approves_sheet"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "doctrine:supplier_quantity_is_not_stock",
+      "type": "doctrine",
+      "label": "supplier_quantity_is_not_stock"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "impact:local-stock",
+      "type": "impact",
+      "label": "local-stock"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
     },
     {
       "from": "services/product-admin-service.js",
@@ -130677,6 +131623,32 @@
         "routes/scans.js"
       ]
     },
+    "middleware/product-sheet-upload.js": {
+      "role": "product-sheet-upload",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "feature:catalog",
+      "purpose": "Photos et justificatifs d'une fiche produit : contrôlés, téléversés par le serveur, effacés si la création échoue.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "mustCheck": [
+        "feature:catalog",
+        "impact:catalog",
+        "impact:market-delegation",
+        "routes/admin-catalog-workspace.js",
+        "routes/market-delegation-supplier.js"
+      ]
+    },
     "middleware/rate-limit.js": {
       "role": "auth-rate-limit",
       "domain": "infrastructure",
@@ -132983,6 +133955,7 @@
         "public/boutique/js/b-scroll-owner.js",
         "public/boutique/js/b-modal-product.js",
         "public/boutique/js/b-modal-image-ux.js",
+        "public/boutique/js/b-simple-facts.js",
         "public/boutique/js/view-models/modal-selection-model.js",
         "public/boutique/js/view-models/modal-cart-product-model.js",
         "public/boutique/js/view-models/product-content-model.js"
@@ -133024,6 +133997,7 @@
         "public/boutique/js/b-modal-product.js",
         "public/boutique/js/b-modal-video.js",
         "public/boutique/js/b-scroll-owner.js",
+        "public/boutique/js/b-simple-facts.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-utils.js",
         "public/boutique/js/modal-option-display.js",
@@ -133116,6 +134090,7 @@
         "public/boutique/js/b-utils.js",
         "public/boutique/js/b-modal-product.js",
         "public/boutique/js/b-modal-image-ux.js",
+        "public/boutique/js/b-simple-facts.js",
         "public/boutique/js/view-models/modal-selection-model.js",
         "public/boutique/js/view-models/modal-cart-product-model.js"
       ],
@@ -133152,6 +134127,7 @@
         "public/boutique/js/b-modal-product.js",
         "public/boutique/js/b-modal-video.js",
         "public/boutique/js/b-scroll-owner.js",
+        "public/boutique/js/b-simple-facts.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-utils.js",
         "public/boutique/js/view-models/modal-cart-product-model.js",
@@ -134193,6 +135169,37 @@
       "mustCheck": [
         "impact:boutique",
         "public/boutique/js/b-share-cart.js"
+      ]
+    },
+    "public/boutique/js/b-simple-facts.js": {
+      "role": "simple-product-facts-renderer",
+      "domain": "catalog",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "public/boutique/js/b-modal-mobile-product.js",
+        "public/boutique/js/b-modal-desktop-product.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "docs/doctrine/DOCTRINE_PRODUCT_DETAIL_CONTRACT.md"
+      ],
+      "impactAreas": [
+        "product-modal",
+        "mobile"
+      ],
+      "mustCheck": [
+        "doctrine:docs/doctrine/DOCTRINE_PRODUCT_DETAIL_CONTRACT.md",
+        "impact:mobile",
+        "impact:product-modal",
+        "public/boutique/js/b-modal-desktop-product.js",
+        "public/boutique/js/b-modal-mobile-product.js"
       ]
     },
     "public/boutique/js/b-store.js": {
@@ -136700,7 +137707,10 @@
         "middleware/upload.js",
         "services/product-media-storage.js",
         "services/catalog-workspace.js",
-        "services/catalog-product-quality-service.js"
+        "services/catalog-product-quality-service.js",
+        "services/catalog-to-validate.js",
+        "services/product-sheet-service.js",
+        "middleware/product-sheet-upload.js"
       ],
       "directUsedBy": [
         "bootstrap/api-routes.js"
@@ -136731,12 +137741,15 @@
         "impact:authorization",
         "impact:catalog",
         "middleware/auth.js",
+        "middleware/product-sheet-upload.js",
         "middleware/require-catalog-global-authority.js",
         "middleware/require-sourcing-global-authority.js",
         "middleware/upload.js",
         "services/catalog-product-quality-service.js",
+        "services/catalog-to-validate.js",
         "services/catalog-workspace.js",
         "services/product-media-storage.js",
+        "services/product-sheet-service.js",
         "utils/logger.js"
       ]
     },
@@ -141936,7 +142949,9 @@
       "directDependsOn": [
         "db.js",
         "middleware/auth.js",
-        "services/market-supplier-service.js"
+        "services/market-supplier-service.js",
+        "services/product-sheet-service.js",
+        "middleware/product-sheet-upload.js"
       ],
       "directUsedBy": [
         "bootstrap/api-routes.js",
@@ -141962,8 +142977,10 @@
         "impact:market-delegation",
         "impact:sourcing",
         "middleware/auth.js",
+        "middleware/product-sheet-upload.js",
         "public/dashboards/v44/bridge/suppliers-cockpit.js",
-        "services/market-supplier-service.js"
+        "services/market-supplier-service.js",
+        "services/product-sheet-service.js"
       ]
     },
     "routes/market-delegation-team.js": {
@@ -145317,6 +146334,7 @@
         "impact:customs-classification",
         "routes/admin-boutique-categories.js",
         "services/catalog-taxonomy-audit.js",
+        "services/catalog-to-validate.js",
         "services/catalog-workspace.js",
         "utils/categories-cache.js"
       ]
@@ -146052,6 +147070,7 @@
         "impact:sourcing",
         "routes/sourcing-scanner.js",
         "services/catalog-promotion/editorial-identity.js",
+        "services/catalog-simple-sheet.js",
         "services/sourcing-candidate-actions.js",
         "services/suppliers/central-hub-supplier.js"
       ]
@@ -146145,6 +147164,7 @@
         "scripts/catalog-e2e-712-acceptance.js",
         "scripts/catalog-refinery-final-acceptance.js",
         "services/catalog-approval.js",
+        "services/catalog-to-validate.js",
         "services/product-publication-guard.js",
         "utils/certification-accounting.js"
       ]
@@ -146487,6 +147507,7 @@
         "scripts/catalog-fr-quality-workpack.js",
         "services/catalog-overrides.js",
         "services/catalog-promotion/editorial-identity.js",
+        "services/catalog-to-validate.js",
         "services/product-publication-guard.js",
         "services/refinery-fr-recheck.js"
       ]
@@ -146677,6 +147698,7 @@
         "services/catalog-approval.js",
         "services/catalog-enrichment.js",
         "services/catalog-fr-quality.js",
+        "services/catalog-to-validate.js",
         "services/catalog-workspace.js",
         "services/product-admin-service.js",
         "services/refinery-fr-recheck.js"
@@ -146706,6 +147728,10 @@
         "catalog_media",
         "catalog_media_visual_fr_reviews",
         "sourcing_candidates",
+        "local_stock",
+        "local_stock_allocations",
+        "local_stock_variants",
+        "markets",
         "product_attributes",
         "product_content_profile",
         "product_content_sections",
@@ -146733,6 +147759,10 @@
         "db:catalog_media",
         "db:catalog_media_visual_fr_reviews",
         "db:catalog_product_sale_holds",
+        "db:local_stock",
+        "db:local_stock_allocations",
+        "db:local_stock_variants",
+        "db:markets",
         "db:product_attributes",
         "db:product_content_profile",
         "db:product_content_sections",
@@ -146786,6 +147816,7 @@
       ],
       "dbWrite": [
         "catalog_media",
+        "product_attributes",
         "product_content_profile",
         "product_variants",
         "products"
@@ -146805,6 +147836,7 @@
         "db:customs_categories",
         "db:order_items",
         "db:orders",
+        "db:product_attributes",
         "db:product_content_profile",
         "db:product_variants",
         "db:products",
@@ -146813,6 +147845,7 @@
         "impact:economic-engine",
         "scripts/catalog-taxonomy-provenance-backfill.js",
         "services/apply-pricing-updates.js",
+        "services/catalog-to-validate.js",
         "services/hub-operations.js",
         "services/pricing-apply.js",
         "services/pricing-strategy-service.js",
@@ -147279,6 +148312,9 @@
         "catalog_media",
         "catalog_media_visual_fr_reviews",
         "sourcing_candidates",
+        "local_stock",
+        "local_stock_allocations",
+        "local_stock_variants",
         "markets",
         "product_market_exposure",
         "product_market_price_drafts",
@@ -147306,6 +148342,9 @@
         "db:catalog_media",
         "db:catalog_media_visual_fr_reviews",
         "db:catalog_product_sale_holds",
+        "db:local_stock",
+        "db:local_stock_allocations",
+        "db:local_stock_variants",
         "db:markets",
         "db:product_market_exposure",
         "db:product_market_price_drafts",
@@ -147330,6 +148369,7 @@
         "services/catalog-run-progress.js",
         "services/central-hub-on-order.js",
         "services/discovery-rail-composer.js",
+        "services/market-ready-to-sell-projection.js",
         "services/public-cart-quote-service.js",
         "services/supplier-source-resolution.js"
       ]
@@ -147520,6 +148560,53 @@
         "services/import-lot-registry.js",
         "services/import-runtime-runs.js",
         "services/product-publication-guard.js"
+      ]
+    },
+    "services/catalog-simple-sheet.js": {
+      "role": "catalog-simple-sheet",
+      "domain": "catalog",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/catalog-candidate-product-service.js"
+      ],
+      "directUsedBy": [
+        "services/catalog-to-validate.js",
+        "services/product-sheet-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "boutique_categories",
+        "boutique_subcategories",
+        "catalog_glossary",
+        "products"
+      ],
+      "dbWrite": [
+        "catalog_glossary"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "docs/doctrine/DOCTRINE_CATALOGUE.md",
+        "no_paid_ai_api",
+        "glossary_never_proves_customs"
+      ],
+      "impactAreas": [
+        "catalog"
+      ],
+      "mustCheck": [
+        "db:boutique_categories",
+        "db:boutique_subcategories",
+        "db:catalog_glossary",
+        "db:products",
+        "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md",
+        "doctrine:glossary_never_proves_customs",
+        "doctrine:no_paid_ai_api",
+        "impact:catalog",
+        "services/catalog-candidate-product-service.js",
+        "services/catalog-to-validate.js",
+        "services/product-sheet-service.js"
       ]
     },
     "services/catalog-stock-sync-application.js": {
@@ -147737,6 +148824,101 @@
         "scripts/catalog-termium-import.js"
       ]
     },
+    "services/catalog-to-validate.js": {
+      "role": "catalog-to-validate",
+      "domain": "catalog",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "config/catalog-fact-icons.js",
+        "services/catalog-simple-sheet.js",
+        "services/catalog-workspace.js",
+        "services/catalog-certification.js",
+        "services/catalog-fr-quality.js",
+        "services/catalog-overrides.js",
+        "services/product-sku-service.js",
+        "services/catalog-product-mutation-service.js",
+        "services/catalog-visual-fr-human-review-write.js",
+        "services/sourcing-candidate-actions.js",
+        "services/supplier-registry-service.js",
+        "services/boutique-taxonomy-admin.js",
+        "services/pricing-market-corridor.js",
+        "utils/currency.js"
+      ],
+      "directUsedBy": [
+        "routes/admin-catalog-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "boutique_subcategories",
+        "catalog_media",
+        "catalog_media_visual_fr_reviews",
+        "customs_categories",
+        "local_stock",
+        "markets",
+        "product_market_exposure",
+        "product_skus",
+        "product_suppliers",
+        "products",
+        "sourcing_candidate_events",
+        "sourcing_candidates",
+        "supplier_local_offers",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "docs/doctrine/DOCTRINE_CATALOGUE.md",
+        "human_approval_required",
+        "no_paid_ai_api",
+        "price_authority_stays_in_pricing"
+      ],
+      "impactAreas": [
+        "catalog",
+        "sourcing"
+      ],
+      "mustCheck": [
+        "config/catalog-fact-icons.js",
+        "db.js",
+        "db:boutique_subcategories",
+        "db:catalog_media",
+        "db:catalog_media_visual_fr_reviews",
+        "db:customs_categories",
+        "db:local_stock",
+        "db:markets",
+        "db:product_market_exposure",
+        "db:product_skus",
+        "db:product_suppliers",
+        "db:products",
+        "db:sourcing_candidate_events",
+        "db:sourcing_candidates",
+        "db:supplier_local_offers",
+        "db:suppliers",
+        "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md",
+        "doctrine:human_approval_required",
+        "doctrine:no_paid_ai_api",
+        "doctrine:price_authority_stays_in_pricing",
+        "impact:catalog",
+        "impact:sourcing",
+        "routes/admin-catalog-workspace.js",
+        "services/boutique-taxonomy-admin.js",
+        "services/catalog-certification.js",
+        "services/catalog-fr-quality.js",
+        "services/catalog-overrides.js",
+        "services/catalog-product-mutation-service.js",
+        "services/catalog-simple-sheet.js",
+        "services/catalog-visual-fr-human-review-write.js",
+        "services/catalog-workspace.js",
+        "services/pricing-market-corridor.js",
+        "services/product-sku-service.js",
+        "services/sourcing-candidate-actions.js",
+        "services/supplier-registry-service.js",
+        "utils/currency.js"
+      ]
+    },
     "services/catalog-unified-registry.js": {
       "role": "unified-catalog-operator-read",
       "domain": "catalog",
@@ -147847,7 +149029,8 @@
         "db:suppliers",
         "feature:catalog",
         "impact:catalog",
-        "impact:sourcing"
+        "impact:sourcing",
+        "services/catalog-to-validate.js"
       ]
     },
     "services/catalog-workspace.js": {
@@ -147952,6 +149135,7 @@
         "services/catalog-overrides.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-registry.js",
+        "services/catalog-to-validate.js",
         "services/pricing-parameters-status.js",
         "services/product-admin-service.js",
         "utils/rules.js"
@@ -156868,7 +158052,8 @@
         "services/local-stock-service.js"
       ],
       "directUsedBy": [
-        "routes/local-stock.js"
+        "routes/local-stock.js",
+        "services/public-cart-quote-service.js"
       ],
       "ownedFiles": [],
       "dbRead": [
@@ -156892,7 +158077,8 @@
         "impact:checkout",
         "impact:local-stock",
         "routes/local-stock.js",
-        "services/local-stock-service.js"
+        "services/local-stock-service.js",
+        "services/public-cart-quote-service.js"
       ]
     },
     "services/local-stock-decision-projection.js": {
@@ -157978,7 +159164,8 @@
         "routes/market-local-stock.js",
         "services/local-stock-service.js",
         "services/market-delegation-service.js",
-        "services/market-delegation-team-service.js"
+        "services/market-delegation-team-service.js",
+        "services/product-sheet-service.js"
       ]
     },
     "services/market-delegation-network-operation-service.js": {
@@ -159370,15 +160557,19 @@
       "directDependsOn": [
         "db.js",
         "services/pricing-market-corridor.js",
-        "services/market-local-price-resolution-service.js"
+        "services/market-local-price-resolution-service.js",
+        "services/catalog-public-view.js"
       ],
       "directUsedBy": [
         "services/market-delegation-catalog-service.js"
       ],
       "ownedFiles": [],
       "dbRead": [
+        "catalog_media",
         "products",
-        "product_market_price_drafts"
+        "product_market_price_drafts",
+        "sourcing_candidates",
+        "suppliers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -159397,8 +160588,11 @@
       ],
       "mustCheck": [
         "db.js",
+        "db:catalog_media",
         "db:product_market_price_drafts",
         "db:products",
+        "db:sourcing_candidates",
+        "db:suppliers",
         "doctrine:bulk_only_for_green_rows",
         "doctrine:certified_catalog_readiness_before_market_decision",
         "doctrine:corridor_is_observation_not_gate",
@@ -159408,6 +160602,7 @@
         "impact:catalog",
         "impact:market-delegation",
         "impact:pricing",
+        "services/catalog-public-view.js",
         "services/market-delegation-catalog-service.js",
         "services/market-local-price-resolution-service.js",
         "services/pricing-market-corridor.js",
@@ -159618,7 +160813,8 @@
         "services/supplier-registry-service.js"
       ],
       "directUsedBy": [
-        "routes/market-delegation-supplier.js"
+        "routes/market-delegation-supplier.js",
+        "services/product-sheet-service.js"
       ],
       "ownedFiles": [],
       "dbRead": [
@@ -159675,6 +160871,7 @@
         "routes/market-delegation-supplier.js",
         "services/market-delegation-service.js",
         "services/market-delegation-team-service.js",
+        "services/product-sheet-service.js",
         "services/supplier-registry-service.js"
       ]
     },
@@ -164597,6 +165794,7 @@
         "impact:pricing",
         "impact:sourcing",
         "routes/admin-pricing-workspace.js",
+        "services/catalog-to-validate.js",
         "services/dashboard-commerce.js",
         "services/market-local-price-resolution-service.js",
         "services/market-ready-to-sell-projection.js",
@@ -165609,6 +166807,85 @@
         "services/product-sku-service.js"
       ]
     },
+    "services/product-sheet-service.js": {
+      "role": "product-sheet-service",
+      "domain": "catalog",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/market-supplier-service.js",
+        "services/supplier-registry-service.js",
+        "services/market-delegation-local-stock-service.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-candidate-actions.js",
+        "services/catalog-simple-sheet.js",
+        "config/catalog-fact-icons.js"
+      ],
+      "directUsedBy": [
+        "routes/market-delegation-supplier.js",
+        "routes/admin-catalog-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "boutique_categories",
+        "boutique_subcategories",
+        "local_stock",
+        "markets",
+        "product_skus",
+        "products",
+        "relais",
+        "supplier_local_offers",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "one_product_one_sheet",
+        "technical_fields_are_prefilled",
+        "single_supplier_registry",
+        "central_approves_sheet",
+        "supplier_quantity_is_not_stock"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "catalog",
+        "local-stock",
+        "sourcing"
+      ],
+      "mustCheck": [
+        "config/catalog-fact-icons.js",
+        "db.js",
+        "db:boutique_categories",
+        "db:boutique_subcategories",
+        "db:local_stock",
+        "db:markets",
+        "db:product_skus",
+        "db:products",
+        "db:relais",
+        "db:supplier_local_offers",
+        "db:suppliers",
+        "doctrine:central_approves_sheet",
+        "doctrine:one_product_one_sheet",
+        "doctrine:single_supplier_registry",
+        "doctrine:supplier_quantity_is_not_stock",
+        "doctrine:technical_fields_are_prefilled",
+        "impact:catalog",
+        "impact:local-stock",
+        "impact:market-delegation",
+        "impact:sourcing",
+        "routes/admin-catalog-workspace.js",
+        "routes/market-delegation-supplier.js",
+        "services/catalog-simple-sheet.js",
+        "services/market-delegation-local-stock-service.js",
+        "services/market-supplier-service.js",
+        "services/sourcing-candidate-actions.js",
+        "services/sourcing-workspace.js",
+        "services/supplier-registry-service.js"
+      ]
+    },
     "services/product-sku-service.js": {
       "role": "catalog-product-sku-service",
       "domain": "catalog",
@@ -165656,6 +166933,7 @@
         "routes/orders/create.js",
         "routes/products.js",
         "services/catalog-approval.js",
+        "services/catalog-to-validate.js",
         "services/order-checkout-item-resolution.js",
         "services/product-admin-service.js",
         "services/product-sellable-service.js"
@@ -166126,6 +167404,7 @@
         "impact:documents",
         "impact:pricing",
         "services/catalog-public-view.js",
+        "services/local-stock-checkout-preview.js",
         "services/market-local-price-resolution-service.js",
         "services/order-checkout-item-resolution.js"
       ]
@@ -170003,8 +171282,10 @@
         "services/catalog-candidate-product-service.js",
         "services/catalog-enrichment.js",
         "services/catalog-promotion.js",
+        "services/catalog-to-validate.js",
         "services/import-runtime-runs.js",
         "services/pricing-engine.js",
+        "services/product-sheet-service.js",
         "services/sourcing-certification.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-source-autopilot.js",
@@ -171838,6 +173119,7 @@
         "services/customs-dynamic-category-classifier.js",
         "services/partner-admin-service.js",
         "services/pricing-engine.js",
+        "services/product-sheet-service.js",
         "services/provider-credential-service.js",
         "services/sourcing-analysis.js",
         "services/sourcing-candidate-actions.js",
@@ -172444,7 +173726,9 @@
         "impact:purchasing",
         "impact:sourcing",
         "routes/admin-sourcing-workspace.js",
+        "services/catalog-to-validate.js",
         "services/market-supplier-service.js",
+        "services/product-sheet-service.js",
         "services/sourcing-candidate-actions.js",
         "services/sourcing-qualified-continuity-worklist.js",
         "services/sourcing-workspace.js",
@@ -175882,6 +177166,7 @@
         "services/action-center-workspace.js",
         "services/cash-custody-service.js",
         "services/cash-deposit-service.js",
+        "services/catalog-to-validate.js",
         "services/dashboard-metrics/market-currency.js",
         "services/fx-authority.js",
         "services/market-local-price-resolution-service.js",
@@ -178250,6 +179535,14 @@
       "writers": [
         "routes/parcels.js",
         "routes/tracking.js"
+      ]
+    },
+    {
+      "table": "product_attributes",
+      "writerCount": 2,
+      "writers": [
+        "services/catalog-product-mutation-service.js",
+        "services/catalog-promotion.js"
       ]
     },
     {
