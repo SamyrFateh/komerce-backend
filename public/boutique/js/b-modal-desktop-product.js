@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        product_detail_v1, modal_selection_state
  * @outputs       desktop_product_modal_dom
- * @depends       b-store.js, b-utils.js, b-scroll-owner.js, b-modal-product.js, b-modal-image-ux.js, view-models/modal-selection-model.js, view-models/modal-cart-product-model.js, view-models/product-content-model.js
+ * @depends       b-store.js, b-utils.js, b-scroll-owner.js, b-modal-product.js, b-modal-image-ux.js, b-simple-facts.js, view-models/modal-selection-model.js, view-models/modal-cart-product-model.js, view-models/product-content-model.js
  * @used-by       b-modal-product-detail-bootstrap.js
  * @db-read       none
  * @db-write      none
@@ -18,6 +18,7 @@
 
 'use strict';
 
+import { drawnFacts, renderSimpleFacts } from './b-simple-facts.js';
 import { state, dom, modalZone, getRequestedTransportRail } from './b-store.js';
 import { bus } from './b-bus.js';
 import { fmtPrice, optimizeImgUrl } from './b-utils.js';
@@ -867,7 +868,8 @@ function renderEnrichedContent(detail) {
   oldSpecs?.remove();
   const vm = buildProductContentViewModel(detail.content);
 
-  appendEnrichedBulletBlock(container, { heading: CONTENT_LABELS.highlights, items: vm.highlights.map((h) => h.label), variant: 'highlights' });
+  // Fiche simple : les dessins sont déjà montrés sous le prix.
+  if (!drawnFacts(detail).length) appendEnrichedBulletBlock(container, { heading: CONTENT_LABELS.highlights, items: vm.highlights.map((h) => h.label), variant: 'highlights' });
   // Repli historique uniquement quand la fiche possède sa vraie carte
   // de détails/description. Un short_description seul reste sans enrichissement.
   const canInferFromExplicitCopy = Boolean(detailsPanel &&
@@ -990,6 +992,8 @@ export function renderDesktopProductDetail(detail, selection, { forceMedia = fal
   const root = document.createElement('div');
   root.dataset.pdc5Root = '1';
   container.appendChild(root);
+  const simpleFacts = renderSimpleFacts(detail);
+  if (simpleFacts) root.appendChild(simpleFacts);
 
   if (selection.selection_supported) {
     (detail.option_axes || []).forEach((axis) => {

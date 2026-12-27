@@ -10,7 +10,7 @@
  * @depends-note  db contract supplied by caller
  * @used-by       services/pricing-apply.js, services/apply-pricing-updates.js, services/pricing-strategy-service.js, services/sourcing-mutations.js, services/hub-operations.js, scripts/catalog-taxonomy-provenance-backfill.js
  * @db-read       boutique_categories, boutique_subcategories, catalog_media, customs_categories, order_items, orders, product_variants, products
- * @db-write      catalog_media, product_content_profile, product_variants, products
+ * @db-write      catalog_media, product_attributes, product_content_profile, product_variants, products
  * @db-txn        caller transaction preserved; replaceVariantsForSourcing owns its legacy dedicated transaction
  * @doctrine      WRITES != OWNS — catalog owns products/product_variants lifecycle
  * @impact-areas  catalog, economic-engine
@@ -441,7 +441,26 @@ async function recordPhysicalVolume(db, productId, { volumeCm3 = null, repackVol
   return product || null;
 }
 
+/** Fiche simple : retire des photos (désactivées, jamais supprimées) et pose les dessins à la place des points forts. */
+async function saveSimpleSheet(client, productId, { removedMediaIds = [], facts = [] }) {
+  if (removedMediaIds.length) {
+    await client.query(
+      'UPDATE catalog_media SET is_active = FALSE, updated_at = NOW() WHERE product_id = $1 AND id = ANY($2::uuid[])', [productId, removedMediaIds]);
+  }
+  await client.query(
+    `UPDATE product_attributes SET is_active = FALSE, source = 'MANUAL', updated_at = NOW() WHERE product_id = $1 AND kind = 'HIGHLIGHT'`, [productId]);
+  for (const [index, fact] of facts.entries()) {
+    await client.query(
+      `INSERT INTO product_attributes (product_id, kind, group_key, attribute_key, label, value_text, display_order, source, is_active)
+       VALUES ($1, 'HIGHLIGHT', '', $2, $3, NULL, $4, 'MANUAL', TRUE)
+       ON CONFLICT (product_id, kind, group_key, attribute_key) DO UPDATE
+         SET label = EXCLUDED.label, display_order = EXCLUDED.display_order, source = 'MANUAL', is_active = TRUE, updated_at = NOW()`,
+      [productId, fact.key, fact.label, index + 1]);
+  }
+}
+
 module.exports = {
+  saveSimpleSheet,
   recordPhysicalVolume,
   saveEditorial,
   applyPrice,

@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        server_resolved_market, catalog_review_queue, market_exposure, delegated_capabilities
  * @outputs       ready_to_sell_queue, observed_price_corridor, proposed_local_price, bulk_eligibility
- * @depends       db.js, services/pricing-market-corridor.js, services/market-local-price-resolution-service.js
+ * @depends       db.js, services/pricing-market-corridor.js, services/market-local-price-resolution-service.js, services/catalog-public-view.js
  * @used-by       services/market-delegation-catalog-service.js
- * @db-read       products, product_market_price_drafts
+ * @db-read       catalog_media, products, product_market_price_drafts, sourcing_candidates, suppliers
  * @db-write      none
  * @db-txn        none
  * @doctrine      certified_catalog_readiness_before_market_decision, corridor_is_observation_not_gate, local_human_decides_price, bulk_only_for_green_rows, missing_market_price_never_becomes_buyer_effective
@@ -22,6 +22,8 @@ const db = require('../db');
 const pricingMarketCorridor = require('./pricing-market-corridor');
 const { projectAmount } = require('../utils/currency');
 const { assertProductPriceShapeCompatible } = require('./market-local-price-resolution-service');
+
+const { canonicalProductImageSql } = require('./catalog-public-view');
 
 const ACTIVE_PRICE = 'LOCAL_ACTIVE';
 const APPROVAL_CAPABILITIES = Object.freeze(['catalog.expose', 'pricing.decide', 'pricing.activate']);
@@ -62,6 +64,7 @@ async function buildReadyToSell({
   limit = 100,
   offset = 0,
   search = '',
+  undecidedOnly = false,
 } = {}) {
   if (!market?.id || !market?.code || !market?.currency) {
     throw new TypeError('market-ready-to-sell-projection: market résolu requis');
@@ -106,11 +109,23 @@ async function buildReadyToSell({
   const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 200);
   const safeOffset = Math.max(0, Math.floor(Number(offset) || 0));
   const query = String(search || '').trim().toLocaleLowerCase('fr').slice(0, 120);
+  // Fiche simple du responsable : produits publiés sur lesquels ce marché n'a encore rien décidé.
+  let pool = undecidedOnly ? sourceRows.filter(row => row.catalog_state === 'published' && row.decision_recorded !== true && row.quality_frozen !== true)
+    .sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0)) : sourceRows;
+  if (undecidedOnly && pool.length) {
+    // Un produit d'un fournisseur local ne concerne que le pays de ce fournisseur.
+    const { rows: foreign } = await executor.query(
+      `SELECT DISTINCT sc.product_id::text AS product_id FROM sourcing_candidates sc JOIN suppliers s ON s.id = sc.supplier_id
+        WHERE sc.state = 'imported_to_catalog' AND sc.product_id = ANY($1::uuid[]) AND s.owner_scope = 'market' AND s.owner_market_id <> $2::uuid`,
+      [pool.map(row => row.product_id), market.id]);
+    const elsewhere = new Set(foreign.map(row => row.product_id));
+    pool = pool.filter(row => !elsewhere.has(String(row.product_id)));
+  }
   const matches = query
-    ? sourceRows.filter(row =>
+    ? pool.filter(row =>
       String(row.product_name || row.name || '').toLocaleLowerCase('fr').includes(query)
       || String(row.product_ref || '').toLocaleLowerCase('fr').includes(query))
-    : sourceRows;
+    : pool;
   const limited = matches.slice(safeOffset, safeOffset + safeLimit);
   const selectedIds = limited.map(row => row.product_id);
   const { rows: priceRows } = await executor.query(
@@ -122,7 +137,7 @@ async function buildReadyToSell({
   );
   const priceByProduct = new Map(priceRows.map(row => [String(row.product_id), row]));
   const { rows: products } = await executor.query(
-    `SELECT id, product_ref, name, description, sku, category, subcategory, image_url,
+    `SELECT id, product_ref, name, description, sku, category, subcategory, ${canonicalProductImageSql('products')} AS image_url,
             stock, is_available, is_active, lifecycle_status, content_source, needs_review,
             price_kmf, cost_kmf, weight_kg, volume_cm3, promo_pct, is_promo, promo_until
        FROM products

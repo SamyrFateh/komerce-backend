@@ -73,7 +73,7 @@ async function listReviewQueue(executor, { marketId, limit = 100, offset = 0, se
   );
 }
 
-async function listReadyToSell(executor, { market, capabilities, reviewQueue, exposure, limit = 100, offset = 0, search = '' }) {
+async function listReadyToSell(executor, { market, capabilities, reviewQueue, exposure, limit = 100, offset = 0, search = '', undecidedOnly = false }) {
   return readyToSellProjection.buildReadyToSell({
     executor: requireExecutor(executor),
     market,
@@ -83,6 +83,7 @@ async function listReadyToSell(executor, { market, capabilities, reviewQueue, ex
     limit,
     offset,
     search,
+    undecidedOnly,
   });
 }
 

@@ -7,7 +7,7 @@
  * @inputs        actor user, market code, supplier_id, product and offer facts
  * @outputs       market_supplier_rows, local_supply_offer, audit
  * @depends       services/market-delegation-team-service.js, services/market-delegation-service.js, services/supplier-registry-service.js
- * @used-by       routes/market-delegation-supplier.js
+ * @used-by       routes/market-delegation-supplier.js, services/product-sheet-service.js
  * @db-read       supplier_local_offers, suppliers, supplier_market_scopes, products, product_skus, markets, relais
  * @db-write      supplier_local_offers
  * @db-write-via:supplier-registry-service suppliers
@@ -159,4 +159,4 @@ async function requireProposer(client, actor, supplierId) {
   return authz.market_id;
 }
 
-module.exports = { requireProposer, list, read, create, change, attach, confirm, approve, searchProducts };
+module.exports = { authorize, requireProposer, list, read, create, change, attach, confirm, approve, searchProducts };

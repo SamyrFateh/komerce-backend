@@ -21,6 +21,7 @@
 const db = require('../db');
 const { getRule } = require('../utils/rules');
 const { publicCatalogVisibilitySql } = require('./catalog-public-view');
+const { PREVIEW_STATE, previewCheckoutFulfillmentSources } = require('./local-stock-checkout-preview');
 const { resolveCheckoutItems } = require('./order-checkout-item-resolution');
 const { applyActiveMarketPricesToCheckoutItems } = require('./market-local-price-resolution-service');
 const { resolveOrderItemTransportRail } = require('./transport-pricing');
@@ -104,6 +105,16 @@ async function quotePublicCart(body) {
     const resolved = await resolveCheckoutItems({
       client, items, maxQty, fretPerKg: 0, aedKmf: null, customsPct: 0,
       pickupCodeRecipient: 'buyer', userId: null,
+      // Même provenance que la commande, en lecture seule : un produit en stock dans le pays se chiffre sur ce stock.
+      resolveFulfillmentSources: async () => {
+        const preview = await previewCheckoutFulfillmentSources({
+          marketId: market.id, demands: items.map(item => ({ productId: item.product_id, quantity: item.quantity })),
+        });
+        if (Object.values(preview).includes(PREVIEW_STATE.REVIEW_REQUIRED)) {
+          throw new PublicQuoteError(409, 'local_stock_insufficient', 'Il ne reste plus assez de pièces d’un article dans votre pays. Réduisez la quantité.');
+        }
+        return preview;
+      },
     });
     if (!resolved.ok) {
       throw new PublicQuoteError(resolved.status, resolved.body.code || 'quote_item_unavailable', resolved.body.error);

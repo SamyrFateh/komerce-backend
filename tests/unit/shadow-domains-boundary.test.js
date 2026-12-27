@@ -108,6 +108,7 @@ describe('Shadow boundary — local-stock & providers-services (Vague 1 + Vague 
     'services/market-delegation-local-stock-service.js', // W3 : réutilise setLocalStock/setLocalStockExposure, pas de second writer
     'services/market-delegation-provider-service.js',
     'services/order-checkout-service.js',
+    'services/product-sheet-service.js', // fiche produit locale : réception via le service délégué, pas de second writer
     'services/providers-inquiry-service.js',
   ];
   const ALLOWED_WAVE3_FRONTEND_URL_CONSUMERS = [

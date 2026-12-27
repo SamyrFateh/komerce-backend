@@ -92,6 +92,15 @@ function skuSourceResolvedSql(skuAlias) {
   )`;
 }
 
+/** Produit acheté dans ce marché et nulle part ailleurs : offre locale approuvée, aucune source Hub admissible. */
+async function isLocallySupplied(q, productId, marketId) {
+  const { rows: [row] } = await q.query(
+    `SELECT EXISTS (SELECT 1 FROM supplier_local_offers o JOIN suppliers ls ON ls.id = o.supplier_id
+                     WHERE o.product_id = $1::uuid AND o.market_id = $2::uuid AND o.status = 'APPROVED' AND ls.is_active = TRUE AND ls.deleted_at IS NULL)
+            AND NOT ${hasEligibleSourceSql({ productSql: '$1::uuid' })} AS local`, [productId, marketId]);
+  return row.local === true;
+}
+
 /**
  * Résolution unique. Retourne { status, mapping, candidates }.
  * Plus haute priorité (plus petit nombre) ; égalité en tête = AMBIGUOUS (refus, jamais de choix arbitraire).
@@ -194,6 +203,7 @@ async function assertSourceRemovable(client, args) {
 }
 
 module.exports = {
+  isLocallySupplied,
   FORBIDDEN_SKU_PROVIDERS,
   SOURCE_STATUS,
   isForbiddenSkuProvider,

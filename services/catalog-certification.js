@@ -76,7 +76,11 @@ function evaluateCatalogProductCertification(row = {}, options = {}) {
     if (!nonEmpty(row.supplier_product_id)) reasons.push('supplier_product_id_missing');
   }
 
-  if (requireAcceptedSourcingDecision
+  // Circuit entièrement local (décision du propriétaire, 27/12/2026) : le verdict du sourcing mesure un import et exige sa douane.
+  // Une exclusion reste bloquante ; la perte est refusée à l'activation du prix par le responsable du marché.
+  const localCircuit = row.source_supplier_owner_scope === 'market'
+    && String(row.sourcing_decision || '').toUpperCase() !== 'EXCLUDED';
+  if (requireAcceptedSourcingDecision && !localCircuit
       && !ACCEPTED_SOURCING_DECISIONS.includes(String(row.sourcing_decision || '').toUpperCase())) {
     reasons.push('decision_not_accepted');
   }
@@ -214,6 +218,7 @@ async function loadCatalogProductCertificationFacts(q, productId) {
             source_supplier.is_active AS source_supplier_active,
             source_supplier.deleted_at AS source_supplier_deleted_at,
             source_supplier.platform AS source_supplier_platform,
+            source_supplier.owner_scope AS source_supplier_owner_scope,
             UPPER(COALESCE(sc.scan_result->>'sourcing_decision','UNKNOWN')) AS sourcing_decision,
             COALESCE(media.active_media,0)::int AS active_media,
             COALESCE(sku.supplier_skus,0)::int AS supplier_skus,

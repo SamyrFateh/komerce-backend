@@ -1008,6 +1008,18 @@
           .then(() => { if (suppliersHost.isConnected) return window.V44SuppliersCockpit.mount(suppliersHost, { market: supplierMarket, actor: 'market', request: (url, options) => window.fetch(url, { ...options, credentials: 'same-origin', cache: 'no-store' }) }); })
           .catch(() => { suppliersHost.textContent = 'Fournisseurs indisponibles ou accès refusé.'; });
       }
+      const sellingMarket = page === 'catalog' && caps.role === 'market_operator'
+        ? caps.markets?.find(row => (market === 'ALL' || row.market_code === market) && row.capabilities?.includes('pricing.decide'))?.market_code : null;
+      if (page === 'catalog' && (caps.role === 'admin' || sellingMarket)) {
+        // « À valider » d'abord ; le Catalogue complet reste à un clic. Sans autorité Catalogue, l'écran historique s'affiche seul.
+        const validateHost = document.createElement('div');
+        host.before(validateHost);
+        const showCatalogue = visible => { host.hidden = !visible; };
+        loadScript('/dashboards/v44/bridge/to-validate.js')
+          .then(() => !validateHost.isConnected ? true : sellingMarket ? window.V44ToValidate.mountMarket(validateHost, { market: sellingMarket, onCatalogue: showCatalogue }) : window.V44ToValidate.mount(validateHost, { onCatalogue: showCatalogue }))
+          .then(ready => { if (!ready) { validateHost.remove(); showCatalogue(true); } })
+          .catch(() => { validateHost.remove(); showCatalogue(true); });
+      }
       if (page === 'users' && caps.role === 'admin') {
         // Accès global (5 domaines) : action admin sous la liste des identités (liste de choix, motif, relecture serveur).
         const accessHost = document.createElement('div');

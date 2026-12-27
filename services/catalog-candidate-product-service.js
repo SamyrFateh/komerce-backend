@@ -265,7 +265,8 @@ async function createDraftProductFromSourcingCandidate(q, {
   candidate,
   initialPrice,
 }) {
-  const weightKg = candidate.estimated_weight_kg || null;
+  // Un poids estimé (moyenne ou défaut) n'est jamais écrit comme un poids réel : le moteur de prix applique lui-même l'estimation et la signale.
+  const weightKg = ['category', 'default'].includes(candidate.data_sources?.weight) ? null : candidate.estimated_weight_kg || null;
   const stock = draftStockFromCandidate(candidate);
   const purchaseCostKmf = draftPurchaseCostFromCandidate(candidate);
   const hasVariants = hasVariantsFromCandidate(candidate);

@@ -1,0 +1,63 @@
+/* Fiche simple : trois dessins, un bouton d'écoute. */
+.k-simple-facts {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.k-simple-fact {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 4px;
+  border-radius: 14px;
+  background: var(--sand);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.k-simple-facts svg {
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.k-simple-listen {
+  flex: none;
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ocean);
+  color: var(--white);
+  cursor: pointer;
+}
+
+.k-simple-listen svg {
+  width: 28px;
+  height: 28px;
+}
+
+.k-simple-more > summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}

@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated market operator, market code, supplier and local offer facts
  * @outputs       market supplier read models and audited mutations
- * @depends       db.js, middleware/auth.js, services/market-supplier-service.js
+ * @depends       db.js, middleware/auth.js, services/market-supplier-service.js, services/product-sheet-service.js, middleware/product-sheet-upload.js
  * @used-by       bootstrap/api-routes.js, public/dashboards/v44/bridge/suppliers-cockpit.js
  * @db-read       none
  * @db-write      none
@@ -61,5 +61,29 @@ router.post('/markets/:marketCode/suppliers/:supplierId/imports', authenticate, 
 });
 router.post('/markets/:marketCode/supplier-offers/:offerId/confirm', authenticate, handle(async (c, a, req, body) => done(await service.confirm(c, a, req.params.offerId, body))));
 router.post('/markets/:marketCode/supplier-offers/:offerId/approve', authenticate, handle(async (c, a, req) => done(await service.approve(c, a, req.params.offerId))));
+
+// Fiche simple d'un produit local : cinq informations humaines, le reste est prérempli par le serveur.
+const localProducts = require('../services/product-sheet-service');
+const sheetUpload = require('../middleware/product-sheet-upload');
+const direct = (work, status = 200) => async (req, res, next) => {
+  try {
+    const actor = { actorUserId: req.user.id, actorRole: req.user.role, marketCode: req.params.marketCode };
+    res.set('Cache-Control', 'private, no-store');
+    return res.status(status).json(await work(actor, req));
+  } catch (error) {
+    if (error?.status && error?.code) return res.status(error.status).json({ error: error.message, code: error.code });
+    return next(error);
+  }
+};
+router.get('/markets/:marketCode/local-products/form', authenticate, direct(actor => localProducts.readForm(actor)));
+router.get('/markets/:marketCode/local-products/suggest', authenticate, direct(async (actor, req) => { await localProducts.readForm(actor); return localProducts.suggest(req.query.name); }));
+router.get('/markets/:marketCode/local-products/:productId', authenticate, direct((actor, req) => localProducts.read(actor, req.params.productId)));
+router.post('/markets/:marketCode/local-products', authenticate, ...sheetUpload.accept, direct(async (actor, req) => {
+  // Le droit est vérifié avant tout envoi de fichier ; une création refusée n'en laisse aucun.
+  await localProducts.readForm(actor);
+  return sheetUpload.withStoredFiles(req, req.user.id, async files => done(await localProducts.create(actor, req.body, files)));
+}, 201));
+router.post('/markets/:marketCode/local-products/:productId/receive', authenticate, direct(async (actor, req) => done(
+  await localProducts.receive(actor, req.params.productId, req.body, req.get('Idempotency-Key')))));
 
 module.exports = router;

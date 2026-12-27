@@ -34,7 +34,7 @@ describe('public catalog route exposure gate', () => {
 
   test('sans marché, la fiche conserve le contrat historique sans prétendre être Visible dans un pays', () => {
     const detailRoute = source('routes/catalog-product-detail.js');
-    expect(detailRoute).toContain('const detail = await getProductDetail(db, req.params.id)');
+    expect(detailRoute).toContain('const detail = await getProductDetail(db, req.params.id, { marketCode })');
     expect(detailRoute).toContain('Sans marché, on conserve le contrat historique du détail public');
     expect(detailRoute).not.toContain("marketCode ? { marketCodeParamIndex: 2 } : {}");
   });

@@ -142,7 +142,9 @@ async function recommend(input, options = {}) {
   if (product && config.market_id) {
     try {
       const { isStockExposable } = require('./local-stock-service');
-      if (await isStockExposable(product.id, config.market_id)) provenance = 'LOCAL_STOCK';
+      // Acheté sur place : le trajet international ne s'applique pas, pièces déjà comptées ou non.
+      if (await isStockExposable(product.id, config.market_id)
+        || await require('./supplier-source-resolution').isLocallySupplied(db, product.id, config.market_id)) provenance = 'LOCAL_STOCK';
     } catch (_) { provenance = null; }
   }
   // Île de destination : explicite, sinon celle du relais (même marché). Inconnue → surcoûts inter-îles UNKNOWN.
