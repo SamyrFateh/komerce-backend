@@ -902,6 +902,14 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    if(removable.length){const revoke=select(assignment,'Affectation à retirer',removable.map(s=>[s.market_code,s.market_code+' · '+(s.scope_role==='manager'?'Gestion':s.scope_role==='viewer'?'Lecture':s.scope_role)]));btn(assignment,'Retirer cette affectation',()=>{if(window.confirm('Retirer l’affectation '+revoke.value+' de '+data.user.email+' ?'))void run(async()=>{await write(endpoint+'/'+encodeURIComponent(revoke.value),'DELETE');await render();msg.textContent='Retrait enregistré et relu.';});});}
   }
   if(selectedUser.state==='Activation requise')btn(detail,'Renvoyer l’invitation',()=>{if(window.confirm('Renvoyer le lien d’activation à '+data.user.email+' ?'))void run(async()=>{const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST');msg.textContent=result.invitation_sent?'Invitation envoyée.':'Invitation non envoyée ; identité relue.';});});
+  if(selectedUser.state==='Activation requise'&&data.activation_link_available===true)btn(detail,'Copier le lien d’activation',()=>{if(window.confirm('Créer un nouveau lien pour '+data.user.email+' ? L’ancien lien ne marchera plus.'))void run(async()=>{
+   const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST',{delivery:'link'});
+   if(!result.activation_link)throw Error('Lien non reçu');
+   detail.querySelector('[data-activation-link]')?.remove();
+   const box=add(detail,'label','Lien à envoyer à '+data.user.email+' uniquement'),out=add(box,'input');box.dataset.activationLink='';out.readOnly=true;out.value=result.activation_link;out.addEventListener('focus',()=>out.select());
+   let copied=false;try{await navigator.clipboard.writeText(result.activation_link);copied=true;}catch{/* Copie refusée : le lien reste sélectionnable. */}
+   msg.textContent=(copied?'Lien copié':'Lien prêt à copier')+'. Valable 24 heures, une seule fois.';
+  });});
 
  };
  await render();
