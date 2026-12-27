@@ -31,7 +31,15 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     await db.query("INSERT INTO boutique_subcategories (category_key, key, label, customs_category_key) VALUES ('t-local','t-paniers','Paniers','t-vannerie') ON CONFLICT DO NOTHING");
     shelf = (await local.readForm(actor('CG'))).shelves.find(s => s.subcategory === 't-paniers');
   });
-  afterAll(() => db.pool?.end?.());
+  // Base partagée par la suite : ces produits ne doivent ni buter sur la limite du catalogue, ni la consommer.
+  let already = [];
+  beforeAll(async () => {
+    already = (await db.query('UPDATE products SET is_active = FALSE WHERE is_active = TRUE RETURNING id')).rows.map(r => r.id);
+  });
+  afterAll(async () => {
+    await db.query('UPDATE products SET is_active = (id = ANY($1::uuid[]))', [already]);
+    await db.pool?.end?.();
+  });
 
   test('ne demande que ce que le responsable sait, et le dit en clair', async () => {
     expect((await local.readForm(actor('CG'))).currencies).toEqual(['XAF']);

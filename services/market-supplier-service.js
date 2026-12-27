@@ -7,7 +7,7 @@
  * @inputs        actor user, market code, supplier_id, product and offer facts
  * @outputs       market_supplier_rows, local_supply_offer, audit
  * @depends       services/market-delegation-team-service.js, services/market-delegation-service.js, services/supplier-registry-service.js
- * @used-by       routes/market-delegation-supplier.js, services/product-sheet-service.js
+ * @used-by       routes/market-delegation-supplier.js, services/product-sheet-service.js, routes/admin/system.js
  * @db-read       supplier_local_offers, suppliers, supplier_market_scopes, products, product_skus, markets, relais
  * @db-write      supplier_local_offers
  * @db-write-via:supplier-registry-service suppliers
@@ -159,4 +159,12 @@ async function requireProposer(client, actor, supplierId) {
   return authz.market_id;
 }
 
-module.exports = { authorize, requireProposer, list, read, create, change, attach, confirm, approve, searchProducts };
+/** Remise à zéro d'usine, poste local ou test seulement : les offres locales tiennent aux produits qui vont disparaître. */
+async function purgeLocalFactoryOffers(client, { mode, actor } = {}) {
+  const { env } = require('../middleware/require-non-production').resolveRuntimeEnvironment();
+  if (mode !== 'factory' || actor?.role !== 'admin' || !['development', 'test'].includes(env)
+    || process.env.RAILWAY_ENVIRONMENT_ID || process.env.RAILWAY_ENVIRONMENT_NAME) throw fail(403, 'Remise à zéro locale uniquement', 'LOCAL_FACTORY_RESET_REQUIRED');
+  return (await client.query('DELETE FROM supplier_local_offers')).rowCount;
+}
+
+module.exports = { purgeLocalFactoryOffers, authorize, requireProposer, list, read, create, change, attach, confirm, approve, searchProducts };

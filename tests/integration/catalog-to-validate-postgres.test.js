@@ -41,7 +41,15 @@ suite('À valider : une fiche, un geste (PostgreSQL)', () => {
     await db.query("INSERT INTO boutique_subcategories (category_key, key, label) VALUES ('t-maison','t-deco','Déco') ON CONFLICT DO NOTHING");
     cat = { category_key: 't-maison', key: 't-deco' };
   });
-  afterAll(() => db.pool?.end?.());
+  // Base partagée par la suite : ces produits ne doivent ni buter sur la limite du catalogue, ni la consommer.
+  let already = [];
+  beforeAll(async () => {
+    already = (await db.query('UPDATE products SET is_active = FALSE WHERE is_active = TRUE RETURNING id')).rows.map(r => r.id);
+  });
+  afterAll(async () => {
+    await db.query('UPDATE products SET is_active = (id = ANY($1::uuid[]))', [already]);
+    await db.pool?.end?.();
+  });
 
   test('propose, valide en un geste, rattache CJ, retire une photo et n’expose aucun pays', async () => {
     const p = await seed();
