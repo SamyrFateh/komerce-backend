@@ -8,7 +8,7 @@
  * @outputs       public_product_detail_v1
  * @depends       services/transport-rails.js, services/transport-pricing.js, services/central-hub-on-order.js, utils/rules.js, schemas/catalog/product-detail.v1.schema.json
  * @used-by       routes/catalog-product-detail.js
- * @db-read       business_rules, catalog_product_sale_holds, catalog_media, catalog_media_visual_fr_reviews, sourcing_candidates, product_attributes, product_content_profile, product_content_sections, product_sku_media, product_skus, product_variants, products, suppliers
+ * @db-read       business_rules, catalog_product_sale_holds, catalog_media, catalog_media_visual_fr_reviews, sourcing_candidates, local_stock, local_stock_allocations, local_stock_variants, markets, product_attributes, product_content_profile, product_content_sections, product_sku_media, product_skus, product_variants, products, suppliers
  * @db-write      none
  * @db-txn        none
  * @doctrine      docs/doctrine/DOCTRINE_PRODUCT_DETAIL_CONTRACT.md, docs/specs/DECISION_MODELE_STOCK_SKU.md, docs/doctrine/DOCTRINE_TRANSPORT_RAILS.md
@@ -157,6 +157,9 @@ function buildSections(sectionRows) {
   return { sections, materials: flattened.materials, care: flattened.care, warnings: flattened.warnings };
 }
 
+const { countedLocalQuantitySql } = require('./catalog-public-view');
+const FACT_ICONS = require('../config/catalog-fact-icons');
+
 /** content.highlights depuis product_attributes(kind='HIGHLIGHT'). */
 function buildHighlights(attributeRows) {
   return (attributeRows || [])
@@ -167,7 +170,8 @@ function buildHighlights(attributeRows) {
     // IS NULL — un highlight n'a pas de couple label/valeur comme une spec).
     // Fallback value_text conservé pour compat avec d'éventuelles lignes
     // legacy déjà en base avant ce fix.
-    .map((row) => ({ key: row.attribute_key, label: row.label || row.value_text }));
+    .map((row) => ({ key: row.attribute_key, label: row.label || row.value_text,
+      ...(FACT_ICONS[row.attribute_key] ? { icon: FACT_ICONS[row.attribute_key] } : {}) }));
 }
 
 /** content.specifications depuis product_attributes(kind='SPECIFICATION'). */
@@ -340,7 +344,8 @@ function buildSellableUnits(product, skuRows, media, explicitSkuMediaMap = new M
       : media
           .filter((item) => mediaMatchesOptions(item.option_values, optionValues))
           .map((item) => item.id);
-    const quantity = Math.max(0, Number(sku.stock) || 0);
+    // Rien au fournisseur, mais des pièces comptées dans ce pays : c'est ce stock que le checkout engagera.
+    const quantity = Math.max(0, Number(sku.stock) || 0) || Math.max(0, Number(sku.local_quantity) || 0);
     // Mandat §10 — le prix exposé au frontend DOIT être le prix effectif
     // (celui réellement facturé par computeSellablePricing() à la commande),
     // jamais le prix de base brut. Même fonction pure (applyCanonicalPromotion,
@@ -442,7 +447,7 @@ function assertContract(detail) {
   throw error;
 }
 
-async function getProductDetail(dbClient, productId) {
+async function getProductDetail(dbClient, productId, { marketCode = null } = {}) {
   const { rows: [product] } = await dbClient.query(
     `SELECT id, product_ref, sku, name, description, category, subcategory, series,
             price_kmf, promo_pct, is_promo, promo_until, image_url, images, has_variants, inventory_model,
@@ -484,11 +489,12 @@ async function getProductDetail(dbClient, productId) {
     product.inventory_model === 'SKU'
       ? dbClient.query(
         `SELECT k.id, k.sku, k.variant_combo, k.stock, k.price_kmf,
-                 ${centralHubOnOrderSql('p', 'k')} AS procure_on_order
+                 ${centralHubOnOrderSql('p', 'k')} AS procure_on_order,
+                 ${marketCode ? countedLocalQuantitySql('k', '$2') : '0'}::int AS local_quantity
            FROM product_skus k JOIN products p ON p.id=k.product_id
           WHERE k.product_id = $1 AND k.is_active = TRUE
           ORDER BY k.created_at ASC, k.id ASC`,
-        [productId]
+        marketCode ? [productId, marketCode] : [productId]
       )
       : Promise.resolve({ rows: [] }),
     dbClient.query(

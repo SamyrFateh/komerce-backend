@@ -1,15 +1,21 @@
-Warning: truncated output (original token count: 12865)
-Total output lines: 161
-
-Warning: truncated output (original token count: 39374)
-Total output lines: 292
-
 # STATUS — registre commun des chantiers Komerce
 
 > Dernière vérification : **2026-11-14**, GitHub.  
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+
+## Une fiche par produit : Direction, responsable de marché, client — 27/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `claude/fiches-simples`. Accord propriétaire du 27/12 (ergonomie des fiches validée, mise en ligne staging autorisée si tout est vert). Zone réservée : `services/catalog-to-validate.js`, `services/product-sheet-service.js`, `services/catalog-simple-sheet.js`, `public/dashboards/v44/bridge/to-validate.js`, `public/boutique/js/b-simple-facts.js`.
+
+- **Doctrine :** un produit, une identité canonique, une fiche, plusieurs vues. Komerce prépare, l'humain complète et décide, le système contrôle.
+- **Direction :** « À valider » (photos, nom, dessins, rayon en un geste) et « + Produit ». **Responsable :** « À publier » (son prix, publier ou pas dans son pays) et « + Produit local ». **Client :** trois dessins, bouton d'écoute.
+- **Glossaire :** `catalog_glossary` enrichi (migration 517) : noms courts et dessins. Aucune clé IA, aucun second dictionnaire ; jamais une preuve de douane.
+- **Prix :** la Direction conseille, le responsable décide. Un produit acheté sur place est chiffré en circuit local dès le départ (même conseil avant et après le comptage).
+- **Stock :** la quantité annoncée par le vendeur n'est plus du stock ; seules les pièces comptées au relais se vendent, dans ce seul pays.
+- **Données :** réel, estimé, calculé, manquant ou non nécessaire. Un poids estimé n'est plus écrit comme un poids réel.
+- **Prochaine action :** recette sur staging, voix en langues locales, retrait des anciens formulaires sur décision du propriétaire.
 
 ## Revue GitHub, corrections retenues et robot de jeux de données — 27/12/2026 (Claude)
 

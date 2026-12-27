@@ -71,6 +71,7 @@ async function listExposureForMarket(marketId, executor = db) {
             p.image_url,
             p.is_available,
             p.needs_review,
+            p.updated_at,
             EXISTS (SELECT 1 FROM catalog_product_sale_holds h WHERE h.product_id=p.id AND h.released_at IS NULL) AS quality_frozen,
             COALESCE(pme.commercial_exposure, 'DISABLED') AS commercial_exposure,
             pme.decided_at,

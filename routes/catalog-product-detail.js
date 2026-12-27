@@ -80,7 +80,7 @@ router.get('/:id/detail', async (req, res, next) => {
       }
     }
 
-    const detail = await getProductDetail(db, req.params.id);
+    const detail = await getProductDetail(db, req.params.id, { marketCode });
     if (!isPublicDetail(detail)) {
       return res.status(404).json({ error: 'Produit introuvable' });
     }

@@ -8,7 +8,7 @@
  * @outputs       public_product_view
  * @depends       services/supplier-source-resolution.js, services/central-hub-on-order.js
  * @used-by       routes/products.js
- * @db-read       catalog_product_sale_holds, catalog_media, catalog_media_visual_fr_reviews, sourcing_candidates, markets, product_market_exposure, product_market_price_drafts, product_skus, product_suppliers, product_variants, suppliers
+ * @db-read       catalog_product_sale_holds, catalog_media, catalog_media_visual_fr_reviews, sourcing_candidates, local_stock, local_stock_allocations, local_stock_variants, markets, product_market_exposure, product_market_price_drafts, product_skus, product_suppliers, product_variants, suppliers
  * @db-write      (none)
  * @db-txn        (none)
  * @doctrine      docs/doctrine/DOCTRINE_CATALOGUE.md, only_LOCAL_ACTIVE_is_buyer_effective, visible_means_sellable
@@ -150,11 +150,24 @@ function supplierOrderIdentitySql(skuAlias) {
   AND ${skuSourceResolvedSql(s)})`;
 }
 
-function sellableSkuSql(skuAlias, productAlias) {
+/**
+ * Pièces d'une variante réellement comptées et ouvertes à la vente dans un marché, moins celles déjà engagées.
+ * Même lecture que l'allocation du checkout (services/local-stock-service.js).
+ */
+function countedLocalQuantitySql(skuAlias, marketCodeSql = null) {
+  const s = assertSqlAlias(skuAlias);
+  return `COALESCE((SELECT MAX(lsv.qty_physical - COALESCE((SELECT SUM(la.quantity) FROM local_stock_allocations la
+              WHERE la.local_stock_id = ls.id AND la.sku_id = ${s}.id AND la.consumed_at IS NULL AND la.released_at IS NULL), 0))
+            FROM local_stock ls JOIN local_stock_variants lsv ON lsv.local_stock_id = ls.id AND lsv.sku_id = ${s}.id
+            JOIN markets lsm ON lsm.id = ls.market_id
+           WHERE ls.product_id = ${s}.product_id AND ls.commercial_exposure = 'ENABLED'${marketCodeSql ? ` AND lsm.code = ${marketCodeSql}` : ''}), 0)`;
+}
+
+function sellableSkuSql(skuAlias, productAlias, marketCodeSql = null) {
   const s = assertSqlAlias(skuAlias);
   return `(
     ${s}.is_active = TRUE
-    AND ((${s}.stock > 0 AND ${supplierOrderIdentitySql(s)})
+    AND (((${s}.stock > 0 OR ${countedLocalQuantitySql(s, marketCodeSql)} > 0) AND ${supplierOrderIdentitySql(s)})
       OR ${centralHubOnOrderSql(productAlias, s)})
     AND (${s}.price_kmf IS NULL OR ${s}.price_kmf > 0)
   )`;
@@ -172,7 +185,7 @@ function sellableSkuSql(skuAlias, productAlias) {
  * Le preflight fournisseur dynamique reste exécuté au checkout : ce gate ne
  * remplace pas la revalidation prix/stock/fret au moment du paiement.
  */
-function sellableCatalogUnitSql(alias = 'p') {
+function sellableCatalogUnitSql(alias = 'p', marketCodeSql = null) {
   const a = assertSqlAlias(alias);
   return `(
     (
@@ -181,7 +194,7 @@ function sellableCatalogUnitSql(alias = 'p') {
         SELECT 1
           FROM product_skus sellable_sku
          WHERE sellable_sku.product_id = ${a}.id
-           AND ${sellableSkuSql('sellable_sku', a)}
+           AND ${sellableSkuSql('sellable_sku', a, marketCodeSql)}
       )
       AND NOT EXISTS (
         SELECT 1
@@ -290,7 +303,7 @@ function publicCatalogVisibilitySql(alias = 'p', options = {}) {
     'NOT EXISTS (SELECT 1 FROM catalog_product_sale_holds h WHERE h.product_id=' + a + '.id AND h.released_at IS NULL)',
     excludedRefs,
     `${canonicalProductImageSql(a)} IS NOT NULL`,
-    sellableCatalogUnitSql(a),
+    sellableCatalogUnitSql(a, options.marketCodeParamIndex != null ? `$${Number(options.marketCodeParamIndex)}` : null),
     sourceVisualFrPublicReadySql(a),
   ].filter(Boolean);
 
@@ -355,6 +368,7 @@ function toPublicProduct(row) {
 }
 
 module.exports = {
+  countedLocalQuantitySql,
   PUBLIC_CATALOG_EXCLUDED_REF_PREFIXES,
   PUBLIC_PRODUCT_FIELDS,
   isSyntheticPublicMediaUrl,

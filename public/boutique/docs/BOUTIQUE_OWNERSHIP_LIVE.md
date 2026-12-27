@@ -32,8 +32,8 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 |-----------|:---:|:-------:|:-----------:|-------------------|
 | `b-checkout.js` | 122 | 7 | 0/5 | Bottom-nav mobile |
 | `b-cart.js` | 96 | 24 | 5/7 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
-| `b-modal-desktop-product.js` | 106 | 1 | 0/2 | Modal produit |
-| `b-modal-mobile-product.js` | 95 | 1 | 0/1 | Modal produit |
+| `b-modal-desktop-product.js` | 107 | 1 | 0/2 | Modal produit |
+| `b-modal-mobile-product.js` | 100 | 1 | 0/1 | Modal produit |
 | `b-checkout-render.js` | 78 | 0 | 0/0 | — |
 | `b-modal-core.js` | 9 | 65 | 4/5 | Modal produit, Side-cart desktop, Carte produit, Grille produits |
 | `boutique.js` | 15 | 49 | 3/1 | Modal produit, Grille produits, Header, Chips catégories, Bottom-nav mobile |
@@ -53,6 +53,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-identity.js` | 11 | 5 | 0/0 | — |
 | `b-passkey-security.js` | 15 | 0 | 0/0 | — |
 | `b-subcat.js` | 4 | 9 | 0/0 | Carte produit, Grille produits, Header, Hero, Section catalogue |
+| `b-simple-facts.js` | 12 | 0 | 0/0 | — |
 | `b-modal-product-detail-bootstrap.js` | 10 | 0 | 3/2 | Modal produit |
 | `b-modal-social-proof.js` | 9 | 0 | 0/0 | Modal produit |
 | `b-modal-video.js` | 6 | 2 | 2/0 | Modal produit |
@@ -169,7 +170,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | Indicateur | Valeur | Cible |
 |------------|:------:|:-----:|
 | Composants en multipropriété CSS | 8 | 0 |
-| Modules JS écrivant le DOM | 51 | ≤ 5 |
+| Modules JS écrivant le DOM | 52 | ≤ 5 |
 | Breakpoints distincts | 5 | ≤ 2 |
 | Violations breakpoint | 26 | 0 |
 | `!important` | 17 | < 5 |

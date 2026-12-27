@@ -39,7 +39,7 @@ const BUNDLES = [
   {
     out: 'components.css',
     files: ['categories', 'category-cutout-navigation', 'products', 'product-image-loading', 'discovery-rail', 'modal-shell', 'modal-media', 'modal-product', 'modal-product-lot4-hybrid',
-            'modal-desktop-density', 'modal-mobile-canonical', 'modal-enriched-content', 'modal-cart-sku-guard',
+            'modal-desktop-density', 'modal-mobile-canonical', 'simple-facts', 'modal-enriched-content', 'modal-cart-sku-guard',
             'cart', 'interactions', 'modal-mobile-suggestion-actions', 'modal-product-polish', 'modal-suggestion-filter', 'modal-suggestion-card-polish', 'hero-cart-proxy',
             'shared-list-side-cart', 'shared-list-side-cart-responsive', 'shared-list-library-remove',
             'shared-list-lists-tab',

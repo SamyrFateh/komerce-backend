@@ -2553,6 +2553,41 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/catalog-simple-sheet.js",
+        "resolvedPath": "services/catalog-simple-sheet.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "services/catalog-to-validate.js",
+        "resolvedPath": "services/catalog-to-validate.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "services/product-sheet-service.js",
+        "resolvedPath": "services/product-sheet-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "config/catalog-fact-icons.js",
+        "resolvedPath": "config/catalog-fact-icons.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "middleware/product-sheet-upload.js",
+        "resolvedPath": "middleware/product-sheet-upload.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/product-admin-service.js",
         "resolvedPath": "services/product-admin-service.js",
         "status": "resolved-in-technical-graph"
@@ -3108,6 +3143,13 @@
         "category": "migrations",
         "declared": "migrations/513_catalog_media_supplier_video.sql",
         "resolvedPath": "migrations/513_catalog_media_supplier_video.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "migrations/517_catalog_glossary_simple_sheet.sql",
+        "resolvedPath": "migrations/517_catalog_glossary_simple_sheet.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -4858,6 +4900,20 @@
         "category": "tests",
         "declared": "tests/unit/catalog-terminology-memory.test.js",
         "resolvedPath": "tests/unit/catalog-terminology-memory.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/integration/catalog-to-validate-postgres.test.js",
+        "resolvedPath": "tests/integration/catalog-to-validate-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/integration/product-sheet-postgres.test.js",
+        "resolvedPath": "tests/integration/product-sheet-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -6699,6 +6755,13 @@
         "category": "dash",
         "declared": "dashboards/v44/bridge/suppliers-cockpit.js",
         "resolvedPath": "public/dashboards/v44/bridge/suppliers-cockpit.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/to-validate.js",
+        "resolvedPath": "public/dashboards/v44/bridge/to-validate.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -37746,6 +37809,12 @@
       },
       {
         "from": "catalog",
+        "to": "market-delegation",
+        "raw": "market-delegation (fiche produit locale : fournisseurs du marché, offre locale et réception au relais par les services délégués, sans second writer ; preuve: services/product-sheet-service.js)",
+        "resolved": true
+      },
+      {
+        "from": "catalog",
         "to": "external-provider-contracts",
         "raw": "external-provider-contracts (contrat transverse de preuve provider : Conversation + KNOWN/DERIVED/UNKNOWN + P0..P4 consommé par les scripts Allegro catalog)",
         "resolved": true
@@ -38156,6 +38225,12 @@
         "from": "economic-engine",
         "to": "local-stock",
         "raw": "local-stock (provenance LOCAL_STOCK : applicabilité de la chaîne import au CDR ; preuve: services/pricing-engine.js -> services/local-stock-service.js)",
+        "resolved": true
+      },
+      {
+        "from": "economic-engine",
+        "to": "purchasing",
+        "raw": "purchasing (circuit d approvisionnement lu par le CDR : produit acheté dans ce seul marché ; preuve: services/pricing-engine.js -> services/supplier-source-resolution.js, lecture seule)",
         "resolved": true
       },
       {
@@ -41164,6 +41239,14 @@
       {
         "boutiqueManifest": "modal-product",
         "category": "boutique",
+        "declared": "../js/b-simple-facts.js",
+        "resolvedPath": "public/boutique/js/b-simple-facts.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "modal-product",
+        "category": "boutique",
         "declared": "../js/b-modal-buybox-shared.js",
         "resolvedPath": "public/boutique/js/b-modal-buybox-shared.js",
         "exists": true,
@@ -41214,6 +41297,14 @@
         "category": "boutique",
         "declared": "../css/modal-mobile-canonical.css",
         "resolvedPath": "public/boutique/css/modal-mobile-canonical.css",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "modal-product",
+        "category": "boutique",
+        "declared": "../css/simple-facts.css",
+        "resolvedPath": "public/boutique/css/simple-facts.css",
         "exists": true,
         "status": "resolved-on-disk"
       },
@@ -43703,6 +43794,10 @@
                 "targetFile": "services/pricing-engine.js"
               },
               {
+                "sourceFileId": "services/catalog-to-validate.js",
+                "targetFile": "services/pricing-market-corridor.js"
+              },
+              {
                 "sourceFileId": "services/suppliers/catalog-import-orchestrator.js",
                 "targetFile": "services/pricing-engine.js"
               },
@@ -43733,6 +43828,10 @@
               {
                 "sourceFileId": "tests/unit/catalog-import-orchestrator.test.js",
                 "targetFile": "services/pricing-engine.js"
+              },
+              {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "services/pricing-market-corridor.js"
               },
               {
                 "sourceFileId": "tests/unit/catalog-import-orchestrator-source-v2.test.js",
@@ -43983,6 +44082,18 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/catalog-to-validate.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "middleware/product-sheet-upload.js",
+                "targetFile": "middleware/upload.js"
+              },
+              {
                 "sourceFileId": "services/product-admin-service.js",
                 "targetFile": "utils/logger.js"
               },
@@ -44175,6 +44286,14 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/catalog-to-validate-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/catalog-fr-quality-campaign-audit.test.js",
                 "targetFile": "db.js"
               },
@@ -44332,6 +44451,14 @@
               {
                 "sourceFileId": "bootstrap/storefront-pages.js",
                 "targetFile": "services/public-market-storefront.js"
+              },
+              {
+                "sourceFileId": "services/catalog-to-validate.js",
+                "targetFile": "utils/currency.js"
+              },
+              {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "utils/currency.js"
               }
             ]
           },
@@ -44367,6 +44494,14 @@
                 "targetFile": "services/market-local-price-resolution-service.js"
               },
               {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "services/market-commercial-price-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "services/market-local-price-activation-service.js"
+              },
+              {
                 "sourceFileId": "tests/unit/l1-market-buyer-boundary.test.js",
                 "targetFile": "services/market-local-price-resolution-service.js"
               }
@@ -44378,6 +44513,30 @@
               {
                 "table": "product_market_price_drafts",
                 "mode": "R"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "catalog",
+        "to": "market-delegation",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/product-sheet-service.js",
+                "targetFile": "services/market-delegation-local-stock-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/catalog-to-validate-postgres.test.js",
+                "targetFile": "services/market-ready-to-sell-projection.js"
+              },
+              {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "services/market-delegation-team-service.js"
               }
             ]
           }
@@ -44442,6 +44601,10 @@
               {
                 "sourceFileId": "public/boutique/js/b-subcat.js",
                 "targetFile": "public/boutique/js/b-cart.js"
+              },
+              {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "services/public-cart-quote-service.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-favs.js",
@@ -44833,6 +44996,18 @@
                 "targetFile": "services/supplier-source-resolution.js"
               },
               {
+                "sourceFileId": "services/catalog-to-validate.js",
+                "targetFile": "services/supplier-registry-service.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-service.js",
+                "targetFile": "services/supplier-registry-service.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-service.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
                 "sourceFileId": "services/product-admin-service.js",
                 "targetFile": "services/suppliers/central-hub-supplier.js"
               },
@@ -45018,6 +45193,18 @@
               {
                 "sourceFileId": "services/catalog-field-sync-decision.js",
                 "targetFile": "services/sourcing-catalog-change-sku-identity-proof.js"
+              },
+              {
+                "sourceFileId": "services/catalog-to-validate.js",
+                "targetFile": "services/sourcing-candidate-actions.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-service.js",
+                "targetFile": "services/sourcing-candidate-actions.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-service.js",
+                "targetFile": "services/sourcing-workspace.js"
               },
               {
                 "sourceFileId": "services/suppliers/catalog-import-orchestrator.js",
@@ -47445,6 +47632,10 @@
                 "targetFile": "services/repair-ordered-without-purchase-orders.js"
               },
               {
+                "sourceFileId": "routes/admin/system.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
                 "sourceFileId": "routes/admin-operations-workspace.js",
                 "targetFile": "services/purchasing-completion-service.js"
               },
@@ -49698,6 +49889,22 @@
               {
                 "table": "garment_models",
                 "mode": "R"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "economic-engine",
+        "to": "purchasing",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/pricing-engine.js",
+                "targetFile": "services/supplier-source-resolution.js"
               }
             ]
           }
@@ -54208,8 +54415,20 @@
                 "targetFile": "services/catalog-approval.js"
               },
               {
+                "sourceFileId": "services/market-ready-to-sell-projection.js",
+                "targetFile": "services/catalog-public-view.js"
+              },
+              {
                 "sourceFileId": "services/market-delegation-client-request-service.js",
                 "targetFile": "services/catalog-market-exposure-service.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "services/product-sheet-service.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "middleware/product-sheet-upload.js"
               },
               {
                 "sourceFileId": "tests/unit/market-delegation-catalog-service.test.js",
@@ -56111,6 +56330,10 @@
               {
                 "sourceFileId": "services/order-checkout-service.js",
                 "targetFile": "services/local-stock-service.js"
+              },
+              {
+                "sourceFileId": "services/public-cart-quote-service.js",
+                "targetFile": "services/local-stock-checkout-preview.js"
               },
               {
                 "sourceFileId": "services/hub-v1-fixture-payment.js",
@@ -59365,6 +59588,10 @@
               {
                 "sourceFileId": "services/supplier-registry-service.js",
                 "targetFile": "utils/logger.js"
+              },
+              {
+                "sourceFileId": "services/market-supplier-service.js",
+                "targetFile": "middleware/require-non-production.js"
               },
               {
                 "sourceFileId": "services/purchase-line-snapshot.js",
@@ -62779,10 +63006,10 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2881
+        "filesObserved": 2889
       },
       "boutique": {
-        "filesObserved": 229,
+        "filesObserved": 230,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -63837,12 +64064,17 @@
       "resolution": "single-writer"
     },
     "catalog_glossary": {
-      "writers": [],
-      "readers": [
-        "catalog"
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
       ],
-      "lifecycleOwner": null,
-      "resolution": "no-declared-writer"
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "single-writer"
     },
     "catalog_terminology_reference": {
       "writers": [
@@ -67573,8 +67805,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 801,
-        "technicalNodesOwned": 801,
+        "technicalNodesTotal": 805,
+        "technicalNodesOwned": 805,
         "technicalOrphans": 0
       },
       "dash": {
@@ -67588,8 +67820,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 115,
-        "technicalNodesOwned": 115,
+        "technicalNodesTotal": 116,
+        "technicalNodesOwned": 116,
         "technicalOrphans": 0
       }
     },

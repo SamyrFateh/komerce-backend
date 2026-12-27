@@ -13,6 +13,7 @@
  * @db-write-via:user-mutation-service users
  * @db-write-via:incident-write-service incidents
  * @db-write-via:sourcing-qualified-continuity-write supplier_offer_continuity_approvals
+ * @db-write-via:market-supplier-service supplier_local_offers
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
  * @impact-areas  dashboard, admin-dashboard
@@ -171,6 +172,7 @@ router.post('/reset', ...guard, validate(admin.reset), requireLocalMaintenance, 
         // Les approbations sont liées aux SKU que ce factory reset local détruit.
         // Passer par leur propriétaire, dans la même transaction, avant les FK utilisateurs/SKU.
         report.deleted.supplier_offer_continuity_approvals = await purgeLocalFactoryApprovals(client, { mode, actor: req.user });
+        report.deleted.supplier_local_offers = await require('../../services/market-supplier-service').purgeLocalFactoryOffers(client, { mode, actor: req.user });
         // Faits Hub append-only (décisions de la directrice, immuables par trigger) : seule la remise à zéro d'usine les emporte.
         try {
           await client.query('SAVEPOINT sp_factory_hub_facts');

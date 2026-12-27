@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated_central_admin, catalog_action_payload
  * @outputs       catalog_workspace_projection, catalog_mutation_result
- * @depends       middleware/auth.js, middleware/require-catalog-global-authority.js, middleware/require-sourcing-global-authority.js, middleware/upload.js, services/product-media-storage.js, services/catalog-workspace.js, services/catalog-product-quality-service.js
+ * @depends       middleware/auth.js, middleware/require-catalog-global-authority.js, middleware/require-sourcing-global-authority.js, middleware/upload.js, services/product-media-storage.js, services/catalog-workspace.js, services/catalog-product-quality-service.js, services/catalog-to-validate.js, services/product-sheet-service.js, middleware/product-sheet-upload.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       catalog_global_access_grants
  * @db-write      none
@@ -29,6 +29,9 @@ const refineryFrench = require('../services/refinery-fr-recheck');
 const taxonomy = require('../services/boutique-taxonomy-admin');
 const log = require('../utils/logger').child({ module: 'admin-catalog-workspace' });
 const upload = require('../middleware/upload');
+const toValidate = require('../services/catalog-to-validate');
+const productSheet = require('../services/product-sheet-service');
+const sheetUpload = require('../middleware/product-sheet-upload');
 const productMediaStorage = require('../services/product-media-storage');
 
 const router = express.Router();
@@ -229,6 +232,31 @@ router.post('/approval/:productRef/override', async (req, res, next) => {
   try {
     res.json({ ok: true, action: 'catalog_candidate_overridden', result: await workspace.overrideCandidate(req.params.productRef, req.body, req.user) });
   } catch (err) { sendError(err, res, next); }
+});
+
+// Écran « À valider » : une fiche simple, un geste.
+router.get('/to-validate', async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json(await toValidate.listQueue({ view: req.query.view })); } catch (err) { sendError(err, res, next); }
+});
+// Même fiche pour la Direction : produit saisi à la main, fournisseur créé sans quitter le parcours.
+router.get('/product-sheet/form', requireSourcingGlobalAuthority, async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json(await productSheet.readForm({ actorUserId: req.user.id, actorRole: req.user.role })); } catch (err) { sendError(err, res, next); }
+});
+router.get('/product-sheet/suggest', requireSourcingGlobalAuthority, async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json(await productSheet.suggest(req.query.name)); } catch (err) { sendError(err, res, next); }
+});
+router.post('/product-sheet', requireSourcingGlobalAuthority, ...sheetUpload.accept, async (req, res, next) => {
+  try {
+    const actor = { actorUserId: req.user.id, actorRole: req.user.role };
+    const result = await sheetUpload.withStoredFiles(req, req.user.id, files => productSheet.create(actor, req.body, files));
+    res.status(201).json({ ok: true, action: 'create_product_sheet', result });
+  } catch (err) { sendError(err, res, next); }
+});
+router.get('/to-validate/:productRef', async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json(await toValidate.readProduct(req.params.productRef)); } catch (err) { sendError(err, res, next); }
+});
+router.post('/to-validate/:productRef/validate', async (req, res, next) => {
+  try { res.json({ ok: true, action: 'validate_simple_sheet', result: await toValidate.validateProduct(req.params.productRef, req.body || {}, req.user) }); } catch (err) { sendError(err, res, next); }
 });
 
 router.post('/categories', async (req, res, next) => {

@@ -422,7 +422,26 @@ async function activateProductSkuInventoryModel(dbPool, productId) {
   };
 }
 
+/** Code interne de chaque variante qui n'en a pas : référence produit + rang. Un code existant ne change jamais. */
+async function assignMissingSkuCodes(client, productId) {
+  const { rows } = await client.query(
+    `SELECT k.id, k.sku, p.product_ref FROM product_skus k JOIN products p ON p.id = k.product_id
+      WHERE k.product_id = $1 ORDER BY k.created_at, k.supplier_unit_ref NULLS LAST, k.id FOR UPDATE OF k`, [productId]);
+  const used = new Set(rows.map(row => row.sku).filter(Boolean));
+  const assigned = [];
+  let rank = 0;
+  for (const row of rows.filter(r => !String(r.sku || '').trim())) {
+    let code;
+    do { rank += 1; code = `${row.product_ref}-${String(rank).padStart(2, '0')}`; } while (used.has(code));
+    used.add(code);
+    await client.query('UPDATE product_skus SET sku = $2, updated_at = NOW() WHERE id = $1', [row.id, code]);
+    assigned.push(code);
+  }
+  return assigned;
+}
+
 module.exports = {
+  assignMissingSkuCodes,
   canonicalizeVariantCombo: _canonicalCombo,
   resolveActiveSku,
   getSkuCandidates,

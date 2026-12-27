@@ -141,6 +141,7 @@ router.get('/markets/:marketCode/catalog/exposure', authenticate, async (req, re
       capabilities: authz.capabilities,
       reviewQueue,
       exposure,
+      undecidedOnly: req.query.price_state === 'undecided',
       limit: 100,
       offset: (pricePage - 1) * 100,
       search: String(req.query.price_search || '').slice(0,120),

@@ -94,7 +94,7 @@ async function loadTerminologyHints(q, source, { maxReferences = 80 } = {}) {
   const { rows: allCuratedRows } = await q.query(
     `SELECT term_source, term_fr, note
        FROM catalog_glossary
-      WHERE is_active=TRUE
+      WHERE is_active=TRUE AND kind='TERM'
       ORDER BY length(term_source) DESC, term_source`
   );
   const curatedRows = allCuratedRows.filter(row => candidateSet.has(normalizeTerm(row.term_source)));
