@@ -58,6 +58,10 @@ const PROFILES = Object.freeze([
   { key: 'sourcing', prefix: 'SOURCING', role: 'sourcing', name: 'E2E Sourcing', sourcingGrant: true },
   { key: 'agent_hub', prefix: 'AGENT_HUB', role: 'agent_hub', name: 'E2E Agent Hub' },
   { key: 'agent_relais', prefix: 'AGENT_RELAIS', role: 'agent_relais', name: 'E2E Agent Relais', relayMarket: HOME_MARKET },
+  // Un agent par pays : la commande complète se joue dans chaque marché avec l'agent du relais de ce marché.
+  ...['KM', 'CM', 'CG'].map((market) => ({
+    key: `agent_relais_${market.toLowerCase()}`, prefix: `AGENT_RELAIS_${market}`, role: 'agent_relais', name: `E2E Agent Relais ${market}`, relayMarket: market, optional: true,
+  })),
   { key: 'agent_transitaire', prefix: 'AGENT_TRANSITAIRE', role: 'agent_transitaire', name: 'E2E Agent Transitaire', scope: { market: HOME_MARKET, scopeRole: 'viewer' } },
   { key: 'hub_director', prefix: 'HUB_DIRECTOR', role: 'agent_hub', name: 'E2E Responsable Hub', optional: true,
     hubGrants: ['purchase_commitment', 'supplier_payment'] },
@@ -264,7 +268,7 @@ async function run({ db, mode, env = process.env, deps = defaultDeps(), guard } 
         entry.extra_markets = [];
         for (const code of extraMarkets) entry.extra_markets.push(await ensureMarketOperatorLead(client, deps, { userId: res.id, email: account.email, marketCode: code, actorId: actor.id }));
       }
-      if (extraMarkets.length && account.relayMarket) {
+      if (extraMarkets.length && account.key === 'agent_relais') {
         entry.extra_relay_memberships = [];
         for (const code of extraMarkets) entry.extra_relay_memberships.push(await ensureRelayAgentMembership(client, deps, { userId: res.id, marketCode: code, actorId: actor.id }));
       }
