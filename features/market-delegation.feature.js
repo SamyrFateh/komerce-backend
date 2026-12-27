@@ -174,7 +174,6 @@ module.exports = {
       'services/market-cash-control-policy-service.js',
       'services/market-delegation-network-service.js',
       'services/market-delegation-provider-service.js',
-      'services/market-supplier-service.js',
       'services/market-delegation-catalog-service.js',
       'services/session-capabilities-service.js',
       'services/e2e-recette-eligibility.js',
@@ -285,8 +284,7 @@ module.exports = {
   db: {
     tables: [
       'capability_registry: RW!',
-      'supplier_local_offers: RW',
-      'supplier_market_scopes: R',
+      'supplier_local_offers: R',
       'suppliers: R',
       'client_requests: RW!',
       'product_skus: R',

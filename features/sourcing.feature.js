@@ -160,7 +160,6 @@ module.exports = {
       'services/sourcing-human-supplier-qualification.js',
       'services/sourcing-human-supplier-qualification-read.js',
       'utils/recipe-data.js',
-      'services/supplier-registry-service.js',
       'services/sourcing-workspace.js',
       'services/sourcing-source-autopilot.js',
       'services/suppliers/aliexpress-discovery.js',
@@ -264,9 +263,7 @@ module.exports = {
   db: {
     tables: [
       'supplier_offer_continuity_policies: RW!',
-      'supplier_market_scopes: RW!',
-      'supplier_local_offers: RW',
-      'product_suppliers: RW',
+      'supplier_local_offers: R',
       'supplier_offer_continuity_approvals: RW!',
       'sourcing_candidates: RW!',
       'sourcing_candidate_events: RW!',
@@ -288,7 +285,7 @@ module.exports = {
       'sourcing_resolution_decisions: RW!',
       'sourcing_resolution_bindings: RW!',
       'supplier_catalog_imports: R',
-      'suppliers: RW',
+      'suppliers: R',
       'products: R',
       'catalog_media: R',
       'product_variants: R',

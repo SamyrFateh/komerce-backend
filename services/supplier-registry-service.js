@@ -1,7 +1,7 @@
 /**
  * @komerce-arch
  * @role          supplier-registry-service
- * @domain        sourcing
+ * @domain        purchasing
  * @layer         service
  * @criticality   high
  * @inputs        supplier_id, name, platform, contacts, lead_time_days, notes, actor

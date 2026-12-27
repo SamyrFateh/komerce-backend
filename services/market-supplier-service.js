@@ -1,7 +1,7 @@
 /**
  * @komerce-arch
  * @role          market-supplier-service
- * @domain        market-delegation
+ * @domain        purchasing
  * @layer         service
  * @criticality   high
  * @inputs        actor user, market code, supplier_id, product and offer facts

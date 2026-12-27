@@ -52,7 +52,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - market: 10
 - market-autonomy: 4
 - market-control-plane: 6
-- market-delegation: 51
+- market-delegation: 50
 - markets: 1
 - notification: 22
 - notifications: 2
@@ -62,7 +62,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - payments: 1
 - platform-ops: 3
 - providers-services: 7
-- purchasing: 62
+- purchasing: 64
 - recette: 1
 - recommendations: 6
 - refunds: 13
@@ -70,7 +70,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - shared: 1
 - shared-cart: 25
 - shared-cart-modal: 8
-- sourcing: 47
+- sourcing: 46
 - supplier-connectivity: 4
 - tracking: 1
 - unsold-resolution: 1
@@ -577,7 +577,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/market-scope-admin-service.js — market-operator-scope-admin-boundary (market, high, full)
 - services/market-scope-projector.js — market-delegation-scope-projector (market-delegation, high, full)
 - services/market-settlement-service.js — market-settlement-lifecycle-owner (settlement, high, full)
-- services/market-supplier-service.js — market-supplier-service (market-delegation, high, full)
+- services/market-supplier-service.js — market-supplier-service (purchasing, high, full)
 - services/mobile-money-reconciliation.js — mobile-money-reconciliation (payment, high, full)
 - services/mobile-money/registry.js — mobile-money-provider-registry (payment, high, full)
 - services/notification-service.js — customer-notification-orchestrator (notification, high, full)
@@ -708,7 +708,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/supplier-payment-settlement-service.js — supplier-payment-settlement-service (purchasing, high, full)
 - services/supplier-payment-state.js — supplier-payment-state (purchasing, high, full)
 - services/supplier-real-debit-verification.js — supplier-real-debit-verification (purchasing, high, full)
-- services/supplier-registry-service.js — supplier-registry-service (sourcing, high, full)
+- services/supplier-registry-service.js — supplier-registry-service (purchasing, high, full)
 - services/supplier-shortage-service.js — supplier-shortage-refund-trigger (purchasing, high, full)
 - services/supplier-source-resolution.js — supplier-source-resolution (purchasing, high, full)
 - services/suppliers/aliexpress-discovery.js — aliexpress-source-discovery (sourcing, high, full)
