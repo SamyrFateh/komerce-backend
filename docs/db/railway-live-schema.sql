@@ -6195,7 +6195,11 @@ CREATE TABLE public.catalog_glossary (
     note text,
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    kind text DEFAULT 'TERM'::text NOT NULL,
+    icon text,
+    is_generic boolean DEFAULT false NOT NULL,
+    CONSTRAINT catalog_glossary_kind_check CHECK (((kind = ANY (ARRAY['TERM'::text, 'OBJECT'::text, 'FACT'::text])) AND ((kind <> 'FACT'::text) OR (icon IS NOT NULL))))
 );
 
 
@@ -6204,6 +6208,20 @@ CREATE TABLE public.catalog_glossary (
 --
 
 COMMENT ON TABLE public.catalog_glossary IS 'Glossaire EN→FR injecté dans l''enrichissement IA (doctrine catalogue §4). term_fr = ''='' signifie : conserver tel quel (marques, noms propres).';
+
+
+--
+-- Name: COLUMN catalog_glossary.kind; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.catalog_glossary.kind IS 'TERM = terminologie, OBJECT = nom court client, FACT = phrase courte avec dessin.';
+
+
+--
+-- Name: COLUMN catalog_glossary.is_generic; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.catalog_glossary.is_generic IS 'Nom utilisé seulement si aucune expression plus précise ne correspond.';
 
 
 --
