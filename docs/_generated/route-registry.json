@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-26T19:32:57.679Z",
+  "generatedAt": "2026-12-27T10:21:08.698Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1045,
+  "count": 1047,
   "routes": [
     {
       "method": "GET",
@@ -5174,7 +5174,7 @@
       ]
     },
     {
-      "method": "POST",
+      "method": "GET",
       "fullPath": "/api/admin/workspaces/sourcing/suppliers",
       "mountPrefix": "/api/admin/workspaces/sourcing",
       "localPath": "/suppliers",
@@ -5185,9 +5185,19 @@
     },
     {
       "method": "POST",
-      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:partnerRef/activate",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers",
       "mountPrefix": "/api/admin/workspaces/sourcing",
-      "localPath": "/suppliers/:partnerRef/activate",
+      "localPath": "/suppliers",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -5195,9 +5205,9 @@
     },
     {
       "method": "POST",
-      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:partnerRef/deactivate",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/activate",
       "mountPrefix": "/api/admin/workspaces/sourcing",
-      "localPath": "/suppliers/:partnerRef/deactivate",
+      "localPath": "/suppliers/:supplierId/activate",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -5205,9 +5215,19 @@
     },
     {
       "method": "POST",
-      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:partnerRef/update",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/deactivate",
       "mountPrefix": "/api/admin/workspaces/sourcing",
-      "localPath": "/suppliers/:partnerRef/update",
+      "localPath": "/suppliers/:supplierId/deactivate",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/update",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/update",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 913
-- Files with full headers: 827
+- Scanned code files: 914
+- Files with full headers: 828
 - Files with lite headers: 86
-- Files with any headers: 913
+- Files with any headers: 914
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2581
-- Edges: 12475
+- Graph nodes: 2584
+- Edges: 12490
 - DB tables: 291
-- Doctrines: 929
+- Doctrines: 931
 - Impact areas: 219
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 112
@@ -70,7 +70,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - shared: 1
 - shared-cart: 25
 - shared-cart-modal: 8
-- sourcing: 46
+- sourcing: 47
 - supplier-connectivity: 4
 - tracking: 1
 - unsold-resolution: 1
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 146
 - route-manifest: 1
 - schema: 1
-- service: 567
+- service: 568
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -706,6 +706,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/supplier-payment-settlement-service.js — supplier-payment-settlement-service (purchasing, high, full)
 - services/supplier-payment-state.js — supplier-payment-state (purchasing, high, full)
 - services/supplier-real-debit-verification.js — supplier-real-debit-verification (purchasing, high, full)
+- services/supplier-registry-service.js — supplier-registry-service (sourcing, high, full)
 - services/supplier-shortage-service.js — supplier-shortage-refund-trigger (purchasing, high, full)
 - services/supplier-source-resolution.js — supplier-source-resolution (purchasing, high, full)
 - services/suppliers/aliexpress-discovery.js — aliexpress-source-discovery (sourcing, high, full)
@@ -1151,6 +1152,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - product_variants: 4 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/product-stock-service.js, services/product-variant-service.js
 - refunds: 4 écrivains directs — services/item-refund-psp-orchestrator.js, services/paypal-refund-authority.js, services/refund-service.js, services/stripe-refund-authority.js
 - supplier_oauth_connections: 4 écrivains directs — routes/integrations-aliexpress.js, services/suppliers/aliexpress-oauth.js, services/suppliers/allegro-sandbox-client.js, services/suppliers/connectors/aliexpress-connected-connector.js
+- suppliers: 4 écrivains directs — routes/purchasing.js, services/purchasing-admin-service.js, services/supplier-registry-service.js, services/suppliers/central-hub-supplier.js
 - wallet_transactions: 4 écrivains directs — routes/admin/system.js, routes/admin/users.js, routes/wallet.js, services/wallet-service.js
 - wallets: 4 écrivains directs — routes/admin/system.js, routes/admin/users.js, routes/wallet.js, services/wallet-service.js
 - cash_collections: 3 écrivains directs — services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
@@ -1170,7 +1172,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - sourcing_captures: 3 écrivains directs — services/sourcing-catalog-change-observation.js, services/sourcing-observation-shadow-service.js, services/sourcing-source-autopilot.js
 - sourcing_provider_control_events: 3 écrivains directs — services/provider-credential-service.js, services/sourcing-provider-control-policy.js, services/sourcing-source-registry.js
 - supplier_execution_payment_proofs: 3 écrivains directs — services/supplier-payment-proof-persistence.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-supplier-payment-runtime.js
-- suppliers: 3 écrivains directs — routes/purchasing.js, services/purchasing-admin-service.js, services/suppliers/central-hub-supplier.js
 - wallet_consumptions: 3 écrivains directs — routes/admin/system.js, routes/wallet.js, services/wallet-service.js
 
 ## DB Write / Write-Via Overlap Warnings

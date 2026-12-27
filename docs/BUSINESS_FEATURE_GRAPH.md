@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 798 | 798 | 0 |
+| backend | 36 | 36 | 799 | 799 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 115 | 115 | 0 |
 
@@ -227,7 +227,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 48
 - routes: 29
 - migrations: 3
-- dash: 361
+- dash: 362
 - tests: 312
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
@@ -608,7 +608,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 21
 - scripts: 14
 - tests: 109
-- tables owned (lifecycle): 19 — `suppliers`, `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `provider_health_hourly`, `provider_health_state`, `purchasing_retry_state`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
+- tables owned (lifecycle): 18 — `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `provider_health_hourly`, `provider_health_state`, `purchasing_retry_state`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
 - tables written: 20
 - interfaces exposed: 45
 - internal APIs: 14
@@ -685,11 +685,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - middleware: 1
 - migrations: 16
 - scripts: 8
-- services: 45
+- services: 46
 - routes: 2
 - tests: 75
 - tables owned (lifecycle): 25 — `sourcing_candidates`, `import_runtime_runs`, `pricing_global_access_grants`, `dashboard_global_access_grants`, `catalog_global_access_grants`, `decision_signal_global_access_grants`, `sourcing_global_access_grants`, `supplier_offer_continuity_policies`, `supplier_offer_continuity_approvals`, `sourcing_candidate_events`, `sourcing_sources`, `sourcing_provider_control_events`, `sourcing_source_provides`, `sourcing_captures`, `sourcing_observations`, `sourcing_observation_evidence`, `sourcing_canonical_entities`, `sourcing_canonical_entity_refs`, `sourcing_match_proposals`, `sourcing_resolution_decisions`, `sourcing_resolution_bindings`, `import_runtime_item_events`, `provider_credentials`, `sourcing_source_requests`, `supplier_commercial_category_mappings`
-- tables written: 25
+- tables written: 26
 - interfaces exposed: 66
 - internal APIs: 24
 - dependencies (consumes): 10 — logistics, notifications, supplier-connectivity, infrastructure, catalog, purchasing, economic-engine, customs, auth, dashboard
@@ -1018,7 +1018,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `supplier_offer_continuity_approvals` | `sourcing` | declared-table-owner | sourcing | — |
 | `supplier_offer_continuity_policies` | `sourcing` | declared-table-owner | sourcing | — |
 | `supplier_payment_settlements` | `purchasing` | single-writer | purchasing | — |
-| `suppliers` | `purchasing` | single-writer | purchasing | catalog, orders, sourcing |
+| `suppliers` | _ambiguë_ | ambiguous-multi-writer | purchasing, sourcing | catalog, orders |
 | `suppliers_stats` | _ambiguë_ | no-declared-writer | — | dashboard |
 | `transaction_documents` | `documents` | single-writer | documents | dashboard |
 | `unsold_items` | `unsold-resolution` | single-writer | unsold-resolution | — |
@@ -2707,11 +2707,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (0)
+### DETTE / DRIFT ACTIONNABLE (1)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
-- none
+- **[WRITER-NOT-OWNER]** _[KNOWN_DEBT]_ suppliers — table "suppliers" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur
 
 ### TOPOLOGIE ATTENDUE — hors dette (47)
 
@@ -2787,7 +2787,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2877 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2879 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 229 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2843,7 +2843,7 @@ Meta Graph monté : oui.
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 16 | **DECLARED_AND_OBSERVED** |
 | catalog | platform-ops | static-code | 80 | **DECLARED_AND_OBSERVED** |
-| catalog | purchasing | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
+| catalog | purchasing | static-code | 14 | **DECLARED_AND_OBSERVED** |
 | catalog | shared-cart | static-code, interface | 15 | **DECLARED_AND_OBSERVED** |
 | catalog | sourcing | static-code, data-read | 40 | **DECLARED_AND_OBSERVED** |
 | catalog | supplier-connectivity | static-code | 11 | **DECLARED_AND_OBSERVED** |
@@ -3086,7 +3086,7 @@ Meta Graph monté : oui.
 | orders | notifications | static-code | 14 | **DECLARED_AND_OBSERVED** |
 | orders | payments | static-code, interface | 9 | **DECLARED_AND_OBSERVED** |
 | orders | platform-ops | static-code | 44 | **DECLARED_AND_OBSERVED** |
-| orders | purchasing | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
+| orders | purchasing | static-code | 6 | **DECLARED_AND_OBSERVED** |
 | orders | refunds | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | orders | shared-cart | static-code | 9 | **DECLARED_AND_OBSERVED** |
 | orders | sourcing | static-code | 1 | **DECLARED_AND_OBSERVED** |
@@ -3190,15 +3190,15 @@ Meta Graph monté : oui.
 | sourcing | auth | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | sourcing | catalog | static-code, data-read | 39 | **DECLARED_AND_OBSERVED** |
 | sourcing | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| sourcing | dashboard | static-code | 4 | **DECLARED_AND_OBSERVED** |
+| sourcing | dashboard | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | sourcing | decision-signals | static-code | 1 | **OBSERVED_UNDECLARED** |
 | sourcing | economic-engine | static-code | 7 | **DECLARED_AND_OBSERVED** |
-| sourcing | infrastructure | static-code | 62 | **DECLARED_AND_OBSERVED** |
+| sourcing | infrastructure | static-code | 64 | **DECLARED_AND_OBSERVED** |
 | sourcing | logistics | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | sourcing | market-delegation | static-code | 1 | **OBSERVED_UNDECLARED** |
 | sourcing | notifications | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | sourcing | orders | static-code | 2 | **OBSERVED_UNDECLARED** |
-| sourcing | purchasing | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
+| sourcing | purchasing | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | sourcing | supplier-connectivity | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | supplier-connectivity | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | supplier-connectivity | purchasing | static-code | 5 | **OBSERVED_UNDECLARED** |

@@ -53,15 +53,15 @@
   },
   "summary": {
     "features": 40,
-    "healthy": 40,
-    "attention": 0,
+    "healthy": 38,
+    "attention": 2,
     "blocked": 0,
     "businessDependencies": 382,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
-    "ambiguousOwnershipSignals": 0,
+    "ambiguousOwnershipSignals": 2,
     "ontologyGaps": 0,
-    "debtItemsTotal": 0,
+    "debtItemsTotal": 2,
     "gateHealthy": 40,
     "gateBlocked": 0
   },
@@ -5966,7 +5966,7 @@
           },
           {
             "table": "suppliers",
-            "lifecycleOwner": "purchasing"
+            "lifecycleOwner": null
           }
         ]
       },
@@ -6274,7 +6274,7 @@
           },
           {
             "table": "suppliers",
-            "lifecycleOwner": "purchasing"
+            "lifecycleOwner": null
           }
         ]
       },
@@ -6435,8 +6435,7 @@
           "provider": "purchasing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code",
-            "data-read"
+            "static-code"
           ]
         },
         {
@@ -7488,7 +7487,7 @@
             ]
           },
           "dash": {
-            "count": 361,
+            "count": 362,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9228,6 +9227,11 @@
               {
                 "declared": "dashboards/v44/bridge/sourcing-sources.js",
                 "resolvedPath": "public/dashboards/v44/bridge/sourcing-sources.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/suppliers-cockpit.js",
+                "resolvedPath": "public/dashboards/v44/bridge/suppliers-cockpit.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11288,7 +11292,7 @@
             ]
           }
         },
-        "totalFiles": 768,
+        "totalFiles": 769,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -31060,7 +31064,7 @@
           },
           {
             "table": "suppliers",
-            "lifecycleOwner": "purchasing"
+            "lifecycleOwner": null
           },
           {
             "table": "users",
@@ -31326,7 +31330,7 @@
           },
           {
             "table": "suppliers",
-            "lifecycleOwner": "purchasing"
+            "lifecycleOwner": null
           },
           {
             "table": "users",
@@ -31647,8 +31651,7 @@
           "provider": "purchasing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code",
-            "data-read"
+            "static-code"
           ]
         },
         {
@@ -36180,10 +36183,6 @@
           {
             "table": "supplier_payment_settlements",
             "resolution": "single-writer"
-          },
-          {
-            "table": "suppliers",
-            "resolution": "single-writer"
           }
         ],
         "writesTables": [
@@ -36304,8 +36303,8 @@
           {
             "table": "suppliers",
             "mode": "RW",
-            "lifecycleOwner": "purchasing",
-            "ownershipStatus": "owner"
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           }
         ],
         "readsTables": [
@@ -36404,10 +36403,6 @@
           {
             "table": "supplier_payment_settlements",
             "resolution": "single-writer"
-          },
-          {
-            "table": "suppliers",
-            "resolution": "single-writer"
           }
         ],
         "writesTables": [
@@ -36528,8 +36523,8 @@
           {
             "table": "suppliers",
             "mode": "RW",
-            "lifecycleOwner": "purchasing",
-            "ownershipStatus": "owner"
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           }
         ],
         "readsTables": [
@@ -36747,8 +36742,7 @@
           "consumer": "catalog",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code",
-            "data-read"
+            "static-code"
           ]
         },
         {
@@ -36794,8 +36788,7 @@
           "consumer": "orders",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code",
-            "data-read"
+            "static-code"
           ]
         },
         {
@@ -36823,8 +36816,7 @@
           "consumer": "sourcing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code",
-            "data-read"
+            "static-code"
           ]
         }
       ],
@@ -36855,14 +36847,14 @@
         "declaredNotObservedEvidence": []
       },
       "governanceHealth": {
-        "status": "HEALTHY",
+        "status": "ATTENTION",
         "manifestPresent": true,
         "registryPresent": true,
         "orphanFiles": 0,
         "unresolvedInternalApis": 0,
         "declaredOnlyDependencyCount": 0,
         "ontologyGapsLinked": 0,
-        "ambiguousOwnershipCount": 0
+        "ambiguousOwnershipCount": 1
       },
       "gateHealth": {
         "status": "HEALTHY",
@@ -36872,8 +36864,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "AMBIGUOUS_TABLE_OWNERSHIP",
+            "severity": "medium",
+            "evidence": "table suppliers — écrite par purchasing (RW), aucun lifecycle owner résolu (multi-writer non classifié)"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",
@@ -39662,7 +39660,7 @@
             ]
           },
           "services": {
-            "count": 45,
+            "count": 46,
             "files": [
               {
                 "declared": "migrations/476_global_authority_revocation_audit.sql",
@@ -39877,6 +39875,11 @@
               {
                 "declared": "services/supplier-commercial-category-mapping.js",
                 "resolvedPath": "services/supplier-commercial-category-mapping.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/supplier-registry-service.js",
+                "resolvedPath": "services/supplier-registry-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -40272,7 +40275,7 @@
             ]
           }
         },
-        "totalFiles": 153,
+        "totalFiles": 154,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -40532,6 +40535,12 @@
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "suppliers",
+            "mode": "RW",
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           }
         ],
         "readsTables": [
@@ -40558,10 +40567,6 @@
           {
             "table": "supplier_catalog_imports",
             "lifecycleOwner": "catalog"
-          },
-          {
-            "table": "suppliers",
-            "lifecycleOwner": "purchasing"
           }
         ]
       },
@@ -40818,6 +40823,12 @@
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "suppliers",
+            "mode": "RW",
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           }
         ],
         "readsTables": [
@@ -40844,10 +40855,6 @@
           {
             "table": "supplier_catalog_imports",
             "lifecycleOwner": "catalog"
-          },
-          {
-            "table": "suppliers",
-            "lifecycleOwner": "purchasing"
           }
         ]
       },
@@ -41040,8 +41047,7 @@
           "provider": "purchasing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code",
-            "data-read"
+            "static-code"
           ]
         },
         {
@@ -41166,14 +41172,14 @@
         "declaredNotObservedEvidence": []
       },
       "governanceHealth": {
-        "status": "HEALTHY",
+        "status": "ATTENTION",
         "manifestPresent": true,
         "registryPresent": true,
         "orphanFiles": 0,
         "unresolvedInternalApis": 0,
         "declaredOnlyDependencyCount": 0,
         "ontologyGapsLinked": 0,
-        "ambiguousOwnershipCount": 0
+        "ambiguousOwnershipCount": 1
       },
       "gateHealth": {
         "status": "HEALTHY",
@@ -41183,8 +41189,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "AMBIGUOUS_TABLE_OWNERSHIP",
+            "severity": "medium",
+            "evidence": "table suppliers — écrite par sourcing (RW), aucun lifecycle owner résolu (multi-writer non classifié)"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",

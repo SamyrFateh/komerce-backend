@@ -5,15 +5,15 @@ _Projection déterministe de lecture au-dessus de la chaîne Feature First O2-O7
 ## Global scorecard
 
 - Features : **40**
-- Healthy : **40**
-- Attention : **0**
+- Healthy : **38**
+- Attention : **2**
 - Blocked : **0**
 - Business dependencies : **382**
 - Direct cross-feature imports : **0**
 - Runtime cycles : **0**
-- Ambiguous ownership signals : **0**
+- Ambiguous ownership signals : **2**
 - Ontology gaps : **0**
-- Debt items (total) : **0**
+- Debt items (total) : **2**
 - Gate health — healthy : **40** · blocked : **0**
 
 ## Gate findings — intégrité de projection
@@ -58,12 +58,12 @@ _Projection déterministe de lecture au-dessus de la chaîne Feature First O2-O7
 | platform | frontend-transversal | 🟢 HEALTHY | 🟢 HEALTHY | _aucune_ | _aucune_ | _aucune_ | 0 |
 | platform-ops | technical-transversal | 🟢 HEALTHY | 🟢 HEALTHY | fabrics, garment_models | auth, auth-identity, business-rules, catalog, documents, economic-engine, incident-management, infrastructure, logistics, orders, purchasing, wallet | auth-identity, auth-passkey, catalog, economic-engine, infrastructure, notifications, orders, payments, providers-services, recommendations, shared-cart, wallet | 0 |
 | providers-services | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | inquiries, physical_offers, providers, services | auth, auth-identity, infrastructure, local-stock, market, platform-ops, recommendations | market-delegation, recommendations | 0 |
-| purchasing | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | hub_authorization_grants, manual_purchase_executions, product_suppliers, provider_health_hourly, provider_health_state, purchase_lines, purchase_order_authorizations, purchase_order_stage_notes, purchase_orders, purchase_variance_decisions, purchasing_retry_state, supplier_execution_events, supplier_execution_fulfillments, supplier_execution_order_lines, supplier_execution_orders, supplier_execution_payment_proofs, supplier_execution_payments, supplier_payment_settlements, suppliers | auth, business-rules, catalog, dashboard, documents, economic-engine, external-provider-contracts, incident-management, infrastructure, logistics, market, notifications, orders, sourcing, supplier-connectivity | catalog, dashboard, decision-signals, infrastructure, logistics, market-delegation, orders, payments, platform-ops, refunds, sourcing | 0 |
+| purchasing | business-feature | 🟢 HEALTHY | 🟡 ATTENTION | hub_authorization_grants, manual_purchase_executions, product_suppliers, provider_health_hourly, provider_health_state, purchase_lines, purchase_order_authorizations, purchase_order_stage_notes, purchase_orders, purchase_variance_decisions, purchasing_retry_state, supplier_execution_events, supplier_execution_fulfillments, supplier_execution_order_lines, supplier_execution_orders, supplier_execution_payment_proofs, supplier_execution_payments, supplier_payment_settlements | auth, business-rules, catalog, dashboard, documents, economic-engine, external-provider-contracts, incident-management, infrastructure, logistics, market, notifications, orders, sourcing, supplier-connectivity | catalog, dashboard, decision-signals, infrastructure, logistics, market-delegation, orders, payments, platform-ops, refunds, sourcing | 1 |
 | recommendations | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | _aucune_ | catalog, infrastructure, local-stock, logistics, market, market-autonomy, orders, platform-ops, providers-services | infrastructure, providers-services, shared-cart | 0 |
 | refunds | business-transversal | 🟢 HEALTHY | 🟢 HEALTHY | local_cash_refund_authorizations, local_cash_refund_payouts, local_item_refund_reservations, local_mobile_refund_handoffs, order_item_refund_reservations, refund_execution_intents, refunds | catalog, documents, economic-engine, incident-management, infrastructure, logistics, market, notifications, orders, payments, purchasing, wallet | dashboard, documents, economic-engine, logistics, orders, payments | 0 |
 | settlement | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | finance_operation_closures, hub_internal_invoices, market_settlement_events, market_settlements | auth, auth-identity, dashboard, infrastructure, market, market-delegation | infrastructure, market-autonomy, market-delegation | 0 |
 | shared-cart | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | basket_items, baskets, cart_shares, shared_cart_events, shared_cart_items, shared_cart_saved_access, shared_carts | auth, auth-identity, catalog, infrastructure, market-autonomy, notifications, orders, platform-ops, recommendations | catalog, dashboard, infrastructure, orders | 0 |
-| sourcing | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | catalog_global_access_grants, dashboard_global_access_grants, decision_signal_global_access_grants, import_runtime_item_events, import_runtime_runs, pricing_global_access_grants, provider_credentials, sourcing_candidate_events, sourcing_candidates, sourcing_canonical_entities, sourcing_canonical_entity_refs, sourcing_captures, sourcing_global_access_grants, sourcing_match_proposals, sourcing_observation_evidence, sourcing_observations, sourcing_provider_control_events, sourcing_resolution_bindings, sourcing_resolution_decisions, sourcing_source_provides, sourcing_source_requests, sourcing_sources, supplier_commercial_category_mappings, supplier_offer_continuity_approvals, supplier_offer_continuity_policies | auth, catalog, customs, dashboard, economic-engine, infrastructure, logistics, notifications, purchasing, supplier-connectivity | admin-dashboard, catalog, dashboard, decision-signals, economic-engine, infrastructure, logistics, market-control-plane, market-delegation, orders, purchasing | 0 |
+| sourcing | business-feature | 🟢 HEALTHY | 🟡 ATTENTION | catalog_global_access_grants, dashboard_global_access_grants, decision_signal_global_access_grants, import_runtime_item_events, import_runtime_runs, pricing_global_access_grants, provider_credentials, sourcing_candidate_events, sourcing_candidates, sourcing_canonical_entities, sourcing_canonical_entity_refs, sourcing_captures, sourcing_global_access_grants, sourcing_match_proposals, sourcing_observation_evidence, sourcing_observations, sourcing_provider_control_events, sourcing_resolution_bindings, sourcing_resolution_decisions, sourcing_source_provides, sourcing_source_requests, sourcing_sources, supplier_commercial_category_mappings, supplier_offer_continuity_approvals, supplier_offer_continuity_policies | auth, catalog, customs, dashboard, economic-engine, infrastructure, logistics, notifications, purchasing, supplier-connectivity | admin-dashboard, catalog, dashboard, decision-signals, economic-engine, infrastructure, logistics, market-control-plane, market-delegation, orders, purchasing | 1 |
 | supplier-connectivity | integration-adapter | 🟢 HEALTHY | 🟢 HEALTHY | _aucune_ | external-provider-contracts | catalog, dashboard, logistics, orders, purchasing, sourcing | 0 |
 | unsold-resolution | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | unsold_items | auth, catalog, dashboard, infrastructure, market-delegation, orders | _aucune_ | 0 |
 | wallet | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | wallet_consumptions, wallet_credit_lots, wallet_transactions, wallets | auth, auth-identity, documents, infrastructure, market, orders, platform-ops | auth-identity, dashboard, decision-signals, documents, infrastructure, orders, platform-ops, refunds | 0 |
@@ -602,9 +602,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 768 fichier(s) déclaré(s)
+**Implementation** : 769 fichier(s) déclaré(s)
   - ci : 14
-  - dash : 361
+  - dash : 362
   - middleware : 1
   - migrations : 3
   - routes : 29
@@ -2282,8 +2282,8 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 - tout message WhatsApp fournisseur part d un purchase_order déjà persisté ; un rejeu de notification ne recrée jamais le bon ni ne confirme son statut
 - un préflight fournisseur ne peut jamais créer de commande fournisseur ni déclencher un paiement ; toute mutation externe exige un gate explicite séparé
 
-**Owns** : `hub_authorization_grants`, `manual_purchase_executions`, `product_suppliers`, `provider_health_hourly`, `provider_health_state`, `purchase_lines`, `purchase_order_authorizations`, `purchase_order_stage_notes`, `purchase_orders`, `purchase_variance_decisions`, `purchasing_retry_state`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`, `supplier_execution_payments`, `supplier_payment_settlements`, `suppliers`
-**Writes (not owner)** : `finance_operation_closures` (writer-not-owner)
+**Owns** : `hub_authorization_grants`, `manual_purchase_executions`, `product_suppliers`, `provider_health_hourly`, `provider_health_state`, `purchase_lines`, `purchase_order_authorizations`, `purchase_order_stage_notes`, `purchase_orders`, `purchase_variance_decisions`, `purchasing_retry_state`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`, `supplier_execution_payments`, `supplier_payment_settlements`
+**Writes (not owner)** : `finance_operation_closures` (writer-not-owner), `suppliers` (ambiguous)
 
 **Exposes** : 14 internal API(s), 45 HTTP interface(s)
   - `adaptShippingRate` (services/suppliers/allegro-shipping-capability-adapter.js) — resolved
@@ -2306,10 +2306,11 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Technical context** : 0 primitive dependencies, 2 test-only, 0 composition-root
 
 **Boundary health** : 🟢 HEALTHY — cross-feature imports: 0, runtime cycles: 0, unclassified: 0, declared-not-observed: 0
-**Governance health** : 🟢 HEALTHY — orphan files: 0, unresolved internal APIs: 0, declared-only deps: 0, ambiguous ownership: 0, ontology gaps: 0
+**Governance health** : 🟡 ATTENTION — orphan files: 0, unresolved internal APIs: 0, declared-only deps: 0, ambiguous ownership: 1, ontology gaps: 0
 **Gate health** : 🟢 HEALTHY — gates: _aucun_, fail: 0, warn: 0
 
-**Architectural debt** : _aucune_
+**Architectural debt** (1) :
+- `AMBIGUOUS_TABLE_OWNERSHIP` (medium) — table suppliers — écrite par purchasing (RW), aucun lifecycle owner résolu (multi-writer non classifié)
 
 **Implementation** : 213 fichier(s) déclaré(s)
   - ci : 6
@@ -2643,6 +2644,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 - le routage Hub et la destination physique restent hors autorité Sourcing et constituent le domaine suivant
 
 **Owns** : `catalog_global_access_grants`, `dashboard_global_access_grants`, `decision_signal_global_access_grants`, `import_runtime_item_events`, `import_runtime_runs`, `pricing_global_access_grants`, `provider_credentials`, `sourcing_candidate_events`, `sourcing_candidates`, `sourcing_canonical_entities`, `sourcing_canonical_entity_refs`, `sourcing_captures`, `sourcing_global_access_grants`, `sourcing_match_proposals`, `sourcing_observation_evidence`, `sourcing_observations`, `sourcing_provider_control_events`, `sourcing_resolution_bindings`, `sourcing_resolution_decisions`, `sourcing_source_provides`, `sourcing_source_requests`, `sourcing_sources`, `supplier_commercial_category_mappings`, `supplier_offer_continuity_approvals`, `supplier_offer_continuity_policies`
+**Writes (not owner)** : `suppliers` (ambiguous)
 
 **Exposes** : 24 internal API(s), 66 HTTP interface(s)
   - `applyCanonicalSourceReadSeam` (services/catalog-product-read-cutover-trial.js) — resolved
@@ -2665,18 +2667,19 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 **Technical context** : 0 primitive dependencies, 3 test-only, 0 composition-root
 
 **Boundary health** : 🟢 HEALTHY — cross-feature imports: 0, runtime cycles: 0, unclassified: 0, declared-not-observed: 0
-**Governance health** : 🟢 HEALTHY — orphan files: 0, unresolved internal APIs: 0, declared-only deps: 0, ambiguous ownership: 0, ontology gaps: 0
+**Governance health** : 🟡 ATTENTION — orphan files: 0, unresolved internal APIs: 0, declared-only deps: 0, ambiguous ownership: 1, ontology gaps: 0
 **Gate health** : 🟢 HEALTHY — gates: _aucun_, fail: 0, warn: 0
 
-**Architectural debt** : _aucune_
+**Architectural debt** (1) :
+- `AMBIGUOUS_TABLE_OWNERSHIP` (medium) — table suppliers — écrite par sourcing (RW), aucun lifecycle owner résolu (multi-writer non classifié)
 
-**Implementation** : 153 fichier(s) déclaré(s)
+**Implementation** : 154 fichier(s) déclaré(s)
   - ci : 6
   - middleware : 1
   - migrations : 16
   - routes : 2
   - scripts : 8
-  - services : 45
+  - services : 46
   - tests : 75
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="sourcing"]_

@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 913,
-    "filesWithFullHeaders": 827,
+    "scannedCodeFiles": 914,
+    "filesWithFullHeaders": 828,
     "filesWithLiteHeaders": 86,
-    "filesWithAnyHeaders": 913,
+    "filesWithAnyHeaders": 914,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2581,
-    "edges": 12475,
+    "graphNodes": 2584,
+    "edges": 12490,
     "dbTables": 291,
-    "doctrines": 929,
+    "doctrines": 931,
     "impactAreas": 219,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -41,7 +41,7 @@
     "decision-signals": 14,
     "market": 10,
     "economic-engine": 78,
-    "sourcing": 46,
+    "sourcing": 47,
     "logistics": 87,
     "boutique": 25,
     "checkout": 4,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 146,
     "entrypoint": 1,
-    "service": 567,
+    "service": 568,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 134,
     "medium": 165,
-    "high": 515,
+    "high": 516,
     "low": 97,
     "unknown": 2
   },
@@ -8311,6 +8311,7 @@
         "source_registry_results"
       ],
       "depends": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "middleware/auth.js",
@@ -39914,7 +39915,7 @@
         "services/sourcing-source-registry.js",
         "services/sourcing-provider-control-policy.js",
         "services/suppliers/catalog-import-orchestrator.js",
-        "services/partner-admin-service.js",
+        "services/supplier-registry-service.js",
         "utils/recipe-data.js"
       ],
       "usedBy": [
@@ -39925,8 +39926,6 @@
         "sourcing_candidates",
         "supplier_catalog_imports",
         "suppliers",
-        "partners",
-        "suppliers_stats",
         "sourcing_sources",
         "sourcing_captures",
         "boutique_categories",
@@ -39972,12 +39971,6 @@
             "sourcing_sources",
             "sourcing_provider_control_events"
           ]
-        },
-        {
-          "via": "partner-admin-service",
-          "tables": [
-            "partners"
-          ]
         }
       ],
       "dbTxn": [
@@ -39986,14 +39979,12 @@
       "doctrine": [
         "global_sourcing_authority",
         "browser_business_refs_only",
-        "sourcing_partners_only",
         "source_autopilot_authority_delegated",
         "workspace_orchestrates_not_reimplements"
       ],
       "impactAreas": [
         "sourcing",
         "catalog",
-        "partners",
         "admin-dashboard"
       ],
       "version": "2026-09"
@@ -40536,6 +40527,68 @@
         "economic-engine"
       ],
       "version": "2026-10"
+    },
+    {
+      "id": "services/supplier-registry-service.js",
+      "file": "services/supplier-registry-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "supplier-registry-service",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "supplier_id",
+        "name",
+        "platform",
+        "contacts",
+        "lead_time_days",
+        "notes",
+        "actor"
+      ],
+      "outputs": [
+        "supplier_registry_rows",
+        "supplier_record_with_offers",
+        "supplier_mutation_result"
+      ],
+      "depends": [
+        "db.js",
+        "services/supplier-source-resolution.js",
+        "services/sourcing-qualified-continuity-worklist.js",
+        "utils/recipe-data.js"
+      ],
+      "usedBy": [
+        "routes/admin-sourcing-workspace.js",
+        "services/sourcing-workspace.js"
+      ],
+      "dbRead": [
+        "suppliers",
+        "product_suppliers",
+        "products",
+        "product_skus",
+        "sourcing_candidates",
+        "sourcing_candidate_events"
+      ],
+      "dbWrite": [
+        "suppliers"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "deactivation_guard_and_update_in_one_transaction"
+      ],
+      "doctrine": [
+        "single_supplier_registry",
+        "purchasing_truth_is_suppliers",
+        "partners_never_a_product_supplier"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "purchasing",
+        "admin-dashboard"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/supplier-shortage-service.js",
@@ -51036,11 +51089,6 @@
       "doctrine": "connector_required_is_never_a_source"
     },
     {
-      "id": "doctrine:sourcing_partners_only",
-      "type": "doctrine",
-      "doctrine": "sourcing_partners_only"
-    },
-    {
       "id": "doctrine:source_autopilot_authority_delegated",
       "type": "doctrine",
       "doctrine": "source_autopilot_authority_delegated"
@@ -51074,6 +51122,21 @@
       "id": "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_PAYMENT_FACT.md",
       "type": "doctrine",
       "doctrine": "docs/doctrine/DOCTRINE_SUPPLIER_PAYMENT_FACT.md"
+    },
+    {
+      "id": "doctrine:single_supplier_registry",
+      "type": "doctrine",
+      "doctrine": "single_supplier_registry"
+    },
+    {
+      "id": "doctrine:purchasing_truth_is_suppliers",
+      "type": "doctrine",
+      "doctrine": "purchasing_truth_is_suppliers"
+    },
+    {
+      "id": "doctrine:partners_never_a_product_supplier",
+      "type": "doctrine",
+      "doctrine": "partners_never_a_product_supplier"
     },
     {
       "id": "doctrine:no_automatic_refund",
@@ -67069,6 +67132,12 @@
       "to": "impact:market-authorization",
       "type": "impact",
       "label": "market-authorization"
+    },
+    {
+      "from": "routes/admin-sourcing-workspace.js",
+      "to": "services/supplier-registry-service.js",
+      "type": "depends",
+      "label": "services/supplier-registry-service.js"
     },
     {
       "from": "routes/admin-sourcing-workspace.js",
@@ -120911,9 +120980,9 @@
     },
     {
       "from": "services/sourcing-workspace.js",
-      "to": "services/partner-admin-service.js",
+      "to": "services/supplier-registry-service.js",
       "type": "depends",
-      "label": "services/partner-admin-service.js"
+      "label": "services/supplier-registry-service.js"
     },
     {
       "from": "services/sourcing-workspace.js",
@@ -120950,18 +121019,6 @@
       "to": "db:suppliers",
       "type": "db-read",
       "label": "suppliers"
-    },
-    {
-      "from": "services/sourcing-workspace.js",
-      "to": "db:partners",
-      "type": "db-read",
-      "label": "partners"
-    },
-    {
-      "from": "services/sourcing-workspace.js",
-      "to": "db:suppliers_stats",
-      "type": "db-read",
-      "label": "suppliers_stats"
     },
     {
       "from": "services/sourcing-workspace.js",
@@ -121087,13 +121144,6 @@
     },
     {
       "from": "services/sourcing-workspace.js",
-      "to": "db:partners",
-      "type": "db-write-via",
-      "label": "partners",
-      "via": "partner-admin-service"
-    },
-    {
-      "from": "services/sourcing-workspace.js",
       "to": "doctrine:global_sourcing_authority",
       "type": "doctrine",
       "label": "global_sourcing_authority"
@@ -121103,12 +121153,6 @@
       "to": "doctrine:browser_business_refs_only",
       "type": "doctrine",
       "label": "browser_business_refs_only"
-    },
-    {
-      "from": "services/sourcing-workspace.js",
-      "to": "doctrine:sourcing_partners_only",
-      "type": "doctrine",
-      "label": "sourcing_partners_only"
     },
     {
       "from": "services/sourcing-workspace.js",
@@ -121133,12 +121177,6 @@
       "to": "impact:catalog",
       "type": "impact",
       "label": "catalog"
-    },
-    {
-      "from": "services/sourcing-workspace.js",
-      "to": "impact:partners",
-      "type": "impact",
-      "label": "partners"
     },
     {
       "from": "services/sourcing-workspace.js",
@@ -121919,6 +121957,120 @@
       "to": "impact:economic-engine",
       "type": "impact",
       "label": "economic-engine"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "services/supplier-source-resolution.js",
+      "type": "depends",
+      "label": "services/supplier-source-resolution.js"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "services/sourcing-qualified-continuity-worklist.js",
+      "type": "depends",
+      "label": "services/sourcing-qualified-continuity-worklist.js"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "utils/recipe-data.js",
+      "type": "depends",
+      "label": "utils/recipe-data.js"
+    },
+    {
+      "from": "routes/admin-sourcing-workspace.js",
+      "to": "services/supplier-registry-service.js",
+      "type": "uses",
+      "label": "routes/admin-sourcing-workspace.js"
+    },
+    {
+      "from": "services/sourcing-workspace.js",
+      "to": "services/supplier-registry-service.js",
+      "type": "uses",
+      "label": "services/sourcing-workspace.js"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "db:product_suppliers",
+      "type": "db-read",
+      "label": "product_suppliers"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "db:sourcing_candidate_events",
+      "type": "db-read",
+      "label": "sourcing_candidate_events"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "db:suppliers",
+      "type": "db-write",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "doctrine:single_supplier_registry",
+      "type": "doctrine",
+      "label": "single_supplier_registry"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "doctrine:purchasing_truth_is_suppliers",
+      "type": "doctrine",
+      "label": "purchasing_truth_is_suppliers"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "doctrine:partners_never_a_product_supplier",
+      "type": "doctrine",
+      "label": "partners_never_a_product_supplier"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/supplier-registry-service.js",
+      "to": "impact:admin-dashboard",
+      "type": "impact",
+      "label": "admin-dashboard"
     },
     {
       "from": "services/supplier-shortage-service.js",
@@ -137841,6 +137993,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "middleware/auth.js",
@@ -137893,7 +138046,8 @@
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-integrity-service.js",
         "services/sourcing-provider-control-policy.js",
-        "services/sourcing-workspace.js"
+        "services/sourcing-workspace.js",
+        "services/supplier-registry-service.js"
       ]
     },
     "routes/admin-supplier-360.js": {
@@ -170646,7 +170800,8 @@
         "db:suppliers",
         "impact:admin-dashboard",
         "impact:sourcing",
-        "owner:backend-core"
+        "owner:backend-core",
+        "services/supplier-registry-service.js"
       ]
     },
     "services/sourcing-qualified-continuity-write.js": {
@@ -171045,7 +171200,7 @@
         "services/sourcing-source-registry.js",
         "services/sourcing-provider-control-policy.js",
         "services/suppliers/catalog-import-orchestrator.js",
-        "services/partner-admin-service.js",
+        "services/supplier-registry-service.js",
         "utils/recipe-data.js"
       ],
       "directUsedBy": [
@@ -171057,8 +171212,6 @@
         "sourcing_candidates",
         "supplier_catalog_imports",
         "suppliers",
-        "partners",
-        "suppliers_stats",
         "sourcing_sources",
         "sourcing_captures",
         "boutique_categories",
@@ -171104,25 +171257,17 @@
             "sourcing_sources",
             "sourcing_provider_control_events"
           ]
-        },
-        {
-          "via": "partner-admin-service",
-          "tables": [
-            "partners"
-          ]
         }
       ],
       "doctrines": [
         "global_sourcing_authority",
         "browser_business_refs_only",
-        "sourcing_partners_only",
         "source_autopilot_authority_delegated",
         "workspace_orchestrates_not_reimplements"
       ],
       "impactAreas": [
         "sourcing",
         "catalog",
-        "partners",
         "admin-dashboard"
       ],
       "mustCheck": [
@@ -171130,7 +171275,6 @@
         "db:boutique_categories",
         "db:boutique_subcategories",
         "db:catalog_media",
-        "db:partners",
         "db:product_sku_media",
         "db:product_skus",
         "db:product_variants",
@@ -171142,15 +171286,12 @@
         "db:sourcing_sources",
         "db:supplier_catalog_imports",
         "db:suppliers",
-        "db:suppliers_stats",
         "doctrine:browser_business_refs_only",
         "doctrine:global_sourcing_authority",
         "doctrine:source_autopilot_authority_delegated",
-        "doctrine:sourcing_partners_only",
         "doctrine:workspace_orchestrates_not_reimplements",
         "impact:admin-dashboard",
         "impact:catalog",
-        "impact:partners",
         "impact:sourcing",
         "routes/admin-sourcing-workspace.js",
         "services/customs-dynamic-category-classifier.js",
@@ -171164,6 +171305,7 @@
         "services/sourcing-provider-control-policy.js",
         "services/sourcing-source-autopilot.js",
         "services/sourcing-source-registry.js",
+        "services/supplier-registry-service.js",
         "services/suppliers/catalog-import-orchestrator.js",
         "utils/recipe-data.js"
       ]
@@ -171695,6 +171837,67 @@
         "services/suppliers/cj-supplier-payment-runtime.js"
       ]
     },
+    "services/supplier-registry-service.js": {
+      "role": "supplier-registry-service",
+      "domain": "sourcing",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/supplier-source-resolution.js",
+        "services/sourcing-qualified-continuity-worklist.js",
+        "utils/recipe-data.js"
+      ],
+      "directUsedBy": [
+        "routes/admin-sourcing-workspace.js",
+        "services/sourcing-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "suppliers",
+        "product_suppliers",
+        "products",
+        "product_skus",
+        "sourcing_candidates",
+        "sourcing_candidate_events"
+      ],
+      "dbWrite": [
+        "suppliers"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "single_supplier_registry",
+        "purchasing_truth_is_suppliers",
+        "partners_never_a_product_supplier"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "purchasing",
+        "admin-dashboard"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:product_skus",
+        "db:product_suppliers",
+        "db:products",
+        "db:sourcing_candidate_events",
+        "db:sourcing_candidates",
+        "db:suppliers",
+        "doctrine:partners_never_a_product_supplier",
+        "doctrine:purchasing_truth_is_suppliers",
+        "doctrine:single_supplier_registry",
+        "impact:admin-dashboard",
+        "impact:purchasing",
+        "impact:sourcing",
+        "routes/admin-sourcing-workspace.js",
+        "services/sourcing-qualified-continuity-worklist.js",
+        "services/sourcing-workspace.js",
+        "services/supplier-source-resolution.js",
+        "utils/recipe-data.js"
+      ]
+    },
     "services/supplier-shortage-service.js": {
       "role": "supplier-shortage-refund-trigger",
       "domain": "purchasing",
@@ -171800,7 +172003,8 @@
         "services/hub-procurement-dossier.js",
         "services/purchasing-admin-service.js",
         "services/purchasing-trigger-service.js",
-        "services/sourcing-human-supplier-qualification.js"
+        "services/sourcing-human-supplier-qualification.js",
+        "services/supplier-registry-service.js"
       ]
     },
     "services/suppliers/aliexpress-discovery.js": {
@@ -176198,7 +176402,8 @@
       "mustCheck": [
         "owner:backend-core",
         "services/sourcing-human-supplier-qualification-read.js",
-        "services/sourcing-workspace.js"
+        "services/sourcing-workspace.js",
+        "services/supplier-registry-service.js"
       ]
     },
     "utils/reference.js": {
@@ -177002,6 +177207,16 @@
       ]
     },
     {
+      "table": "suppliers",
+      "writerCount": 4,
+      "writers": [
+        "routes/purchasing.js",
+        "services/purchasing-admin-service.js",
+        "services/supplier-registry-service.js",
+        "services/suppliers/central-hub-supplier.js"
+      ]
+    },
+    {
       "table": "wallet_transactions",
       "writerCount": 4,
       "writers": [
@@ -177172,15 +177387,6 @@
         "services/supplier-payment-proof-persistence.js",
         "services/suppliers/cj-billing-history-reconciliation.js",
         "services/suppliers/cj-supplier-payment-runtime.js"
-      ]
-    },
-    {
-      "table": "suppliers",
-      "writerCount": 3,
-      "writers": [
-        "routes/purchasing.js",
-        "services/purchasing-admin-service.js",
-        "services/suppliers/central-hub-supplier.js"
       ]
     },
     {

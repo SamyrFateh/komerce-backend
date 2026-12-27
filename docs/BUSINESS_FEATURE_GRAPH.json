@@ -6697,6 +6697,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/suppliers-cockpit.js",
+        "resolvedPath": "public/dashboards/v44/bridge/suppliers-cockpit.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/offer-continuity.js",
         "resolvedPath": "public/dashboards/v44/bridge/offer-continuity.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -26402,6 +26409,13 @@
       {
         "feature": "sourcing",
         "category": "services",
+        "declared": "services/supplier-registry-service.js",
+        "resolvedPath": "services/supplier-registry-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "sourcing",
+        "category": "services",
         "declared": "services/sourcing-workspace.js",
         "resolvedPath": "services/sourcing-workspace.js",
         "status": "resolved-in-technical-graph"
@@ -44841,15 +44855,6 @@
                 "targetFile": "services/suppliers/central-hub-supplier.js"
               }
             ]
-          },
-          {
-            "channel": "data-read",
-            "evidence": [
-              {
-                "table": "suppliers",
-                "mode": "R"
-              }
-            ]
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
@@ -56758,15 +56763,6 @@
                 "targetFile": "services/supplier-source-resolution.js"
               }
             ]
-          },
-          {
-            "channel": "data-read",
-            "evidence": [
-              {
-                "table": "suppliers",
-                "mode": "R"
-              }
-            ]
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
@@ -61516,10 +61512,6 @@
             "channel": "static-code",
             "evidence": [
               {
-                "sourceFileId": "services/sourcing-workspace.js",
-                "targetFile": "services/partner-admin-service.js"
-              },
-              {
                 "sourceFileId": "routes/admin-sourcing-workspace.js",
                 "targetFile": "services/import-lot-registry.js"
               },
@@ -61732,6 +61724,14 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
                 "sourceFileId": "services/sourcing-workspace.js",
                 "targetFile": "db.js"
               },
@@ -61940,21 +61940,16 @@
                 "targetFile": "services/supplier-source-resolution.js"
               },
               {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "services/supplier-source-resolution.js"
+              },
+              {
                 "sourceFileId": "tests/unit/sourcing-golden-e2e-service.test.js",
                 "targetFile": "services/suppliers/canonical-unit-purchasing-gate.js"
               },
               {
                 "sourceFileId": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "targetFile": "services/purchase-line-snapshot.js"
-              }
-            ]
-          },
-          {
-            "channel": "data-read",
-            "evidence": [
-              {
-                "table": "suppliers",
-                "mode": "R"
               }
             ]
           }
@@ -62638,7 +62633,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2877
+        "filesObserved": 2879
       },
       "boutique": {
         "filesObserved": 229,
@@ -63905,15 +63900,20 @@
           "mode": "RW",
           "declaredOwner": false,
           "technical": false
+        },
+        {
+          "feature": "sourcing",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
         }
       ],
       "readers": [
         "catalog",
-        "orders",
-        "sourcing"
+        "orders"
       ],
-      "lifecycleOwner": "purchasing",
-      "resolution": "single-writer"
+      "lifecycleOwner": null,
+      "resolution": "ambiguous-multi-writer"
     },
     "import_runtime_runs": {
       "writers": [
@@ -67389,8 +67389,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 798,
-        "technicalNodesOwned": 798,
+        "technicalNodesTotal": 799,
+        "technicalNodesOwned": 799,
         "technicalOrphans": 0
       },
       "dash": {
@@ -67489,8 +67489,20 @@
   },
   "drifts": {
     "error": [],
-    "warn": [],
-    "debt": [],
+    "warn": [
+      {
+        "type": "WRITER-NOT-OWNER",
+        "ref": "suppliers",
+        "msg": "table \"suppliers\" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur"
+      }
+    ],
+    "debt": [
+      {
+        "type": "WRITER-NOT-OWNER",
+        "ref": "suppliers",
+        "msg": "table \"suppliers\" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur"
+      }
+    ],
     "expectedTopology": [
       {
         "type": "DASH-MANIFEST-DUPLICATE-COPY",
@@ -67776,11 +67788,11 @@
       }
     ],
     "summary": {
-      "signals": 0,
-      "debt": 0,
+      "signals": 1,
+      "debt": 1,
       "expectedTopology": 47,
       "generatorLimitations": 9,
-      "classifiedCandidates": 56
+      "classifiedCandidates": 57
     }
   }
 }
