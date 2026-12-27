@@ -4,6 +4,7 @@
  const API='/api/admin/workspaces/sourcing';
  const STATES={active:'Active',ready:'Prête',to_certify:'À certifier',connection_to_test:'Connexion à tester',to_configure:'À configurer',blocked:'Bloquée',error:'Dernier passage en erreur',archived:'Archivée'};
  const RUNS={complete:'Terminé',partial:'Partiel',failed:'En échec',running:'En cours'};
+ const REASONS={'Runtime autopilot désactivé':'L’alimentation automatique est désactivée sur ce serveur'};
  const CONFIRM={
   activate:n=>'Activer l’alimentation automatique de '+n+' ?\n\nUn vrai passage fournisseur part immédiatement, puis les suivants partiront seuls.',
   deactivate:n=>'Arrêter l’alimentation automatique de '+n+' ?',
@@ -21,7 +22,7 @@
   if(s.autopilot_ready===true&&!s.autopilot_enabled)buttons.push('import-now');
   const on=s.autopilot_enabled===true;
   return {toggle:{on,enabled:on||s.autopilot_ready===true,
-   reason:on||s.autopilot_ready===true?null:s.hard_blockers?.[0]||(s.production_runtime_certified===true?(s.blocker||'Source non prête'):'Certifiez d’abord la source')},buttons};
+   reason:on||s.autopilot_ready===true?null:REASONS[s.hard_blockers?.[0]]||s.hard_blockers?.[0]||(s.production_runtime_certified===true?(s.blocker||'Source non prête'):'Certifiez d’abord la source')},buttons};
  }
  const visibleSources=(rows,{recipe=false,archived=false}={})=>rows.filter(s=>(recipe||s.recipe!==true)&&(archived||s.archived!==true));
  const LABEL={'test-connection':'Tester la connexion',prepare:'Préparer et certifier','import-now':'Importer maintenant',archive:'Archiver',restore:'Restaurer'};

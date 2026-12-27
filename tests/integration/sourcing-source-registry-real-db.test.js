@@ -262,7 +262,7 @@ describeE2E('Registre des sources — création → certification → activation
     const run = await autopilot.runActiveSources({ reason: 'e2e_archived' });
     expect(run.results.find((r) => r.source_ref === SOURCE)).toBeUndefined();
     expect(cj.fetchProducts.mock.calls.length).toBe(fetchesBefore);
-    await expect(workspace.activateSourceAutopilot(SOURCE, actor)).rejects.toMatchObject({ code: 'sourcing_source_activation_blocked' });
+    await expect(workspace.activateSourceAutopilot(SOURCE, actor)).rejects.toMatchObject({ code: 'sourcing_source_lifecycle_disabled' });
     await expect(workspace.runSourceImportNow(SOURCE, actor)).rejects.toMatchObject({ code: 'sourcing_source_lifecycle_disabled' });
     expect(cj.fetchProducts.mock.calls.length).toBe(fetchesBefore);
   });

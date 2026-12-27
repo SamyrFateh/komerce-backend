@@ -1,4 +1,9 @@
 'use strict';
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 const { actionsFor, visibleSources, CONFIRM } = require('../../public/dashboards/v44/bridge/sourcing-sources.js');
 const { isRecipeSourceRef, isRecipeSupplierName } = require('../../utils/recipe-data');
 const base = { source_ref: 'api:cj', connector_ready: true, credential_status: 'valid', autopilot_enabled: false, autopilot_ready: true, production_runtime_certified: true, state: 'ready', archived: false };
