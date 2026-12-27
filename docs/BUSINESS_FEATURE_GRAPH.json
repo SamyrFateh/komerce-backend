@@ -37809,6 +37809,12 @@
       },
       {
         "from": "catalog",
+        "to": "market-delegation",
+        "raw": "market-delegation (fiche produit locale : fournisseurs du marché, offre locale et réception au relais par les services délégués, sans second writer ; preuve: services/product-sheet-service.js)",
+        "resolved": true
+      },
+      {
+        "from": "catalog",
         "to": "external-provider-contracts",
         "raw": "external-provider-contracts (contrat transverse de preuve provider : Conversation + KNOWN/DERIVED/UNKNOWN + P0..P4 consommé par les scripts Allegro catalog)",
         "resolved": true
@@ -44535,7 +44541,7 @@
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "catalog",
@@ -63031,29 +63037,12 @@
       "NON_RUNTIME_TEST": 21,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
-      "CROSS_FEATURE_DIRECT_IMPORT": 1,
+      "CROSS_FEATURE_DIRECT_IMPORT": 0,
       "BUSINESS_FEATURE_INTERFACE": 0,
       "PILOTING_CAPABILITY": 0,
       "UNCLASSIFIED": 0
     },
     "pairClassifications": [
-      {
-        "from": "catalog",
-        "to": "market-delegation",
-        "family": "CROSS_FEATURE_DIRECT_IMPORT",
-        "evidenceRole": "RUNTIME_AND_TEST",
-        "consumerKind": "business-feature",
-        "providerKind": "business-feature",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "business-file-import",
-        "policy": "boundary-remediation-required",
-        "exceptionRequired": true,
-        "exceptionReasons": [
-          "direct-import"
-        ]
-      },
       {
         "from": "dashboard",
         "to": "loyalty",
@@ -63597,7 +63586,6 @@
     ],
     "unclassified": [],
     "matrix": {
-      "CROSS_FEATURE_DIRECT_IMPORT|RUNTIME_AND_TEST|business-feature|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|business-feature|business-file-import": 2,
       "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|frontend-transversal|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-feature|business-file-import": 4,
@@ -63622,9 +63610,7 @@
     "staleExceptions": [],
     "duplicateExceptionKeys": [],
     "illegitimateExceptions": [],
-    "missingExceptions": [
-      "catalog->market-delegation"
-    ],
+    "missingExceptions": [],
     "emptyRationaleExceptions": [],
     "unexplainedRuntimeCycles": [],
     "ontologyGapCoverage": {
@@ -67911,20 +67897,8 @@
   },
   "drifts": {
     "error": [],
-    "warn": [
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "catalog -> market-delegation",
-        "msg": "dépendance cross-feature observée (canal: static-code, 3 preuve(s)) sans contract.consumes déclaré chez \"catalog\" vers \"market-delegation\""
-      }
-    ],
-    "debt": [
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "catalog -> market-delegation",
-        "msg": "dépendance cross-feature observée (canal: static-code, 3 preuve(s)) sans contract.consumes déclaré chez \"catalog\" vers \"market-delegation\""
-      }
-    ],
+    "warn": [],
+    "debt": [],
     "expectedTopology": [
       {
         "type": "DASH-MANIFEST-DUPLICATE-COPY",
@@ -68210,11 +68184,11 @@
       }
     ],
     "summary": {
-      "signals": 1,
-      "debt": 1,
+      "signals": 0,
+      "debt": 0,
       "expectedTopology": 47,
       "generatorLimitations": 9,
-      "classifiedCandidates": 57
+      "classifiedCandidates": 56
     }
   }
 }

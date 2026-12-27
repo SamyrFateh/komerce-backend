@@ -199,7 +199,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 27
 - interfaces exposed: 57
 - internal APIs: 10
-- dependencies (consumes): 18 — external-provider-contracts, sourcing, notifications, auth-identity, platform-ops, infrastructure, business-rules, economic-engine, customs, market-autonomy, market, sourcing, supplier-connectivity, purchasing, logistics, shared-cart, auth, orders
+- dependencies (consumes): 19 — market-delegation, external-provider-contracts, sourcing, notifications, auth-identity, platform-ops, infrastructure, business-rules, economic-engine, customs, market-autonomy, market, sourcing, supplier-connectivity, purchasing, logistics, shared-cart, auth, orders
 - consumers: 24 — auth-identity, customs, dashboard, documents, economic-engine, infrastructure, inventory, local-stock, logistics, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, orders, platform-ops, purchasing, recommendations, recommendations, refunds, shared-cart, sourcing, unsold-resolution, admin-dashboard, decision-signals
 
 ### customs _(business-feature)_
@@ -483,7 +483,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - interfaces exposed: 73
 - internal APIs: 35
 - dependencies (consumes): 19 — notifications, decision-signals, local-stock, market, auth, auth-identity, infrastructure, logistics, catalog, providers-services, orders, settlement, economic-engine, market-autonomy, dashboard, payments, sourcing, market-control-plane, purchasing
-- consumers: 16 — dashboard, dashboard, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, purchasing, settlement, unsold-resolution, decision-signals
+- consumers: 17 — catalog, dashboard, dashboard, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, purchasing, settlement, unsold-resolution, decision-signals
 
 ### market-operator-dashboard _(business-transversal)_
 
@@ -2338,6 +2338,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | business-rules | auth-identity (`auth-identity (dépendance data cross-feature observée et gouvernée par O5)`) | ✔ |
 | business-rules | auth (`auth (garde de route admin)`) | ✔ |
 | business-rules | infrastructure (`infrastructure (journalisation, acces base)`) | ✔ |
+| catalog | market-delegation (`market-delegation (fiche produit locale : fournisseurs du marché, offre locale et réception au relais par les services délégués, sans second writer ; preuve: services/product-sheet-service.js)`) | ✔ |
 | catalog | external-provider-contracts (`external-provider-contracts (contrat transverse de preuve provider : Conversation + KNOWN/DERIVED/UNKNOWN + P0..P4 consommé par les scripts Allegro catalog)`) | ✔ |
 | catalog | sourcing (`sourcing (API internes findCanonicalProductIdsForCatalogProduct, collectCanonicalProductProjectionById et applyCanonicalSourceReadSeam)`) | ✔ |
 | catalog | notifications (`notifications (alert persistence via utils/alerts.js)`) | ✔ |
@@ -2713,11 +2714,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (1)
+### DETTE / DRIFT ACTIONNABLE (0)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ catalog -> market-delegation — dépendance cross-feature observée (canal: static-code, 3 preuve(s)) sans contract.consumes déclaré chez "catalog" vers "market-delegation"
+- none
 
 ### TOPOLOGIE ATTENDUE — hors dette (47)
 
@@ -2846,7 +2847,7 @@ Meta Graph monté : oui.
 | catalog | logistics | static-code, interface | 12 | **DECLARED_AND_OBSERVED** |
 | catalog | market | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | catalog | market-autonomy | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
-| catalog | market-delegation | static-code | 3 | **OBSERVED_UNDECLARED** |
+| catalog | market-delegation | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
 | catalog | platform-ops | static-code | 80 | **DECLARED_AND_OBSERVED** |
@@ -3229,7 +3230,6 @@ Meta Graph monté : oui.
 
 ### Observed undeclared dependencies
 
-- `catalog` → `market-delegation` (canaux: static-code)
 - `dashboard` → `loyalty` (canaux: static-code)
 - `dashboard` → `platform` (canaux: static-code)
 - `dashboard` → `settlement` (canaux: static-code)
@@ -3308,11 +3308,11 @@ Composition-root owners (dérivés de l'ownership des fichiers wiring, pas du no
 | NON_RUNTIME_TEST | 21 | non-runtime-evidence |
 | TECHNICAL_PRIMITIVE | 0 | technical-dependency-policy |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 | business-dependency-declare-candidate |
-| CROSS_FEATURE_DIRECT_IMPORT | 1 | boundary-remediation-required |
+| CROSS_FEATURE_DIRECT_IMPORT | 0 | boundary-remediation-required |
 | BUSINESS_FEATURE_INTERFACE | 0 | business-dependency-declare-candidate |
 | PILOTING_CAPABILITY | 0 | piloting-capability-dependency |
 | UNCLASSIFIED | 0 | _(bloquant si > 0)_ |
-| **TOTAL** | **37** | |
+| **TOTAL** | **36** | |
 
 ### Projection dependencies
 
@@ -3382,7 +3382,7 @@ Consommation réelle d'un service transversal métier — candidat `contract.con
 
 require() direct d'un fichier d'une autre business-feature — couture à casser AVANT déclaration.
 
-- `catalog` → `market-delegation` — business-file-import, RUNTIME_AND_TEST _(exception: direct-import)_
+- _none_
 
 ### Business feature interfaces
 

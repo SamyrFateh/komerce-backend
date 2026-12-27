@@ -53,15 +53,15 @@
   },
   "summary": {
     "features": 40,
-    "healthy": 39,
+    "healthy": 40,
     "attention": 0,
-    "blocked": 1,
-    "businessDependencies": 385,
-    "directCrossFeatureImports": 1,
+    "blocked": 0,
+    "businessDependencies": 386,
+    "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
     "ontologyGaps": 0,
-    "debtItemsTotal": 1,
+    "debtItemsTotal": 0,
     "gateHealthy": 40,
     "gateBlocked": 0
   },
@@ -6476,6 +6476,13 @@
           ]
         },
         {
+          "provider": "market-delegation",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "provider": "notifications",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -6716,8 +6723,8 @@
         "details": []
       },
       "boundaryHealth": {
-        "status": "BLOCKED",
-        "directCrossFeatureImports": 1,
+        "status": "HEALTHY",
+        "directCrossFeatureImports": 0,
         "runtimeCycles": 0,
         "unclassifiedDependencies": 0,
         "declaredNotObserved": 0,
@@ -6741,14 +6748,8 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 1,
-        "debtItems": [
-          {
-            "type": "DIRECT_CROSS_FEATURE_IMPORT",
-            "severity": "high",
-            "evidence": "1 paire(s) classées CROSS_FEATURE_DIRECT_IMPORT"
-          }
-        ]
+        "debtCount": 0,
+        "debtItems": []
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",
@@ -28749,6 +28750,13 @@
         }
       ],
       "consumedBy": [
+        {
+          "consumer": "catalog",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
         {
           "consumer": "dashboard",
           "disposition": "DECLARED_AND_OBSERVED",
