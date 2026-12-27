@@ -69,7 +69,7 @@ function mountCommunicationRegister(){
   const cells=[...row.cells];if(!record||cells.length!==9)continue;
   const client=cells[1],identity=client.querySelector('strong');
   if(identity){
-   identity.textContent=record.clientName||(record.clientId?'Identité non projetée':'Non rattaché');
+   identity.textContent=record.clientName||(record.clientId?'Identité non disponible':'Non rattaché');
    if(record.clientId)identity.title=record.clientId;
   }
   const target=window.parent!==window&&communicationOrderTarget(record);
@@ -93,8 +93,8 @@ function mountMarketReadiness(){
  const add=(parent,tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;};
  const root=document.createElement('div');root.dataset.marketReadiness='';
  const value=state.selected.readiness;
- add(root,'p', 'Cycle de vie : '+({ACTIVE:'Ouvert',PROVISIONING:'En préparation',SUSPENDED:'Suspendu',PLANNED:'Planifié',CLOSED:'Fermé'}[state.selected.status]||'Non projeté'),'hint');
- if(!value) add(root,'p','Préparation non projetée : verdict détaillé du serveur indisponible.','hint');
+ add(root,'p', 'Cycle de vie : '+({ACTIVE:'Ouvert',PROVISIONING:'En préparation',SUSPENDED:'Suspendu',PLANNED:'Planifié',CLOSED:'Fermé'}[state.selected.status]||'Non disponible'),'hint');
+ if(!value) add(root,'p','Préparation non disponible : verdict détaillé du serveur indisponible.','hint');
  else {
   add(root,'p',value.ready?'Prêt à l’ouverture':'Préparation non conforme',value.ready?'chip good':'chip warn');
   for(const [key,label] of [['platform','Plateforme'],['operations','Exploitation']]){
@@ -126,7 +126,7 @@ function mountCertificationGroups(){
   const block=add(root,'details');block.className='km-certification-group';
   const summary=add(block,'summary');add(summary,'strong',provider);
   const allow=records.filter(r=>r[3]==='Autorisé').length,deny=records.filter(r=>String(r[3]).startsWith('Refusé · ')).length;
-  add(summary,'span',records.length+' capacité(s) · '+allow+' autorisée(s) · '+deny+' refusée(s) · '+(records.length-allow-deny)+' non projetée(s)');
+  add(summary,'span',records.length+' capacité(s) · '+allow+' autorisée(s) · '+deny+' refusée(s) · '+(records.length-allow-deny)+' non disponible(s)');
   const table=add(block,'table');table.className='table km-business-table';
   const header=add(add(table,'thead'),'tr');for(const title of ['Capacité','Preuve documentée','Décision runtime']){const th=add(header,'th',title);th.scope='col';}
   const body=add(table,'tbody');
@@ -450,8 +450,6 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post] .kmc-team-member[data-v44-selected=true]{border:1px solid #33789f;background:white}
  [data-v44-market-post] .kmc-team-invite{margin:6px 0;padding:12px;background:white;width:100%;max-width:760px;box-sizing:border-box;justify-self:start}
  [data-v44-market-post].km-central-users-dialog[data-mode]{width:100%;max-width:none;padding:0;background:transparent}
- [data-v44-market-post].km-central-users-dialog .km-central-users-header{position:absolute;top:12px;right:12px;margin:0;padding:0;border:0;background:transparent}
- [data-v44-market-post].km-central-users-dialog .km-user-dialog-close{width:40px;min-height:40px;padding:4px;border-color:transparent;background:transparent;color:#526779}
  [data-v44-market-post] .km-central-user-content{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box;padding:20px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;background:var(--km-color-surface,#fff);overflow-wrap:anywhere}
  [data-v44-market-post] .km-central-user-content h2{margin:0 48px 8px 0}
  [data-v44-market-post] .km-central-user-content h3{margin:20px 0 6px;font-size:14px}
@@ -747,6 +745,9 @@ function mountNativeUserEntries(){
   const matches=state.users.filter(u=>u.id&&u.email===email);
   if(matches.length!==1)continue;
   const u=matches[0],name=identity.querySelector('strong');
+  // Une personne supprimée n'encombre plus la liste ; son historique reste en base.
+  if(u.state==='Compte anonymisé'){tr.hidden=true;continue;}
+  if(tr.cells[3]?.textContent.trim()===u.state)tr.cells[3].textContent=userStates[u.state]||u.state;
   if(!name||name.textContent!==u.name)continue;
   const button=document.createElement('button');button.type='button';button.className='km-user-identity';button.textContent=u.name;
   button.dataset.b5CentralUsers=u.id;name.replaceWith(button);
@@ -779,6 +780,7 @@ function mountNativeUserEntries(){
  // Ce bouton quitte la page : il ne doit pas se lire comme « ouvrir la personne ».
  for(const link of main.querySelectorAll('.line [data-km-nav="markets"]'))link.textContent='Aller à la page Marchés →';
 }
+const userStates={'Activation requise':'À activer','Activation non requise':'Actif','Compte anonymisé':'Supprimé'};
 async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor}){
  const doc=root.ownerDocument;
  const add=(parent,tag,text)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n;};
@@ -834,9 +836,30 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
  };
  const render=async()=>{
   const data=await read();if(!current())return;
-  detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);const identity=add(detail,'div');identity.className='km-user-identity';add(identity,'p',data.user.email);const roleText=add(identity,'p','Profil : '+(labels[data.user.role]||'Profil non reconnu'));roleText.title=data.user.role||'';add(identity,'p',selectedUser.state);
-  if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Compte anonymisé définitivement · accès désactivé.');return;}
-  add(detail,'h3','Délégations de marché');
+  detail.replaceChildren();add(detail,'h2',data.user.full_name||data.user.email);const identity=add(detail,'div');identity.className='km-user-identity';add(identity,'p',data.user.email);const roleText=add(identity,'p','Profil : '+(labels[data.user.role]||'Profil non reconnu'));roleText.title=data.user.role||'';add(identity,'p',data.user.email==='deleted_'+data.user.id+'@komerce.deleted'?'Supprimé':userStates[selectedUser.state]||selectedUser.state);
+  // Ce qui reste à faire vient en premier ; les réglages suivent, l'effacement définitif ferme la fiche.
+  const place=()=>{
+   const actions=[...detail.children].filter(n=>n.classList.contains('km-user-context-action'));
+   const assignment=actions.find(n=>n.querySelector('summary')?.textContent==='Gérer les affectations');
+   if(assignment&&actions[0]!==assignment)actions[0].before(assignment);
+   const danger=actions.find(n=>n.classList.contains('km-central-user-danger'));if(danger)detail.append(danger);
+  };
+  if(selectedUser.state==='Activation requise'&&data.user.email!=='deleted_'+data.user.id+'@komerce.deleted'){
+   const gate=add(detail,'section');gate.className='km-user-activation';gate.setAttribute('aria-label','Activation du compte');
+   add(gate,'h3','Ce compte n’est pas encore activé');
+   add(gate,'p','Son titulaire doit ouvrir un lien et choisir son mot de passe. Il se connectera ensuite avec '+data.user.email+'.');
+   if(data.activation_link_available===true)btn(gate,'Copier le lien d’activation',()=>{if(window.confirm('Créer un nouveau lien pour '+data.user.email+' ? L’ancien lien ne marchera plus.'))void run(async()=>{
+   const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST',{delivery:'link'});
+   if(!result.activation_link)throw Error('Lien non reçu');
+   gate.querySelector('[data-activation-link]')?.remove();
+   const box=add(gate,'label','Lien à envoyer à '+data.user.email+' uniquement'),out=add(box,'input');box.dataset.activationLink='';out.readOnly=true;out.value=result.activation_link;out.addEventListener('focus',()=>out.select());
+   let copied=false;try{await navigator.clipboard.writeText(result.activation_link);copied=true;}catch{/* Copie refusée : le lien reste sélectionnable. */}
+   msg.textContent=(copied?'Lien copié':'Lien prêt à copier')+'. Valable 24 heures, une seule fois.';
+  });}).className='primary';
+   btn(gate,'Renvoyer l’invitation par e-mail',()=>{if(window.confirm('Renvoyer le lien d’activation à '+data.user.email+' ?'))void run(async()=>{const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST');msg.textContent=result.invitation_sent?'Invitation envoyée.':'Invitation non envoyée ; identité relue.';});});
+  }
+  if(data.user.email==='deleted_'+data.user.id+'@komerce.deleted'){add(detail,'p','Utilisateur supprimé : accès coupé et coordonnées effacées.');return;}
+  add(detail,'h3','Pays gérés');
   const list=add(detail,'ul');list.setAttribute('aria-label','Affectations actives');if(!data.active.length)add(list,'li',data.user.role==='market_operator'?'Aucune délégation de marché active.':'Aucune délégation de marché enregistrée pour ce profil.');
   if(data.user.role==='agent_relais'){
    const a=data.user.relay_assignment;
@@ -845,8 +868,8 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    if(a&&a.market_code&&a.relais_id){
     add(box,'p','Marché : '+a.market_code);
     add(box,'p','Relais : '+[a.short_code,a.name].filter(Boolean).join(' · '));
-    add(box,'p',a.is_active===true?'Relais actif':a.is_active===false?'Relais suspendu':'État du relais non projeté');
-   }else add(box,'p','Rattachement au relais non projeté.');
+    add(box,'p',a.is_active===true?'Relais actif':a.is_active===false?'Relais suspendu':'État du relais non disponible');
+   }else add(box,'p','Rattachement au relais non disponible.');
   }else if(data.user.role==='agent_hub')add(detail,'p','Le rattachement opérationnel au Hub relève du référentiel des équipes locales. Cette lecture ne certifie pas son absence.');
   for(const scope of data.active)add(list,'li',scope.market_code+' · '+(scope.scope_role==='manager'?'Gestion':scope.scope_role==='viewer'?'Lecture':scope.scope_role));
   if(data.user.id!==actor){
@@ -880,19 +903,19 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
      const secret=password.value;password.value='';again.value='';
      void run(async()=>{await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/password','PUT',{password:secret});msg.textContent='Mot de passe réinitialisé ; preuve serveur relue.';});
     });
-   }else add(security,'p','Compte non activé : utiliser le circuit d’invitation.');
+   }
    if(data.user.role!=='admin'){
-    const removal=contextual(security,'Anonymiser le compte','km-central-user-danger');
-    add(removal,'p','Anonymisation définitive : accès désactivé, coordonnées effacées et historique conservé. Aucune suppression physique.');
+    const removal=contextual(security,'Supprimer l’utilisateur','km-central-user-danger');
+    add(removal,'p','Son accès est coupé tout de suite, son nom et ses coordonnées sont effacés, et son adresse e-mail peut resservir. Les opérations déjà faites restent dans l’historique, sans son nom. Impossible à annuler.');
     const confirm=field(removal,'Saisir l’adresse e-mail du compte pour confirmer','text',254);
-    btn(removal,'Anonymiser définitivement',()=>{
+    btn(removal,'Supprimer définitivement',()=>{
      if(confirm.value.trim()!==data.user.email){msg.textContent='Confirmation d’identité incorrecte.';return;}
-     if(!window.confirm('Anonymiser définitivement '+data.user.email+' ? Cette opération est irréversible.'))return;
-     void run(async()=>{await write('/api/admin/users/'+encodeURIComponent(selectedUser.id),'DELETE');await render();msg.textContent='Compte anonymisé ; preuve serveur relue.';});
+     if(!window.confirm('Supprimer définitivement '+data.user.email+' ? Impossible à annuler.'))return;
+     void run(async()=>{await write('/api/admin/users/'+encodeURIComponent(selectedUser.id),'DELETE');await render();msg.textContent='Utilisateur supprimé.';});
     });
-   }else add(security,'p','Anonymisation d’un administrateur protégée.');
+   }else add(security,'p','Un administrateur ne peut pas être supprimé ici.');
   }
-  if(data.user.role!=='market_operator')return;
+  if(data.user.role!=='market_operator'){place();return;}
   if(markets.length){
    const assignment=contextual(detail,'Gérer les affectations');
    const code=select(assignment,'Marché',markets.map(m=>[m.code,m.name?m.name+' · '+m.code:m.code]));
@@ -901,11 +924,12 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    const removable=data.active.filter(s=>markets.some(m=>m.code===s.market_code));
    if(removable.length){const revoke=select(assignment,'Affectation à retirer',removable.map(s=>[s.market_code,s.market_code+' · '+(s.scope_role==='manager'?'Gestion':s.scope_role==='viewer'?'Lecture':s.scope_role)]));btn(assignment,'Retirer cette affectation',()=>{if(window.confirm('Retirer l’affectation '+revoke.value+' de '+data.user.email+' ?'))void run(async()=>{await write(endpoint+'/'+encodeURIComponent(revoke.value),'DELETE');await render();msg.textContent='Retrait enregistré et relu.';});});}
   }
-  if(selectedUser.state==='Activation requise')btn(detail,'Renvoyer l’invitation',()=>{if(window.confirm('Renvoyer le lien d’activation à '+data.user.email+' ?'))void run(async()=>{const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST');msg.textContent=result.invitation_sent?'Invitation envoyée.':'Invitation non envoyée ; identité relue.';});});
-
+  place();
  };
  await render();
 }
+// La coque V44 masque ce qui ne concerne pas la personne tant que sa fiche est ouverte.
+const userSheet=open=>{try{if(window.parent!==window)window.parent.dispatchEvent(new window.parent.CustomEvent('km-v44-user-sheet',{detail:{open}}));}catch{/* Coque absente : la fiche reste complète. */}};
 let openingUsers=false;
 async function openCentralUsers(panel=main,selection='invite'){
  if(id!=='users'||!state?.central||!state.canManageUsers||openingUsers||main.querySelector('dialog[open]')){console.warn('V44_MARKET_COMPONENT USER_POST_ENTRY_GUARD');return;}
@@ -922,7 +946,7 @@ async function openCentralUsers(panel=main,selection='invite'){
   dialog=document.createElement('dialog');
   dialog.className='km-central-users-dialog';dialog.dataset.mode=selectedUser?'detail':'invite';dialog.setAttribute('aria-label',selectedUser?'Fiche utilisateur':'Invitation et affectation');
   const root=document.createElement('div'),close=document.createElement('button');root.className='km-central-user-content';
-  close.type='button';close.className='button km-user-dialog-close';close.textContent='×';close.setAttribute('aria-label','Fermer');
+  close.type='button';close.className='button km-user-dialog-close';close.textContent='← Retour aux utilisateurs';
   const heading=document.createElement('strong');heading.textContent=selectedUser?'Fiche utilisateur':'Invitation et affectation';
   const actor=await centralIdentity();
   const status=document.createElement('p');status.setAttribute('role','status');
@@ -1026,7 +1050,7 @@ async function openCentralUsers(panel=main,selection='invite'){
    }
   },{once:true});
   const header=document.createElement('header');header.className='km-central-users-header';header.append(close);
-  dialog.append(header,status,recoverButton,cancelButton,root);v44MarketOpen(panel,dialog,root,selectedUser?'Gestion utilisateur':'Nouvel utilisateur');active=true;showRecovery();console.info('V44_MARKET_COMPONENT USER_POST_OPEN');
+  dialog.append(header,status,recoverButton,cancelButton,root);v44MarketOpen(panel,dialog,root,selectedUser?'Gestion utilisateur':'Nouvel utilisateur');userSheet(true);dialog.addEventListener('close',()=>userSheet(false),{once:true});active=true;showRecovery();console.info('V44_MARKET_COMPONENT USER_POST_OPEN');
   if(current()){await mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,current,actor});console.info('V44_MARKET_COMPONENT USER_POST_MOUNTED');}
  }catch(error){
   console.warn('V44_MARKET_COMPONENT USER_POST_FAILED '+(error?.name||'Error'));

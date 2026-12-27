@@ -83,6 +83,8 @@ export function buildModalCartProduct(product, detail, selection) {
     sku: unit.sku || product.sku || null,
     sku_id: unit.sku_id,
     selected_sku_id: unit.sku_id,
+    // Seul un stock confirmé plafonne la quantité ; un article sur commande n'a pas de plafond connu.
+    available_quantity: unit.stock_status === 'AVAILABLE' ? unit.available_quantity ?? null : null,
     image_url: selectedMedia?.url || product.image_url || product.image || '',
   };
 }

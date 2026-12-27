@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated_session, sourcing_global_grant, business_references, action_payloads
  * @outputs       global_sourcing_projection, sourcing_action_results, source_autopilot_switch_results, source_registry_results
- * @depends       services/sourcing-human-supplier-qualification.js, services/sourcing-human-supplier-qualification-read.js, middleware/auth.js, middleware/require-sourcing-global-authority.js, services/import-runtime-runs.js, services/import-lot-registry.js, services/sourcing-workspace.js, services/sourcing-integrity-service.js, services/sourcing-catalog-change-observation.js
+ * @depends       services/supplier-registry-service.js, services/sourcing-human-supplier-qualification.js, services/sourcing-human-supplier-qualification-read.js, middleware/auth.js, middleware/require-sourcing-global-authority.js, services/import-runtime-runs.js, services/import-lot-registry.js, services/sourcing-workspace.js, services/sourcing-integrity-service.js, services/sourcing-catalog-change-observation.js
  * @used-by       bootstrap/api-routes.js
  * @used-by-note  canonical sourcing workspace
  * @db-read       none
@@ -27,6 +27,7 @@ const sourcingHealth = require('../services/sourcing-integrity-service');
 const catalogChangeObservation = require('../services/sourcing-catalog-change-observation');
 const providerPolicy = require('../services/sourcing-provider-control-policy');
 const importRuns = require('../services/import-runtime-runs');
+const supplierRegistry = require('../services/supplier-registry-service');
 const importLotRegistry = require('../services/import-lot-registry');
 
 const router = express.Router();
@@ -450,26 +451,72 @@ router.post('/candidates/:candidateRef/reject', async (req, res, next) => {
   catch (err) { handleError(err, res, next); }
 });
 
+// Registre fournisseurs : une seule autorité, la table `suppliers` lue par les achats.
+router.get('/suppliers', async (req, res, next) => {
+  try {
+    noStore(res);
+    res.json({ scope: 'supplier_registry', suppliers: await supplierRegistry.listSuppliers() });
+  } catch (err) { handleError(err, res, next); }
+});
+
+router.get('/suppliers/:supplierId', async (req, res, next) => {
+  try { noStore(res); res.json(await supplierRegistry.getSupplier(req.params.supplierId)); }
+  catch (err) { handleError(err, res, next); }
+});
+
 router.post('/suppliers', async (req, res, next) => {
-  try { sendAction(res, 'create_sourcing_supplier', await workspace.createSupplier(req.body), 201); }
+  try { sendAction(res, 'create_supplier', await supplierRegistry.createSupplier(req.body, req.user), 201); }
   catch (err) { handleError(err, res, next); }
 });
 
-router.post('/suppliers/:partnerRef/update', async (req, res, next) => {
-  try { sendAction(res, 'update_sourcing_supplier', await workspace.updateSupplier(req.params.partnerRef, req.body)); }
+router.post('/suppliers/:supplierId/update', async (req, res, next) => {
+  try { sendAction(res, 'update_supplier', await supplierRegistry.updateSupplier(req.params.supplierId, req.body, req.user)); }
   catch (err) { handleError(err, res, next); }
 });
 
-router.post('/suppliers/:partnerRef/deactivate', async (req, res, next) => {
-  try { sendAction(res, 'deactivate_sourcing_supplier', await workspace.setSupplierActive(req.params.partnerRef, false)); }
+router.get('/supplier-products', async (req, res, next) => {
+  try { noStore(res); res.json({ scope: 'supplier_registry', products: await supplierRegistry.searchProducts(req.query.search) }); }
   catch (err) { handleError(err, res, next); }
 });
 
-router.post('/suppliers/:partnerRef/activate', async (req, res, next) => {
-  try { sendAction(res, 'activate_sourcing_supplier', await workspace.setSupplierActive(req.params.partnerRef, true)); }
+router.post('/suppliers/:supplierId/products', async (req, res, next) => {
+  try { sendAction(res, 'attach_supplier_product', await supplierRegistry.attachProduct(req.params.supplierId, req.body, req.user), 201); }
   catch (err) { handleError(err, res, next); }
 });
 
+router.post('/suppliers/:supplierId/imports', async (req, res, next) => {
+  try { sendAction(res, 'import_supplier_products', await workspace.importSupplierProducts(req.params.supplierId, req.body, req.user), 201); }
+  catch (err) { handleError(err, res, next); }
+});
+
+// Les photos sont téléversées par le serveur ; le navigateur ne fournit jamais d'adresse d'image.
+const productPhotos = require('../middleware/upload');
+const photoStorage = require('../services/product-media-storage');
+router.post('/suppliers/:supplierId/new-product', productPhotos.array('photos', 5), productPhotos.validateMagicBytes, async (req, res, next) => {
+  const stored = [];
+  try {
+    for (const file of req.files || []) stored.push(await photoStorage.uploadProductImage(file, req.params.supplierId));
+    sendAction(res, 'create_supplier_product', await workspace.createSupplierProduct(req.params.supplierId, req.body, stored.map(photo => photo.url), req.user), 201);
+  } catch (err) {
+    for (const photo of stored) if (photo.fileId) await photoStorage.deleteProductImage(photo.fileId).catch(() => {});
+    handleError(err, res, next);
+  }
+});
+
+router.post('/suppliers/:supplierId/markets', async (req, res, next) => {
+  try { sendAction(res, 'set_supplier_markets', await supplierRegistry.setLocalMarkets(req.params.supplierId, req.body?.markets, req.user)); }
+  catch (err) { handleError(err, res, next); }
+});
+
+router.post('/suppliers/:supplierId/deactivate', async (req, res, next) => {
+  try { sendAction(res, 'deactivate_supplier', await supplierRegistry.setSupplierActive(req.params.supplierId, false, req.user)); }
+  catch (err) { handleError(err, res, next); }
+});
+
+router.post('/suppliers/:supplierId/activate', async (req, res, next) => {
+  try { sendAction(res, 'activate_supplier', await supplierRegistry.setSupplierActive(req.params.supplierId, true, req.user)); }
+  catch (err) { handleError(err, res, next); }
+});
 
 const offerContinuity=require('../services/sourcing-qualified-continuity-write');
 const globalTasks=require('../services/global-task-leases');

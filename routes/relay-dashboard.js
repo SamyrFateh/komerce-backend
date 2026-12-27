@@ -302,6 +302,24 @@ router.get('/orders', ...relayRead, async (req, res, next) => {
   } catch(err) { next(err); }
 });
 
+// GET /orders/details?ids=… — mêmes droits et même projection que /orders/:id, en une requête : le poste relais relisait
+// chaque commande une par une et épuisait à lui seul le quota de l'agent. Une commande hors périmètre est simplement absente.
+const DETAILS_MAX = 100;
+router.get('/orders/details', ...relayRead, async (req, res, next) => {
+  try {
+    const ids = typeof req.query.ids === 'string' ? [...new Set(req.query.ids.split(',').filter(Boolean))] : [];
+    if (!ids.length || ids.length > DETAILS_MAX || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id))) return res.status(400).json({ error: `ids : 1 à ${DETAILS_MAX} identifiants de commande`, code: 'RELAY_ORDER_IDS_INVALID' });
+    const details = {};
+    for (let i = 0; i < ids.length; i += 6) {
+      await Promise.all(ids.slice(i, i + 6).map(async id => {
+        const result = await getOrderDetail(req.user, id, { authorizedMarkets: req.authorizedMarkets });
+        if (result && !result.forbidden) details[id] = applyLiveProjection(req, result);
+      }));
+    }
+    res.json({ details });
+  } catch(err) { next(err); }
+});
+
 // GET /orders/:id
 router.get('/orders/:id', ...relayRead, async (req, res, next) => {
   try {

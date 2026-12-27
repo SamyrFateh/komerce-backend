@@ -126,8 +126,13 @@ describe('V2 order and unit identity #5741', () => {
       .mockResolvedValueOnce({rows:[{order_id:'o1',order_item_id:'other',ordinal:2}]});
     await expect(v2.bindHubLabel({query:wrong},args)).rejects.toThrow('ORDER_REFERENCE_V2_LABEL_SCOPE_MISMATCH');
     const exhausted=jest.fn().mockResolvedValueOnce({rows:[{id:'i1'}]})
-      .mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]});
+      .mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]});
     await expect(v2.bindHubLabel({query:exhausted},args)).rejects.toThrow('ORDER_REFERENCE_V2_NO_UNBOUND_UNIT');
+    // une pièce non conforme retirée libère son ordinal pour la pièce qui la remplace, et elle seule
+    const released=jest.fn().mockResolvedValueOnce({rows:[{id:'i1'}]})
+      .mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{ordinal:3}]});
+    await expect(v2.bindHubLabel({query:released},args)).resolves.toMatchObject({article_short_reference:'B7Q4X03'});
+    expect(released.mock.calls[3][0]).toContain('l.retired_at IS NOT NULL');
   });
   test('legacy label resolution adds no V2 query, missing V2 binding fails closed',async()=>{
     const query=jest.fn().mockResolvedValue({rows:[]});

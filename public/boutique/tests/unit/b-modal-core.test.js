@@ -212,7 +212,40 @@ describe('b-modal-core', () => {
   describe('openModal', () => {
     it('pousse un history.pushState au premier appel (overlay pas encore ouvert)', () => {
       openModal(1);
-      expect(pushStateSpy).toHaveBeenCalledWith({ kModal: true }, '');
+      expect(pushStateSpy).toHaveBeenCalledWith({ kModal: true }, '', undefined);
+    });
+
+    it('la fiche porte son adresse, le produit suivant la remplace, « avancer » la rouvre sans empiler', () => {
+      window.KomerceMarket = { get: () => ({ code: 'KM' }) };
+      const product = state.products.find(p => p.id === 1);
+      product.product_ref = 'KPR-1';
+      const replaceSpy = jest.spyOn(history, 'replaceState');
+      try {
+        // Le test précédent laisse une fiche ouverte : retour arrière d'abord.
+        openModal(1);
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+        openModal(1);
+        expect(pushStateSpy).toHaveBeenLastCalledWith({ kModal: true }, '', '/KM/produit/KPR-1');
+        openModal(1);
+        expect(replaceSpy).toHaveBeenLastCalledWith({ kModal: true }, '', '/KM/produit/KPR-1');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+        expect(dom.modalOverlay.classList.contains('open')).toBe(false);
+
+        pushStateSpy.mockClear();
+        history.replaceState({}, '', '/KM');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { kModal: true } }));
+        expect(dom.modalOverlay.classList.contains('open')).toBe(false);
+        history.replaceState({}, '', '/KM/produit/KPR-1');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: { kModal: true } }));
+        expect(dom.modalOverlay.classList.contains('open')).toBe(true);
+        expect(pushStateSpy).not.toHaveBeenCalled();
+      } finally {
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+        replaceSpy.mockRestore();
+        history.replaceState({}, '', '/');
+        delete product.product_ref;
+        delete window.KomerceMarket;
+      }
     });
 
     it('produit introuvable → ne fait rien, ne throw pas', () => {
@@ -335,6 +368,18 @@ describe('b-modal-core', () => {
       state.filtered = [makeProduct({ id: 1 })];
       openModal(1);
       expect(updateModalNavArrows).toHaveBeenCalledWith(state.filtered, 0);
+    });
+
+    it('numérote la fiche selon les cartes affichées dans le rayon', () => {
+      state.products = [makeProduct({ id: 1 }), makeProduct({ id: 2 })];
+      state.filtered = [...state.products];
+      document.body.insertAdjacentHTML('beforeend',
+        '<div id="k-grid"><div class="k-card" data-id="2"></div><div class="k-card" data-id="1"></div></div>');
+      openModal(1);
+      const [list, index] = updateModalNavArrows.mock.calls.at(-1);
+      expect(list.map(p => p.id)).toEqual([2, 1]);
+      expect(index).toBe(1);
+      document.getElementById('k-grid').remove();
     });
 
     it('modal déjà ouverte → ne repousse pas d\'entrée history au ré-appel', () => {
@@ -548,6 +593,47 @@ describe('b-modal-core', () => {
       expect(modalEl.style.transform).toBe('');
     });
 
+    it('fiche déjà défilée : tirer la photo vers le bas ne ferme pas', () => {
+      const scroller = document.createElement('div');
+      scroller.className = 'k-modal-scroll';
+      dom.modal.appendChild(scroller);
+      Object.defineProperty(scroller, 'scrollTop', { value: 80, configurable: true });
+      imgWrap.dispatchEvent(touchEvent('touchstart', 100, 100));
+      imgWrap.dispatchEvent(touchEvent('touchmove', 100, 260));
+      expect(modalEl.style.transform).toBe('');
+      scroller.remove();
+    });
+
+    it('sur mobile, tirer le titre vers le bas ferme ; un petit geste ou un balayage non', () => {
+      jest.useFakeTimers();
+      const info = document.createElement('div');
+      info.className = 'k-modal-info';
+      dom.modal.querySelector('.k-modal-info')?.remove();
+      dom.modal.appendChild(info);
+      setupImageZoneTouch();
+      const drag = (x, y) => {
+        info.dispatchEvent(touchEvent('touchstart', 100, 100));
+        info.dispatchEvent(touchEvent('touchmove', x, y));
+        const during = modalEl.style.transform;
+        info.dispatchEvent(touchEvent('touchend', x, y));
+        return during;
+      };
+      expect(drag(200, 110)).toBe('');
+      expect(drag(100, 40)).toBe('');
+      expect(drag(100, 140)).toBe('translateY(16px)');
+      expect(modalEl.style.transform).toBe('');
+      drag(100, 260);
+      expect(modalEl.style.transform).toBe('translateY(100%)');
+      jest.advanceTimersByTime(260);
+      jest.useRealTimers();
+    });
+
+    it('au bout des photos, la photo résiste au lieu de suivre le doigt', () => {
+      imgWrap.dispatchEvent(touchEvent('touchstart', 100, 100));
+      imgWrap.dispatchEvent(touchEvent('touchmove', 200, 100));
+      expect(parseFloat(track.style.transform.replace(/[^0-9.-]/g, ''))).toBeCloseTo(8.33, 1);
+    });
+
     it('tap court sans mouvement significatif → ouvre l\'image en plein écran', () => {
       state.modalProduct = makeProduct({ images: ['a.jpg', 'b.jpg'] });
       imgWrap.dispatchEvent(touchEvent('touchstart', 100, 100));
@@ -592,5 +678,31 @@ describe('b-modal-core', () => {
       expect(openCurrentImageFullscreen).toHaveBeenCalledWith(2);
       expect(document.getElementById('k-modal-fullscreen')).toBeNull();
     });
+  });
+});
+
+describe('bouton retour : utile seulement vers un produit précédent', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetDom();
+    dom.modalBack = document.createElement('button');
+    state.products = [makeProduct(), makeProduct({ id: 2, name: 'Huile' })];
+    state.filtered = []; state.cart = []; state.favs = []; state.viewedHistory = [];
+    state.modalHistory = []; state.modalProduct = null; state.modalOpen = false;
+    jest.spyOn(window.history, 'pushState').mockImplementation(() => {});
+    jest.spyOn(window.history, 'replaceState').mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('depuis le catalogue il vaut la croix ; depuis une suggestion il ramène au produit', () => {
+    const exits = () => dom.modalBack.classList.contains('k-modal-back--exit');
+    openModal(1);
+    expect([exits(), dom.modalBack.getAttribute('aria-label')]).toEqual([true, 'Retour au catalogue']);
+    openModal(2);
+    expect([exits(), dom.modalBack.getAttribute('aria-label')]).toEqual([false, 'Retour au produit précédent']);
+    expect(dom.modalBackLabel.textContent).toBe('Retour');
+    modalGoBack();
+    expect(state.modalProduct.id).toBe(1);
+    expect(exits()).toBe(true);
   });
 });

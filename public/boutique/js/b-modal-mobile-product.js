@@ -57,10 +57,11 @@ import {
 } from './view-models/modal-selection-model.js';
 import { buildCarouselSlides, goToSlide } from './b-modal-product.js';
 import { setupImageUX } from './b-modal-image-ux.js';
+import { appendDemonstrationLink } from './b-modal-video.js';
 import { wireBuyNowButton } from './b-modal-buybox-shared.js';
 import { reconcileDeliverySelection } from './view-models/delivery-mode-model.js';
 import { paintDetailFields } from './b-modal-product-fields.js';
-import { renderTrust, renderShare } from './b-modal-desktop-product.js';
+import { renderTrust, renderShare, renderOptionList, TRUST_MARKUP } from './b-modal-desktop-product.js';
 import {
   buildProductContentViewModel,
   shouldOfferReadMore,
@@ -68,6 +69,7 @@ import {
 } from './view-models/product-content-model.js';
 import { isDesktop } from './b-scroll-owner.js';
 import { isModalPurchaseReady } from './view-models/modal-cart-product-model.js';
+import { displayAxisLabel, displayOption, supplierColourRef, optionSwatch, optionThumbnail, orderedOptions, OPTION_LIST_THRESHOLD } from './modal-option-display.js';
 
 /* ── helpers ──────────────────────────────────────────────────── */
 
@@ -78,29 +80,6 @@ function isMobileViewport() {
 
 function isPhotoAxis(axis) {
   return /couleur|color|coloris|teinte/i.test(axis.key || axis.display_name || '');
-}
-
-/* F5 — Palette nom→hex partagée avec b-modal-desktop-product.js */
-const _COLOR_HEX_MAP = {
-  blanc: '#ffffff', white: '#ffffff',
-  noir: '#1a1a1a', black: '#1a1a1a',
-  gris: '#9e9e9e', grey: '#9e9e9e', gray: '#9e9e9e',
-  naturel: '#c4a882', beige: '#f0e0c8', camel: '#c19a6b',
-  marron: '#795548', brun: '#6d4c41', chocolat: '#4e342e',
-  rouge: '#d32f2f', red: '#d32f2f', bordeaux: '#7b1fa2',
-  corail: '#ff7043', coral: '#ff7043', rose: '#f48fb1', pink: '#f48fb1',
-  orange: '#f57c00', ocre: '#e65100',
-  jaune: '#fbc02d', yellow: '#fbc02d', or: '#ffd54f', gold: '#ffd54f',
-  vert: '#388e3c', green: '#388e3c', kaki: '#827717', olive: '#827717',
-  bleu: '#1565c0', blue: '#1565c0', marine: '#0d47a1', navy: '#0d47a1',
-  'navy blue': '#0d2f56', 'dark blue': '#123b69', 'bleu marine': '#0d2f56',
-  turquoise: '#00897b', cyan: '#0097a7',
-  violet: '#6a1b9a', purple: '#7b1fa2', lilas: '#9c27b0',
-};
-function _colorNameToHex(name) {
-  if (!name) return '#bdbdbd';
-  const key = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-  return _COLOR_HEX_MAP[key] || '#bdbdbd';
 }
 
 function activeUnit(detail, selection) {
@@ -115,30 +94,47 @@ function mediaSignature(selection) {
     .join('|');
 }
 
-function optionMessage(optionState) {
-  if (optionState === OPTION_STATE.OUT_OF_STOCK) return 'Rupture';
-  if (optionState === OPTION_STATE.INCOMPATIBLE) return 'Non proposé';
-  return '';
-}
+/** Motif d'un choix indisponible ; n'est lu que pour ceux-là. */
+const optionMessage = (optionState) => (optionState === OPTION_STATE.OUT_OF_STOCK ? 'Rupture' : 'Non proposé');
 
 /* ── MDM-2 : Media ────────────────────────────────────────────── */
 
+/**
+ * Couleur choisie : sa photo d'abord, puis les photos communes à tout le produit. Celles d'une
+ * autre couleur restent hors de la galerie ; balayer ne change donc jamais le choix affiché.
+ */
+function galleryMedia(detail, selection) {
+  const all = detail.media || [];
+  const selected = selection.selected_media?.length ? selection.selected_media : all;
+  const linked = new Set((detail.sellable_units || []).flatMap((unit) => unit.media_ids || []));
+  const isCommon = (media) => !linked.has(media.id) && Object.keys(media.option_values || {}).length === 0;
+  if (selected.every(isCommon) || !selection.selected_sku_id) return selected;
+  return [...selected, ...all.filter((media) => isCommon(media) && !selected.includes(media))];
+}
+
+/** Photo qui ne prouve pas la couleur choisie, quand le produit en propose plusieurs. */
+function isIllustrative(detail, selection, media) {
+  const axis = (detail.option_axes || []).find(isPhotoAxis);
+  if (!axis || axis.values.length < 2 || !selection.selected_options?.[axis.key]) return false;
+  const unit = activeUnit(detail, selection);
+  if (unit?.media_ids?.includes(media.id)) return false;
+  return media.option_values?.[axis.key] !== selection.selected_options[axis.key];
+}
+
 function renderMedia(detail, selection, force = false) {
-  const signature = mediaSignature(selection);
+  const media = galleryMedia(detail, selection);
+  const signature = `${mediaSignature({ selected_media: media })}#${media.map((item) => Number(isIllustrative(detail, selection, item))).join('')}#${detail.video?.url || ''}`;
   if (!force && state.modalMediaSignature === signature) return;
   state.modalMediaSignature = signature;
-
-  const media =
-    selection.selected_media && selection.selected_media.length
-      ? selection.selected_media
-      : detail.media || [];
 
   buildCarouselSlides({
     name: detail.product.name,
     images: media.map((item) => item.url),
     media, // preserve reviewed caption and variant association
+    video: detail.video,
     image_url: media[0]?.url || '',
   });
+  state.carouselIllustrative = media.map((item) => isIllustrative(detail, selection, item));
   goToSlide(0);
   setupImageUX();
 }
@@ -215,20 +211,6 @@ function renderIdentity(detail, selection) {
 
 /* ── MDM-4 : Options SKU + availability ──────────────────────── */
 
-function displayAxisLabel(axis) {
-  const name = String(axis.display_name || axis.key || '');
-  if (/^(compatibility by model|compatible model|model compatibility)$/i.test(name.trim())) return 'Modèle compatible';
-  if (/^(color|colour|couleur|coloris)$/i.test(name.trim())) return 'Couleur';
-  if (/^(size|taille)$/i.test(name.trim())) return 'Taille';
-  return name;
-}
-function supplierColourRef(axis, value) {
-  return displayAxisLabel(axis) === 'Couleur' && /^\d+$/.test(String(value).trim());
-}
-function displayOption(axis, value) {
-  return supplierColourRef(axis, value) ? 'Réf. ' + value : value;
-}
-
 function mobileAxisLabel(axis) { return displayAxisLabel(axis); }
 
 function renderAxis(detail, selection, axis, onSelectionChanged) {
@@ -247,7 +229,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   label.querySelector('.k-vg-label-val').textContent = selected ? displayOption(axis, selected) : 'Choisir';
   group.appendChild(label);
 
-  const photo = isPhotoAxis(axis);
+  const photo = isPhotoAxis(axis) || axis.values.every(option => optionThumbnail(detail, axis, option));
   const wrap = document.createElement('div');
   wrap.className = photo ? 'k-vg-skus' : 'k-vg-sizes';
 
@@ -258,7 +240,18 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
     ])
   );
 
-  axis.values.forEach((option) => {
+  const options = orderedOptions(axis);
+  // Un seul choix, déjà retenu et disponible : la ligne « Taille · 5,5 m » suffit.
+  if (options.length === 1 && selected === options[0].value && states.get(selected) === OPTION_STATE.AVAILABLE) {
+    group.classList.add('k-vg--single');
+    return group;
+  }
+  if (!photo && options.length > OPTION_LIST_THRESHOLD) {
+    group.appendChild(renderOptionList(detail, selection, axis, options, states, onSelectionChanged));
+    return group;
+  }
+
+  options.forEach((option) => {
     const stateValue = states.get(option.value) || OPTION_STATE.INCOMPATIBLE;
     const active = selected === option.value;
     const unavailable = stateValue !== OPTION_STATE.AVAILABLE;
@@ -274,12 +267,13 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       }`
     );
 
-    if (photo && option.thumbnail_url) {
+    const thumbnail = photo && optionThumbnail(detail, axis, option);
+    if (thumbnail) {
       button.className = `k-sku${active ? ' k-sku--active' : ''}${
         unavailable ? ' k-vp--out' : ''
       }`;
       const image = document.createElement('img');
-      image.src = optimizeImgUrl(option.thumbnail_url, 140);
+      image.src = optimizeImgUrl(thumbnail, 140);
       image.alt = '';
       image.loading = 'lazy';
       const name = document.createElement('span');
@@ -287,7 +281,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       name.textContent = displayOption(axis, option.value);
       button.appendChild(image);
       button.appendChild(name);
-    } else if (photo && !supplierColourRef(axis, option.value)) {
+    } else if (photo && optionSwatch(option.value)) {
       // Swatch couleur pur : le choix reste lisible sans dépendre
       // uniquement de la teinte. Le rond porte la couleur, le bouton
       // conserve le nom visible et l'aria-label complet.
@@ -297,7 +291,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
 
       const swatch = document.createElement('span');
       swatch.className = 'k-sku-color-dot';
-      swatch.style.background = _colorNameToHex(option.value);
+      swatch.style.background = optionSwatch(option.value);
       swatch.setAttribute('aria-hidden', 'true');
 
       const name = document.createElement('span');
@@ -305,7 +299,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
       name.textContent = displayOption(axis, option.value);
 
       button.append(swatch, name);
-      button.title = option.value;
+      button.title = displayOption(axis, option.value);
     } else {
       button.className = `k-vp${active ? ' k-vp--active' : ''}${
         unavailable ? ' k-vp--out' : ''
@@ -330,7 +324,7 @@ function renderAxis(detail, selection, axis, onSelectionChanged) {
   });
 
   group.appendChild(wrap);
-  if (axis.values.some(option => supplierColourRef(axis, option.value))) {
+  if (axis.values.some(option => supplierColourRef(axis, option.value) && !optionThumbnail(detail, axis, option))) {
     const note = document.createElement('small');
     note.textContent = 'Les couleurs numérotées sont des références fournisseur.';
     group.appendChild(note);
@@ -678,7 +672,7 @@ function renderBelowFold(detail, root, vm) {
   const hasDetails = Boolean(
     description || vm.highlights.length || vm.specificationGroups.length
     || vm.materials.length || vm.care.length || vm.warnings.length
-    || vm.sections.length
+    || vm.sections.length || detail.demonstration_url
   );
   if (!hasDetails) return; // pas de titre ni de séparateur orphelin
 
@@ -707,6 +701,7 @@ function renderBelowFold(detail, root, vm) {
     });
   }
 
+  appendDemonstrationLink(root, detail);
   appendBulletSection(root, { heading: CONTENT_LABELS.highlights, items: vm.highlights.map((h) => h.label), variant: 'highlights' });
   appendSpecificationsSection(root, vm.specificationGroups);
   appendBulletSection(root, { heading: CONTENT_LABELS.materials, items: vm.materials, variant: 'materials' });
@@ -819,6 +814,12 @@ export function renderMobileProductDetail(
   // juste après l'identité ; un produit configurable présente d'abord tous
   // ses choix produit puis seulement ses choix logistiques.
   renderInfoStrip(detail, selection, root);
+
+  // Réassurance après les choix : sur petit écran, les options passent avant.
+  const trust = document.createElement('div');
+  trust.className = 'k-modal-trust k-mdm-trust';
+  trust.innerHTML = TRUST_MARKUP;
+  root.appendChild(trust);
 
   // MDM-7: Description below fold
   renderBelowFold(detail, root, contentVm);

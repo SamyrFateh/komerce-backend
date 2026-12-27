@@ -40,6 +40,21 @@ function renderSectionVisual(category, fallbackEmoji = '') {
     '</span>';
 }
 
+/** Rapproche deux à deux les rayons d'un ou deux produits, sans déplacer les autres. */
+function pairSmallSections(order, byCategory) {
+  const isSmall = category => byCategory[category].length <= 2;
+  const paired = new Set();
+  for (let i = 0; i < order.length; i++) {
+    if (!isSmall(order[i]) || paired.has(order[i])) continue;
+    const next = order.findIndex((category, index) => index > i && isSmall(category));
+    if (next < 0) break;
+    const [category] = order.splice(next, 1);
+    order.splice(i + 1, 0, category);
+    paired.add(order[i]).add(category);
+  }
+  return paired;
+}
+
 /**
  * Partitionne les items en ajoutant Soldes comme catégorie virtuelle.
  * @param {Array} items - Produits à partitionner
@@ -68,7 +83,8 @@ export function renderHomeSections({
   isMobile,
   renderCard,
   normalizeCategory,
-  shuffle,
+  arrange,
+  isSearching = false,
 }) {
   const order = getSectionOrder(); // inclut maintenant Soldes en position 1
   const parts = [];
@@ -84,8 +100,9 @@ export function renderHomeSections({
     // Partitionner UNE FOIS avant la boucle (pas à chaque itération)
     const byCategoryMobile = partitionProductsByCategory(mobileItems);
 
-    // ── PAGE "TOUT" — mélange aléatoire, toujours en premier ──
-    const allShuffled = shuffle(mobileItems.slice()).slice(0, 40);
+    // ── PAGE "TOUT" — ordre stable et varié, toujours en premier ──
+    // Une recherche garde l'ordre de pertinence reçu.
+    const allArranged = (isSearching ? mobileItems : arrange(mobileItems)).slice(0, 40);
     parts.push('<div class="k-cat-section" data-cat="all">');
     parts.push(
       '<div class="k-sec-header" data-cat="all">' +
@@ -95,7 +112,7 @@ export function renderHomeSections({
       '</div>'
     );
     parts.push('<div class="k-sec-grid">');
-    for (const product of allShuffled) parts.push(renderCard(product));
+    for (const product of allArranged) parts.push(renderCard(product));
     parts.push('</div></div>');
 
     // ── PAGES PAR CATÉGORIE (dont Soldes) — ordre défini par shop-schema ──
@@ -103,8 +120,8 @@ export function renderHomeSections({
       let products;
 
       if (category === 'Soldes') {
-        // Soldes : filtre par promo_pct, mélangé
-        products = shuffle(getPromoProducts().slice()).slice(0, 30);
+        // Soldes : filtre par promo_pct
+        products = arrange(getPromoProducts()).slice(0, 30);
       } else {
         // Autres catégories : depuis la partition calculée une fois
         products = byCategoryMobile[category];
@@ -122,7 +139,12 @@ export function renderHomeSections({
         '</div>'
       );
       if (isEmpty) {
-        parts.push('<div class="k-sec-empty"><span class="k-sec-empty-icon">📦</span><span class="k-sec-empty-msg">Bientôt disponible</span></div>');
+        parts.push(
+          '<div class="k-sec-empty"><span class="k-sec-empty-icon" aria-hidden="true">📦</span>' +
+          '<span class="k-sec-empty-msg">' + (isSearching ? 'Aucun résultat dans ce rayon' : 'Bientôt disponible') + '</span>' +
+          (isSearching ? '' : '<button type="button" class="k-track-retry-btn" data-empty-see-all>Voir tout le catalogue</button>') +
+          '</div>'
+        );
       } else {
         parts.push('<div class="k-sec-grid">');
         for (const product of products) parts.push(renderCard(product));
@@ -149,6 +171,9 @@ export function renderHomeSections({
     if (!desktopOrder.includes(cat)) desktopOrder.push(cat);
   }
 
+  // Deux petits rayons partagent une ligne au lieu d'en laisser deux à moitié vides.
+  const halfWidth = pairSmallSections(desktopOrder, byCategory);
+
   for (const category of desktopOrder) {
     let products = byCategory[category];
     if (!products || products.length === 0) continue;
@@ -171,7 +196,7 @@ export function renderHomeSections({
     const emoji = getCategorySectionEmoji(category);
     const total = totalByCategory[category] || products.length;
     const anchorId = 'k-sec-' + category.replace(/[^a-zA-Z0-9]/g, '-');
-    parts.push('<div class="k-cat-section" data-cat="' + sanitize(category) + '">');
+    parts.push('<div class="k-cat-section' + (halfWidth.has(category) ? ' k-cat-section--half' : '') + '" data-cat="' + sanitize(category) + '">');
     parts.push(
       '<div class="k-sec-header" id="' + anchorId + '" data-cat="' + sanitize(category) + '">' +
       renderSectionVisual(category, emoji) +

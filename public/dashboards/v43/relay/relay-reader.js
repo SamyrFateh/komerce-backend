@@ -1,11 +1,11 @@
 /**
  * Lecteurs purs du Comptoir Relais V43 : environnement `E` du module extrait (relay-reference.js). Ils PROJETTENT les lectures V35 déjà portées par
  * INIT._relay (relay-adapter.js) vers les noms que le rendu de la référence attend (KOMBOX, article, remise). Aucun calcul métier : un indicateur
- * absent du serveur est « Non projeté ». Pas d'identifiant d'unité physique côté serveur : aucun QR n'est dessiné pour un article.
+ * absent du serveur est « Non disponible ». Pas d'identifiant d'unité physique côté serveur : aucun QR n'est dessiné pour un article.
  */
 (function (root) {
   'use strict';
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   /** @param {object} R INIT._relay  @param {object} h primitives du moteur (esc, btn, stateTag, qrButton, v43Nav)  @param {string} tab 'tri' | 'pickup' */
   function make(R, h, tab) {
     const esc = h.esc, orders = R.orders || [];

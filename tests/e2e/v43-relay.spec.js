@@ -2,7 +2,7 @@
  * @e2e v43-relay.spec.js
  * @feature dashboard
  * @brief Comptoir Relais V43 (module embarqué de la référence gelée, /dashboards/v43/relay/) : lectures seules scopées à l'affectation relais lue sur
- * GET /api/market-delegation/session/capabilities, refus (relais non affecté, autre marché, rôle non habilité), « Non projeté » pour tri/remise et totaux
+ * GET /api/market-delegation/session/capabilities, refus (relais non affecté, autre marché, rôle non habilité), « Non disponible » pour tri/remise et totaux
  * de caisse, aucun geste simulé, aucune écriture. Fixture dérivée du module de la référence (jamais versionnée). Parité pixel : PIXEL_V43=1.
  */
 'use strict';
@@ -42,7 +42,7 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toBeAttached();
   await tab(page, 'Caisse');
   await expect(page.locator('#app .scannerbar')).toBeHidden();
-  await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non projeté' })).toHaveCount(3);
+  await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non disponible' })).toHaveCount(3);
   expect(writes).toEqual([]);
 });
 test('encaissements : commandes cash à encaisser lues sur le serveur, montant du tableau de bord', async ({ page }) => {
@@ -80,7 +80,7 @@ test('gestes de lecture : recherche, dossier client, commande, onglets, reçu, m
   await expect(page.locator('#app')).toContainText('Accueil au comptoir');
   await page.locator('[data-do="v43-client"]', { hasText: 'Client KM-052' }).click();
   await expect(page.locator('#app')).toContainText('Commande K6U1N52');
-  await expect(page.locator('#app')).toContainText('Suivi par unité · Non projeté');
+  await expect(page.locator('#app')).toContainText('Suivi par unité · Non disponible');
   await page.locator('[data-do="v43-info-focus"]').first().click();
   await page.locator('[data-do="v43-cash-open"]').first().click();
   await expect(page.locator('#app')).toContainText('Montant exact à encaisser');
@@ -122,17 +122,17 @@ test('admin central : listes cash autorisées, garde déléguée non appelée', 
   expect(reads).toContain('/api/cash/deposits');
   expect(reads).not.toContain('/api/market-delegation/markets/KM/cash-custody');
 });
-test('lectures V35 refusées (403) : « Non projeté » par marché, jamais zéro ; consultation d\'un scan en lecture pure', async ({ page }) => {
+test('lectures V35 refusées (403) : « Non disponible » par marché, jamais zéro ; consultation d\'un scan en lecture pure', async ({ page }) => {
   const writes = [], reads = [];
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, ops: { deny: true } });
   await tab(page, 'Réception & tri');
-  await expect(page.locator('#app [data-projection="non-projete"]').first()).toContainText('Départs confiés : Non projeté');
-  await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toContainText('Expéditions : Non projeté');
+  await expect(page.locator('#app [data-projection="non-projete"]').first()).toContainText('Départs confiés : Non disponible');
+  await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toContainText('Expéditions : Non disponible');
   await tab(page, 'Remise client');
-  await expect(page.locator('#other-actions')).toContainText('Colis du marché KM : Non projeté');
+  await expect(page.locator('#other-actions')).toContainText('Colis du marché KM : Non disponible');
   expect(writes).toEqual([]);
 });
-test('scan consulté en lecture : contenu attendu du serveur, aucune attestation ; code inconnu = Non projeté', async ({ page }) => {
+test('scan consulté en lecture : contenu attendu du serveur, aucune attestation ; code inconnu = Non disponible', async ({ page }) => {
   const writes = [], reads = [];
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads });
   await tab(page, 'Réception & tri');
@@ -156,7 +156,7 @@ test('scan consulté en lecture : contenu attendu du serveur, aucune attestation
   await expect(page.locator('#v43LookupOut')).toContainText('KOMBOX KB-TEST-1');
   await expect(page.locator('#v43LookupOut')).toContainText('Non attesté');
   await page.locator('#v43LookupCode').fill('INCONNU'); await page.locator('[data-do="v43-lookup"]').click();
-  await expect(page.locator('#v43LookupOut')).toContainText('Non projeté');
+  await expect(page.locator('#v43LookupOut')).toContainText('Non disponible');
   expect(reads.filter(r => r.includes('/relay/boxes/scan')).length).toBe(2);
   expect(writes).toEqual([]);
 });
@@ -269,7 +269,7 @@ test('22-23 remise V35 par les boutons de la maquette : préparer (sans écritur
   await expect(page.locator('#pickupCode')).toBeVisible(); expect(writes).toEqual([]);
   await page.locator('#pickupCode').fill('ABCD2345');
   await page.locator('[data-do="pickup-auth"]').click();
-  await expect(page.locator('#toast')).toHaveText('PICKUP_SESSION_UNKNOWN · Refusé par le serveur (404).');
+  await expect(page.locator('#toast')).toHaveText('Code inconnu dans ce relais. Vérifiez-le avec le client ; après 5 erreurs, la remise se bloque.');
   await expect(page.locator('#pickupCode')).toHaveValue('ABCD2345');
   await page.locator('[data-do="pickup-auth"]').dblclick();
   await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
@@ -322,7 +322,7 @@ test('C21 colis local : refus de contourner l’attestation puis réception cano
   expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/parcels/P-LOCAL/receive',body:{reason:'label_unreadable',note:'Étiquette abîmée'}});
 });
 
-test('C22 : relecture indisponible après ouverture, reprise GET seule sans réutiliser le code', async ({page})=>{
+test('C22 : relecture indisponible après ouverture, l’écran relit seul, sans réutiliser le code', async ({page})=>{
   const writes=[],reads=[],api=apiFromRows(rows,{kombox:true});
   const ship=api.shipments || Object.values(api).find(v=>v&&v.shipments);
   const sh=(ship.shipments||ship)[0];sh.stage='relay_received';sh.receivable=false;sh.boxes.forEach(b=>b.orders.forEach(o=>o.items.forEach(i=>{i.received=1;i.received_gap=0;i.handed=0;})));
@@ -336,13 +336,12 @@ test('C22 : relecture indisponible après ouverture, reprise GET seule sans réu
   await tab(page,'Remise client');await page.locator('[data-do="pickup-open"]').first().click();
   const qr='KPS1_'+'A'.repeat(32);
   await page.locator('#pickupCode').fill(qr);await expect(page.locator('#pickupCode')).toHaveValue(qr);await page.locator('[data-do="pickup-auth"]').click();
-  await expect(page.locator('#toast')).toContainText('session non relue');
-  await expect(page.locator('#pickupActive')).not.toContainText('Retrait autorisé');
-  await expect(page.locator('#pickupCode')).toHaveValue('');
-  await expect(page.locator('[data-do="pickup-finish"]')).toHaveCount(0);
+  await expect(page.locator('#toast')).toContainText('se relit toute seule');
+  await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
+  await expect(page.locator('#pickupCode')).toHaveCount(0);
+  await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();
   expect(writes).toHaveLength(1);
-  await page.locator('[data-do="pickup-auth"]').click();
-  await expect(page.locator('#toast')).toHaveText('Session relue par le serveur.');
+  await expect(page.locator('#toast')).toContainText('Remise relue par le serveur',{timeout:12000});
   await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
   await expect(page.locator('#pickupActive .pickup-metrics')).toContainText('0 / 3');
   await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();

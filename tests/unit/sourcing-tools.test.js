@@ -86,6 +86,15 @@ test.each([404, 409])('un refus HTTP %i conserve la preuve sans réémettre le P
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
+test('un refus décidé avant toute écriture libère le poste : source non certifiée', async () => {
+  const { fetch, send, stored } = setup();
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(Response.json({
+    error: 'Source non certifiée', code: 'sourcing_source_not_certified',
+  }, { status: 409 }));
+  expect((await send(source + '/activate', post)).status).toBe(409);
+  expect(stored()).toBeNull();
+});
+
 test('réponse perdue : journal partagé, pas de rejeu depuis un autre onglet', async () => {
   const { fetch, send, mount, stored } = setup();
   fetch.mockResolvedValueOnce(authority()).mockRejectedValueOnce(Error('connection'));
@@ -128,12 +137,12 @@ test('accusé, lecture refusée, lecture divergente puis preuve exacte sans POST
 
 test('la relecture fournisseur contrôle les champs du fournisseur exact sans enregistrer le contact', async () => {
   const { fetch, send, stored } = setup();
-  const result = { partner_ref: 'KPT-000123', partner_type: 'sourcing', name: 'Fournisseur', contact_name: 'Contact privé' };
+  const result = { supplier_id: '7f0f2c1e-0d58-4c55-9f0b-0a6c1f3f1a11', name: 'Fournisseur', contact_name: 'Contact privé' };
   const data = { ...result, contact_name: 'Autre contact' };
-  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(ack('create_sourcing_supplier', result))
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(ack('create_supplier', result))
     .mockResolvedValueOnce(Response.json({ suppliers: [data] }));
   expect((await send(api + '/suppliers', { ...post, body: JSON.stringify({ name: result.name, contact_name: result.contact_name }) })).status).toBe(502);
-  expect(stored()).toMatchObject({ target: result.partner_ref, state: 'acknowledged' });
+  expect(stored()).toMatchObject({ target: result.supplier_id, state: 'acknowledged' });
   expect(JSON.stringify(stored())).not.toContain('Contact privé');
   fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(Response.json({ suppliers: [result] }));
   expect(await send.recheck()).toBe(true);
@@ -208,4 +217,20 @@ test('effacer le libellé personnalisé relit sa valeur nulle même si le libell
     ] }));
   expect((await send(source, { method: 'PATCH', body: '{"label":"  "}' })).ok).toBe(true);
   expect(stored()).toBeNull();
+});
+
+test('refus connu sur une source : libération après relecture, jamais de réémission ; réponse perdue : non libérable', async () => {
+  const { fetch, send, stored } = setup();
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(Response.json({ error: 'Import refusé' }, { status: 409 }));
+  await send(source + '/import-now', post);
+  const entry = stored();
+  expect(send.canRelease(entry)).toBe(true);
+  expect(send.canRelease({ ...entry, status: undefined })).toBe(false);
+  expect(send.canRelease({ ...entry, status: 502 })).toBe(false);
+  expect(send.canRelease({ ...entry, actor: 'actor-2' })).toBe(false);
+  expect(await send.release('autre-id')).toBe(false);
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(Response.json({ source_controls: [{ source_ref: 'api:cj' }] }));
+  expect(await send.release(entry.id)).toBe(true);
+  expect(stored()).toBeNull();
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
 });

@@ -31,6 +31,7 @@ jest.mock('../../js/b-utils.js', () => ({
   apiGet: jest.fn(),
   apiPost: jest.fn(),
   // Fallback universel (mandat §4)
+  imageRemoveOnErrorAttr: jest.fn((host) => `data-k-remove-on-error=\"${host || ''}\"`),
   productImageFallbackAttr: jest.fn(() =>
     `onerror="if(this.dataset.kFallbackApplied!=='1'){this.dataset.kFallbackApplied='1';this.src='/images/placeholder-product.svg'}"`
   ),
@@ -183,18 +184,15 @@ describe('Drawer mobile — mandat §8', () => {
   });
 
   // ── §8.8 — fallback effectif sur URL cassée ─────────────────────────────
-  test('8. fallback visuel sur URL cassée : onerror posé sur <img>', () => {
+  test('8. fallback visuel sur URL cassée : repli délégué, sans attribut inline (CSP)', () => {
     fillCartWith([
       makeProduct({ id: '1', image_url: 'https://cassee.invalid/photo.jpg' }),
     ]);
     renderCartBody();
     const img = dom.cartBody.querySelector('.k-cart-item-img img');
     expect(img).toBeTruthy();
-    const onerror = img.getAttribute('onerror') || '';
-    // L'attribut onerror doit référencer PRODUCT_IMAGE_FALLBACK_URL
-    expect(onerror).toContain('placeholder-product.svg');
-    // et contenir le marqueur anti-boucle
-    expect(onerror).toContain('kFallbackApplied');
+    expect(img.getAttribute('onerror')).toBeNull();
+    expect(img.dataset.kProductImage).toBe('1');
   });
 
   // ── §8.9 — aucun texte alt visible (alt="" sur les images) ─────────────

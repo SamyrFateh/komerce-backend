@@ -84,6 +84,7 @@ jobs:
       reuse_coverage: ${{ steps.gate_reuse.outputs.reuse_coverage }}
       reuse_preflight: ${{ steps.gate_reuse.outputs.reuse_preflight }}
       reuse_preflight_head: ${{ steps.gate_reuse.outputs.reuse_preflight_head }}
+      reuse_preflight_reason: ${{ steps.gate_reuse.outputs.reuse_preflight_reason }}
       reuse_previous_head: ${{ steps.gate_reuse.outputs.reuse_previous_head }}
       reuse_backend_head: ${{ steps.gate_reuse.outputs.reuse_backend_head }}
       reuse_migrations_head: ${{ steps.gate_reuse.outputs.reuse_migrations_head }}
@@ -887,6 +888,8 @@ jobs:
     # Reused on an identical input fingerprint (tree + base + contract incl. lockfile); the PR body is
     # covered by the always-run Metadata gate, so a body edit never replays it.
     if: needs.changes.result == 'success' && needs.changes.outputs.reuse_preflight != 'true'
+    outputs:
+      delegated: ${{ steps.admission.outputs.delegated }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -901,6 +904,25 @@ jobs:
       - run: npm ci
       # Le preflight rejoue « Boutique fast gates » (jest + jsdom du workspace boutique) quand le diff touche public/boutique.
       - run: npm --prefix public/boutique ci
+      # Décision par contrôle, prise par le vérificateur de la BASE et la politique de la BASE.
+      # Base sans vérificateur, ou erreur : aucun contrôle admis, tout est joué.
+      - name: Decide control admission (trusted base verifier)
+        id: admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+          KOMERCE_CI_SCOPE: ${{ toJSON(needs.changes.outputs) }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo 'Invalid PR_NUMBER'; exit 2; }
+          PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')"
+          export PR_BODY
+          git worktree add --detach "$RUNNER_TEMP/trusted" "$BASE_SHA"
+          node "$RUNNER_TEMP/trusted/scripts/ci-local-proof.js" plan --root "$GITHUB_WORKSPACE" \
+            --head "$HEAD_SHA" --base "$BASE_SHA" --out "$RUNNER_TEMP/admission.json" || echo 'Aucune admission : tout est joué.'
+          git worktree remove --force "$RUNNER_TEMP/trusted"
       - name: Execute real npm run pr:preflight on clean PR SHA
         # Le gate touched-tests accepte une section ## Tests du body PR (preuve C) ;
         # sans PR_BODY, le preflight CI refusait un diff d'en-tetes que le job
@@ -911,6 +933,7 @@ jobs:
           PREFLIGHT_BASE: ${{ inputs.base_sha || github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
+          export KOMERCE_ADMISSION="$RUNNER_TEMP/admission.json"
           [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo 'Invalid PR_NUMBER'; exit 2; }
           PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')"
           export PR_BODY
@@ -1001,6 +1024,7 @@ jobs:
           OUT_reuse_preflight: ${{ needs.changes.outputs.reuse_preflight }}
           OUT_rebase_no_impact: ${{ needs.changes.outputs.rebase_no_impact }}
           OUT_unit_repair_only: ${{ needs.changes.outputs.unit_repair_only }}
+          OUT_delegated: ${{ needs.preflight.outputs.delegated }}
         run: |
           set -euo pipefail
           [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo 'Invalid PR_NUMBER'; exit 2; }
@@ -1018,7 +1042,7 @@ jobs:
               reuse:{backend:t(o.reuse_backend),unit_coverage:t(o.reuse_coverage),migrations:t(o.reuse_migrations),
                 from_scratch:t(o.reuse_from_scratch),dashboard:t(o.reuse_dashboard),boutique:t(o.reuse_boutique),
                 governance:t(o.reuse_governance),provider_contracts:t(o.reuse_provider_contracts),preflight:t(o.reuse_preflight)},
-              rebaseNoImpact:t(o.rebase_no_impact),unitRepairOnly:t(o.unit_repair_only)}))')"
+              rebaseNoImpact:t(o.rebase_no_impact),unitRepairOnly:t(o.unit_repair_only),delegated:(o.delegated||"").split(",").filter(Boolean)}))')"
           export VERDICT_INPUT
           node scripts/ci-verdict-guard.js
 

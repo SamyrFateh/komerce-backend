@@ -417,6 +417,16 @@ describe('b-modal-mobile-product — renderStockPill (M1, spec §5.5)', () => {
     expect(pill().querySelector('.k-mdm-stock-pill-label').textContent).toBe('Épuisé');
   });
 
+  test('sur commande : la pastille le dit, même sans quantité en stock', () => {
+    const detail = baseDetail({ inventory_model: 'SKU', sellable_units: [unit({ stock_status: 'ON_ORDER', available_quantity: 0 })] });
+    const selection = baseSelection({ selection_supported: true, selected_sku_id: 'sku-1' });
+
+    renderMobileProductDetail(detail, selection);
+
+    expect(pill().className).toBe('k-mdm-stock-pill k-mdm-stock-pill--ok');
+    expect(pill().querySelector('.k-mdm-stock-pill-label').textContent).toBe('Sur commande');
+  });
+
   test('aucune unité résolue (sélection incomplète) : pill absent/masqué, aucune donnée inventée', () => {
     const detail = baseDetail({ inventory_model: 'SKU', sellable_units: [unit({ available_quantity: 8 })] });
     const selection = baseSelection({ selection_supported: true, selected_sku_id: null });
@@ -506,6 +516,27 @@ describe('b-modal-mobile-product — sélecteur Couleur (M2, spec §5.4)', () =>
     expect(eventSpy).toHaveBeenCalledWith('modal:selection-rendered');
     eventSpy.mockRestore();
   });
+
+  test.each([['AVAILABLE', true], ['OUT_OF_STOCK', false]])(
+    'choix unique %s : une simple ligne seulement s’il est retenu et disponible', (value, single) => {
+      const axis = { ...colorAxis(), values: colorAxis().values.slice(0, 1) };
+      renderMobileProductDetail(
+        baseDetail({ inventory_model: 'SKU', option_axes: [axis], sellable_units: [skuUnit()] }),
+        baseSelection({
+          selection_supported: true,
+          selected_options: { couleur: 'Bleu' },
+          selected_sku_id: 'sku-1',
+          option_states: { couleur: [{ value: 'Bleu', state: value }] },
+        })
+      );
+      const group = document.querySelector('.k-vg[data-axis-key="couleur"]');
+      expect(group.classList.contains('k-vg--single')).toBe(single);
+      expect(group.querySelectorAll('button')).toHaveLength(single ? 0 : 1);
+      expect(group.querySelector('.k-vg-label-val').textContent).toBe('Bleu');
+      const root = document.querySelector('.k-mdm-root');
+      const order = [...root.children].map(el => el.className);
+      expect(order.findIndex(c => c.includes('k-mdm-trust'))).toBeGreaterThan(order.findIndex(c => c.includes('k-vg')));
+    });
 
   test('LEGACY (selection_supported=false) : aucun sélecteur Couleur, même si option_axes est fourni', () => {
     const detail = baseDetail({
@@ -763,6 +794,33 @@ describe('PDP mobile — axes localisés sans mutation de variante SKU', () => {
     expect(document.querySelector('[data-option-value="Brillant"]').textContent).toBe('Brillant');
   });
 
+  const single = (axis, states, selected = {}) => {
+    const detail = baseDetail({ inventory_model: 'SKU', option_axes: [axis], sellable_units: [] });
+    renderMobileProductDetail(detail, baseSelection({ selection_supported: true, selected_options: selected, option_states: { [axis.key]: states } }));
+  };
+
+  test('axe long : liste native rangée, indisponible annoncé et non sélectionnable', () => {
+    const models = ['iPhone17', 'iphone 11', 'iPhone 12', 'iPhone 13', 'iPhone 14', 'iPhone 15', 'iPhone 16'];
+    single({ key: 'Compatibility by Model', display_name: 'Compatibility by Model', values: models.map((value) => ({ value, thumbnail_url: null })) },
+      models.map((value) => ({ value, state: value === 'iPhone 12' ? 'OUT_OF_STOCK' : 'AVAILABLE' })));
+    const select = document.querySelector('.k-vg-select');
+    expect([...select.options].map((o) => o.textContent)).toEqual(
+      ['Choisir', 'iPhone 11', 'iPhone 12 — Rupture', 'iPhone 13', 'iPhone 14', 'iPhone 15', 'iPhone 16', 'iPhone 17']);
+    expect(select.options[2].disabled).toBe(true);
+    selectModalOption.mockReturnValueOnce(state.modalSelection);
+    select.value = 'iPhone17';
+    select.dispatchEvent(new Event('change'));
+    expect(selectModalOption.mock.calls.at(-1).slice(2)).toEqual(['Compatibility by Model', 'iPhone17']); // valeur fournisseur intacte
+  });
+
+  test('couleurs numérotées : référence et note, vignette fournisseur quand elle existe', () => {
+    single({ key: 'Color', display_name: 'Color', values: [{ value: '1', thumbnail_url: null }, { value: '2', thumbnail_url: 'https://img.test/2.jpg' }] },
+      [{ value: '1', state: 'AVAILABLE' }, { value: '2', state: 'INCOMPATIBLE' }]);
+    expect(document.querySelector('[data-option-value="1"]').textContent).toBe('Réf. 1');
+    expect(document.querySelector('[data-option-value="2"] img')).not.toBeNull();
+    expect(document.querySelector('.k-vg small').textContent).toContain('références fournisseur');
+  });
+
   test('Color/Size sont des libellés UI Couleur/Taille, Navy Blue reçoit un bleu marine et le SKU reste identique', () => {
     const detail = baseDetail({
       inventory_model: 'SKU',
@@ -785,7 +843,7 @@ describe('PDP mobile — axes localisés sans mutation de variante SKU', () => {
     const labels = [...document.querySelectorAll('.k-vg-label-type')].map((x) => x.textContent);
     expect(labels).toEqual(['Couleur', 'Taille']);
     const color = document.querySelector('.k-vg[data-axis-key="Color"] [data-option-value="Navy Blue"]');
-    expect(color.getAttribute('aria-label')).toContain('Couleur Navy Blue');
+    expect(color.getAttribute('aria-label')).toContain('Couleur Bleu marine');
     expect(color.querySelector('.k-sku-color-dot').style.background).toBe('rgb(13, 47, 86)');
     const size = document.querySelector('.k-vg[data-axis-key="Size"] [data-option-value="2XL"]');
     expect(size.getAttribute('aria-pressed')).toBe('true');

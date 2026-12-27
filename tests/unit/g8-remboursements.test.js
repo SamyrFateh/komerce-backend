@@ -88,7 +88,8 @@ describe('G8 standalone operator UI', () => {
     const x = makeUi('admin', { code:'LOCAL_REFUND_NOT_CERTIFIED', error:'Parcours désactivé' }, 409);
     await settle();
     expect(x.elements['g8-env'].textContent).toBe('Parcours désactivé');
-    expect(x.nodes.some(n => n.tagName === 'form')).toBe(false);
+    // Seule l'annulation exceptionnelle, qui ne dépend pas de ces drapeaux, reste proposée à la direction.
+    expect(x.nodes.filter(n => n.tagName === 'form').map(n => n.parentNode.parentNode.id)).toEqual(['g8-exceptional-cancel']);
     expect(x.calls.map(n => n.url)).toEqual(['/api/auth/me', '/api/admin/orders/item-refund-readiness',
       '/api/admin/orders/n27-remnant-readiness', '/api/admin/orders/local-refunds']);
     expect(x.calls.every(n => !n.options.method)).toBe(true);

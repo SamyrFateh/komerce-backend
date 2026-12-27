@@ -8,7 +8,7 @@
  * @outputs       unique_order_root, stable_unit_ordinals, contextual_short_reference
  * @depends       crypto
  * @used-by       services/order-delivery-wave-service.js, services/order-checkout-persistence.js, services/hub-opaque-labels.js, services/relay-shipment-receipt.js, services/local-relay-receipt-service.js, services/pickup-collection-recorder.js
- * @db-read       order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_items, international_shipment_relay_receipts, hub_scan_label_box_scans, international_shipment_hub_units, pickup_client_sessions, pickup_client_session_items
+ * @db-read       order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_items, international_shipment_relay_receipts, hub_scan_label_box_scans, international_shipment_hub_units, pickup_client_sessions, pickup_client_session_items, hub_scan_labels
  * @db-write      order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_reference_unit_receipts, pickup_client_session_items
  * @db-txn        participant, never owns transaction
  * @doctrine      docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md
@@ -206,8 +206,16 @@ async function bindHubLabel(client, { orderId, orderItemId, labelId, parentRefer
      WHERE u.order_id=$1 AND u.order_item_id=$2 AND l.label_id IS NULL
      ORDER BY u.item_ordinal LIMIT 1 RETURNING ordinal`,
     [orderId, orderItemId, labelId]);
-  if (!bound) throw failure('ORDER_REFERENCE_V2_NO_UNBOUND_UNIT');
-  return projectUnit(parentReference, bound.ordinal);
+  if (bound) return projectUnit(parentReference, bound.ordinal);
+  // Pièce non conforme retirée : son ordinal client passe à la pièce qui la remplace (l'étiquette retirée reste tracée).
+  const { rows: [released] } = await client.query(
+    `UPDATE order_reference_unit_labels SET label_id=$3
+      WHERE order_id=$1 AND order_item_id=$2 AND ordinal=(
+        SELECT b.ordinal FROM order_reference_unit_labels b JOIN hub_scan_labels l ON l.id=b.label_id
+         WHERE b.order_id=$1 AND b.order_item_id=$2 AND l.retired_at IS NOT NULL ORDER BY b.ordinal LIMIT 1)
+      RETURNING ordinal`, [orderId, orderItemId, labelId]);
+  if (!released) throw failure('ORDER_REFERENCE_V2_NO_UNBOUND_UNIT');
+  return projectUnit(parentReference, released.ordinal);
 }
 
 // This is an internal projection for a reader that has already authenticated

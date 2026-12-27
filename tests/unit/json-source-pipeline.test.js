@@ -829,4 +829,14 @@ describe('connector_contract_version 1 — forme de retour', () => {
     expect(rr.rejected[0].errors.length).toBeGreaterThan(0);
     expect(rr.statistics.by_reason_code[REASON_CODES.CONTRACT_SCHEMA_INVALID]).toBe(1);
   });
+
+  test('PROMOTE_IF_QUALIFIED : une vidéo ne retient jamais le produit, seule une vidéo lisible le suit', () => {
+    const open = clone(profile); open.policies.unsupported_video = 'PROMOTE_IF_QUALIFIED';
+    const source = clone(products.find((p) => Array.isArray(p.videos) && p.videos.length > 0));
+    const discarded = classifyPromotion(clone(source), open);
+    expect(discarded.status).toBe('READY_FOR_PROMOTION'); expect(discarded.contract.video).toBeUndefined();
+    expect(discarded.findings.map((f) => f.code)).toContain('VIDEO_DISCARDED');
+    const kept = classifyPromotion({ ...source, videos: [{ url: 'https://video.aliexpress-media.com/a.mp4', poster: 'https://ae01.alicdn.com/a.jpg' }] }, open);
+    expect(kept.status).toBe('READY_FOR_PROMOTION'); expect(kept.contract.video.url).toBe('https://video.aliexpress-media.com/a.mp4');
+  });
 });

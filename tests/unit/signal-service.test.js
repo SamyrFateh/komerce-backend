@@ -45,7 +45,7 @@ function loadService() {
 }
 
 describe('upsertSignal', () => {
-  test('appelle db.query avec 16 paramètres et garde le scope global explicite', async () => {
+  test('appelle db.query avec 16 paramètres et rattache le fait au pays de sa commande', async () => {
     mockQuery = jest.fn().mockResolvedValue({ rows: [{ id: 'sig-1' }] });
     const { upsertSignal } = loadService();
     const result = await upsertSignal({
@@ -56,7 +56,9 @@ describe('upsertSignal', () => {
     expect(mockQuery).toHaveBeenCalledTimes(1);
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toMatch(/INSERT INTO signals/);
-    expect(sql).toContain('market_id IS NOT DISTINCT FROM $16');
+    expect(sql).toContain('COALESCE($16::uuid,');
+    expect(sql).toMatch(/WHEN 'parcel' THEN \(SELECT o\.market_id FROM parcels p JOIN orders o/);
+    expect(sql).toContain('o.simulation_scope IS NULL');
     expect(sql).toContain('ON CONFLICT (signal_type, market_id, entity_type, entity_id)');
     expect(sql).toContain("WHERE status IN ('open','acknowledged','snoozed')");
     expect(sql).toContain("WHEN signals.status = 'snoozed' AND signals.snoozed_until <= NOW() THEN 'open'");
@@ -85,26 +87,26 @@ describe('upsertSignal', () => {
 });
 
 describe('autoResolveSignals', () => {
-  test('sans entityIds → UPDATE du scope global uniquement', async () => {
+  test('sans entityIds → tous les pays, sans borne de marché', async () => {
     mockQuery = jest.fn().mockResolvedValue({ rowCount: 3 });
     const { autoResolveSignals } = loadService();
     await autoResolveSignals('parcel_blocked', []);
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toMatch(/UPDATE signals/);
     expect(sql).toMatch(/status = 'resolved'/);
-    expect(sql).toContain('market_id IS NOT DISTINCT FROM $2');
-    expect(params).toEqual(['parcel_blocked', null]);
+    expect(sql).not.toContain('market_id');
+    expect(params).toEqual(['parcel_blocked']);
     expect(sql).not.toMatch(/entity_id != ALL/);
   });
 
-  test('avec entityIds → reste dans le scope global par défaut', async () => {
+  test('avec entityIds → la liste encore active fait foi pour tous les pays', async () => {
     mockQuery = jest.fn().mockResolvedValue({ rowCount: 1 });
     const { autoResolveSignals } = loadService();
     await autoResolveSignals('cash_expiring', ['id-1', 'id-2']);
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toMatch(/entity_id != ALL/);
-    expect(sql).toContain('market_id IS NOT DISTINCT FROM $3');
-    expect(params).toEqual(['cash_expiring', ['id-1', 'id-2'], null]);
+    expect(sql).not.toContain('market_id');
+    expect(params).toEqual(['cash_expiring', ['id-1', 'id-2']]);
   });
 
   test('un auto-resolve market ne peut pas toucher un autre marché', async () => {
@@ -221,7 +223,7 @@ describe('GENERATORS.supplier_payment_review', () => {
 
     const [resolveSql, resolveParams] = mockQuery.mock.calls[2];
     expect(resolveSql).toContain("status = 'resolved'");
-    expect(resolveParams).toEqual(['supplier_payment_review', ['payment-1', 'payment-2'], null]);
+    expect(resolveParams).toEqual(['supplier_payment_review', ['payment-1', 'payment-2']]);
   });
 
   test('file tronquée : génère les éléments lus mais refuse un faux auto-resolve', async () => {
@@ -250,7 +252,7 @@ describe('GENERATORS.supplier_payment_review', () => {
 
     const { GENERATORS } = loadService();
     expect(await GENERATORS.supplier_payment_review()).toEqual({ generated: 0, truncated: false });
-    expect(mockQuery.mock.calls[0][1]).toEqual(['supplier_payment_review', null]);
+    expect(mockQuery.mock.calls[0][1]).toEqual(['supplier_payment_review']);
   });
 });
 
@@ -336,7 +338,7 @@ describe('GENERATORS.customs_declaration_pending', () => {
       .mockResolvedValueOnce({ rowCount: 1 });
     const { GENERATORS } = loadService();
     expect(await GENERATORS.customs_declaration_pending()).toEqual({ generated: 0 });
-    expect(mockQuery.mock.calls[1][1]).toEqual(['customs_declaration_pending', null]);
+    expect(mockQuery.mock.calls[1][1]).toEqual(['customs_declaration_pending']);
   });
 });
 
@@ -382,7 +384,7 @@ describe('GENERATORS.supplier_order_ambiguous', () => {
       .mockResolvedValueOnce({ rowCount: 2 });
     const { GENERATORS } = loadService();
     expect(await GENERATORS.supplier_order_ambiguous()).toEqual({ generated: 0 });
-    expect(mockQuery.mock.calls[1][1]).toEqual(['supplier_order_ambiguous', null]);
+    expect(mockQuery.mock.calls[1][1]).toEqual(['supplier_order_ambiguous']);
   });
 
   test('erreur DB reste non fatale pour le cycle de signaux', async () => {
@@ -402,7 +404,7 @@ describe('GENERATORS.parcel_blocked', () => {
     expect(result).toEqual({ generated: 0, resolved: 0 });
     const [sql, params] = mockQuery.mock.calls[1];
     expect(sql).not.toMatch(/entity_id != ALL/);
-    expect(params).toEqual(['parcel_blocked', null]);
+    expect(params).toEqual(['parcel_blocked']);
   });
 
   test('severity critical si days_stuck > 7, recommandation escalade, résumé avec référence', async () => {
@@ -691,7 +693,7 @@ describe('LOT 4H truth generators', () => {
       expect(result.generated).toBe(0);
       const [resolveSql, params] = mockQuery.mock.calls[1];
       expect(resolveSql).toContain("status = 'resolved'");
-      expect(params).toEqual([name, null]);
+      expect(params).toEqual([name]);
     }
   });
 });

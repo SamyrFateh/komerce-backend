@@ -18,6 +18,12 @@ const { isInternalStaticPath, isLegacyDashboardPath, internalStaticGuard } = req
 describe('isInternalStaticPath — fonction pure', () => {
   test.each([
     ['/boutique/README.md', true],
+    ['/boutique/playwright-report/index.html', true],
+    ['/boutique/jest.config.js', true],
+    ['/boutique/playwright.config.js', true],
+    ['/boutique/test-modal-view-model.html', true],
+    ['/robots.txt', false],
+    ['/boutique/robots.txt', true],
     ['/boutique/AUDIT_2026-07_CORRECTIONS.md', true],
     ['/boutique/audit-raw.json', true],
     ['/boutique/audit-err.txt', true],
@@ -174,7 +180,7 @@ describe('V44 — distribution HTTP des ponts applicatifs autorisés', () => {
   const keys = ['V44_FRONT', 'KOMERCE_ENV', 'RAILWAY_ENVIRONMENT_NAME'];
   const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   const assets = ['r0.js', 'hub.js', 'relay.js', 'transport.js', 'customs.js', 'mobile.js',
-    'offer-approval.js', 'offer-continuity.js', 'human-supplier-qualification.js', 'global-access-admin.js',
+    'offer-approval.js', 'offer-continuity.js', 'human-supplier-qualification.js', 'sourcing-sources.js', 'suppliers-cockpit.js', 'global-access-admin.js',
     'logistics-presentation.js', 'post-navigation.js', 'hub-post.js']
     .map(name => '/dashboards/v44/bridge/' + name);
   function app() {

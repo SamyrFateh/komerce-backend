@@ -113,7 +113,7 @@ describe('formulaires et adaptateur', () => {
 test('C14 : dossiers ouverts du marché projetés sans inventer de transitaire, mode ou relais',()=>{
  const H=A.writeTargets({}, {KM:{open_shipments:[{reference:'EXP-1',forwarder_name:null,transport_mode:null,box_count:0}]},CM:{open_shipments:[{reference:'HORS'}]}},{role:'agent_hub',markets:[{market_code:'KM'}]});
  expect(H.shipments).toEqual([{market:'KM',reference:'EXP-1',forwarder:null,mode:null,boxCount:0}]);
- const p=V.departurePanel(H,'KM','EXP-1');expect(p.current).toContain('EXP-1');expect(p.current).toContain('Non projeté');expect(p.nav).not.toContain('HORS');
+ const p=V.departurePanel(H,'KM','EXP-1');expect(p.current).toContain('EXP-1');expect(p.current).toContain('Non disponible');expect(p.nav).not.toContain('HORS');
  expect(p.available).toContain('data-c14="shipment-attach"');expect(V.departurePanel({...H,canWrite:false},'KM','EXP-1').available).not.toContain('data-c14="shipment-attach"');
  expect(V.gestures(H)).not.toContain('data-w="shipmentOpen"');
 });

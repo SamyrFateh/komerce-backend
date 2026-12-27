@@ -931,4 +931,17 @@ describe('suivi des commandes annulées et remboursées', () => {
       expect(btn.hidden).toBe(true);
     } finally { confirmation.mockRestore(); }
   });
+
+  test('N39 : commande ferme, le client est renvoyé au service client et peut réessayer', async () => {
+    const confirmation = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      const container = document.createElement('div');
+      renderOrderDetail({ id: 'o-firm', reference: 'KM-IT01-A2B01', status: 'ordered', total_kmf: 16970 }, container, { privateResources: { documents: [], wallet: null } });
+      apiPost.mockRejectedValueOnce(Object.assign(new Error('Commande ferme — contactez le service client pour demander une annulation.'), { status: 409 }));
+      const btn = container.querySelector('.k-order-cancel-btn');
+      btn.click(); for (let i = 0; i < 6; i++) await Promise.resolve();
+      expect(container.querySelector('.k-order-cancel-output').textContent).toContain('contactez le service client');
+      expect(btn.disabled).toBe(false);
+    } finally { confirmation.mockRestore(); }
+  });
 });

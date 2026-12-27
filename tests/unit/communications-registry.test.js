@@ -32,7 +32,7 @@ test('stable identifier, SQL filters, no raw recipient, detail, content or authe
 });
 test('unknown log event and state are not copied as raw content',()=>{
  const row=registry.normalize({id:'outbound:'+doc,kind:'notif',source_type:'outbound',event:'https://secret',state:'123456',channel:'secret'}, {canDownload:true});
- expect(row).toMatchObject({event:'Autre événement',state:'unknown',channel:'Non projeté',pdf_ready:false});
+ expect(row).toMatchObject({event:'Autre événement',state:'unknown',channel:'Non disponible',pdf_ready:false});
  expect(JSON.stringify(row)).not.toContain('secret');
 });
 test('private PDF only if materialized, exact document type and valid checksum',async()=>{

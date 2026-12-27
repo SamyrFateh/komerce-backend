@@ -408,12 +408,12 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   await expect(unit).toBeVisible();
   await expect(unit.getByRole('img',{name:'QR ABCD2345'})).toHaveAttribute('src',/^data:image\/png;base64,/);
   await expect(unit).toContainText('KM · M01');
-  await expect(unit).toContainText('vérification individuelle non projetée');
+  await expect(unit).toContainText('vérification individuelle non disponible');
   expect(printReads).toBeGreaterThan(0);
   const scanner=cell.getByRole('textbox',{name:'Scanner QR article après collage'});
   await scanner.fill('ABCD2346');await scanner.press('Enter');
   await expect(cell.getByText('QR refusé : QR hors du dossier courant')).toBeVisible();
-  await expect(unit).toContainText('vérification individuelle non projetée');
+  await expect(unit).toContainText('vérification individuelle non disponible');
   await scanner.fill('ABCD2345');await scanner.press('Enter');
   await expect(unit).toContainText('QR reconnu · contrôle non enregistré');
   await expect(scanner).toHaveValue('');
@@ -742,7 +742,7 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(table.getByText('KOM-BOX-AIR')).toHaveCount(0);
   await expect(page.locator('[data-hub-departure-metrics]')).toContainText('28À sortir du Hub');
   await expect(page.locator('[data-hub-departure-metrics]')).toContainText('2À rattacher');
-  await expect(table.locator('[data-hub-departure-box-totals]').first()).toHaveText('1 article(s) · Poids : Non projeté');
+  await expect(table.locator('[data-hub-departure-box-totals]').first()).toHaveText('1 article(s) · Poids : Non disponible');
   await expect(page.getByLabel('Relais de destination')).toHaveCount(0);
   const panel=page.locator('[data-hub-compact-departure-action]');
   await table.getByRole('button',{name:'Scanner KOM-BOX-001'}).click();
@@ -752,7 +752,7 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(panel.getByRole('heading',{name:'KOM-BOX-002 · Sortie Hub'})).toBeVisible();
   await expect(panel.locator('[data-hub-final-box-scan]')).toHaveCount(1);
   await table.getByLabel('Inclure KOM-BOX-029').check();
-  await expect(page.locator('[data-hub-departure-selected-summary]')).toContainText('1 KOMBOX sélectionnée(s) · 1 article(s) · Poids : Non projeté');
+  await expect(page.locator('[data-hub-departure-selected-summary]')).toContainText('1 KOMBOX sélectionnée(s) · 1 article(s) · Poids : Non disponible');
   await expect(page.getByRole('button',{name:'Ouvrir le dossier d’expédition'})).toBeDisabled();
   await page.getByLabel('Référence de la nouvelle expédition').fill('INT-TEST');
   await expect(page.getByRole('button',{name:'Ouvrir le dossier d’expédition'})).toBeEnabled();
@@ -878,7 +878,7 @@ test('V42 : dossier réception Direction, parcours compact et faits non inventé
   await expect(panel.locator('[data-hub-po-head-metrics]')).toContainText('Reliquat');
   await expect(panel.getByRole('heading',{name:'Réception & contrôle des articles'})).toBeVisible();
   await expect(panel.getByRole('columnheader',{name:'Conformes'})).toBeVisible();
-  await expect(panel.locator('[data-hub-po-labels]')).toContainText('Non projeté');
+  await expect(panel.locator('[data-hub-po-labels]')).toContainText('Non disponible');
   await expect(panel.locator('.kmc-hub-po-context')).toBeHidden();
   await panel.locator('[data-hub-po-recap-open]').click();
   await expect(page.getByRole('dialog',{name:'Récapitulatif du dossier PO'})).toBeVisible();
@@ -895,7 +895,7 @@ test('V42 : une commande ouvre son dossier en lecture seule et un arrivage ouvre
  await expect(panel.locator('[data-hub-phase-header].is-compact')).toHaveCount(1);
  await expect(panel.locator('[data-hub-customer-dossier]')).toContainText('Lampe');
  await expect(panel.locator('[data-hub-customer-dossier]')).toContainText('KM-PO-GROUP-A');
- await expect(panel.getByText('Attestation, montant et mode : Non projeté')).toBeVisible();
+ await expect(panel.getByText('Attestation, montant et mode : Non disponible')).toBeVisible();
  await page.locator('[data-hub-v8-return]').click();
  await page.locator('[data-hub-arrival-group="LIV-GROUP-1"]').click();
  await expect(panel.getByRole('heading',{name:'Arrivage LIV-GROUP-1'})).toBeVisible();

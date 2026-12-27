@@ -32,4 +32,12 @@ describe('G6 staging real buyer axis selection',()=>{
    expect(src).toContain("LINES.every(l=>o.products?.includes(l.product_ref))");
    expect(src).toContain("check(orders.length===1,'G6_EXACTLY_ONE_ORDER_NOT_SATISFIED')");
  });
+ test('chooses a relay through the visible picker when the shop preselects none',()=>{
+   const shop=fs.readFileSync(path.join(__dirname,'../../public/boutique/js/b-checkout.js'),'utf8');
+   for(const hook of ['ck-relais-summary--todo','ck-relais-auto-name','ck-relais-sheet-cta','data-ile']){
+     expect(shop).toContain(hook);
+     expect(src).toContain(hook);
+   }
+   expect(src).toContain("'G6_CHECKOUT_RELAY_NOT_SELECTED'");
+ });
 });

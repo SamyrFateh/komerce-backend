@@ -89,6 +89,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const healthRouter     = require('../routes/health');
   const parcelsRouter    = require('../routes/parcels');
   const hubRouter        = require('../routes/hub');
+  const hubStationRouter = require('../routes/hub-station');
   const carriersRouter   = require('../routes/carriers');
   const walletRouter     = require('../routes/wallet');
   const relayDashRouter  = require('../routes/relay-dashboard');
@@ -124,6 +125,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const marketDelegationCashControlRouter = require('../routes/market-delegation-cash-control');
   const marketDelegationNetworkRouter = require('../routes/market-delegation-network');
   const marketDelegationProviderRouter = require('../routes/market-delegation-provider');
+  const marketDelegationSupplierRouter = require('../routes/market-delegation-supplier');
   const marketDelegationCatalogRouter = require('../routes/market-delegation-catalog');
   const marketDelegationSessionRouter = require('../routes/market-delegation-session');
   const marketDelegationLocalOfferRouter = require('../routes/market-delegation-local-offer');
@@ -244,6 +246,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   app.use('/api/logistics',  logisticsRouter);
   app.use('/api/parcels',    parcelsRouter);
   app.use('/api/hub',        hubRouter);
+  app.use('/api/hub-station', hubStationRouter);
   app.use('/api/hub/inventory', inventoryApiRouter);
   app.use('/api/transitaire', transitaireApiRouter);
   app.use('/api/hub', autoDistributeRouter);
@@ -274,6 +277,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   app.use('/api/market-delegation', marketDelegationCashControlRouter);
   app.use('/api/market-delegation', marketDelegationNetworkRouter);
   app.use('/api/market-delegation', marketDelegationProviderRouter);
+  app.use('/api/market-delegation', marketDelegationSupplierRouter);
   app.use('/api/market-delegation', marketDelegationCatalogRouter);
   app.use('/api/market-delegation', marketDelegationSessionRouter);
   app.use('/api/market-delegation', marketDelegationLocalOfferRouter);

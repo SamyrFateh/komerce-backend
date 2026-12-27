@@ -20,17 +20,19 @@
  * Ce test n'appelle pas css-guard.js comme un module (il exécute sa logique
  * CLI, y compris process.exit, au chargement) : il l'invoque comme le fait
  * réellement `npm run check:css-guard`, en injectant un conflit connu sur
- * une ligne compacte dans un des bundles scannés (css/dist/desktop.css),
- * puis en restaurant l'état d'origine dans tous les cas (succès ou échec).
+ * une ligne compacte dans un des bundles scannés (css/dist/desktop.css).
+ * L'injection se fait dans une COPIE temporaire du script et des bundles :
+ * le dépôt n'est jamais réécrit, même à contenu identique (intégrité des
+ * preuves F07) et aucune autre suite ne peut lire le conflit injecté.
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
 const BOUTIQUE_ROOT = path.resolve(__dirname, '..', '..');
-const GUARD_SCRIPT = path.join(BOUTIQUE_ROOT, 'scripts', 'css-guard.js');
-const TARGET_CSS = path.join(BOUTIQUE_ROOT, 'css', 'dist', 'desktop.css');
+const DIST_FILES = ['base.css', 'components.css', 'desktop.css'];
 
 const MARKER_SELECTOR = '.p0a-css-guard-compact-line-test';
 // Deux règles, sur UNE SEULE LIGNE chacune (style compact), même sélecteur,
@@ -38,9 +40,13 @@ const MARKER_SELECTOR = '.p0a-css-guard-compact-line-test';
 // perdait avant le correctif.
 const COMPACT_CONFLICT = `\n${MARKER_SELECTOR} { color: red; }\n${MARKER_SELECTOR} { color: blue; }\n`;
 
+let sandbox;
+let guardScript;
+let targetCss;
+
 function runGuard() {
   try {
-    const out = execFileSync('node', [GUARD_SCRIPT], { cwd: BOUTIQUE_ROOT, encoding: 'utf8' });
+    const out = execFileSync(process.execPath, [guardScript], { cwd: sandbox, encoding: 'utf8' });
     return { out, code: 0 };
   } catch (err) {
     // css-guard.js sort en 1 uniquement en mode --strict avec régression ;
@@ -55,17 +61,31 @@ describe('css-guard — détection sur ligne compacte (P0-A #5)', () => {
   let original;
 
   beforeAll(() => {
-    original = fs.readFileSync(TARGET_CSS, 'utf8');
+    sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'k-css-guard-compact-'));
+    fs.mkdirSync(path.join(sandbox, 'scripts'));
+    fs.mkdirSync(path.join(sandbox, 'css', 'dist'), { recursive: true });
+    guardScript = path.join(sandbox, 'scripts', 'css-guard.js');
+    targetCss = path.join(sandbox, 'css', 'dist', 'desktop.css');
+    fs.copyFileSync(path.join(BOUTIQUE_ROOT, 'scripts', 'css-guard.js'), guardScript);
+    for (const file of DIST_FILES) {
+      fs.copyFileSync(
+        path.join(BOUTIQUE_ROOT, 'css', 'dist', file),
+        path.join(sandbox, 'css', 'dist', file)
+      );
+    }
+    original = fs.readFileSync(targetCss, 'utf8');
   });
 
   afterEach(() => {
-    // R4/R7 : jamais laisser le dépôt dans un état muté après le test,
-    // succès ou échec.
-    fs.writeFileSync(TARGET_CSS, original);
+    fs.writeFileSync(targetCss, original);
+  });
+
+  afterAll(() => {
+    fs.rmSync(sandbox, { recursive: true, force: true });
   });
 
   test('un conflit posé sur une ligne compacte est signalé', () => {
-    fs.writeFileSync(TARGET_CSS, original + COMPACT_CONFLICT);
+    fs.writeFileSync(targetCss, original + COMPACT_CONFLICT);
     const { out } = runGuard();
     expect(out).toContain(MARKER_SELECTOR);
     expect(out).toContain('color');

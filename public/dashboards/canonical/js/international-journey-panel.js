@@ -43,7 +43,7 @@
     return Number(value);
   }
   function weightLabel(value){
-    return value==null?'Non projeté':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3}).format(value)+' kg';
+    return value==null?'Non disponible':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3}).format(value)+' kg';
   }
   function endpoint(ctx,tail=''){
     return '/api/admin/workspaces/shipping-customs/market/'+encodeURIComponent(ctx.marketCode)+
@@ -363,7 +363,7 @@
       put(manifest,text(doc,'h3','','KOMBOX confiées · manifeste'));
       // Ne pas substituer l'état global de l'expédition aux preuves de chaque KOMBOX.
       if(!Array.isArray(detail?.hub_units)||detail?.shipment?.reference!==s.reference){
-        put(manifest,text(doc,'p','kmc-workspace-note','Manifeste : Non projeté'));
+        put(manifest,text(doc,'p','kmc-workspace-note','Manifeste : Non disponible'));
       }else{
         const boxes=detail.hub_units;
         const journey=Array.isArray(detail.box_journey?.boxes)?detail.box_journey.boxes:null;
@@ -377,7 +377,7 @@
         const totalWeight=weights.some(w=>w===null)?null:weights.reduce((sum,w)=>sum+w,0);
         const accepting=s.stage==='handed_over';
         const completed=accepting?accepted:loaded;
-        for(const [label,value] of [['Au manifeste',boxes.length],['Prises en charge',accepted??'Non projeté'],['Chargées',loaded??'Non projeté'],[accepting?'Restent à réceptionner':'Restent à charger',completed==null?'Non projeté':boxes.length-completed],['Poids du manifeste',weightLabel(totalWeight)]]){
+        for(const [label,value] of [['Au manifeste',boxes.length],['Prises en charge',accepted??'Non disponible'],['Chargées',loaded??'Non disponible'],[accepting?'Restent à réceptionner':'Restent à charger',completed==null?'Non disponible':boxes.length-completed],['Poids du manifeste',weightLabel(totalWeight)]]){
           const metric=put(summary,doc.createElement('div'));
           put(metric,text(doc,'span','kmc-journey-label',label));put(metric,text(doc,'strong','',value));
         }
@@ -391,13 +391,13 @@
         for(const box of boxes){
           const row=put(manifest,doc.createElement('article'));row.className='kmc-journey-carrier-box';
           row.setAttribute('data-carrier-v42-box',box.reference);
-          put(row,text(doc,'strong','',box.reference||'KOMBOX · Non projeté'));
+          put(row,text(doc,'strong','',box.reference||'KOMBOX · Non disponible'));
           const qty=Array.isArray(box.contents)&&box.contents.every(c=>c.quantity!=null&&Number.isFinite(Number(c.quantity)))?box.contents.reduce((n,c)=>n+Number(c.quantity),0):null;
-          put(row,text(doc,'span','kmc-workspace-note',qty==null?'Articles : Non projeté':qty+' article(s) au manifeste'));
+          put(row,text(doc,'span','kmc-workspace-note',qty==null?'Articles : Non disponible':qty+' article(s) au manifeste'));
           const weight=put(row,text(doc,'span','kmc-workspace-note','Poids : '+weightLabel(physicalWeight(box))));
           weight.setAttribute('data-carrier-box-weight','');
           const proofs=findProofs(box);
-          const label=!Array.isArray(proofs)?'Preuves : Non projeté':has(box,'CARRIER_LOADED')?'Chargement attesté':has(box,'CARRIER_ACCEPTED')?'Prise en charge attestée':has(box,'HUB_HANDOVER')?'Remise Hub attestée · à accepter':'Aucune prise en charge attestée';
+          const label=!Array.isArray(proofs)?'Preuves : Non disponible':has(box,'CARRIER_LOADED')?'Chargement attesté':has(box,'CARRIER_ACCEPTED')?'Prise en charge attestée':has(box,'HUB_HANDOVER')?'Remise Hub attestée · à accepter':'Aucune prise en charge attestée';
           put(row,text(doc,'strong','',label));
           const last=Array.isArray(proofs)?proofs.filter(p=>p.occurred_at).at(-1):null;
           if(last)put(row,text(doc,'small','kmc-workspace-note','Dernière preuve : '+date(last.occurred_at)));
@@ -533,7 +533,7 @@
       extra.setAttribute('data-journey-task',JSON.stringify([ctx.marketCode,ctx.journeyTab,s.reference,'history']));
       const history=carrier?(detail.events||[]).filter(e=>['opened','stage_changed','tracking_updated'].includes(e.event_type)):(detail.events||[]);
       put(extra,text(doc,'summary','','Preuves et historique · '+history.length+' événement(s)'));
-      const eventLabel=e=>e.event_type==='stage_changed'?(STAGE_LABEL[e.to_stage]||'Étape non projetée'):e.event_type==='opened'?'Expédition ouverte':e.event_type==='tracking_updated'?'Suivi actualisé':e.event_type==='freight_recorded'?'Facture fret enregistrée':e.event_type==='customs_linked'?'Dossier douane lié':e.event_type==='customs_amount_confirmed'?'Droits de douane attestés':'Événement métier';
+      const eventLabel=e=>e.event_type==='stage_changed'?(STAGE_LABEL[e.to_stage]||'Étape non disponible'):e.event_type==='opened'?'Expédition ouverte':e.event_type==='tracking_updated'?'Suivi actualisé':e.event_type==='freight_recorded'?'Facture fret enregistrée':e.event_type==='customs_linked'?'Dossier douane lié':e.event_type==='customs_amount_confirmed'?'Droits de douane attestés':'Événement métier';
       for(const e of history)
         put(extra,text(doc,'p','kmc-journey-history',date(e.occurred_at)+' · '+eventLabel(e)+' · '+(e.proof_ref||'Événement sans preuve de remise')));
       for(const c of (carrier?[]:detail.charges||[]))

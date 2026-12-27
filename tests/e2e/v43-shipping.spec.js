@@ -2,7 +2,7 @@
  * @e2e v43-shipping.spec.js
  * @feature dashboard
  * @brief Expéditions & douane V43 (/dashboards/v43/shipping/) : lecture seule (GET /api/admin/workspaces/shipping-customs/market/:code) ; refus par rôle (responsable marché, agent relais :
- * accès refusé, aucun appel) et par marché (403 : « Non projeté ») ; vue Transitaire minimale (onglets de coûts et de preuves absents, aucun montant) ; aucune écriture, aucun calcul.
+ * accès refusé, aucun appel) et par marché (403 : « Non disponible ») ; vue Transitaire minimale (onglets de coûts et de preuves absents, aucun montant) ; aucune écriture, aucun calcul.
  * Fixture dérivée du seed de la référence gelée. Parité pixel contre la page de la référence : PIXEL_V43=1.
  */
 'use strict';
@@ -56,7 +56,7 @@ test('responsable marché et agent relais : accès refusé, aucune lecture du wo
     expect(reads.filter(u => u.includes('shipping-customs'))).toEqual([]);
   }
 });
-test('marché refusé par le serveur : « Non projeté », jamais un zéro', async ({ page }) => {
+test('marché refusé par le serveur : « Non disponible », jamais un zéro', async ({ page }) => {
   await mountShipping(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
 });

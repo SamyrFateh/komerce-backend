@@ -44,7 +44,9 @@ const { authenticate, requireRole } = require('../middleware/auth');
 const { confirmCashAndCreateParcel, createParcelManually } = require('../services/parcel-auto-create-service');
 const log = require('../utils/logger').child({ module: 'order-api-v2' });
 
-const guard = [authenticate, requireRole(['admin', 'agent_hub', 'agent_relais'])];
+// Vue centrale de tous les pays (noms, téléphones, e-mails) : réservée à l'administration et au Hub.
+// L'agent relais lit ses propres commandes par /api/relay ; seul son encaissement reste ici (cashGuard).
+const guard = [authenticate, requireRole(['admin', 'agent_hub'])];
 
 // ═══════════════════════════════════════════════════════════════
 // 0. GET / — Liste complète de toutes les commandes + KPIs

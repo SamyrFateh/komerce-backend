@@ -7,12 +7,18 @@
 /* ── Fond global boutique ───────────────────────────────────── */
 html,
 body {
-  background: var(--white);
+  background: var(--page-bg);
+}
+
+/* Pas de voile de touche du navigateur (propriété héritée) : sur le lien Komerce,
+   Android teintait tout le bandeau. Le focus clavier reste visible. */
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 #k-page-scroll,
 #k-catalog-section {
-  background: var(--white);
+  background: var(--page-bg);
 }
 
 /* ── HERO FIXED WRAP — mobile : fixe en haut sous le header ─── */
@@ -29,7 +35,7 @@ body {
 /* ── HEADER ─────────────────────────────────────────────────── */
 @media (max-width: 899px) {
   #k-hero-fixed-wrap {
-    background-color: var(--white);
+    background-color: var(--page-bg);
   }
 
   /* Empty states scroll inside the same viewport as populated categories. */
@@ -118,6 +124,15 @@ body {
   .k-logo      { min-width: 0; flex-shrink: 0; }
 }
 
+/* Nom « Komerce » sur mobile : Bricolage Grotesque 800, réduite aux lettres du mot et embarquée
+   pour s'afficher sans délai ni requête. © 2022 The Bricolage Grotesque Project Authors
+   (github.com/ateliertriay/bricolage), SIL Open Font License 1.1 (scripts.sil.org/OFL). */
+@font-face {
+  font-family: 'Komerce Wordmark';
+  font-weight: 800;
+  src: url(data:font/woff2;base64,d09GMgABAAAAAAUAABAAAAAACaQAAASmAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbgXocKgZgP1NUQVRWAFwRCAqEdIQrATYCJAMcCxAABCAFhXgHIAwHGzMIIxE2g3F6hOIvD2wy1B5s/Q4UlKEEqHGLMmw2uy/j85/JhEfguEzIjyDGaJOxPXCestw5Yb32u/f2HEG8rtfZfTp9AJLtMENHwB0xlOlSJWVuYJwOTpQOJ7oyQ+2ZUkhPT3+6D9f2kgLmb4KKbIdmaiN2+h/AtnEAJD33fzd0l3yc/2vqojQKb1GGM4v8i7bkyKL5JjjQDqGiCd1wb8ADwjK3Rs4ECXGPxiFLDhm+CrqJQC8ghVALgW5LWUNutU2xSfSfdDiciX4V/Bp5Jx6NzkQnHVLpAqVuwxJDZRC53qmDKhTTGssIRWqpfSAAUFjZVv1q7aTCPo5Ta6Egqa2tltDOt3bTM/oW0R2qre2VKpa+7C+6jOXwk0a6uIr/SqNFXpX7YUfzGcUh1oiNyZ66VVUpKwQAbL5XsU68ZUdnlIf+/1BdETcgIAfzFjT6hNCpYFTBSvLU0/CHxLlHwZZMce6xWyBDqg2bFxCDDkMIGSOOQkiiqzQgYWvDECvb2ft18uDY0ZGOdrJTndEWCIe7331ud5tbCnpKiPYNgA7Qb0/7mpgDVIC4pqaYX2b5VQcHxntaPfnij8pY6Hngu2228+H3nz9N2bt7n/veOO/udvhVP6g5LnRt0XP19983e93/xDrqqpcmewEXPL2OPW8OUPe+d7bSKznDD4sjV+vp367m1x4zq+fqxyd6cr76rqdEj57s+Pr7ve4DPn77e9ldLnxofApo2PskdEmW5zQXPH63z9VvvkDjD13BRHzpf16w12MvPP2blruln9oO1+PXxTgZ7S+8tNJRvkYv+u18b9dJ1uV9az383NI3Xdy75nKWT41tj3a7Yow8k5lR6Ewq9IXS1mFxQevV3SOrZNDInoYPl12DGHpdaunU5Q1uqQ8cSTF7sm0Aph2Pcjui1ByDhV5iT8pl/P4pY0lFV82cB90vqy0O/p+2RLA0tJUq2RAxk3/WuUJuhjfDAVumAMD/25U/dtZ7Llfg96q1t3NHARIQ9R4rFoR8GsnW1SMHOOT988vs3zE6vT19cPh33+Jlbh4fnRqdPjjhZ8pOZwc99aNZ8vPwxxIg6K4fgxl6sNrQMbalSk8KHjXz5c7VcfpUAH/v19x3tvZcnBs2Ycuk8GczO0eahfGttXcgiC2GH7zj80MHNvq3s5S/8asdH4a/yv2nbWwL5cNyPBRqCYIPZCrfeQj/8x5BIztyH8vlqRWaMZ5TYeUgS+W6hhA3wCTQ4Ui1fdWE7CLQ56FWUHXhPQA3bOU9buqPTm6xT4y3V05uyz5xEqe2WbyTEExmAm7ozWlu6s5luF2GczXuoM5cbQswMnWuHRKX6xvtNlswCpwgGJvblTGOdovLcbYZIDNiCEB8+HZP6Cpyr13wQGzIhO3Fh43ONYvgiv0su9n5fPc5c4CTaGf03ONuhSBC/7M3O4/TGVdEn65cwxFTLx+axWeJy7p9c+c8C+IZjuMDsWaxHlhWq+B8tQqyLRYi3nWfjSl2s4aL/72LBxyjM6LILFcPzbPhBH3F6+tRNF/lCoKcaY0hCz6rzuplSAC0W0ItipIvXL6g04OONLQ7CRr9Umh8qho=) format('woff2');
+}
+
 /* ── Signature mobile : K + "Komerce" empilés (affinage premium) ──
    .k-logo-brand = conteneur flex colonne, masqué sur desktop.
    .k-logo-wordmark = libellé textuel sous le pictogramme K.
@@ -139,11 +154,10 @@ body {
   }
   .k-logo-wordmark {
     display: block;
-    font-family: inherit;
-    font-size: 11px;
+    font-family: 'Komerce Wordmark', var(--font);
+    font-size: 15px;
     font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    letter-spacing: -.03em;
     color: var(--green-dark-text, #1d5b2a);
     white-space: nowrap;
   }
@@ -210,7 +224,8 @@ body {
   cursor: pointer;
   transition: background .15s;
 }
-.k-search-item:hover { background: var(--sand); }
+.k-search-item:hover,
+.k-search-item.is-active { background: var(--sand); }
 .k-search-item img { width: 40px; height: 40px; border-radius: var(--radius-sm); object-fit: cover; }
 .k-search-item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .k-search-item-price { font-size: 12px; color: var(--coral); font-weight: 700; }
@@ -368,9 +383,10 @@ body {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 10px;
+  font-size: clamp(10.5px, 3.1vw, 12px);
   font-weight: 600;
-  color: var(--text-light);
+  letter-spacing: -.01em;
+  color: var(--text-muted);
   transition: color .15s;
   position: relative;
 }
@@ -457,7 +473,7 @@ body {
 .k-card-skeleton {
   border-radius: var(--radius);
   overflow: hidden;
-  background: var(--white);
+  background: var(--page-bg);
   box-shadow: 0 1px 4px var(--overlay-black-xs);
 }
 .k-skel-img,
@@ -883,13 +899,9 @@ body:has(#k-page-scroll.k-pager-active) {
 
 
 @media ((min-width: 1200px)) {
-  /*
-    Padding-bottom du catalogue pour respirer en fin de page.
-    (Ex-justification "sticky sortait proprement avant footer" obsolète
-    depuis PR-SC2 v3.2 — side cart en fixed, pas en sticky.)
-  */
+  /* Respiration en fin de catalogue ; le pied de page porte sa propre marge. */
   #k-desktop-catalog-wrap {
-    padding-bottom: clamp(120px, 18vh, 220px);
+    padding-bottom: 24px;
   }
 
   /*
@@ -1072,7 +1084,7 @@ body:has(#k-page-scroll.k-pager-active) {
     transform: translateY(1px);
   }
   .k-header-nav-btn.active {
-    background: rgba(255,255,255,.96);
+    background: var(--surface-sand-97);
     border-color: rgba(42,33,23,.10);
     box-shadow: 0 3px 10px rgba(42,33,23,.06);
     font-weight: 700;
@@ -1124,11 +1136,11 @@ body:has(#k-page-scroll.k-pager-active) {
   }
 
 
-  /* Header blanc fluide : le contenu et le scroll portent la hiérarchie,
+  /* Header fluide : le contenu et le scroll portent la hiérarchie,
      sans filet ni ombre de coque permanente. */
   .k-header {
     z-index: 220;
-    background: rgba(255,255,255,.94);
+    background: var(--surface-sand-97);
     border-bottom: 0;
     box-shadow: none;
     -webkit-backdrop-filter: blur(14px) saturate(140%);
@@ -1229,6 +1241,26 @@ body:has(#k-page-scroll.k-pager-active) {
    relais). Scopé .k-header-actions : ne touche pas le CTA « Suivre ma
    commande » qui porte aussi .k-header-nav-btn. */
 @media (min-width: 900px) and (max-width: 1199px) {
+  .k-header-actions .k-header-nav-btn {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .k-header-actions .k-header-nav-btn > span:not(.k-komerce-nav-icon, .k-header-group-badge),
+  .k-header-actions .k-header-nav-btn .k-komerce-nav-label {
+    display: none;
+  }
+}
+
+/* Même en-tête compact quand le panier latéral réduit la page sur un grand écran :
+   sinon la barre de recherche tombe à 64 px de large à 1280 px. */
+@media (min-width: 1200px) {
+  .k-header-inner { container: k-header / inline-size; }
+}
+@container k-header (max-width: 1140px) {
   .k-header-actions .k-header-nav-btn {
     flex: 0 0 40px;
     width: 40px;

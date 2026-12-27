@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   const inp = (n, l, x) => '<label class="field">' + l + '<input name="' + n + '" autocomplete="off"' + (x || '') + '></label>';
   const chk = (n, l) => '<label class="field"><input type="checkbox" name="' + n + '"> ' + l + '</label>';
   const go = (k, l) => '<button type="button" class="btn" data-w="' + k + '">' + l + '</button><output data-w-out aria-live="polite"></output>';
@@ -58,7 +58,7 @@
   const EX_STAGES={todo:'À traiter',working:'En traitement',supplier:'Attente fournisseur',reintegrate:'À réintégrer / résolution à exécuter',closed:'Clôturées'};
   const EX_ACTIONS={todo:['take_charge','Prendre en charge'],working:['await_supplier','Attendre le fournisseur'],supplier:['confirm_replacement','Remplacement confirmé'],reintegrate:['close_replacement','Attester la réintégration']};
   function anomalyRows(data,po,lines){
-    if(!Array.isArray(data?.anomalies))throw Error('Incidents non projetés.');
+    if(!Array.isArray(data?.anomalies))throw Error('Incidents non disponible.');
     const seen=new Set(),rows=[];
     for(const x of data.anomalies){
       if(!x.id||seen.has(x.id))throw Error('Identifiant d’incident absent ou ambigu.');
@@ -94,7 +94,7 @@
   // Retours V3 : quantités serveur par ligne de contrôle, jamais par SKU seul.
   function supplierReturnRows(data){
     if(data?.eligible!==true)return [];
-    if(!Array.isArray(data.checks))throw Error('Contrôles de réception non projetés.');
+    if(!Array.isArray(data.checks))throw Error('Contrôles de réception non disponible.');
     const rows=[],ids=new Set();
     for(const l of data.checks){
       if(!l.line_id||ids.has(l.line_id))throw Error('Ligne de contrôle absente ou ambiguë.');
@@ -168,7 +168,7 @@
     const cells=box.contents.map(x=>'<tr>'+[x.order,x.po,x.product,x.relay,x.rail,x.quantity].map(v=>'<td>'+value(v)+'</td>').join('')+'</tr>').join('');
     return '<article data-kombox-manifest><h2 id="kombox-manifest-title">Manifeste · '+E(box.reference)+'</h2>'+
       '<p>Marché : '+E(box.market)+' · Poids brut réel : '+E(box.gross_weight_kg)+' kg</p>'+
-      '<p class="muted">Contenu de la KOMBOX fermée, relu auprès du serveur. Document de consultation ; version et date de fermeture non projetées.</p>'+
+      '<p class="muted">Contenu de la KOMBOX fermée, relu auprès du serveur. Document de consultation ; version et date de fermeture non disponible.</p>'+
       '<div class="table-wrap"><table class="table"><thead><tr>'+['Commande','PO','Article','Relais','Rail','Quantité'].map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+cells+'</tbody></table></div></article>';
   }
   // Réception V3 : une observation par SKU exact, le serveur conserve l'affectation FIFO aux lignes commerciales.
@@ -179,7 +179,7 @@
     if(matches.length!==1)throw Error('PO absente ou ambiguë dans le dossier serveur.');
     const bySku=new Map();
     for(const l of matches[0].lines||[]){
-      if(!Number.isSafeInteger(l.missing)||l.missing<0)throw Error('Quantité attendue non projetée ou invalide.');
+      if(!Number.isSafeInteger(l.missing)||l.missing<0)throw Error('Quantité attendue non disponible ou invalide.');
       if(!l.missing)continue;
       if(!uuid.test(l.product_sku_id||''))throw Error('Variante attendue non identifiée.');
       const sku=l.product_sku_id.toLowerCase(),prev=bySku.get(sku);
@@ -221,7 +221,7 @@
       '<td class="receipt-missing">'+(r.quantity===1?radio(i,'missing','Reliquat'):'')+'<div class="receipt-gap-count"><b data-quality-missing>—</b><span>non reçus</span></div></td></tr>'+
       '<tr class="receipt-proof" data-quality-proof="'+i+'"><td colspan="5"><div class="formgrid">'+(r.quantity>1?'<label class="field"><input type="checkbox" data-quality-confirmed> Quantités confirmées</label>':'')+
       '<label class="field">Preuve physique des conformes<select data-quality-mode><option value="SCAN">Scan</option><option value="MANUAL">Contrôle visuel attesté</option></select></label><label class="field">Code scanné ou référence de preuve<input data-quality-code autocomplete="off" maxlength="500"></label></div></td></tr>').join('');
-    return '<div class="row"><h2>Réception &amp; contrôle des articles</h2></div><p class="muted receipt-help">Contrôle par variante ; affectation aux commandes par le serveur (FIFO). Le retour fournisseur doit être attesté séparément. Motif du défaut non projeté par ce contrat.</p>'+
+    return '<div class="row"><h2>Réception &amp; contrôle des articles</h2></div><p class="muted receipt-help">Contrôle par variante ; affectation aux commandes par le serveur (FIFO). Le retour fournisseur doit être attesté séparément. Motif du défaut non disponible par ce contrat.</p>'+
       '<label class="field">Référence physique du contrôle<input data-quality-reference autocomplete="off" maxlength="120"></label>'+
       '<div class="receipt-table"><table class="table"><thead><tr>'+['Article','Attendus','Conformes','En défaut','Non reçus'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="footrow"><label class="field"><input type="checkbox" data-quality-physical> Contrôle physique confirmé</label><div class="receipt-summary" data-quality-totals aria-live="polite">Quantités à vérifier</div><button type="button" class="btn primary" data-quality-submit disabled>Enregistrer la réception</button></div><p data-quality-status role="status"></p>';
@@ -276,11 +276,11 @@
       +'</select></label> <label>Référence <input id="hub-consultation-reference" value="'+E(query)+'"'+disabled+'></label> '
       +'<button type="button" data-hub-consult-refresh'+disabled+'>Relire le tableau</button></div><p role="status">'+E(options.busy?'Lecture en cours…':options.notice||'')+'</p>'
       +'<table><thead><tr>'+columns.map(column=>'<th>'+E(column)+'</th>').join('')+'</tr></thead><tbody>'
-      +(rows.length?rows.map(row=>'<tr><td>'+(row.reference?'<button type="button" data-hub-consult-detail="'+E(row.market+'|'+row.reference)+'"'+disabled+'>'+E(row.reference)+'</button>':'Non projeté')+'</td>'
-       +[row.market,row.phase,row.status,row.expected].map(cell=>'<td>'+E(cell??'Non projeté')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5">Aucune commande dans ce périmètre.</td></tr>')
+      +(rows.length?rows.map(row=>'<tr><td>'+(row.reference?'<button type="button" data-hub-consult-detail="'+E(row.market+'|'+row.reference)+'"'+disabled+'>'+E(row.reference)+'</button>':'Non disponible')+'</td>'
+       +[row.market,row.phase,row.status,row.expected].map(cell=>'<td>'+E(cell??'Non disponible')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5">Aucune commande dans ce périmètre.</td></tr>')
       +'</tbody></table>'+(detail?'<section class="card"><h3>'+E(detail.reference)+' · '+E(detail.market)+'</h3><dl>'+facts.map(([label,key])=>{
         const note=detail.stageNotes?.[key];
-        return '<dt>'+E(label)+'</dt><dd>'+E(detail[key]??'Non projeté')
+        return '<dt>'+E(label)+'</dt><dd>'+E(detail[key]??'Non disponible')
           +(note?'<br><small>'+E(note)+'</small>':'')+'</dd>';
       }).join('')+(detail.stageNotes?.labels?'<dt>Étiquettes</dt><dd>'+E(detail.stageNotes.labels)+'</dd>':'')+'</dl></section>':'')+'</section>';
   }

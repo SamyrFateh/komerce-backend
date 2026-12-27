@@ -20,8 +20,11 @@
 
 const cp = require('child_process');
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 const { classifyDiff } = require('./pr-enforcement-scope');
 const stamp = require('./lib/preflight-stamp');
+const qualification = require('./lib/local-qualification');
 
 const ROOT = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
@@ -345,19 +348,58 @@ function buildPlan(scope, baseSha, headSha = 'HEAD', options = {}) {
   return plan;
 }
 
-function runPlan(plan, dryRun = false) {
+// Définition attendue de `check:fast` : toute dérive rend le découpage caduc (la commande composite est alors jouée).
+const BOUTIQUE_CHAIN = Object.freeze({
+  'check:fast': 'npm run check:fast:static && npm run test:unit',
+  'check:fast:static': 'npm run quality:gate && npm run check:group-wording && npm run check:html && npm run check:imports && npm run check:body-classes && npm run check:no-injection && npm run check:assets && npm run check:important && npm run check:css-guard && npm run check:css-specificity-guard && npm run check:css-dist-only && npm run check:cache && npm run check:breakpoints && npm run check:visual-lock && npm run audit:arch && npm run audit:arch:live && npm run audit:ownership && npm run audit:modal-ownership && npm run audit:modal-layout && npm run audit:registry && npm run audit:gate && npm run feature:guard:strict',
+});
+
+/** Vrai seulement si `test:unit` de la Boutique est la commande dont le découpage par suite a été démontré équivalent. */
+function boutiqueUnitIntact(root = ROOT) {
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'public/boutique/package.json'), 'utf8'));
+  return scripts['test:unit'] === 'jest tests/unit --runInBand' && !['pretest:unit', 'posttest:unit'].some(name => Object.hasOwn(scripts, name));
+}
+
+/** Plan unique : poste, hook et CI jouent les mêmes contrôles sous les mêmes libellés. */
+function canonicalPlan(scope, baseSha, headSha, options = {}) {
+  return qualification.canonicalPlan(buildPlan(scope, baseSha, headSha, options), { root: ROOT, chain: BOUTIQUE_CHAIN, unitIntact: boutiqueUnitIntact });
+}
+
+/** Contrôles exigés d'une preuve pour ce candidat : recalculés, jamais lus dans la preuve. */
+function expectedLabels(baseSha, headSha, { quick = false } = {}) {
+  if (baseSha === headSha) return [];
+  const scope = classifyDiff(baseSha, headSha);
+  return scope.changedFiles.length ? canonicalPlan(scope, baseSha, headSha, { quick }).map(step => step.label) : [];
+}
+
+function runPlan(plan, dryRun = false, journal = null, options = {}) {
   const pending = [];
   for (let i = 0; i < plan.length; i += 1) {
     const step = plan[i];
+    const started = Date.now();
+    const record = (status, out) => { if (!dryRun && journal) journal(step, i, status, Date.now() - started, out); };
     process.stdout.write(`\n[${i + 1}/${plan.length}] ${step.label}\n`);
     if (step.fn) {
       if (!dryRun) {
         try {
           step.fn();
+          record('PASS');
         } catch (error) {
+          record('FAIL');
           throw new Error(`${step.label} : ${error.message}`);
         }
       }
+      continue;
+    }
+    if (!dryRun && options.resume?.covered?.(step)) {
+      console.log('  COVERED — projection déjà régénérée par la préparation de ce passage');
+      record('COVERED');
+      continue;
+    }
+    const elsewhere = dryRun ? null : options.elsewhere?.(step);
+    if (elsewhere) {
+      console.log('  ' + elsewhere);
+      record('ELSEWHERE');
       continue;
     }
     process.stdout.write(`  $ ${step.file} ${step.argv.join(' ')}\n`);
@@ -371,21 +413,70 @@ function runPlan(plan, dryRun = false) {
     const argv = isNpm ? [npmCli, ...step.argv]
       : isNpx ? [npxCli, ...step.argv]
       : step.argv;
+    const proven = options.resume && options.resume.lookup(step);
+    if (proven) {
+      console.log('  REUSED — preuve locale valide, entrées identiques');
+      record('REUSED', proven.out);
+      continue;
+    }
+    const resumeBefore = options.resume ? options.resume.begin(step) : null;
+    // Contrôle statique : sortie retenue pour en comparer l'empreinte entre systèmes, puis affichée telle quelle.
+    const captured = Boolean(journal) && qualification.isStatic(step);
     const r = cp.spawnSync(executable, argv, {
-      cwd: ROOT,
-      stdio: 'inherit',
+      cwd: step.cwd || ROOT,
+      stdio: captured ? ['inherit', 'pipe', 'pipe'] : 'inherit',
       env: process.env,
+      maxBuffer: 256 * 1024 * 1024,
     });
-    if (r.error) throw r.error;
+    if (captured) { process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || ''); }
+    const out = captured ? qualification.outputDigest(ROOT, r.stdout, r.stderr) : undefined;
+    if (r.error || (r.status !== 0 && r.status !== step.pendingExit)) options.resume?.fail?.(step);
+    if (r.error) { record('FAIL'); throw r.error; }
     if (step.pendingExit !== undefined && r.status === step.pendingExit) {
+      record('PENDING');
       pending.push(step.label);
       continue;
     }
     if (r.status !== 0) {
+      record('FAIL');
       throw new Error(`${step.label} a échoué (exit ${r.status}). Corriger avant d'ouvrir/mettre à jour la PR.`);
     }
+    if (options.resume) options.resume.pass(step, resumeBefore, out);
+    record('PASS', out);
   }
   return pending;
+}
+
+/** Régénère les projections dans l'ordre de leurs dépendances et retourne celles qui diffèrent du commit. */
+function prepareProjections({ ids = null, changes = trackedChanges, execute = runPlan } = {}) {
+  const { orderProjections } = require('./lib/projections');
+  const list = orderProjections().filter(p => !ids || ids.includes(p.id));
+  const outputs = new Set(list.flatMap(p => p.outputs));
+  const before = changes();
+  execute(list.map(p => nodeRun('Prepare ' + p.id, p.argv[0], p.argv.slice(1))));
+  const after = changes();
+  const unexpected = [...new Set([...before.keys(), ...after.keys()])]
+    .filter(name => !outputs.has(name) && before.get(name) !== after.get(name));
+  if (unexpected.length) throw new Error('Mutation inattendue pendant la préparation : ' + unexpected.join(', '));
+  return [...after.keys()].filter(name => outputs.has(name));
+}
+
+// Historical execution journal only. Never used to skip gates or issue stamps.
+function createJournal({ baseSha, headSha, quick }) {
+  const dir = path.resolve(ROOT, git(['rev-parse', '--git-path', 'komerce-preflight-history']));
+  fs.mkdirSync(dir, { recursive: true });
+  const run = crypto.randomUUID();
+  const fingerprints = require('./ci-input-fingerprint').fingerprintsFromRef(headSha, { base: baseSha });
+  return (step, index, status, durationMs) => {
+    const record = { version: 1, purpose: 'historical-only', run, baseSha, headSha, quick,
+      platform: process.platform, node: process.version, fingerprints, index, label: step.label,
+      command: { file: step.file, argv: step.argv },
+      status, durationMs, at: new Date().toISOString() };
+    const target = path.join(dir, `${run}-${index}.json`);
+    const tmp = target + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(record) + '\n', { flag: 'wx' });
+    fs.renameSync(tmp, target);
+  };
 }
 
 function configureWindowsBash() {
@@ -396,11 +487,13 @@ function configureWindowsBash() {
   if (!bash) throw new Error("Git Bash introuvable");
   const result = cp.spawnSync(bash, ["--version"], { encoding: "utf8" });
   if (result.error || result.status !== 0 || !/^GNU bash/m.test(result.stdout || "")) throw new Error("Git Bash invalide");
-  process.env.PATH = path.dirname(bash) + path.delimiter + (process.env.PATH || "");
+  const bin = path.dirname(bash);
+  const parts = (process.env.PATH || "").split(path.delimiter).filter(p => p.toLowerCase() !== bin.toLowerCase());
+  process.env.PATH = [bin, ...parts].join(path.delimiter);
 }
 
 function main() {
-  if (!has("--dry-run")) configureWindowsBash();
+  if (!has("--dry-run") && !has('--prepare')) configureWindowsBash();
   const baseRef = argValue('--base', process.env.PREFLIGHT_BASE || 'origin/main');
   const headRef = argValue('--head', 'HEAD');
   const baseSha = resolveBase(baseRef);
@@ -408,22 +501,33 @@ function main() {
   const scope = classifyDiff(baseSha, headSha);
   const treeSnapshot = trackedChanges();
   const quick = has('--quick');
-  const plan = buildPlan(scope, baseSha, headSha, { treeSnapshot, quick });
   const dryRun = has('--dry-run');
-  require('./setup-hooks-runner').ensureInstalled();
-  const markGreen = () => {
-    const reason = stamp.refusal({ dryRun, headRef, dirtyFiles: treeSnapshot.size });
-    if (reason) {
-      console.log(`(tampon pre-push non posé : ${reason})`);
-      return;
-    }
-    stamp.assertFinalState({
-      expectedSha: headSha,
-      actualSha: git(['rev-parse', 'HEAD']),
-      trackedDirtyCount: trackedChanges().size,
-    });
-    (quick ? stamp.writeReady : stamp.writeGreen)({ sha: headSha, gitPath: name => git(['rev-parse', '--git-path', name]) });
+  const local = !dryRun && !process.env.CI && headRef === 'HEAD';
+  if (has('--prepare') && (dryRun || process.env.CI || headRef !== 'HEAD')) throw new Error('--prepare réservé au HEAD local, hors dry-run');
+  const admin = has('--admin');
+  // --qualify et --resume restent acceptés : sur HEAD local, c'est désormais le seul comportement.
+  if ((has('--qualify') || admin) && (!local || quick || has('--prepare'))) throw new Error('--qualify et --admin : HEAD local seulement, sans autre mode');
+  if (local) {
+    // npm nomme la commande lancée dans l'environnement : gov:qualify et pr:preflight doivent partager leurs acquis.
+    // Retirées, et non ignorées : aucun contrôle ne peut donc en dépendre.
+    for (const name of Object.keys(process.env)) if (/^npm_(?!config_)/i.test(name) || name === 'INIT_CWD') delete process.env[name];
+    qualification.useUtf8Console();
+  }
+  const prepare = () => {
+    const derived = prepareProjections();
+    if (!derived.length) return;
+    console.log('\nPREPARATION — projections régénérées, à relire et committer :\n  - ' + derived.join('\n  - '));
+    if (!has('--prepare')) throw new Error('Projections à committer avant qualification ; aucune suite coûteuse exécutée.');
   };
+  if (has('--prepare')) {
+    require('./gov-headers').insertMissing(ROOT, baseSha);
+    prepare();
+    console.log('PREPARATION TERMINÉE — aucune certification.');
+    return;
+  }
+  if (local && treeSnapshot.size) throw new Error('Candidat suivi non propre : committer les sources et projections avant qualification.');
+  const plan = canonicalPlan(scope, baseSha, headSha, { treeSnapshot, quick });
+  if (local && !admin) require('./setup-hooks-runner').ensureInstalled();
 
   console.log(quick ? '\nKOMERCE — PREVOL RAPIDE AVANT PR (CI COMPLETE REQUISE)' : '\nKOMERCE — PREFLIGHT INTEGRAL');
   console.log(`base: ${baseRef} (${baseSha.slice(0, 8)})`);
@@ -433,33 +537,44 @@ function main() {
 
   if (!scope.changedFiles.length) {
     console.log('\n✔ Aucun changement à valider.');
-    markGreen();
+    if (local) require('./ci-local-proof').record(ROOT, { head: headSha, base: baseSha, steps: [], level: quick ? 'quick' : 'full' });
     return;
   }
 
-  const previousResume = process.env.KOMERCE_PREFLIGHT_RESUME;
-  const previousBase = process.env.KOMERCE_PREFLIGHT_RESUME_BASE;
-  let pending;
-  try {
-    delete process.env.KOMERCE_PREFLIGHT_RESUME;
-    if (has('--resume') && !dryRun && !process.env.CI && headRef === 'HEAD' && treeSnapshot.size === 0) {
-      process.env.KOMERCE_PREFLIGHT_RESUME = '1';
-      process.env.KOMERCE_PREFLIGHT_RESUME_BASE = baseSha;
-    }
-    pending = runPlan(plan, dryRun) || [];
-  } finally {
-    if (previousResume === undefined) delete process.env.KOMERCE_PREFLIGHT_RESUME;
-    else process.env.KOMERCE_PREFLIGHT_RESUME = previousResume;
-    if (previousBase === undefined) delete process.env.KOMERCE_PREFLIGHT_RESUME_BASE;
-    else process.env.KOMERCE_PREFLIGHT_RESUME_BASE = previousBase;
-  }
-  markGreen();
-  if (pending.length) {
-    console.log(`\n⚠ ${quick ? 'PREVOL RAPIDE' : 'PRE-FLIGHT'} VERT SAUF ACCORD HUMAIN — ${pending.join(', ')}.`);
-    console.log('  Publier ce SHA (push + PR) pour examen ; la CI reste bloquée tant que l’accord sur ce SHA exact manque.');
+  if (admin) {
+    prepare();
+    const report = qualification.runAdmin(plan, { runPlan, restore: () => assertTreeUnchanged(treeSnapshot),
+      extra: () => require('./gov-headers').assertNoPlaceholders(ROOT, baseSha) });
+    console.log(report.failures.length
+      ? `\n✖ ${report.failures.length} anomalie(s) avant tests coûteux :\n  - ${report.failures.join('\n  - ')}`
+      : `\n✔ Aucune anomalie administrative (${report.ran} contrôles, ${report.skipped} suite(s) coûteuse(s) non lancée(s)). Aucune certification.`);
+    if (report.failures.length) { require('./ci-local-proof').invalidate(ROOT, headSha); process.exitCode = 1; }
     return;
   }
-  console.log(quick ? '\n✔ PREVOL RAPIDE VERT — publication autorisee, CI complete encore obligatoire.' : '\n✔ PRE-FLIGHT VERT — preuve integrale sur le SHA exact.');
+  if (local) {
+    const pending = qualification.runQualification(plan, {
+      root: ROOT, baseSha, headSha, runPlan, level: quick ? 'quick' : 'full',
+      journal: createJournal({ baseSha, headSha, quick }), derived: CI_RESTORED_PROJECTIONS, prepare,
+      prepared: require('./lib/projections').PREPARED_STEPS,
+      verifyFinal: () => stamp.assertFinalState({ expectedSha: headSha, actualSha: git(['rev-parse', 'HEAD']), trackedDirtyCount: trackedChanges().size }),
+    });
+    const name = quick ? 'PREVOL RAPIDE VERT — publication autorisée, CI complète encore obligatoire' : 'QUALIFICATION COMPLÈTE VERTE sur le SHA exact';
+    console.log(pending.length
+      ? `\n⚠ ${name}, SAUF ACCORD HUMAIN : ${pending.join(', ')}. La CI reste bloquée tant que cet accord manque.`
+      : `\n✔ ${name}.`);
+    return;
+  }
+
+  // CI, --dry-run ou --head explicite : aucune preuve locale lue ni écrite.
+  const rows = [];
+  const admission = !dryRun && process.env.CI ? require('./ci-local-proof').loadPlan(process.env.KOMERCE_ADMISSION) : null;
+  try {
+    delete process.env.KOMERCE_PREFLIGHT_RESUME;
+    runPlan(plan, dryRun, (step, _i, status, ms, out) => rows.push({ label: step.label, status, ms, out }), { elsewhere: step => admission?.skip(step.label) });
+  } finally {
+    if (!dryRun && process.env.CI) require('./ci-local-proof').reportPortability({ root: ROOT, head: headSha, base: baseSha, rows, admission });
+  }
+  console.log(dryRun ? 'DRY-RUN — plan uniquement, aucune preuve.' : '\n✔ PRE-FLIGHT VERT — contrôles exigés sur le SHA exact.');
 }
 
 if (require.main === module) {
@@ -479,5 +594,9 @@ module.exports = {
   buildPlan,
   resolveBase,
   runPlan,
+  prepareProjections,
   trackedChanges,
+  canonicalPlan,
+  expectedLabels,
+  boutiqueUnitIntact,
 };

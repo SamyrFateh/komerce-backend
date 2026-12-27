@@ -74,6 +74,7 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
       return r.fulfill({json:{orders:orders.slice(offset,offset+limit),offset,limit,has_more:orders.length>offset+limit}});
     }
     if (u.pathname === '/api/relay/orders') return r.fulfill({ json: api.orders });
+    if (u.pathname === '/api/relay/orders/details') return r.fulfill({ json: { details: Object.fromEntries((u.searchParams.get('ids') || '').split(',').filter(id => api.details[id]).map(id => [id, api.details[id]])) } });
     if (u.pathname.startsWith('/api/relay/orders/')) { const d = api.details[decodeURIComponent(u.pathname.split('/').pop())]; return d ? r.fulfill({ json: d }) : r.fulfill({ status: 404, body: '' }); }
     if (u.pathname === '/api/relay/incidents') return r.fulfill({ json: api.incidents });
     if (u.pathname === '/api/relay/dashboard') return r.fulfill({ json: api.dashboard });

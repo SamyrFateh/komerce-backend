@@ -122,6 +122,13 @@ const requireOrdersMarketRead = requireDashboardMarketCapability('dashboard.mark
 const requireOperationsMarketRead = requireDashboardMarketCapability('operations.read');
 const requireFinanceMarketRead = requireDashboardMarketCapability('finance.read');
 
+// Le nom du client n'accompagne la liste que pour qui possède déjà le droit de lire les clients de ce marché.
+async function canReadClientNames(req) {
+  if (req.user?.role === 'admin') return true;
+  const rows = await listAuthorizedMarketsForCapability(db, { userId: req.user && req.user.id, requiredCapability: 'client.read' });
+  return rows.some(row => String(row.market_id) === String(req.dashboardMarket.id));
+}
+
 async function attachReferenceResolverAuthority(req, res, next) {
   try {
     const globalAllowed = req.user?.role === 'admin';
@@ -258,7 +265,7 @@ router.get(
     try {
       res.set('Cache-Control', 'private, no-store');
       const payload = req.query.view === 'records'
-        ? await orders.listOrderRecords(req.query, req.dashboardMarket)
+        ? await orders.listOrderRecords(req.query, req.dashboardMarket, { withClient: await canReadClientNames(req) })
         : await projectMarketPayload(await orders.buildOrders({ market: req.dashboardMarket }), req.dashboardMarket);
       res.json(payload);
     } catch (err) {
@@ -382,7 +389,7 @@ router.get(
     try {
       res.set('Cache-Control', 'private, no-store');
       const payload = req.query.view === 'records'
-        ? await orders.listOrderRecords(req.query)
+        ? await orders.listOrderRecords(req.query, null, { withClient: true })
         : await orders.buildOrders();
       res.json(payload);
     } catch (err) {

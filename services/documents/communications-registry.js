@@ -7,7 +7,7 @@
  * @inputs        server_authorized_market_ids, canonical_market_code, pagination, stable_client_id
  * @outputs       whitelisted client communication metadata, existing immutable PDF bytes
  * @depends       db.js
- * @db-read       invoices, transaction_documents, orders, markets, users, notification_log, client_notifications
+ * @db-read       invoices, refunds, transaction_documents, orders, markets, users, notification_log, client_notifications
  * @db-write      none
  * @db-txn        none
  * @doctrine      private_documents, read_only_projection, sent_is_not_delivery, market_scope_server_resolved
@@ -57,7 +57,12 @@ const REGISTRY_SQL=String.raw`WITH records AS (
         CASE WHEN i.owner_user_id=o.user_id THEN o.reference END AS order_reference,i.created_at AS emitted_at,
         NULL::text AS event,NULL::text AS channel,
         CASE WHEN i.pdf_content IS NOT NULL AND i.pdf_sha256 ~ '^[0-9a-fA-F]{64}$' THEN 'generated' ELSE 'pending' END AS state,
-        i.payment_total_amount::text AS amount,i.payment_currency AS currency,
+        CASE WHEN i.payment_total_amount IS NOT NULL AND i.payment_currency IS NOT NULL THEN i.payment_total_amount
+             WHEN o.display_total_amount IS NOT NULL AND o.display_currency IS NOT NULL THEN o.display_total_amount
+             ELSE i.total_kmf END::text AS amount,
+        CASE WHEN i.payment_total_amount IS NOT NULL AND i.payment_currency IS NOT NULL THEN i.payment_currency
+             WHEN o.display_total_amount IS NOT NULL AND o.display_currency IS NOT NULL THEN o.display_currency
+             WHEN i.total_kmf IS NOT NULL THEN 'KMF' END AS currency,
         (i.owner_user_id IS NOT NULL AND i.pdf_content IS NOT NULL AND i.pdf_sha256 ~ '^[0-9a-fA-F]{64}$') AS pdf_ready
  FROM invoices i JOIN orders o ON o.id=i.order_id LEFT JOIN markets m ON m.id=o.market_id
  UNION ALL
@@ -65,9 +70,11 @@ const REGISTRY_SQL=String.raw`WITH records AS (
         CASE WHEN td.owner_user_id=o.user_id THEN o.market_id END,CASE WHEN td.owner_user_id=o.user_id THEN m.code END,
         CASE WHEN td.owner_user_id=o.user_id THEN o.reference END,td.issued_at,NULL::text,NULL::text,
         CASE WHEN td.status='error' THEN 'error' WHEN td.status='available' AND td.pdf_content IS NOT NULL AND td.pdf_sha256 ~ '^[0-9a-fA-F]{64}$' THEN 'generated' ELSE 'pending' END,
-        NULL::text,NULL::text,(td.owner_user_id IS NOT NULL AND td.status='available' AND td.pdf_content IS NOT NULL AND td.pdf_sha256 ~ '^[0-9a-fA-F]{64}$')
+        CASE WHEN rf.id IS NULL THEN NULL WHEN rf.amount_kmf=o.total_kmf AND o.display_total_amount IS NOT NULL AND o.display_currency IS NOT NULL THEN o.display_total_amount ELSE rf.amount_kmf END::text,
+        CASE WHEN rf.id IS NULL THEN NULL WHEN rf.amount_kmf=o.total_kmf AND o.display_total_amount IS NOT NULL AND o.display_currency IS NOT NULL THEN o.display_currency WHEN rf.amount_kmf IS NOT NULL THEN 'KMF' END,
+        (td.owner_user_id IS NOT NULL AND td.status='available' AND td.pdf_content IS NOT NULL AND td.pdf_sha256 ~ '^[0-9a-fA-F]{64}$')
  FROM transaction_documents td LEFT JOIN orders o ON o.id=td.order_id
- LEFT JOIN markets m ON m.id=o.market_id
+ LEFT JOIN markets m ON m.id=o.market_id LEFT JOIN refunds rf ON rf.id=td.refund_id AND td.document_type='refund_receipt'
  WHERE td.document_type IN ('refund_receipt','wallet_receipt') OR (td.document_type='pickup_proof' AND td.subject_type='pickup_handoff')
  UNION ALL
  SELECT 'inapp:'||n.id::text,'notif','inapp',NULL::text,n.user_id,
@@ -107,7 +114,7 @@ function normalize(row,{canDownload}){
  const amount=doc&&row.currency&&/^[A-Z]{3}$/.test(row.currency)&&/^-?[0-9]+(?:\.[0-9]+)?$/.test(String(row.amount))?String(row.amount)+' '+row.currency:null;
  return {id:row.id,kind:row.kind,source:row.source_type,reference:row.reference??null,client_id:row.client_id??null,client_name:row.market_code&&row.order_reference&&row.client_id&&typeof row.client_name==='string'&&row.client_name.trim()?row.client_name.trim():null,market_code:row.market_code??null,
    order_reference:row.order_reference??null,emitted_at:row.emitted_at??null,category:category??'Autre document',
-   event:doc?null:events.has(row.event)?row.event:'Autre événement',channel:doc?null:inapp?'In-app':channels[String(row.channel||'').toLowerCase()]??'Non projeté',
+   event:doc?null:events.has(row.event)?row.event:'Autre événement',channel:doc?null:inapp?'In-app':channels[String(row.channel||'').toLowerCase()]??'Non disponible',
    state,amount,pdf_ready:canDownload&&doc&&row.pdf_ready===true};
 }
 async function list(executor,{marketIds,marketCode=null,clientId=null,orderReference=null,from=null,to=null,limit=100,offset=0,canDownload=false}){

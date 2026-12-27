@@ -45,3 +45,37 @@ jobs:
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_CHANGES: ${{ toJSON(github.event.changes) }}
         run: node scripts/ci-dispatch-plan.js
+
+  # Admission PARALLÈLE des preuves locales : consultative, ne publie aucun statut, ne saute aucun gate.
+  # Workflow et vérificateur viennent de la BASE ; la tête n'est que lue (objets git), jamais exécutée.
+  local_proof_shadow:
+    name: Local proof admission (shadow)
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Verify local proof against the exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo 'Invalid PR_NUMBER'; exit 2; }
+          if [ ! -f scripts/ci-local-proof.js ]; then echo 'Vérificateur absent de la base : aucune admission.'; exit 0; fi
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')"
+          export PR_BODY
+          node scripts/ci-local-proof.js admit --head "$HEAD_SHA" --base "$BASE_SHA"

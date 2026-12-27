@@ -1,10 +1,10 @@
 /**
  * Vues du Comptoir Relais V43 pour Réception & tri et Remise client : lectures depuis INIT._relay (relay-adapter.js) ; gestes d'écriture (lot C) dans « Autres actions » via relay-writer.js.
- * Aucun calcul métier : quantités, écarts et reliquats sont ceux du serveur ; une donnée absente s'affiche « Non projeté », jamais 0.
+ * Aucun calcul métier : quantités, écarts et reliquats sont ceux du serveur ; une donnée absente s'affiche « Non disponible », jamais 0.
  */
 (function (root) {
   'use strict';
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const v = n => (n == null ? NP : E(n));
   const note = t => '<section class="card" data-projection="non-projete"><h2>' + NP + '</h2><p class="muted">' + E(t) + '</p></section>';

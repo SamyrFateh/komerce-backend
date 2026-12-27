@@ -216,10 +216,18 @@ describe('staging reset fixtures : graphe de suppression (pur)', () => {
     expect(fixtures.buildDeleteGraph(edges, new Set()).classified.find((x) => x.child === 'market_operating_assignments').action).toBe('guard');
   });
 
+  test('voie de tri : part avec son relais de test, dans toutes les portees', () => {
+    const g = fixtures.buildDeleteGraph([e('hub_sort_lanes', 'relais', ['relais_id'], 'c'), e('hub_task_lease_events', 'users', ['actor_id'], 'a')], new Set());
+    const act = (child) => g.classified.find((x) => x.child === child).action;
+    expect(act('hub_sort_lanes')).toBe('delete');
+    expect(act('hub_task_lease_events')).toBe('guard');
+  });
+
   test('mode full : liste nominative figee, perimetre invalide refuse', () => {
     expect(c.FULL_MODE_PURGE_COLUMNS).toEqual([
       'assignment_capability_ceiling.granted_by', 'market_delegation_audit.actor_user_id', 'market_operating_assignments.granted_by',
       'market_cash_destinations.activated_by', 'market_cash_destinations.proposed_by', 'market_cash_control_policies.assignment_id',
+      'supplier_offer_continuity_policies.configured_by', 'hub_task_leases.actor_id', 'hub_task_lease_events.actor_id', 'hub_task_lease_events.previous_actor_id',
     ]);
     expect(c.resetScope({})).toBe('prudent');
     expect(c.resetScope({ KOMERCE_STAGING_RESET_MODE: 'FULL' })).toBe('full');

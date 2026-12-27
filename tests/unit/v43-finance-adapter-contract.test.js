@@ -4,7 +4,7 @@
  * @test-requires none
  * @brief Contrat de Finance & comptabilité V43 (lectures) : chaque champ serveur lu par l'adaptateur (variables `$`) existe dans le sérialiseur réel
  * (finance-accounting-workspace, cash-custody-service, financial-journal-reporting, market-settlement-service, hub-internal-invoice-service, routes/finance.js) ;
- * fixture sans clé inconnue ; refus (rôle, marché hors délégation, journal refusé à l'agent relais) ; « Non projeté » ; aucune écriture ni calcul.
+ * fixture sans clé inconnue ; refus (rôle, marché hors délégation, journal refusé à l'agent relais) ; « Non disponible » ; aucune écriture ni calcul.
  * @komerce-arch hub-v42-pixel
  */
 'use strict';
@@ -98,7 +98,7 @@ describe('Finance V43 : garde cash selon le contrat canonique', () => {
     expect(out.innerHTML).not.toContain('En attente de réception');
   });
 });
-describe('Finance V43 : périmètre, refus, Non projeté', () => {
+describe('Finance V43 : périmètre, refus, Non disponible', () => {
   test('périmètres : admin = marchés affectés ; responsable = finance.read ; agent relais = marché de son relais ; autres : refusés', () => {
     expect(adapter.scopesFor(caps('admin'))).toEqual(['CM', 'KM']);
     expect(adapter.scopesFor(caps('market_operator'))).toEqual(['CM']);
@@ -165,7 +165,7 @@ describe('Finance V43 : périmètre, refus, Non projeté', () => {
     expect(JSON.stringify(s.psp)).not.toMatch(/example\.test|client_|pi_1|stripe_payment_id/);
     expect(s.psp.rows[0]).toMatchObject({ reference: 'K-80', eur: 61, pspEur: 61, status: 'succeeded' });
   });
-  test('lecture refusée = Non projeté, jamais zéro ni conforme', async () => {
+  test('lecture refusée = Non disponible, jamais zéro ni conforme', async () => {
     const f = async u => { if (u.includes('capabilities')) return caps('admin'); const e = new Error('x'); e.status = 403; throw e; };
     const s = await adapter.load(f, {});
     expect(s.workspace).toBeNull();

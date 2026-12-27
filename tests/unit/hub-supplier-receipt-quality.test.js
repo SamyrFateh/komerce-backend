@@ -8,7 +8,7 @@ jest.mock('../../services/hub-physical-identity',()=>({receiveSupplierPackage:je
 jest.mock('../../services/hub-reception-quality-plan',()=>({lockReceptionQualityPlan:jest.fn()}));
 const physical=require('../../services/hub-physical-identity');
 const {lockReceptionQualityPlan}=require('../../services/hub-reception-quality-plan');
-const {observeSupplierReceipt,attestSupplierReturn,listSupplierReceiptChecks}=require('../../services/hub-supplier-receipt-quality');
+const {recordStationCheck,observeSupplierReceipt,attestSupplierReturn,listSupplierReceiptChecks}=require('../../services/hub-supplier-receipt-quality');
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const args={purchaseOrderId:id(1),marketId:id(2),actorId:id(3),reference:'QUALITY-1',physicalConfirmed:true,
  observations:[{product_sku_id:id(4),received_quantity:4,rejected_quantity:1,quantity_confirmed:true,evidence_method:'SCAN',evidence_code:'SKU-1'}]};
@@ -72,4 +72,12 @@ test('retour rejoué : aucune seconde insertion',async()=>{
  const result=await attestSupplierReturn(client,{checkLineId:id(7),marketId:id(2),actorId:id(3),reference:'RETURN-1',quantity:1,physicalConfirmed:true});
  expect(result).toEqual({attestation:prior,replayed:true});
  expect(client.query).toHaveBeenCalledTimes(3);
+});
+test('constat du poste : attendu, reçu et refusé figés pièce par pièce, sans seconde réception',async()=>{
+ const pieces=[{id:id(11),kind:'CONFORMING',product_sku_id:id(4)},{id:id(12),kind:'DEFECT',product_sku_id:id(4)}];
+ // après le tri : 1 pièce de la variante 4 et 2 de la variante 7 restent dues
+ const client=executor([],[{product_sku_id:id(4),quantity:1},{product_sku_id:id(7),quantity:2}],[{id:id(6)}],[],[]);
+ await expect(recordStationCheck(client,{purchaseOrderId:id(1),marketId:id(2),actorId:id(3),reference:'POSTE-1',pieces})).resolves.toBe(id(6));
+ expect(client.query.mock.calls.slice(3).map(c=>c[1])).toEqual([[id(6),id(4),2,2,1],[id(6),id(7),2,0,0]]);
+ expect(physical.receiveSupplierPackage).not.toHaveBeenCalled();
 });

@@ -305,7 +305,7 @@
     const census=populationCensus(payload);
     return PROCESS_PHASES.map(phase => {
       if (!phase.stages.length) {
-        return { key: phase.key, label: phase.label, helper: 'Non projetée ici · voir Order 360',
+        return { key: phase.key, label: phase.label, helper: 'Non disponible ici · voir Order 360',
           tone: 'neutral', href: undefined, observed: false };
       }
       const available = phase.stages.every(stage => byKey.get(stage)?.available);

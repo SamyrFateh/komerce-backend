@@ -81,6 +81,7 @@ export function setupDrawer() {
   if (dom.cartClear && dom.cartClear.dataset.drawerBound !== '1') {
     dom.cartClear.addEventListener('click', () => {
       if (state.cart.length === 0) return;
+      if (!window.confirm('Vider le panier ? Cette action ne peut pas être annulée.')) return;
       clearCart();
       showToast('🗑 Panier vidé');
     });
@@ -232,7 +233,16 @@ export function switchView(tab) {
   if (cartDrawer)  cartDrawer.classList.remove('open');
   document.body.classList.remove('cart-open');
 
-  if (tab === 'shop') {
+  if (tab === 'shop' && wasShop && document.querySelector('#k-grid .k-card')) {
+    // Déjà en boutique (mot Komerce, onglet Boutique) : le catalogue affiché est
+    // le bon. Le reconstruire le remélangeait et faisait clignoter les photos.
+    // Sur mobile, c'est la page de la catégorie visible qui défile.
+    const grid = document.getElementById('k-grid');
+    const page = [...grid.children].find((el) =>
+      el.classList.contains('k-cat-section') && Math.abs(el.offsetLeft - grid.scrollLeft) < 2);
+    if (page?.scrollTop) page.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollPageToTop('smooth');
+  } else if (tab === 'shop') {
     // Recréer le DOM catalogue une fois la vue Boutique redevenue visible.
     // renderGrid() remontera ensuite le pager mobile via b-catalog.js :
     // _recalcPagerVars → _setupInfiniteLoop → _setupMobilePager.

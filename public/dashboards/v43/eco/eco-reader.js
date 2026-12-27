@@ -2,12 +2,12 @@
  * Environnement `E` du rendu ECO extrait de la référence (eco-reference.js) : LECTURES PURES de l'état de l'adaptateur V13 (eco-adapter.js).
  * Chaque lecteur remplace, au même point d'appel, une fonction de calcul de la maquette (profit, totals, allocationLedger, shipStats, ...).
  * Aucun calcul de coût, de marge, de FX ou de consolidation : renommage, sélection et mise en forme des montants déjà projetés par le serveur.
- * Un champ sans lecteur serveur vaut null et s'affiche « Non projeté » (jamais zéro, jamais « conforme »). Seule exception de présentation,
+ * Un champ sans lecteur serveur vaut null et s'affiche « Non disponible » (jamais zéro, jamais « conforme »). Seule exception de présentation,
  * nommée : la largeur des barres de budget (rapport d'affichage de deux montants serveur ; aucun pourcentage n'est fourni par le serveur).
  */
 (function (root) {
   'use strict';
-  const NP = '<span class="muted" data-projection="non-projete">Non projeté</span>';
+  const NP = '<span class="muted" data-projection="non-projete">Non disponible</span>';
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /** Montant projeté par le serveur, avec sa devise d'affichage (valueOf : les comparaisons d'affichage du rendu restent valides). */
   class Amt { constructor(v, cur, note) { this.v = v; this.cur = cur; this.note = note; } valueOf() { return this.v; } toString() { return String(this.v); } }
@@ -34,7 +34,7 @@
     const E = {
       NP, state: st, profile: s.role === 'admin' ? 'admin' : s.scope, scopes, ruleVersion: s.rules ? s.rules.version : '',
       ruleDefs: s.rules ? Object.fromEntries(s.rules.rules.map(x => [x.post, [x.mode, x.target, x.basis, x.source]])) : {},
-      money, eur: money, num: v => (v == null ? NP : esc(numFmt(v, 3))), unit: (v, u) => (v == null ? NP : esc(numFmt(v, 3)) + ' ' + u), text: (v, u) => (v == null ? 'Non projeté' : numFmt(v, 3) + ' ' + u),
+      money, eur: money, num: v => (v == null ? NP : esc(numFmt(v, 3))), unit: (v, u) => (v == null ? NP : esc(numFmt(v, 3)) + ' ' + u), text: (v, u) => (v == null ? 'Non disponible' : numFmt(v, 3) + ' ' + u),
       neg: v => (v == null ? null : new Amt(-v.v, v.cur, v.note)),
       restrictMarkets: ref => ref.filter(m => scopes.includes(m[0])),
       // Barres : rapport d'affichage de deux montants serveur (aucun pourcentage fourni) ; solde absent = barre vide.

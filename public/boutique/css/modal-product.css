@@ -14,7 +14,7 @@
      garde toute sa hauteur. Positionnement structurel, zéro valeur magique. */
   box-sizing: border-box; max-width: 100%;
   flex: 0 0 auto; overflow: visible; min-height: 0;
-  background: var(--white); border-radius: 20px 20px 0 0;
+  background: var(--page-bg); border-radius: 20px 20px 0 0;
   margin-top: 0; position: relative; z-index: 2;
 }
 .k-modal-promo-badge {
@@ -479,6 +479,25 @@
   gap: 8px;
 }
 
+/* Axe long : une liste native à ouvrir, plutôt qu'une rangée à faire défiler. */
+.k-vg-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+/* Ordinateur : la rangée « Partager » existe déjà sous les boutons. */
+.k-modal-share-fab { display: none; }
+.k-modal-eur-price { font-size: 13px; color: var(--text-muted); white-space: nowrap; margin-right: auto; }
+#k-modal .k-od-search-link--product { order: 200; }
+.k-modal-eur-price:empty { display: none; }
+#k-modal:focus { outline: none; }
 .k-vp {
   display: flex;
   align-items: center;

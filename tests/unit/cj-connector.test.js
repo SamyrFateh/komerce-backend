@@ -483,4 +483,14 @@ describe('cj-connector — sante prestataires (mesure passive)', () => {
     expect(record.mock.calls[0][0]).toMatchObject({ provider: 'cj', operation: 'auth', outcome: 'retry', errorKind: 'http_5xx' });
     expect(JSON.stringify(record.mock.calls)).not.toMatch(/secret-key|cjdropshipping/);
   });
+
+  test('une photo partagée par plusieurs variantes reste rattachée à chacune', () => {
+    const variant = (vid, key, image) => ({ vid, variantSku: `S-${vid}`, variantKey: key, variantNameEn: key, variantImage: image, variantSellPrice: 3, inventoryNum: 5 });
+    const product = normalizeCjProduct({
+      pid: 'P1', productNameEn: 'Brush', productImage: 'https://cf.cjdropshipping.com/hero.jpg', productKeyEn: 'Color',
+      variants: [variant('1', 'Pink', 'https://cf.cjdropshipping.com/a.jpg'), variant('2', 'Blue', 'https://cf.cjdropshipping.com/a.jpg'), variant('3', 'Red', 'https://cf.cjdropshipping.com/hero.jpg')],
+    });
+    expect(product.media.map((m) => m.supplier_media_id)).toEqual(['P1:hero', 'P1:variant:1']);
+    expect(product.sellable_units.map((u) => u.media_refs)).toEqual([['P1:variant:1'], ['P1:variant:1'], ['P1:hero']]);
+  });
 });

@@ -58,3 +58,8 @@ test('V43 R1 : la projection de capacités de session est montée une seule fois
   expect(source).toMatch(/const marketDelegationSessionRouter = require\('\.\.\/routes\/market-delegation-session'\)/);
   expect((source.match(/app\.use\('\/api\/market-delegation', marketDelegationSessionRouter\)/g) || [])).toHaveLength(1);
 });
+
+test('monte /api/hub-station (poste à la douchette, Kanban géant, supervision du Hub)', () => {
+  expect(source).toContain("require('../routes/hub-station')");
+  expect(source).toContain("app.use('/api/hub-station', hubStationRouter)");
+});

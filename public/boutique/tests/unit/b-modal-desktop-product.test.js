@@ -32,6 +32,7 @@ jest.mock('../../js/b-store.js', () => ({
 jest.mock('../../js/b-utils.js', () => ({
   fmtPrice: (value) => value == null ? '' : `${value} KMF`,
   optimizeImgUrl: (url) => url,
+  showToast: jest.fn(),
 }));
 
 jest.mock('../../js/b-scroll-owner.js', () => ({
@@ -849,4 +850,56 @@ describe('b-modal-desktop-product — suggestions pleine largeur (PDP v3.1 §1/�
     renderDesktopProductDetail(detail(), createModalSelection(detail()));
     expect(zone.classList.contains(RAIL)).toBe(false);
   });
+});
+
+test('réassurance : le bureau et le mobile partagent le même contenu', () => {
+  const { renderTrust, TRUST_MARKUP } = require('../../js/b-modal-desktop-product.js');
+  document.body.innerHTML = '<div id="k-modal-trust"></div>';
+  renderTrust();
+  const mobile = document.createElement('div');
+  mobile.innerHTML = TRUST_MARKUP;
+  expect(document.getElementById('k-modal-trust').textContent).toBe(mobile.textContent);
+  expect(mobile.querySelectorAll('.k-modal-trust-item')).toHaveLength(2);
+});
+
+test('partage : adresse du produit envoyée à WhatsApp ou copiée, retirée sans produit', async () => {
+  const { renderShare } = require('../../js/b-modal-desktop-product.js');
+  document.body.innerHTML = '<button id="k-modal-share-fab" hidden></button><div id="k-modal-share-row"></div>';
+  const row = document.getElementById('k-modal-share-row');
+  const open = jest.spyOn(window, 'open').mockImplementation(() => null);
+  const writeText = jest.fn().mockResolvedValue();
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+  renderShare({ product: { id: PRODUCT_ID, name: 'Robe Dubaï' } });
+  expect(document.getElementById('k-modal-share-fab').hidden).toBe(false);
+  row.querySelector('.k-modal-share-btn--wa').click();
+  expect(open.mock.calls[0][0]).toMatch(/^https:\/\/wa\.me\/\?text=/);
+  row.querySelector('[data-action="copy"]').click();
+  await Promise.resolve();
+  expect(decodeURIComponent(open.mock.calls[0][0])).toContain(writeText.mock.calls[0][0]);
+
+  renderShare({ product: {} });
+  expect(row.innerHTML).toBe('');
+  expect(document.getElementById('k-modal-share-fab').hidden).toBe(true);
+  open.mockRestore();
+});
+
+test('liste longue : un choix en rupture reste lisible mais ne peut pas être pris', () => {
+  const { renderOptionList } = require('../../js/b-modal-desktop-product.js');
+  const contract = detail();
+  const selection = createModalSelection(contract);
+  const axis = contract.option_axes[0];
+  const [first, ...others] = axis.values;
+  const states = new Map([[first.value, 'AVAILABLE'], ...others.map(o => [o.value, 'OUT_OF_STOCK'])]);
+  const changed = jest.fn();
+  state.modalSelection = selection;
+  const select = renderOptionList(contract, { ...selection, selected_options: {} }, axis, axis.values, states, changed);
+  expect(select.options[0].textContent).toBe('Choisir');
+  expect(select.options[1].disabled).toBe(false);
+  expect(select.options[2].disabled).toBe(true);
+  expect(select.options[2].textContent).toMatch(/Rupture$/);
+  select.value = first.value;
+  select.dispatchEvent(new Event('change'));
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(state.modalSelection.selected_options[axis.key]).toBe(first.value);
 });

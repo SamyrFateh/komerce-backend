@@ -201,3 +201,14 @@ test('sert le cache hors ligne puis un 503 quand il est vide', async () => {
   expect(fallback.status).toBe(503);
   await expect(fallback.text()).resolves.toBe('Hors ligne');
 });
+
+test('affiche une page Komerce quand la navigation échoue hors ligne', async () => {
+  fetch.mockRejectedValue(new Error('offline'));
+  caches.match.mockResolvedValueOnce(null);
+  const { event, result } = fetchEvent();
+  Object.defineProperty(event.request, 'mode', { value: 'navigate' });
+  global.__swTest.handlers.fetch(event);
+  const page = await result();
+  expect(page.status).toBe(503);
+  await expect(page.text()).resolves.toContain('Pas de connexion internet');
+});

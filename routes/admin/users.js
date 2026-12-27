@@ -27,7 +27,7 @@
 const express = require('express');
 const { randomBytes } = require('crypto');
 const { createActionToken, revokeUserActionTokens } = require('../../services/credential-action-store');
-const { sendCredentialLink } = require('../../services/credential-invitation-email');
+const { sendCredentialLink, credentialLink } = require('../../services/credential-invitation-email');
 const {requestArgs:centralUserArgs,prepareCentralUserOperation,recordCentralUserOperation,readCentralUserOperation}=require('../../services/central-user-operation-service');
 const router  = express.Router();
 const db      = require('../../db');
@@ -246,6 +246,7 @@ router.get('/users/:id/market-scopes', ...marketAuthorityGuard, async (req, res,
       user,
       active: history.filter((scope) => !scope.revoked_at),
       history,
+      activation_link_available: activationLinkAvailable(),
     });
   } catch (err) { next(err); }
 });
@@ -394,9 +395,15 @@ router.post('/users', ...guard, (req, res, next) => {
 
 // ─── POST /api/admin/users/:id/resend-invitation ──────────────────
 // Admin central peut renvoyer un lien à un compte encore non activé.
-// Ne renvoie jamais le secret; remplace tout ancien lien de même finalité.
+// Remplace tout ancien lien de même finalité. Le secret n'est jamais renvoyé, sauf `delivery: 'link'` :
+// staging seulement, sans service d'e-mail, la direction le transmet elle-même (décision propriétaire du 27/12/2026).
+const activationLinkAvailable = () => process.env.KOMERCE_ENV === 'staging';
 router.post('/users/:id/resend-invitation', ...marketAuthorityGuard, async (req, res, next) => {
   try {
+    const asLink = req.body?.delivery === 'link';
+    if (asLink && !activationLinkAvailable()) {
+      return res.status(403).json({ error: 'Lien d’activation indisponible hors staging.', code: 'ACTIVATION_LINK_STAGING_ONLY' });
+    }
     const result = await withTransaction(async (client) => {
       const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'resend',req.params.id,[],null));
       const { rows: [user] } = await client.query(
@@ -413,9 +420,17 @@ router.post('/users/:id/resend-invitation', ...marketAuthorityGuard, async (req,
       const token = (await createActionToken(client, {
         userId: user.id, purpose: 'account_activation',
       })).token;
+      // Construit avant validation : une adresse publique absente annule tout, l'ancien lien reste bon.
+      const link = asLink ? credentialLink(token, 'account_activation') : null;
       await recordCentralUserOperation(client,prepared,{userId:user.id});
-      return { email: user.email, token };
+      return { email: user.email, token, link };
     },req);
+    if (asLink) {
+      log.info({ actorId: req.user.id, userId: req.params.id }, '[admin/users] Lien d’activation remis à la direction');
+      res.set('Cache-Control', 'no-store');
+      return res.json({ success: true, invitation_sent: false, activation_link: result.link,
+        ...(req.get('X-Delegation-Actor') && { user_id: req.params.id }) });
+    }
     const delivery = await sendCredentialLink({
       email: result.email, token: result.token, purpose: 'account_activation',
     });

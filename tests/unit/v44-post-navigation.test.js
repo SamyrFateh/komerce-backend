@@ -59,9 +59,9 @@ describe('V44 functional workspaces', () => {
     expect(postContext('support','docs',['docs'])[1]).toContain('Aucun guichet de tickets');
     expect(postContext('support','shipping',['docs'])).toBeNull();
   });
-  test('sourcing register and source views do not imply write rights', () => {
+  test('sourcing register is not a queue ; sources is a workstation whose gestures stay under server authority', () => {
     expect(sourcingContext('candidates')[1]).toContain('n’est pas une file');
-    expect(sourcingContext('sources')[1]).toContain('état réel');
+    expect(sourcingContext('sources')[1]).toContain('certifier');
     expect(sourcingContext('unknown')).toBeNull();
     expect(postContext('market_operator','shipping',['shipping'])[1]).toContain('mainlevée');
   });
@@ -164,7 +164,7 @@ test('Responsable marché : Atelier économique canonique, périmètre choisi et
 test('Admin : atelier economique V44 (Groupe ou marche liste), aucun droit invente, aucun profil sans destination eco',()=>{
  const destinations=['pilot','ops','eco','cash','action','shipping','docs'];
  const caps={central:true,markets:[{market_code:'KM'},{market_code:'CM'},{market_code:'CG'}]};
- expect(mockMenu('admin',destinations).find(e=>e.id==='finance')).toEqual({id:'finance',label:'Finance & économie',page:'eco',view:null});
+ expect(mockMenu('admin',destinations).find(e=>e.id==='finance')).toEqual({id:'finance',label:'Atelier économique',page:'eco',view:null});
  expect(marketAtelierUrl('admin',destinations,caps,'ALL')).toBe('/admin/workspaces/pricing');
  expect(marketAtelierUrl('admin',destinations,caps,'KM')).toBe('/admin/workspaces/pricing?market=KM');
  expect(marketAtelierUrl('admin',destinations,caps,'ZZ')).toBe('/admin/workspaces/pricing');
@@ -198,4 +198,9 @@ test('Découvrir Komerce : chaque parcours du menu partenaire existe dans le gui
  expect(partnerJourneys).toHaveLength(4);
  for(const [id] of partnerJourneys.slice(1))expect(block).toContain('"'+id+'"');
  expect(partnerJourneys.map(([,text])=>text).join(' ')).not.toMatch(/G\d\d|checkout|recette|PO/);
+});
+
+test('« Kanban Hub » ouvre les écrans Hub Scan First ; l’ancien lecteur ne sert plus qu’aux achats et dossiers', () => {
+  const { hubScreens } = require('../../public/dashboards/v44/bridge/post-navigation');
+  expect(hubScreens.map(([, label, url]) => [label, url])).toEqual([['Kanban Hub', '/admin/hub-mural'], ['Supervision Hub', '/admin/hub-responsable'], ['Poste agent', '/admin/hub-poste']]);
 });

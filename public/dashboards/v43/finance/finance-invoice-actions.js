@@ -92,7 +92,7 @@
           table.appendChild(make('p','','Facture '+i.id+' · '+i.status+' · '+i.amount_kmf+' KMF'));
           table.appendChild(make('p','muted','Référence de règlement : '+(i.payment_reference||'—')));
           if(i.balance?.hub_receivable_kmf!=null)table.appendChild(make('p','','Reste dû : '+i.balance.hub_receivable_kmf+' KMF'));
-          if(review.adjustment_required===true)table.appendChild(make('p','muted','Régularisation à examiner · '+(review.adjustment?.status||'Non projeté')+' · '+(review.adjustment?.delta_kmf??'Non projeté')+' KMF. Facture initiale inchangée.'));
+          if(review.adjustment_required===true)table.appendChild(make('p','muted','Régularisation à examiner · '+(review.adjustment?.status||'Non disponible')+' · '+(review.adjustment?.delta_kmf??'Non disponible')+' KMF. Facture initiale inchangée.'));
           if(i.status==='ISSUED'&&!operation){
             const form=make('div','v4-form'),ref=field(form,'Référence du paiement reçu','text','');
             form.appendChild(button('Consigner le règlement',async()=>{
@@ -105,8 +105,8 @@
             }));table.appendChild(form);
           }
         }else{
-          table.appendChild(make('p','','Total du relevé : '+(s?.total_kmf??'Non projeté')+' KMF'));
-          table.appendChild(make('p','muted','Couverture : '+(s?.coverage?.status||'Non projeté')));
+          table.appendChild(make('p','','Total du relevé : '+(s?.total_kmf??'Non disponible')+' KMF'));
+          table.appendChild(make('p','muted','Couverture : '+(s?.coverage?.status||'Non disponible')));
           for(const c of ['EUR','XAF'])if(s?.informational_totals?.[c]?.amount!=null)table.appendChild(make('p','muted','Équivalent informatif '+c+' : '+s.informational_totals[c].amount));
           if(review.overlapping_invoice_id)table.appendChild(make('p','muted','Période chevauchante : '+review.overlapping_invoice_id));
           if(review.can_issue===true&&!operation){

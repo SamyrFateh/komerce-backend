@@ -40,6 +40,9 @@ module.exports = {
       'middleware/internal-static-guard.js',
       'middleware/versioned-asset-cache.js',
     ],
+    bootstrap: [
+      'bootstrap/storefront-bundle.js',
+    ],
     compositionRoots: [
       'public/boutique/js/main.js',
       'public/boutique/js/boutique.js',
@@ -73,6 +76,7 @@ module.exports = {
     ],
       tests: [
       'tests/unit/versioned-asset-cache.test.js',
+      'tests/unit/storefront-bundle.test.js',
       'tests/unit/internal-static-guard.test.js',
       'tests/integration/api.test.js',
       'tests/integration/isweep-invariants.test.js',

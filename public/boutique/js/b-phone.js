@@ -302,10 +302,10 @@ export function makeIntlPhoneInput(id, label, dataObj, key) {
   sel.id = id + '-country';
   sel.setAttribute('aria-label', 'Indicatif téléphonique');
   sel.className = 'k-ck-phone-select';
-  sel.style.width = '82px';
+  sel.style.width = '112px';
   sel.style.height = '42px';
   sel.style.boxSizing = 'border-box';
-  sel.style.flex = '0 0 82px';
+  sel.style.flex = '0 0 112px';
   const preselected = defaultIdentityPhoneCode();
   PHONE_COUNTRIES.forEach(function(c) {
     const opt = document.createElement('option');

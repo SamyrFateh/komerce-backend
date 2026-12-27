@@ -8,7 +8,7 @@
  * @outputs       resolved_supplier_source, eligibility_sql, removal_blockers
  * @depends       none
  * @used-by       services/purchasing-trigger-service.js, services/catalog-public-view.js, services/hub-procurement-dossier.js, services/purchasing-admin-service.js, scripts/recette/audit-sku-supplier-link.js
- * @db-read       product_suppliers, suppliers, product_skus, products, purchase_orders, purchase_lines
+ * @db-read       product_suppliers, suppliers, product_skus, products, purchase_orders, purchase_lines, supplier_local_offers
  * @db-write      none
  * @db-txn        caller_owned
  * @doctrine      docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md
@@ -87,6 +87,8 @@ function skuSourceResolvedSql(skuAlias) {
       providerSql: `${skuAlias}.supplier_order_identity->>'provider'`,
       identitySql: `${skuAlias}.supplier_order_identity`,
     })}
+    OR EXISTS (SELECT 1 FROM supplier_local_offers slo JOIN suppliers ls ON ls.id = slo.supplier_id
+                WHERE slo.sku_id = ${skuAlias}.id AND slo.status = 'APPROVED' AND ls.is_active = TRUE AND ls.deleted_at IS NULL)
   )`;
 }
 

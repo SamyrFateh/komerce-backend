@@ -62,7 +62,6 @@ import {
   _onPagerScroll,
   _scrollPagerToCat,
   _scrollPagerToGhost,
-  _reshuffleToutInDOM,
   _setupInfiniteLoop,
   destroyMobilePager,
 }                         from './b-pager.js';
@@ -72,6 +71,7 @@ import {
   getSectionOrder,
   matchesSubcategory,
 }                         from './shop-schema.js';
+import { searchProducts, arrangeProducts } from './catalog-search.js';
 import { renderProductCard }  from './render/render-product-card.js';
 import { renderHomeSections } from './render/render-home-sections.js';
 import {
@@ -117,7 +117,7 @@ bus.on('catalog:cat-changed', function(cat) {
 
 
 // ╔══════════════════════════════════════════════════════════════════╗
-// ║  §4 · CATALOG — Promos, grille, pagination, shuffle             ║
+// ║  §4 · CATALOG — Promos, grille, pagination                      ║
 // ╚══════════════════════════════════════════════════════════════════╝
 
 /**
@@ -202,16 +202,71 @@ function updateHeroProductCount(count) {
 
 /* ── LOAD PRODUCTS ──────────────────────────────────────────────── */
 
+/** Première page : de quoi remplir l'accueil. Le reste suit pendant que le client regarde. */
+const FIRST_PAGE_SIZE = 60;
+const NEXT_PAGE_SIZE = 250;
+
+const _availableProducts = data => (Array.isArray(data) ? data : data.products || []).filter(p => p.is_available !== false);
+
+/** Suite du catalogue. L'ordre du serveur est total : deux pages ne se recoupent pas ; le dédoublonnage couvre un ajout entre deux lectures. */
+async function _loadRemainingPages(firstPage) {
+  const requests = [];
+  for (let offset = FIRST_PAGE_SIZE; offset < firstPage.total; offset += NEXT_PAGE_SIZE) {
+    requests.push(K.products.list({ limit: NEXT_PAGE_SIZE, offset }));
+  }
+  const byId = new Map();
+  for (const page of [firstPage, ...await Promise.all(requests)]) {
+    for (const product of _availableProducts(page)) byId.set(String(product.id), product);
+  }
+  return [...byId.values()];
+}
+
+function _showFirstPage(products) {
+  setProducts(products);
+  state.products = getAllProducts();
+  state.filtered = [...state.products];
+  setupCats();
+  renderGrid();
+  markAllCartButtons();
+}
+
+/** Le client a pu défiler ou chercher pendant le chargement : on lui rend sa place. */
+function _renderKeepingPlace() {
+  const query = dom.searchInput?.value.trim() || '';
+  if (query.length >= 2) state.filtered = searchProducts(state.products, query);
+  const scroller = () => dom.grid?.querySelector(`.k-cat-section[data-cat="${state.activeCat}"]:not([data-ghost])`);
+  const inSection = scroller()?.scrollTop || 0;
+  const inPage = dom.pageScroll?.scrollTop || 0;
+  renderGrid();
+  requestAnimationFrame(() => {
+    if (inSection && scroller()) scroller().scrollTop = inSection;
+    if (inPage) dom.pageScroll.scrollTop = inPage;
+  });
+}
+
 async function loadProducts() {
+  let firstPageShown = false;
   // Charger via product-store (source unique — cache + normalisation)
   let products;
   try {
     if (typeof K === 'undefined' || !K.products) throw new Error('K non disponible');
-    const data = await K.products.list({ limit: 1000 });
-    const raw = (Array.isArray(data) ? data : data.products || []).filter(p => p.is_available !== false);
+    const data = await K.products.list({ limit: FIRST_PAGE_SIZE });
+    let raw = _availableProducts(data);
+    if (data.total > FIRST_PAGE_SIZE) {
+      _showFirstPage(raw);
+      firstPageShown = true;
+      raw = await _loadRemainingPages(data);
+    }
     writeCache(raw);                       // FIX BUG-C2 : persistance offline
     products = setProducts(raw);           // product-store normalise + met en cache
   } catch (e) {
+    if (firstPageShown) {
+      // La suite n'est pas arrivée : ce qui est affiché reste valable, et le panier n'est pas
+      // comparé à un catalogue incomplet.
+      console.warn('[loadProducts] suite du catalogue indisponible', e?.message);
+      window.addEventListener('online', () => loadProducts(), { once: true });
+      return;
+    }
     console.warn('[loadProducts] API KO → fallback cache product-store');
     // Même clé canonique que writeCache() : ne jamais exposer le cache KM
     // aux visiteurs CM/CG lors d'une coupure API.
@@ -235,7 +290,8 @@ async function loadProducts() {
   // setupCats() re-rend les chips ET repose les listeners de click si le HTML a changé.
   setupCats();
 
-  renderGrid();
+  if (firstPageShown) _renderKeepingPlace();
+  else renderGrid();
   markAllCartButtons();
 
   // Badge favoris en promo
@@ -513,18 +569,21 @@ function renderGrid() {
   dom.grid.classList.remove('k-grid-flat-subcat');
   _unmountFlatSubcatChrome();
 
-  let list = (state.activeCat === 'all' || _isMobile)
+  // Une recherche porte toujours sur tout le catalogue, quel que soit le rayon ouvert.
+  const _searchQuery = (dom.searchInput && dom.searchInput.value.trim()) || '';
+  const _searching = _searchQuery.length >= 2;
+
+  let list = (state.activeCat === 'all' || _isMobile || _searching)
     ? state.filtered
     : state.activeCat === 'Soldes'
       ? state.filtered.filter(p => (p.promo_pct || 0) > 0)
       : state.filtered.filter(p => _normalizeCat(p.category) === state.activeCat);
   // Compteur univers (avant filtrage sous-cat) — alimente la barre contextuelle desktop.
   const _catCount = list.length;
-  if (!_isMobile && state.activeSubcat) {
+  if (!_isMobile && !_searching && state.activeSubcat) {
     list = list.filter(p => matchesSubcategory(state.activeCat, state.activeSubcat, p.subcategory));
   }
 
-  const _searchQuery = (dom.searchInput && dom.searchInput.value.trim()) || '';
   if (list.length === 0) {
     dom.grid.classList.remove('k-grid-has-sections', 'k-grid-cat-pager');
     destroyMobilePager();
@@ -532,7 +591,7 @@ function renderGrid() {
     if (state.products.length === 0) {
       dom.grid.innerHTML = renderCatalogEmptyState();
       reason = 'catalog';
-    } else if (_searchQuery.length >= 2) {
+    } else if (_searching) {
       dom.grid.innerHTML = renderSearchEmptyState(_searchQuery);
       reason = 'search';
     } else {
@@ -549,7 +608,7 @@ function renderGrid() {
     return;
   }
 
-  const useSections = state.activeCat === 'all' || _isMobile;
+  const useSections = state.activeCat === 'all' || _isMobile || _searching;
 
   // ── RECHERCHE ACTIVE : jamais d'équilibrage ──────────────────────────────
   // _balancedPick est un sélecteur de VITRINE : il limite uniquement la
@@ -566,8 +625,6 @@ function renderGrid() {
   // tout le pager mobile — le basculer casserait le scroll). On retire
   // uniquement la sélection. render-home-sections.js n'a aucun seuil de
   // section maigre : lui passer la liste entière est sûr.
-  const _searching = !!(dom.searchInput && dom.searchInput.value.trim().length >= 2);
-
   let pageItems;
   if (useSections) {
     // Desktop : 16 par section max (4 visibles + 12 révélables via "Voir plus").
@@ -588,7 +645,8 @@ function renderGrid() {
       isMobile:          _isMobile,
       renderCard:        _renderCard,
       normalizeCategory: _normalizeCat,
-      shuffle:           _shuffle,
+      arrange:           arrangeProducts,
+      isSearching:       _searching,
     });
     _triggerGridEnterAnim();
     _bindGridEvents();
@@ -605,7 +663,9 @@ function renderGrid() {
         _setupInfiniteLoop();      // ghost loop : clone Tout à la fin — DOIT être avant _setupMobilePager
         _setupMobilePager();       // listeners scroll/touch — DOM ghost déjà stabilisé
         if (state.activeCat !== 'all') {
-          setTimeout(function() { _scrollPagerToCat(state.activeCat, 'instant'); }, 80);
+          // Une recherche s'affiche sur la page « Tout », où sont tous les résultats.
+          const target = _searching ? 'all' : state.activeCat;
+          setTimeout(function() { _scrollPagerToCat(target, 'instant'); }, 80);
         }
       });
     } else {
@@ -661,14 +721,6 @@ function renderGrid() {
 
 /* ── HELPERS PAGINATION ─────────────────────────────────────────── */
 
-function _shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    let j = Math.floor(Math.random() * (i + 1));
-    let tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
-  }
-  return arr;
-}
-
 function _balancedPick(list, pageSize, maxPerCat) {
   // Une vitrine peut limiter la densité d'une catégorie riche, mais elle ne
   // doit jamais faire disparaître une catégorie publiable parce qu'elle ne
@@ -693,9 +745,9 @@ function _balancedPick(list, pageSize, maxPerCat) {
 
   const flat = [];
   for (const cat of order) {
-    const shuffled = _shuffle([...byCat.get(cat)]);
-    const take = Math.min(perCat, shuffled.length);
-    for (let i = 0; i < take; i++) flat.push(shuffled[i]);
+    const arranged = arrangeProducts(byCat.get(cat));
+    const take = Math.min(perCat, arranged.length);
+    for (let i = 0; i < take; i++) flat.push(arranged[i]);
   }
   return flat;
 }
@@ -715,6 +767,12 @@ function _installGridDelegation() {
     // #k-fav-grid (vue favoris), .k-cat-section (sections desktop).
     const grid = e.target.closest('#k-grid, #k-fav-grid');
     if (!grid) return;
+
+    if (e.target.closest('[data-empty-see-all]')) {
+      const allChip = document.querySelector('.k-chip[data-cat="all"]');
+      if (allChip) allChip.click();
+      return;
+    }
 
     const card = e.target.closest('.k-card');
     if (!card) return;
@@ -831,7 +889,6 @@ function _bindGridEvents() {
       const chip = document.querySelector('.k-chip[data-cat="' + cat + '"]');
       if (chip) { chip.classList.add('active'); centerActiveChip(chip); }
       // Fix: sync subcats rail + sidebar desktop (était absent → orphelins desktop)
-      _toggleSidebarForCat(cat);
       if (isDesktop()) {
         import('./controllers/home-controller.js').then(function(m) {
           m.renderSubcatRail(cat);
@@ -915,31 +972,49 @@ function setupCatSwipeNav() {
  * Un seul point de restauration, appelé partout où la recherche se termine.
  */
 function _resetSearchFilter() {
-  state.filtered = (state.activeCat && state.activeCat !== 'all' && isDesktop())
-    ? state.products.filter(p => _normalizeCat(p.category) === state.activeCat)
-    : [...state.products];
+  state.filtered = [...state.products];
   renderGrid();
 }
 
+/* Résultats au clavier : ↑/↓ parcourent, Entrée ouvre, Échap ferme. */
+function _handleSearchKeys(e) {
+  const items = [...dom.searchDrop.querySelectorAll('.k-search-item')];
+  if (e.key === 'Escape') {
+    dom.searchDrop.classList.remove('open');
+    return;
+  }
+  const current = items.findIndex(item => item.classList.contains('is-active'));
+  if (e.key === 'Enter') {
+    if (current >= 0) items[current].click();
+    else { dom.searchDrop.classList.remove('open'); dom.searchInput.blur(); }
+    e.preventDefault();
+    return;
+  }
+  if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !items.length) return;
+  e.preventDefault();
+  const next = e.key === 'ArrowDown'
+    ? (current + 1) % items.length
+    : (current <= 0 ? items.length : current) - 1;
+  items.forEach((item, index) => {
+    item.classList.toggle('is-active', index === next);
+    item.setAttribute('aria-selected', String(index === next));
+  });
+  dom.searchInput.setAttribute('aria-activedescendant', items[next].id);
+  items[next].scrollIntoView?.({ block: 'nearest' });
+}
+
 function setupSearch() {
+  dom.searchInput.addEventListener('keydown', _handleSearchKeys);
   dom.searchInput.addEventListener('input', () => {
     clearTimeout(state.searchTimeout);
-    const q = dom.searchInput.value.trim().toLowerCase();
+    const q = dom.searchInput.value.trim();
     if (q.length < 2) {
       dom.searchDrop.classList.remove('open');
       _resetSearchFilter();
       return;
     }
     state.searchTimeout = setTimeout(() => {
-      // Fix: sur desktop avec une catégorie active, recherche dans la cat courante
-      const pool = (isDesktop() && state.activeCat && state.activeCat !== 'all')
-        ? state.products.filter(p => _normalizeCat(p.category) === state.activeCat)
-        : state.products;
-      const results = pool.filter(p =>
-        p.name.toLowerCase().includes(q) ||
-        (p.category || '').toLowerCase().includes(q) ||
-        (p.description || '').toLowerCase().includes(q)
-      );
+      const results = searchProducts(state.products, q);
       state.filtered = results;
       renderGrid();
       renderSearchDropdown(results.slice(0, 8));
@@ -951,13 +1026,14 @@ function setupSearch() {
 }
 
 function renderSearchDropdown(results) {
+  dom.searchInput.removeAttribute('aria-activedescendant');
   if (!results.length) {
     dom.searchDrop.innerHTML = '<div class="k-search-empty">Aucun résultat<button type="button" class="k-od-search-link" data-on-demand="search">Demander à votre conseiller</button></div>';
     dom.searchDrop.classList.add('open');
     return;
   }
-  dom.searchDrop.innerHTML = results.map(p => `
-    <div class="k-search-item" data-id="${p.id}">
+  dom.searchDrop.innerHTML = results.map((p, index) => `
+    <div class="k-search-item" id="k-search-item-${index}" role="option" aria-selected="false" data-id="${p.id}">
       <img src="${optimizeImgUrl(p.image_url, 80)}" alt="${sanitize(p.name)}" loading="lazy" decoding="async">
       <div class="k-search-item-info">
         <div class="k-search-item-name">${sanitize(p.emoji || '')} ${sanitize(p.name)}</div>

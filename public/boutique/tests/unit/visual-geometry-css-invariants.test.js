@@ -497,7 +497,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
       expect(add).toMatch(
         /background\s*:\s*var\(--action-commerce\)/
       );
-      expect(plus).toMatch(/font-size\s*:\s*18px/);
+      expect(plus).toMatch(/font-size\s*:\s*22px/);
       expect(plus).toMatch(/color\s*:\s*var\(--text\)/);
       expect(inCart).toMatch(
         /background\s*:\s*var\(--state-positive\)/
@@ -632,7 +632,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
       expect(block).not.toMatch(/green-bg|cta-green|green-text/);
     });
 
-    it('LOT10-c : le shell desktop est blanc avec profondeur neutre', () => {
+    it('LOT10-c : le shell desktop suit le fond commun avec profondeur neutre', () => {
       const blocks = [...layout.matchAll(/\.k-header\s*\{([^}]+)\}/gs)]
         .map(m => m[1]);
 
@@ -640,7 +640,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
         blocks.find(b => /z-index\s*:\s*220/.test(b)) || '';
 
       expect(desktop).toMatch(
-        /background\s*:\s*rgba\(255,255,255,\.94\)/
+        /background\s*:\s*var\(--surface-sand-97\)/
       );
       expect(desktop).toMatch(/border-bottom\s*:\s*0/);
       expect(desktop).toMatch(/box-shadow\s*:\s*none/);
@@ -946,17 +946,13 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
       checkout = readCss('checkout-vertical-rail.css');
     });
 
-    it('MOB-H1 : le bouton panier garde son offset validé et son icône reste centrée', () => {
+    it('MOB-H1 : le panier est groupé avec la fermeture (centre = compteur) et son icône reste centrée', () => {
       const cart = polish.match(
         /#k-modal \.k-modal-cart-btn\s*\{([^}]+)\}/s
       )?.[1] ?? '';
 
-      expect(cart).toMatch(/position\s*:\s*absolute/);
-      expect(cart).toMatch(/top\s*:\s*50%/);
-      expect(cart).toMatch(/left\s*:\s*calc\(50%\s*\+\s*18px\)/);
-      expect(cart).toMatch(
-        /transform\s*:\s*translate\(-50%,\s*-50%\)/
-      );
+      expect(cart).toMatch(/position\s*:\s*relative/);
+      expect(cart).toMatch(/width\s*:\s*44px/);
 
       const icon = polish.match(
         /#k-modal \.k-modal-cart-icon\s*\{([^}]+)\}/s
@@ -970,9 +966,6 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
       );
 
       // Panier centré uniquement au repos ; au scroll il rejoint la croix.
-      expect(polish).toMatch(
-        /#k-modal\.is-scrolled \.k-modal-cart-btn\s*\{[^}]*position\s*:\s*relative/
-      );
     });
 
     it('MOB-H2 : le titre scrollé ne traverse pas la zone du panier', () => {

@@ -263,7 +263,7 @@ const hubBoardRead = [
   denyTransitaireHub,
   attachMarketDelegatedRoleFor(HUB_VIEW_ROLES),
   // Explicit list retains Security 360's static proof of the allowed readers.
-  requireRole(['admin', 'agent_hub', 'market_operator', 'agent_relais',
+  requireRole(['admin', 'agent_hub', 'market_operator',
     'finance', 'sourcing', 'support']),
 ];
 

@@ -341,6 +341,8 @@ function appendCancelAction(container, order) {
     } catch (err) {
       out.textContent = err?.status === 422 || err?.status === 403 || err?.status === 404
         ? 'Annulation refusée : ' + (err.message || 'cette commande ne peut plus être annulée.')
+        : err?.status === 409
+        ? 'Annulation impossible en ligne. ' + (err.message || 'Contactez le service client.')
         : 'Annulation non confirmée. Vérifiez l’état de la commande avant de réessayer.';
       button.disabled = false;
     }

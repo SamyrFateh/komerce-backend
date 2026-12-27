@@ -2,7 +2,7 @@
  * Adaptateur Commerce V43 : lecture serveur -> état d'affichage. Fonction pure `build`, lecture GET seule dans `load`.
  * Lecture : GET /api/admin/dashboard/commerce/market/:code?period=N (routes/admin-dashboard-market.js ; services/dashboard-commerce.js buildCommerce : @db-write none, SELECT seuls ;
  * projection en devise du marché par services/dashboard-metrics/market-currency.js). Seuls les champs de la maquette sont projetés : ventes payées, commandes créées, acheteurs payants
- * (cohorte), assortiment (produits vendus). La marge et les signaux de rentabilité ne sont PAS lus (la rentabilité vient d'ECO). Aucun calcul : valeur absente = null (« Non projeté »).
+ * (cohorte), assortiment (produits vendus). La marge et les signaux de rentabilité ne sont PAS lus (la rentabilité vient d'ECO). Aucun calcul : valeur absente = null (« Non disponible »).
  * Contrat de champs : tests/unit/v43-commerce-adapter-contract.test.js (variables `$`).
  */
 (function (root) {
@@ -42,6 +42,7 @@
       generatedAt: $c && $c.data_quality ? nz($c.data_quality.generated_at) : null,
       kpis: $c ? { paid: amount(find($c.kpis, 'ca_encaisse')), orders: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'cmds_creees')),
         basket: amount(find($c.kpis, 'panier_moyen')), soldProducts: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'produits_actifs_vendus')) } : null,
+      pendingPayments: $c && Number.isSafeInteger($c.pending_payments) ? String($c.pending_payments) : null,
       buyers: $b ? { paid: $b.paid_buyers == null ? null : String($b.paid_buyers), completeness: nz($b.completeness), unidentified: $b.unidentified_paid_orders == null ? null : String($b.unidentified_paid_orders) } : null,
       products: $c ? ($c.top_products || []).map($p => ({ ref: nz($p.product_ref), name: nz($p.name), image: nz($p.image_url), quantity: $p.quantity == null ? null : String($p.quantity),
         revenue: $p.revenue_display != null

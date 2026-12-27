@@ -272,7 +272,7 @@ function renderSuggestions(sameCat, otherCat, categoryName) {
       <div class="k-sug-section">
         <div class="k-sug-title">
           <span class="k-sug-title-icon">🔍</span>
-          <span class="k-sug-title-text">Vous aimeriez vraiment ${sanitize(catLabel)}</span>
+          <span class="k-sug-title-text">Vous aimerez aussi</span>
         </div>
         ${chipsHTML}
         <div class="k-sug-grid k-sug-grid--same">${sameCat.map(_renderSuggestionCard).join('')}</div>

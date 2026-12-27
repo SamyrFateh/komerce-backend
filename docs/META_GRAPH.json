@@ -1,20 +1,20 @@
 {
-  "generatedAt": "2026-12-23T21:08:16.055Z",
+  "generatedAt": "2026-12-27T11:10:27.427Z",
   "sources": {
     "backend": {
-      "nodes": 2544
+      "nodes": 2591
     },
     "boutique": {
-      "modules": 107,
+      "modules": 114,
       "endpoints": 72
     },
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 401
+      "canonicalEdges": 397
     },
     "contract": {
-      "endpoints": 927
+      "endpoints": 952
     }
   },
   "summary": {
@@ -1604,7 +1604,8 @@
       ],
       "tables": [
         "invoices",
-        "orders"
+        "orders",
+        "users"
       ]
     },
     "/api/admin/dashboard/logistics": {
@@ -1763,6 +1764,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2097,6 +2099,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2116,6 +2119,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2136,6 +2140,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2156,6 +2161,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2455,10 +2461,12 @@
       "status": "UNKNOWN",
       "routeFile": "routes/market-delegation-session.js",
       "services": [
-        "services/session-capabilities-service.js"
+        "services/session-capabilities-service.js",
+        "services/simulation-visibility.js"
       ],
       "tables": [
-        "users"
+        "users",
+        "e2e_test_accounts"
       ]
     },
     "/api/purchasing/supplier-payments/finance-queue": {
@@ -3707,6 +3715,8 @@
         "purchase_lines",
         "order_items",
         "purchase_order_authorizations",
+        "hub_purchase_allocations",
+        "hub_box_effective_placements",
         "order_status_history"
       ]
     },
@@ -3737,6 +3747,8 @@
         "purchase_lines",
         "order_items",
         "purchase_order_authorizations",
+        "hub_purchase_allocations",
+        "hub_box_effective_placements",
         "order_status_history"
       ]
     },
@@ -4421,6 +4433,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -4440,6 +4453,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -4831,6 +4845,7 @@
         "routes/auth.js",
         "routes/cash.js",
         "routes/hub.js",
+        "routes/invoices.js",
         "routes/logistics.js",
         "routes/market-delegation-catalog.js",
         "routes/market-delegation-session.js",
@@ -5990,6 +6005,15 @@
         "canonical/js/demo-order-flow.js"
       ]
     },
+    "e2e_test_accounts": {
+      "routes": [
+        "routes/market-delegation-session.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/finance-journal-workspace.js"
+      ]
+    },
     "order_comments": {
       "routes": [
         "routes/hub-dashboard.js",
@@ -6077,6 +6101,24 @@
       ]
     },
     "purchase_order_authorizations": {
+      "routes": [
+        "routes/orders/cancel.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ]
+    },
+    "hub_purchase_allocations": {
+      "routes": [
+        "routes/orders/cancel.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/order-360.js"
+      ]
+    },
+    "hub_box_effective_placements": {
       "routes": [
         "routes/orders/cancel.js"
       ],

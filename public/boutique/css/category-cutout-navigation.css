@@ -13,7 +13,7 @@
 .k-shelf-rail {
   gap: 6px;
   padding: 7px 10px 9px;
-  background: var(--white);
+  background: var(--page-bg);
 }
 
 /* Modifier visuel explicite : .k-chip reste le contrat fonctionnel historique. */
@@ -213,7 +213,7 @@
     scrollbar-width: none;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
-    background: var(--white);
+    background: var(--page-bg);
     /* Surface/ombre finale possédée par mobile-catalog-convergence.css. */
   }
 
@@ -222,7 +222,8 @@
     display: block;
     width: 54px;
     height: 3px;
-    margin: 4px auto 5px;
+    /* Remonte dans le bas vide des vignettes, qui gardent leurs 56 px à toucher. */
+    margin: -7px auto 2px;
     border-radius: 999px;
     background: var(--green-alpha-14);
     pointer-events: none;
@@ -251,12 +252,12 @@
 
   .k-cats-can-scroll-back .k-cats-wrap-fade-left {
     width: 14px;
-    background: linear-gradient(to right, var(--white), transparent);
+    background: linear-gradient(to right, var(--page-bg), transparent);
   }
 
   .k-cats-can-scroll-forward .k-cats-wrap-fade-right {
     width: 36px;
-    background: linear-gradient(to left, var(--white), transparent);
+    background: linear-gradient(to left, var(--page-bg), transparent);
   }
 
   /* Keep the direction cue inside the viewport even when only a sliver of
@@ -486,13 +487,13 @@
 
   .k-cat-cutout .k-chip-label,
   .k-cat-cutout.active .k-chip-label {
-    max-width: 54px;
+    max-width: 74px;
     z-index: 2;
     margin-top: 1px;
     padding: 0 2px 2px;
-    background: var(--white);
+    background: var(--page-bg);
     color: var(--catalog-nav-muted);
-    font-size: 9.5px;
+    font-size: 12px;
     font-weight: 620;
     line-height: 1.15;
     letter-spacing: -.01em;

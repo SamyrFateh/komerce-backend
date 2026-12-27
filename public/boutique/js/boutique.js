@@ -93,6 +93,8 @@ import {
 }                              from './b-pager.js';
 import { installScrollOwner, scrollPageToElement } from './b-scroll-owner.js';
 import { install as installShareCart } from './b-share-cart.js';
+import { setupHelp } from './b-help.js';
+import { requestedProductRef, shopAddress } from './product-address.js';
 import './b-group-banner.js'; // chargé pour init auto si token actif
 import './b-cart-stepper-guard.js'; // correctif capture document vs boutons +/-
 
@@ -433,8 +435,20 @@ function init() {
   initFlatSubcat();
   installShareCart();
   setupFooterLinks();
-  loadProducts();
+  setupHelp();
+  const wantedRef = requestedProductRef();
+  // La boutique du pays se place sous la fiche : fermer y ramène, au lieu de quitter le site.
+  if (wantedRef) history.replaceState({}, '', shopAddress());
+  Promise.resolve(loadProducts()).then(() => openRequestedProduct(wantedRef)).catch(() => {});
   loadRelais();
+}
+
+/** Lien reçu vers un produit : la fiche s'ouvre dès que le catalogue est là. */
+function openRequestedProduct(ref) {
+  if (!ref) return;
+  const product = state.products.find(p => String(p.product_ref || '').toUpperCase() === ref.toUpperCase());
+  if (product) bus.emit('modal:open', { id: product.id });
+  else showToast('Ce produit n’est plus proposé dans ce pays.', 'error');
 }
 
 // Liens Boutique du footer → activent la catégorie + scroll au catalogue
@@ -454,6 +468,13 @@ function setupFooterLinks() {
       }
       let grid = document.getElementById('k-grid');
       if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  document.querySelectorAll('[data-footer-action="track"]').forEach(function(button) {
+    button.addEventListener('click', function() {
+      document.querySelector('.k-header-nav-btn[data-tab="track"], .k-bnav-item[data-tab="track"]')?.click();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 

@@ -67,11 +67,11 @@ describe('adaptateur V42 : session = autorité, aucune donnée inventée', () =>
     expect(adapter.build({ session: { role: 'admin' }, board: b, dossiers }).actor).toBe('direction');
     expect(adapter.build({ session: { role: 'agent_hub' }, board: b, dossiers }).actor).toBe('amina');
   });
-  test('champs sans source : vides ou « Non projeté »', () => {
+  test('champs sans source : vides ou « Non disponible »', () => {
     const s = adapter.build({ session: { role: 'admin' }, board: b, dossiers });
     const p = s.pos.find(x => x.id === 'KM-PO-0142');
     expect(p.notes).toEqual([]); expect(p.history).toEqual([]); expect(p.due).toBeNull(); expect(p.proof.tracking).toBeUndefined();
-    expect(Object.values(s._product)[0][1]).toBe('Non projeté');
+    expect(Object.values(s._product)[0][1]).toBe('Non disponible');
   });
   test('étape : engagée = achat attendu, confirmée = arrivage', () => {
     expect(adapter.stageOf({ purchase_step: 'engaged' })).toBe('buy');

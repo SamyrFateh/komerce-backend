@@ -359,19 +359,32 @@ describe('orders/cancel — calcul remboursement', () => {
     expectTransactionRolledBack(client);
   });
 
-  it('F1 achat rapide : 100% dans le plancher de 24h même si la règle est abaissée', async () => {
-    getRule.mockImplementation((key, fallback) => Promise.resolve(key === 'CANCEL_FREE_WINDOW_HOURS' ? 1 : fallback));
-    const order = orderRow({
-      status: 'ordered', payment_status: 'paid', has_committed_purchase: true,
-      created_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
-    });
-    const client = makeClient([{ rows: [order] }]);
-    db.getClient.mockResolvedValue(client);
-    processRefund.mockResolvedValue({ method: 'cash', amountEur: 20.33, amountKmf: 10000 });
-    const res = await request(app).post('/api/orders/o1/cancel').send({});
-    expect(res.status).toBe(200);
-    expect(computeClosingRefund).toHaveBeenCalledWith(client, order, 100);
-    expectTransactionCommitted(client);
+  const bought = (extra = {}) => orderRow({ status: 'ordered', payment_status: 'paid', has_committed_purchase: true,
+    created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), ...extra });
+
+  it('achat engagé depuis moins de 24 h : le client ne peut plus annuler', async () => {
+    const client = makeClient([{ rows: [bought()] }]); db.getClient.mockResolvedValue(client);
+    const res = await request(app).post('/api/orders/o1/cancel').send({ reason: 'je change d’avis' });
+    expect(res.status).toBe(409); expect(res.body.code).toBe('CANCEL_REQUEST_REQUIRED');
+    expect(res.body.error).toMatch(/déjà acheté.*service client/);
+    expect(processRefund).not.toHaveBeenCalled(); expectTransactionRolledBack(client);
+  });
+
+  it('payée mais pas encore achetée, moins de 24 h : annulation libre malgré le statut ordered', async () => {
+    const client = makeClient([{ rows: [bought({ has_committed_purchase: false })] }]); db.getClient.mockResolvedValue(client);
+    processRefund.mockResolvedValue({ method: 'wallet_credit', amountEur: 20.33, amountKmf: 10000 });
+    expect((await request(app).post('/api/orders/o1/cancel').send({})).status).toBe(200); expectTransactionCommitted(client);
+  });
+
+  it('direction : exception motivée avant emballage, refusée sans motif ou une fois emballée', async () => {
+    mockState.user = { id: 'admin-1', role: 'admin' };
+    const go = async (row, reason) => { const client = makeClient([{ rows: [row] }]); db.getClient.mockResolvedValue(client); return request(app).post('/api/orders/o1/cancel').send({ reason }); };
+    processRefund.mockResolvedValue({ method: 'wallet_credit', amountEur: 20.33, amountKmf: 10000 });
+    expect((await go(bought(), 'court')).body.code).toBe('CANCEL_REQUEST_REQUIRED');
+    expect((await go(bought({ has_packed_item: true }), 'retour fournisseur gratuit')).body.code).toBe('CANCEL_ALREADY_PACKED');
+    expect(processRefund).not.toHaveBeenCalled();
+    expect((await go(bought({ has_packed_item: false }), 'retour fournisseur gratuit')).status).toBe(200);
+    expect(processRefund).toHaveBeenCalledTimes(1);
   });
 
   it('F3 : configuration permissive ne rouvre jamais une commande expédiée', async () => {

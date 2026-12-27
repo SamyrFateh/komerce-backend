@@ -2,7 +2,7 @@
  * @e2e v43-eco.spec.js
  * @feature dashboard
  * @brief Prix & économie V43 (ECO V13, /dashboards/v43/eco/) : lectures seules, six centres, résultat, FX, consolidation, refacturation EUR/XAF ; refus (rôle non habilité,
- * marché hors délégation, lecture refusée = « Non projeté ») ; aucune écriture. Parité pixel contre le module ECO V13 embarqué de la référence gelée : PIXEL_V43=1.
+ * marché hors délégation, lecture refusée = « Non disponible ») ; aucune écriture. Parité pixel contre le module ECO V13 embarqué de la référence gelée : PIXEL_V43=1.
  */
 'use strict';
 const fs = require('fs');
@@ -56,7 +56,7 @@ test('rôle non habilité (agent Hub) : accès refusé, aucune lecture économiq
   await expect(page.locator('[data-v43-denied]')).toBeVisible();
   expect(reads.filter(u => !u.includes('capabilities'))).toEqual([]);
 });
-test('lecture refusée par le serveur : « Non projeté », jamais de valeur', async ({ page }) => {
+test('lecture refusée par le serveur : « Non disponible », jamais de valeur', async ({ page }) => {
   await mount(page, 'eco', { role: 'admin', deny: { prefix: '/api/admin/workspaces/pricing/' } });
   await expect(page.locator('#root [data-projection="non-projete"]')).toBeVisible();
   await expect(page.locator('#root')).not.toContainText('Provisoire');

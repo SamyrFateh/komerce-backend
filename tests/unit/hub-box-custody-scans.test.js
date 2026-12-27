@@ -81,7 +81,7 @@ test.each([[false,'historique sans QR'],[true,'COMBOX ou article QR attribué']]
   });
 
 
-test('le départ est attesté pour la KomBox chargée sans faire partir le dossier',async()=>{
+test('le départ est attesté pour la KOMBOX chargée sans faire partir le dossier',async()=>{
   const db=fakeDb('forwarder_received',true,{transport_mode:'sea',container_reference:'CONT-1',tracking_reference:'TRACK-1'});
   const request={...input('CARRIER_DEPARTED'),container_sealed:true};
   const result=await service.confirmBoxScan(market,actor('agent_transitaire'),'KM-SHIP-01',request,db);

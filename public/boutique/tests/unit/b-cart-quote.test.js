@@ -45,6 +45,7 @@ describe('Fais-moi un devis — sans relais ni identité', () => {
     expect(root.textContent).not.toContain('Point relais');
     expect(root.textContent).not.toContain('26 KMF');
     expect(quoteVariantLabel({ cj_size: 'XL' })).toBe('Taille : XL');
+    expect(quoteVariantLabel({ cj_color: 'Green', cj_size: 'S' })).toBe('Couleur : Vert · Taille : S');
   });
   test('refuse un supplément maritime non nul en provenance du serveur', () => {
     expect(() => renderQuotePreview(document.createElement('div'), {

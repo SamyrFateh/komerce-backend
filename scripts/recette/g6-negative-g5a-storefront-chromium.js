@@ -18,7 +18,7 @@ const {createAdminUser}=require('../../services/user-mutation-service');
 const {markE2eTestAccount}=require('./staging-e2e-provision');
 const {preseedG6BuyerOtp}=require('../../services/g6-staging-buyer-identity-guard');
 const {observe,startTraceAfterAuth,fullError}=require('./canonical/observability');
-const {humanGoto,humanClick,humanFill,humanSelect}=require('./canonical/actors/human-gestures');
+const {humanGoto,humanClick,humanFill,humanSelect,closeProductSheet}=require('./canonical/actors/human-gestures');
 const {snapshotBuyerEffects,validateG5aEvidence}=require('./canonical/g5a-checkout-negative-oracles');
 const {branchFor,readRouteAvailability,assertRouteMissing,assertSupplierPublicationBlocked}=require('./canonical/g5a-negative-branches');
 const BASE='https://komerce-backend-production.up.railway.app',env=process.env;
@@ -209,7 +209,7 @@ async function probeRouteMissing(page,fixture){
  const before=Number(await page.locator('#k-modal-cart-badge').innerText().catch(()=>'0'))||0;
  await humanClick(null,add);
  await page.waitForFunction(n=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>n,before,{timeout:12000});
- await humanClick(null,page.locator('#k-modal-close'));
+ await closeProductSheet(page);
  await page.locator('#k-side-cart.has-items').waitFor({state:'visible',timeout:12000});
  const checkout=page.locator('#k-sc-checkout');
  let checkoutOpened=false,confirmEnabled=false,refusalVisible=false,refusalCode=null;

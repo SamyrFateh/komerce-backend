@@ -33,7 +33,7 @@ async function create({ client, dossier, receipt, actor }) {
   }
 
   const { rows: [source] } = await client.query(
-    `SELECT oi.product_id, oi.fulfillment_source, o.reference AS original_reference
+    `SELECT oi.product_id, oi.sku_id, oi.fulfillment_source, o.reference AS original_reference
        FROM order_items oi JOIN orders o ON o.id = oi.order_id
        JOIN relais r ON r.id = o.relais_id AND r.market_id = o.market_id
       WHERE oi.id = $1 AND o.id = $2 AND o.payment_mode <> 'sav_replacement'`,
@@ -75,7 +75,7 @@ async function create({ client, dossier, receipt, actor }) {
 
   if (source.fulfillment_source === 'LOCAL_STOCK') {
     await require('./order-checkout-persistence').requireOrderLocalStockAllocation(client, {
-      productId: source.product_id, marketId: dossier.market_id, orderId: replacement.id, quantity,
+      productId: source.product_id, skuId: source.sku_id || null, marketId: dossier.market_id, orderId: replacement.id, quantity,
     });
   }
   const { transitionOrderStatus } = require('./order-status-machine');

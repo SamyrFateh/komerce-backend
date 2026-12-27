@@ -119,7 +119,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
  const accounts={};
  const req=createRequire(path.join(root,'package.json')),{Client}=req('pg'),{chromium}=req('playwright');
  const {computeDbFingerprint}=req('./services/target-identity'),refs=req('./services/order-reference-v2');
- const {humanGoto,humanFill,humanClick,humanCheck,humanSelect,humanPress,humanDoubleClickOnce}=req('./scripts/recette/canonical/actors/human-gestures');
+ const {humanGoto,humanFill,humanClick,humanCheck,humanSelect,humanPress,humanDoubleClickOnce,closeProductSheet,quantityButton}=req('./scripts/recette/canonical/actors/human-gestures');
  const {v44CashAction}=require('../canonical/actors/v44-relay-cash');
  const oracles=req('./scripts/recette/canonical/local-stock-oracles');
  const mixedOracle=mixed?req('./scripts/recette/canonical/m03-oracles'):null;
@@ -482,9 +482,9 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    check(chosen,'LOCAL_STOCK_VARIANT_UNAVAILABLE');if(await chosen.getAttribute('aria-pressed')!=='true')await humanClick(null,chosen);
   }
   const add=p.locator('#k-add-cart-btn'),badge=p.locator('#k-modal-cart-badge');const prior=Number(await badge.innerText().catch(()=> '0'))||0;check(await add.isEnabled()&&(importing||multi||prior===0),'LOCAL_STOCK_CART_NOT_EMPTY_OR_DISABLED');
-  for(let n=0;n<fixture.quantity;n++){const previous=Number(await badge.innerText().catch(()=> '0'))||0;await humanClick(null,add);await p.waitForFunction(v=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>v,previous);}
+  for(let n=0;n<fixture.quantity;n++){const previous=Number(await badge.innerText().catch(()=> '0'))||0;await humanClick(null,n===0?add:await quantityButton(p,fixture.product_id));await p.waitForFunction(v=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>v,previous);}
   if(stockEdge){
-   const count=async()=>Number(await badge.innerText()),plus=p.locator('#k-qty-plus'),minus=p.locator('#k-qty-minus'),target=Number(fixture.available)+1;
+   const count=async()=>Number(await badge.innerText()),plus=await quantityButton(p,fixture.product_id),minus=await quantityButton(p,fixture.product_id,'-'),target=Number(fixture.available)+1;
    let current=await count();check(current===1,'LOCAL_N04_INITIAL_CART_SCOPE');let attempted=0,capped=false;
    while(current<target){
     if(!(await plus.isVisible())||!(await plus.isEnabled())){capped=true;break;}
@@ -498,7 +498,7 @@ async function runLeg({env,identity,getHealth,market='KM',scenario='M02',configu
    // Restore only the browser cart; do not touch the actual stock or create a nominal order.
    while(current>1){check(await minus.isVisible()&&await minus.isEnabled(),'LOCAL_N04_CART_RESET_MISSING');await humanClick(null,minus);await p.waitForFunction(v=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===v,current-1,{timeout:5000});current--;}
   }
-  await humanClick(null,p.locator('#k-modal-close'));
+  await closeProductSheet(p);
   }await p.locator('#k-side-cart.has-items').waitFor({state:'visible'});await humanClick(null,p.locator('#k-sc-checkout'));await p.locator('#k-order-modal.open').waitFor({state:'visible'});
   const summary=p.locator('#ck-relais-summary');await summary.waitFor({state:'visible'});
   if(!norm(await summary.locator('.ck-step-header-text').innerText().catch(()=>summary.innerText())).includes(norm(scope.relay_name))){

@@ -27,6 +27,8 @@
  * Intégration : importé dans main.js, appelé dans setupBoutiqueRuntime().
  */
 
+import { isKnownGuest, rememberGuest } from './session-hint.js';
+
 const GREETING_KEY = 'kmrc_greeted';
 const STYLE_ID     = 'k-greeting-styles';
 const CHIP_ID      = 'k-greeting-chip';
@@ -78,6 +80,7 @@ function showGreetingChip(label) {
  * Silencieux en cas d'échec (utilisateur non connecté ou réseau indisponible).
  */
 export async function greetIfKnown() {
+  if (isKnownGuest()) return null;
   const alreadyGreeted = Boolean(sessionStorage.getItem(GREETING_KEY));
 
   try {
@@ -86,7 +89,10 @@ export async function greetIfKnown() {
       credentials: 'include',
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 401) rememberGuest();
+      return null;
+    }
 
     const user = await res.json();
     if (!user || !user.id) return null;

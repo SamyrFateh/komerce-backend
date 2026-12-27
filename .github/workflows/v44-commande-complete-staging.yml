@@ -1,0 +1,100 @@
+name: V44 commande complète Chromium recette (staging)
+# Une commande du client de recette marqué, jouée écran par écran. Aucun paiement réel, aucun fournisseur réel, PostgreSQL relu seulement.
+on:
+  workflow_dispatch:
+    inputs:
+      market:
+        description: 'Marché de la commande'
+        required: true
+        type: choice
+        default: KM
+        options: [KM, CM, CG]
+      products:
+        description: 'Références produit, séparées par des virgules'
+        required: false
+        default: KPR-000165
+      order_id:
+        description: 'Reprendre une commande du client de recette (identifiant), sinon vide'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: komerce-hub-v1-http-actions-staging
+  cancel-in-progress: false
+
+jobs:
+  commande:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_TARGET_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+      E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+      E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
+      E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
+      E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+      E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
+      E2E_AGENT_RELAIS_KM_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_KM_EMAIL }}
+      E2E_AGENT_RELAIS_KM_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_KM_PASSWORD }}
+      E2E_MARKET_OPERATOR_KM_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_KM_EMAIL }}
+      E2E_MARKET_OPERATOR_KM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_KM_PASSWORD }}
+      E2E_AGENT_RELAIS_CM_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_CM_EMAIL }}
+      E2E_AGENT_RELAIS_CM_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_CM_PASSWORD }}
+      E2E_MARKET_OPERATOR_CM_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_CM_EMAIL }}
+      E2E_MARKET_OPERATOR_CM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CM_PASSWORD }}
+      E2E_AGENT_RELAIS_CG_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_CG_EMAIL }}
+      E2E_AGENT_RELAIS_CG_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_CG_PASSWORD }}
+      E2E_MARKET_OPERATOR_CG_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_CG_EMAIL }}
+      E2E_MARKET_OPERATOR_CG_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CG_PASSWORD }}
+      E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+      E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+      STRIPE_SECRET_KEY: sk_test_certification_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_certification_placeholder
+      PAYPAL_CLIENT_ID: ci-certification-placeholder
+      PAYPAL_CLIENT_SECRET: ci-certification-placeholder
+      PAYPAL_WEBHOOK_ID: ci-certification-placeholder
+      META_WA_APP_SECRET: ci-certification-placeholder
+      AUTHKEY_API_KEY: ci-certification-placeholder
+      JWT_SECRET: ci-certification-placeholder
+      QR_SECRET: ci-certification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Refuse any other staging write run in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=in_progress&per_page=50" --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and (.name|test(\"staging|g6|recette|certif|campagne\";\"i\")))] | length")
+          test "$n" = "0"
+      - name: Require precise Railway database target
+        run: node scripts/recette/target-guard.js
+      - name: Commande complète à l'écran
+        env:
+          RECETTE_MARKET: ${{ inputs.market }}
+          RECETTE_PRODUCTS: ${{ inputs.products }}
+          RECETTE_ORDER_ID: ${{ inputs.order_id }}
+          RECETTE_OTP: '424242'
+        run: node scripts/recette/v44-commande-complete-staging-chromium.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v44-commande-complete-${{ github.run_id }}
+          path: test-results/v44-commande-complete
+          retention-days: 30

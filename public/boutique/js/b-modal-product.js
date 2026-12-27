@@ -46,6 +46,7 @@
 import { bus }                   from './b-bus.js';
 import { state, dom }            from './b-store.js';
 import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.js';
+import { mountModalVideo, stopModalVideo } from './b-modal-video.js';
 
 'use strict';
 
@@ -273,6 +274,9 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       : [product.image_url, ...(Array.isArray(product.images) ? product.images : [])]
           .filter(Boolean).filter((url, i, arr) => arr.indexOf(url) === i);
     if (!images.length) images = [product.image_url || ''];
+    // Vidéo validée du fournisseur : sa couverture devient la dernière vue de la galerie.
+    const video = product.video?.url && product.video.poster_url ? product.video : null;
+    const videoIndex = video ? images.push(video.poster_url) - 1 : -1;
     state.carouselCaptionsFr = images.map((url, i) => {
       const presentation = selectedMedia?.[i]?.presentation_fr;
       return presentation?.kind === 'caption' && typeof presentation.text === 'string'
@@ -296,6 +300,14 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
     }
 
     // ── Slides principales ─────────────────────────────────────
+    // Mobile : le contrat détail reprend souvent la photo déjà affichée ; garder le nœud évite
+    // une image blanche entre deux peintures.
+    const painted = new Map(window.innerWidth < 900
+      ? [...track.querySelectorAll('.k-modal-slide')]
+        .filter(img => img.complete && img.naturalWidth > 0)
+        .map(img => [img.getAttribute('src'), img])
+      : []);
+    stopModalVideo();
     track.innerHTML = '';
     // Reset skeleton state — ne redémarre le shimmer que si la première image change
     let imgWrapForSkeleton = dom.modal.querySelector('.k-modal-img-wrap');
@@ -318,9 +330,12 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       imgWrapForSkeleton.style.removeProperty('--k-modal-subject-scale');
     }
     images.forEach(function(url, i) {
-      let img = document.createElement('img');
+      const src = optimizeImgUrl(url, 800);
+      const kept = painted.get(src);
+      painted.delete(src);
+      let img = kept || document.createElement('img');
       img.className = 'k-modal-slide';
-      img.src = optimizeImgUrl(url, 800);
+      if (!kept) img.src = src;
       img.alt = product.name || '';
       img.draggable = false;
       img.loading = i < 3 ? 'eager' : 'lazy';
@@ -354,6 +369,7 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       track.appendChild(img);
     });
     dom.modalImg = track.querySelector('.k-modal-slide');
+    if (video) mountModalVideo(track, videoIndex, video);
 
     // ── Dots mobile ────────────────────────────────────────────
     // Au-delà de 5 images, les dots deviennent illisibles (largeur insuffisante)
@@ -396,8 +412,8 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       thumbs.className = 'k-modal-thumbs';
       images.forEach(function(url, i) {
         let thumb = document.createElement('button');
-        thumb.className = 'k-modal-thumb' + (i === 0 ? ' is-active' : '');
-        thumb.setAttribute('aria-label', 'Image ' + (i + 1));
+        thumb.className = 'k-modal-thumb' + (i === 0 ? ' is-active' : '') + (i === videoIndex ? ' is-video' : '');
+        thumb.setAttribute('aria-label', i === videoIndex ? 'Vidéo du produit' : 'Image ' + (i + 1));
         let tImg = document.createElement('img');
         tImg.src = optimizeImgUrl(url, 120);
         tImg.alt = '';
@@ -418,6 +434,8 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
 
     state.carouselIndex = 0;
     state.carouselCount = images.length;
+    state.carouselIllustrative = null;
+    imgWrap?.classList.remove('is-illustrative');
     _mountDesktopCarouselControls(imgWrap, images.length);
     _syncDesktopCarouselControls();
     track.style.transition = 'none';
@@ -456,6 +474,8 @@ import { optimizeImgUrl, fmtPrice, applyProductImageFallback } from './b-utils.j
       caption.textContent = state.carouselCaptionsFr?.[index] || '';
       caption.hidden = !caption.textContent;
     }
+    // Mobile : la photo ne montre pas forcément la couleur choisie (b-modal-mobile-product.js).
+    dom.modal?.querySelector('.k-modal-img-wrap')?.classList.toggle('is-illustrative', Boolean(state.carouselIllustrative?.[index]));
     // PR-3 — notifier b-modal-image-ux du changement de slide
     bus.emit('carousel:changed', index);
   }

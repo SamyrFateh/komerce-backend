@@ -27,7 +27,8 @@ const { resolveOpsIncident } = require('../services/incident-write-service');
 const { authenticate, requireRole } = require('../middleware/auth');
 const log = require('../utils/logger').child({ module: 'ops-api' });
 
-router.use(authenticate, requireRole(['admin', 'agent_hub', 'agent_relais']));
+// Aucune de ces lectures n'est filtrée par relais ni par pays : elles restent centrales.
+router.use(authenticate, requireRole(['admin', 'agent_hub']));
 
 // ——— GET /api/v2/global —————————————————————————————————————————————
 // Dashboard summary — all KPIs in one call

@@ -46,7 +46,7 @@
     return [...packages.values()];
   }
 
-  /** Identifiants serveur des gestes (lot C) : projection des lectures déjà faites (tableau, dossiers), sans calcul ni écriture. Libellés = champs serveur ou « Non projeté ». */
+  /** Identifiants serveur des gestes (lot C) : projection des lectures déjà faites (tableau, dossiers), sans calcul ni écriture. Libellés = champs serveur ou « Non disponible ». */
   function writeTargets($board, $dossiers, $caps, $adm) {
     const pos = [], boxes = [], fillable = [], shipments = [], anomalyLines = [];
     for (const $p of $board.purchase_orders || []) pos.push({ id: $p.id, reference: $p.reference, market: $p.market, amount: $p.amount ? $p.amount.value : null, currency: $p.amount ? $p.amount.currency : null });

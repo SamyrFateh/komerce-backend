@@ -493,7 +493,7 @@ const RECORD_FILTERS = Object.freeze({
   history: "o.status = 'collected'",
 });
 
-async function listOrderRecords(query, market) {
+async function listOrderRecords(query, market, { withClient = false } = {}) {
   const filter = typeof query.queue === 'string' && Object.hasOwn(RECORD_FILTERS, query.queue)
     ? query.queue : 'all';
   const page = typeof query.page === 'string' && /^[1-9][0-9]{0,5}$/.test(query.page) ? Number(query.page) : 1;
@@ -501,14 +501,16 @@ async function listOrderRecords(query, market) {
   const size = 25;
   const { rows: [result] } = await db.query(
     `WITH matching AS (
-        SELECT o.id, o.reference, o.status, o.created_at, o.market_id, o.sourcing_blocked
+        SELECT o.id, o.reference, o.status, o.created_at, o.market_id, o.sourcing_blocked, o.user_id,
+               o.display_total_amount, o.display_currency
         FROM orders o
         WHERE ($1::uuid IS NULL OR o.market_id = $1) AND o.simulation_scope IS NULL
           AND strpos(lower(o.reference), lower($2)) > 0
           AND (${RECORD_FILTERS[filter]})
       ), records AS (
         SELECT m.reference, m.status, mk.code AS market_code, m.sourcing_blocked,
-               m.created_at, m.id,
+               m.created_at, m.id, m.display_total_amount, m.display_currency,
+               CASE WHEN $5::boolean THEN (SELECT NULLIF(BTRIM(u.full_name), '') FROM users u WHERE u.id = m.user_id) END AS client_name,
                (SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.order_id = m.id) AS units
         FROM matching m LEFT JOIN markets mk ON mk.id = m.market_id
         ORDER BY m.created_at DESC, m.id DESC
@@ -517,9 +519,11 @@ async function listOrderRecords(query, market) {
       SELECT (SELECT COUNT(*) FROM matching) AS total,
              COALESCE((SELECT json_agg(json_build_object(
                'reference', reference, 'status', status, 'market_code', market_code,
-               'sourcing_blocked', sourcing_blocked, 'units', units
+               'sourcing_blocked', sourcing_blocked, 'units', units,
+               'created_at', created_at, 'client_name', client_name,
+               'amount', display_total_amount::text, 'currency', display_currency
              ) ORDER BY created_at DESC, id DESC) FROM records), '[]'::json) AS orders`,
-    [marketId(market), search, size, (page - 1) * size],
+    [marketId(market), search, size, (page - 1) * size, withClient === true],
   );
   const total = Number(result.total);
   return { scope: publicScope(market), orders: result.orders, pagination: {

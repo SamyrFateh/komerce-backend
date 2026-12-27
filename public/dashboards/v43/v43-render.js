@@ -42,7 +42,7 @@ function kmNavRender(){const ds=kmNavGroups(),active=ds.find(x=>x.id===kmDomainO
 pages.communications=['Documents & notifications','Registre des documents et communications clients.'];
 kmDomains.find(d=>d[0]==='records')[2].push('communications');
 kmLabel.communications='Documents & notifications';
-/* Épilogue V43 : relie le shell de la maquette à la session serveur. Les pages sans lecture raccordée affichent « Non projeté », jamais zéro. */
+/* Épilogue V43 : relie le shell de la maquette à la session serveur. Les pages sans lecture raccordée affichent « Non disponible », jamais zéro. */
 function isMarketRole(){return role==='market';}
 function scopeName(){return market==='ALL'?'Tous les marchés autorisés':'Marché '+market;}
 const KM_CALLS={changePage:(...a)=>changePage(...a),chooseTab:(...a)=>chooseTab(...a),back:()=>back(),kmOpenDomain:(...a)=>kmOpenDomain(...a)};
@@ -61,7 +61,7 @@ function options(){
   $('market').innerHTML=(codes.length>1?['ALL',...codes]:codes).map(k=>`<option value="${esc(k)}">${k==='ALL'?'Tous les marchés autorisés':'Marché '+esc(k)}</option>`).join('');
   if(codes.length&&!['ALL',...codes].includes(market))market=codes.length>1?'ALL':codes[0];
   $('market').value=market;$('market').hidden=codes.length<2;
-  $('market-label').hidden=codes.length>=2;$('market-label').textContent=codes.length===1?'Marché '+codes[0]:codes.length>1?'':S.marketsAvailable?'Aucun marché affecté':'Périmètre · Non projeté';
+  $('market-label').hidden=codes.length>=2;$('market-label').textContent=codes.length===1?'Marché '+codes[0]:codes.length>1?'':S.marketsAvailable?'Aucun marché affecté':'Périmètre · Non disponible';
 }
 const MODULES={action:['Alertes & exceptions','/dashboards/v43/action/index.html'],hub:['Hub','/dashboards/v43/hub/index.html'],relay:['Comptoir Relais','/dashboards/v43/relay/index.html'],eco:['Prix & économie','/dashboards/v43/eco/index.html'],cash:['Finance & comptabilité','/dashboards/v43/finance/index.html'],ops:['Supervision des opérations','/dashboards/v43/ops/index.html'],shipping:['Expéditions & douane','/dashboards/v43/shipping/index.html'],pilot:['Pilotage','/dashboards/v43/pilot/index.html'],commerce:['Commerce','/dashboards/v43/commerce/index.html'],catalog:['Catalogue','/dashboards/v43/catalog/index.html'],sourcing:['Sourcing & import','/dashboards/v43/sourcing/index.html']};
 MODULES.purchase=['Achats administratifs','/dashboards/v43/purchase/index.html'];
@@ -177,7 +177,7 @@ function render(){
     compactDestination=null;
     shellHeader.classList.remove('km-market-in-module','km-period-in-module');
     $('main').innerHTML=navReturn()+`<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}</span></div>`
-      +(missions[page]?missionStrip():'')+panel('Lecture serveur','<div class="note" data-projection="non-projete">Non projeté : la lecture serveur de cette destination n’est pas encore raccordée. Aucune valeur n’est affichée plutôt qu’un zéro.</div>');
+      +(missions[page]?missionStrip():'')+panel('Lecture serveur','<div class="note" data-projection="non-projete">Non disponible : la lecture serveur de cette destination n’est pas encore raccordée. Aucune valeur n’est affichée plutôt qu’un zéro.</div>');
   }
   const focused = document.activeElement;
   const navFocus = focused.closest('#nav, #km-global-navigation') && focused.dataset.kmClick;

@@ -52,7 +52,7 @@ test('Hub task switch rebinds replaced panel and resets preference when dossier 
  hub.mountDossier(app,{key:'PO-1',kind:'po',preferred:'labels',revision:'2'});
  assert.ok(labels.attrs.has('data-v44-hub-primary'));assert.ok(receipt.attrs.has('data-v44-hub-task-hidden'));
 });
-test('KomBox contents refresh in the original disclosure without resetting open state',()=>{
+test('KOMBOX contents refresh in the original disclosure without resetting open state',()=>{
  let details=null;const identity=element();identity.ownerDocument={createElement:()=>element()};
  identity.closest=()=>details;identity.replaceWith=node=>{details=node;node.querySelector=()=>node.children[1]};
  logistics.boxDetails(identity,['ART-01']);details.open=true;const original=details;

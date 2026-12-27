@@ -11,6 +11,6 @@ test.each(['Déléguées', 'En retard'])('%s ne réutilise pas la file active', 
   vm.runInNewContext(code, { window });
   const rows = jest.fn();
   const view = window.V43ActionReference({ role:'admin', tab, rows });
-  expect(view.body()).toContain('Non projeté');
+  expect(view.body()).toContain('Non disponible');
   expect(rows).not.toHaveBeenCalled();
 });

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-23T17:24:13.810Z",
+  "generatedAt": "2026-12-27T11:12:49.519Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1015,
+  "count": 1063,
   "routes": [
     {
       "method": "GET",
@@ -218,6 +218,26 @@
       "fullPath": "/api/admin/catalog/approval-queue/:id/approve",
       "mountPrefix": "/api/admin",
       "localPath": "/catalog/approval-queue/:id/approve",
+      "routeFile": "routes/admin/catalog-approval.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/catalog/approval-queue/:id/demonstration",
+      "mountPrefix": "/api/admin",
+      "localPath": "/catalog/approval-queue/:id/demonstration",
+      "routeFile": "routes/admin/catalog-approval.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/catalog/approval-queue/:id/media/:mediaId/video-review",
+      "mountPrefix": "/api/admin",
+      "localPath": "/catalog/approval-queue/:id/media/:mediaId/video-review",
       "routeFile": "routes/admin/catalog-approval.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -5154,7 +5174,17 @@
       ]
     },
     {
-      "method": "POST",
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/supplier-products",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/supplier-products",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/admin/workspaces/sourcing/suppliers",
       "mountPrefix": "/api/admin/workspaces/sourcing",
       "localPath": "/suppliers",
@@ -5165,9 +5195,19 @@
     },
     {
       "method": "POST",
-      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:partnerRef/activate",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers",
       "mountPrefix": "/api/admin/workspaces/sourcing",
-      "localPath": "/suppliers/:partnerRef/activate",
+      "localPath": "/suppliers",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -5175,9 +5215,9 @@
     },
     {
       "method": "POST",
-      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:partnerRef/deactivate",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/activate",
       "mountPrefix": "/api/admin/workspaces/sourcing",
-      "localPath": "/suppliers/:partnerRef/deactivate",
+      "localPath": "/suppliers/:supplierId/activate",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -5185,9 +5225,59 @@
     },
     {
       "method": "POST",
-      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:partnerRef/update",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/deactivate",
       "mountPrefix": "/api/admin/workspaces/sourcing",
-      "localPath": "/suppliers/:partnerRef/update",
+      "localPath": "/suppliers/:supplierId/deactivate",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/imports",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/imports",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/markets",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/markets",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/new-product",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/new-product",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/products",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/products",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/update",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/update",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -6225,6 +6315,276 @@
       "mountPrefix": "/api/hub-dash",
       "localPath": "/validate/:id",
       "routeFile": "routes/hub-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/boxes",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/boxes/:id/approve-close",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes/:id/approve-close",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/boxes/:id/label",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes/:id/label",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/boxes/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/commands/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/commands/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "fullPath": "/api/hub-station/containers/:kind/:id",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/containers/:kind/:id",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/forwarders/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/forwarders/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/labels/:id",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/labels/:id",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/lanes",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/lanes",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/parcels/:id/reopen",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/parcels/:id/reopen",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/pieces/:id/photo",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/pieces/:id/photo",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/pieces/:id/reassign",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/pieces/:id/reassign",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/pieces/:id/resolve",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/pieces/:id/resolve",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/purchase-orders/:id/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/purchase-orders/:id/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/purchase-orders/:id/unit-aliases",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/purchase-orders/:id/unit-aliases",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "PUT",
+      "fullPath": "/api/hub-station/settings",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/settings",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/shipments",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/shipments",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/shipments/sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/shipments/sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/stations",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/stations",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/stations/:id",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "fullPath": "/api/hub-station/stations/:id",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/stations/:id/photo",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id/photo",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/stations/:id/release",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id/release",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/stations/:id/scan",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/stations/:id/scan",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/supervision",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/supervision",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/wall",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/wall",
+      "routeFile": "routes/hub-station.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]
@@ -7295,6 +7655,116 @@
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/structure-events",
       "routeFile": "routes/market-delegation-structure-event.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/supplier-offers/:offerId/approve",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/supplier-offers/:offerId/approve",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/supplier-offers/:offerId/confirm",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/supplier-offers/:offerId/confirm",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/supplier-products",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/supplier-products",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/activate",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/activate",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/deactivate",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/deactivate",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/imports",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/imports",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/products",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/products",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/update",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/update",
+      "routeFile": "routes/market-delegation-supplier.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]
@@ -9264,6 +9734,16 @@
       "fullPath": "/api/relay/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/start",
       "mountPrefix": "/api/relay",
       "localPath": "/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/start",
+      "routeFile": "routes/relay-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/relay/orders/details",
+      "mountPrefix": "/api/relay",
+      "localPath": "/orders/details",
       "routeFile": "routes/relay-dashboard.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

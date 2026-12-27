@@ -25,6 +25,7 @@
  *   - le checkout reste le checkout canonique, hors de ce module.
  */
 
+import { isKnownGuest } from './session-hint.js';
 import { state } from './b-store.js';
 import { showToast } from './b-cart-core.js';
 import { clearCart } from './b-cart.js';
@@ -135,6 +136,7 @@ export function clearShareState() {
 /* ── Restauration backend : source de vérité ───────────────────── */
 
 export async function restoreSharedCartFromBackend({ silent = true } = {}) {
+  if (isKnownGuest()) return null;
   try {
     const res = await fetchWithTimeout(API_MINE, { credentials: 'include' });
 

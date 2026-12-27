@@ -209,7 +209,7 @@ lines.push('reste de cet audit.');
 const output = lines.join('\n') + '\n';
 
 if (WRITE) {
-  fs.writeFileSync(path.join(ROOT, 'docs', 'doctrine', 'MULTI_WRITER_TABLES.md'), output);
+  require('./lib/write-projection').writeProjection([path.join(ROOT, 'docs', 'doctrine', 'MULTI_WRITER_TABLES.md'), output]);
   console.log('Écrit : docs/doctrine/MULTI_WRITER_TABLES.md');
 } else {
   console.log(output);

@@ -155,7 +155,7 @@ async function run(){
   await page.waitForFunction(before=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>before,oldBadge,{timeout:10000});
   await page.screenshot({path:path.join(OUT,'02-real-cart.png')});
   step('ADD_TO_CART',{badge_before:oldBadge,badge_after:Number(await page.locator('#k-modal-cart-badge').innerText())});
-  await page.locator('#k-modal-close').click();
+  await require('./canonical/actors/human-gestures').closeProductSheet(page);
   await page.locator('#k-side-cart.has-items').waitFor({state:'visible',timeout:10000});
   const cartText=await page.locator('#k-side-cart').innerText();
   if(!cartText.includes(report.before.name))throw Error('CART_PRODUCT_MISMATCH');

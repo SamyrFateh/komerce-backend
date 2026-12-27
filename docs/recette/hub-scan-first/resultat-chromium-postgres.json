@@ -1,0 +1,166 @@
+{
+ "at": "2026-12-25T19:10:28.060Z",
+ "base": "komerce_hub_test",
+ "steps": [
+  {
+   "name": "Responsable : ouvrir deux postes et une voie depuis l’écran",
+   "ms": 262,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · colis ouvert, photo et variante affichées, destination neutre avant contrôle",
+   "ms": 297,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · mauvaise destination et scan parasite : refus rouge, instruction conservée",
+   "ms": 248,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · bonne destination : confirmation verte, placement réel en base",
+   "ms": 114,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · scanné deux fois : signal orange distinct, bac jaune, aucune seconde réception",
+   "ms": 130,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · défaut : caméra, PHOTO, bac rouge, fichier enregistré",
+   "ms": 421,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · pièce sans étiquette : EAN, impression d’une seule étiquette, QR posé, dépôt",
+   "ms": 276,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · coupure réseau pendant un dépôt : même clé renvoyée, un seul effet",
+   "ms": 2204,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · interruption : page rechargée, pièce en main et instruction retrouvées",
+   "ms": 4295,
+   "verdict": "PASS"
+  },
+  {
+   "name": "KM · fin de colis : exceptions et reste exacts au poste, au mural et en base",
+   "ms": 205,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · colis ouvert, photo et variante affichées, destination neutre avant contrôle",
+   "ms": 164,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · mauvaise destination et scan parasite : refus rouge, instruction conservée",
+   "ms": 198,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · bonne destination : confirmation verte, placement réel en base",
+   "ms": 84,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · scanné deux fois : signal orange distinct, bac jaune, aucune seconde réception",
+   "ms": 117,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · défaut : caméra, PHOTO, bac rouge, fichier enregistré",
+   "ms": 338,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · pièce sans étiquette : EAN, impression d’une seule étiquette, QR posé, dépôt",
+   "ms": 211,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · coupure réseau pendant un dépôt : même clé renvoyée, un seul effet",
+   "ms": 2208,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · interruption : page rechargée, pièce en main et instruction retrouvées",
+   "ms": 4274,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CM · fin de colis : exceptions et reste exacts au poste, au mural et en base",
+   "ms": 170,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · colis ouvert, photo et variante affichées, destination neutre avant contrôle",
+   "ms": 156,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · mauvaise destination et scan parasite : refus rouge, instruction conservée",
+   "ms": 218,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · bonne destination : confirmation verte, placement réel en base",
+   "ms": 101,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · scanné deux fois : signal orange distinct, bac jaune, aucune seconde réception",
+   "ms": 136,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · défaut : caméra, PHOTO, bac rouge, fichier enregistré",
+   "ms": 351,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · pièce sans étiquette : EAN, impression d’une seule étiquette, QR posé, dépôt",
+   "ms": 245,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · coupure réseau pendant un dépôt : même clé renvoyée, un seul effet",
+   "ms": 2201,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · interruption : page rechargée, pièce en main et instruction retrouvées",
+   "ms": 4234,
+   "verdict": "PASS"
+  },
+  {
+   "name": "CG · fin de colis : exceptions et reste exacts au poste, au mural et en base",
+   "ms": 148,
+   "verdict": "PASS"
+  },
+  {
+   "name": "Concurrence : deux postes, deux écrans, la même étiquette au même instant",
+   "ms": 618,
+   "verdict": "PASS"
+  },
+  {
+   "name": "Kanban géant : états réels sans clic, aucune référence de commande",
+   "ms": 3568,
+   "verdict": "PASS"
+  },
+  {
+   "name": "Responsable : exception décidée à l’écran, remplacement réservé",
+   "ms": 520,
+   "verdict": "PASS"
+  },
+  {
+   "name": "Accès : un agent sans délégation ne peut ni superviser ni régler",
+   "ms": 26,
+   "verdict": "PASS"
+  }
+ ]
+}

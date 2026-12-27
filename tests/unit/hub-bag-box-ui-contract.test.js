@@ -34,7 +34,9 @@ describe('Hub V1 — COMBOX directe / relais',()=>{
     expect(block).toContain('HUB_BOX_ITEM_EVIDENCE_REQUIRED');
     expect(block).toContain('evidence_method: body.evidence_method');
     expect(routes).toContain("'/market/:marketCode/boxes/:unitId/close'");
-    expect(routes).toContain("operator_action: 'close_combox'");
+    // La fermeture est canonique et partagée avec le poste agent.
+    expect(routes).toContain('pieceCustody.closeBox(client');
+    expect(require('fs').readFileSync(require('path').join(__dirname,'../../services/hub-piece-custody.js'),'utf8')).toContain("operator_action: 'close_combox'");
   });
 
   test('le relais lit les articles de la COMBOX sans interface de sac',()=>{

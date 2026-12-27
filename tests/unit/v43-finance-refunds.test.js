@@ -17,7 +17,7 @@ test('projection finalisée : aucune conversion, liste bornée, scope exact',()=
  expect(adapter.refundRead({...base,refunds:{...base.refunds,total_kmf:null}},'CM')).toBe(null);
 });
 test('refus distinct de zéro ; relais ne reçoit aucune projection ni accès opérateur',()=>{
- expect(state(null).refunds).toBe(null);expect(views.refundHistory(state(null))).toContain('Non projeté');
+ expect(state(null).refunds).toBe(null);expect(views.refundHistory(state(null))).toContain('Non disponible');
  const empty=state({...base,refunds:{count:0,total_kmf:0,recent:[]}});
  expect(empty.refunds.count).toBe(0);expect(views.refundHistory(empty)).toContain('0 sur 0');
  const relay=state(base,'agent_relais');expect(relay.refunds).toBe(null);expect(views.refundHistory(relay)).toBe('');

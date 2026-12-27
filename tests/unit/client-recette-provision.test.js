@@ -20,7 +20,7 @@ function harness(existing = []) {
 }
 
 test('client guidé : nom exact, rôle client, marqueur en base et staging seulement', async () => {
-  expect(CLIENTS.map(c => emailOf(c.market))).toEqual(['recette-client-cm@komerce.co', 'recette-client-cg@komerce.co']);
+  expect(CLIENTS.map(c => emailOf(c.market))).toEqual(['recette-client-km@komerce.co', 'recette-client-cm@komerce.co', 'recette-client-cg@komerce.co']);
   expect([isGuidedBuyerName(user), isG6BuyerName(user)]).toEqual([true, false]);
   for (const bad of [{ ...user, role: 'admin' }, { ...user, email: 'x' + user.email }, { ...user, email: user.email + '.evil' }, { ...user, email: 'recette-client-fr@komerce.co' }]) expect(isGuidedBuyerName(bad)).toBe(false);
   const db = rows => ({ query: jest.fn().mockResolvedValue({ rows }) });
@@ -33,13 +33,13 @@ test('client guidé : nom exact, rôle client, marqueur en base et staging seule
 
 test('le code de fixture G6 ne vise jamais le client guidé : il suit le chemin ordinaire', async () => {
   const db = { query: jest.fn().mockResolvedValue({ rows: [] }) };
-  await findMarkedG6BuyerByPhone(db, CLIENTS[1].phone, { KOMERCE_ENV: 'staging' });
+  await findMarkedG6BuyerByPhone(db, CLIENTS[2].phone, { KOMERCE_ENV: 'staging' });
   expect(db.query.mock.calls[0][0]).toContain('^g6-e2e-');
 });
 
 test('à blanc : même code, tout est annulé ; réel : validé', async () => {
   const dry = harness();
-  expect(await run({ ...dry.args, mode: 'dry-run', env })).toMatchObject({ committed: false, clients: [{ market: 'CM', status: 'created' }, { market: 'CG', status: 'created' }] });
+  expect(await run({ ...dry.args, mode: 'dry-run', env })).toMatchObject({ committed: false, clients: [{ market: 'KM', status: 'created' }, { market: 'CM', status: 'created' }, { market: 'CG', status: 'created' }] });
   expect(dry.sql).toContain('ROLLBACK'); expect(dry.sql).not.toContain('COMMIT');
   const real = harness();
   const report = await run({ ...real.args, mode: 'execute', env });
@@ -49,7 +49,7 @@ test('à blanc : même code, tout est annulé ; réel : validé', async () => {
 
 test('un compte existant n’est jamais modifié ; un homonyme réel arrête tout', async () => {
   const same = harness([{ id: 'u1', role: 'client', same: true, marked: true }]);
-  expect((await run({ ...same.args, mode: 'execute', env })).clients.map(c => c.status)).toEqual(['unchanged', 'unchanged']);
+  expect((await run({ ...same.args, mode: 'execute', env })).clients.map(c => c.status)).toEqual(['unchanged', 'unchanged', 'unchanged']);
   expect(same.users.createAdminUser).not.toHaveBeenCalled();
   const clash = harness([{ id: 'u2', role: 'client', same: false, marked: false }]);
   await expect(run({ ...clash.args, mode: 'execute', env })).rejects.toThrow(/CLIENT_RECETTE_CONFLICT/);

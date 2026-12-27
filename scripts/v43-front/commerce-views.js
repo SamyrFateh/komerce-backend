@@ -7,8 +7,8 @@
   'use strict';
   const R = () => root.V43CommerceReader || require('./commerce-reader.js');
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NPT = '<div class="note" data-projection="non-projete">Non projeté : la lecture de Commerce n’est pas fournie par le serveur pour ce marché.</div>';
-  const v = x => (x == null ? 'Non projeté' : esc(x));
+  const NPT = '<div class="note" data-projection="non-projete">Non disponible : la lecture de Commerce n’est pas fournie par le serveur pour ce marché.</div>';
+  const v = x => (x == null ? 'Non disponible' : esc(x));
   function instance(s) {
     const E = R().make(s, { esc }, s.scope && s.scope.name ? s.scope.name : 'Marché ' + s.market);
     return { E, ref: root.V43CommerceReference(E) };
@@ -18,7 +18,7 @@
     const w = s.window || {}, sig = (s.signals || []).map(x => '<tr><td>' + v(x.label) + '</td><td>' + v(x.helper) + '</td><td>' + v(x.count) + '</td></tr>').join('');
     return '<details><summary>Autres actions</summary><section class="panel"><h2>Période et indicateurs hors maquette</h2><div class="sheet"><table class="table"><tbody>'
       + '<tr><td>Fenêtre de la cohorte</td><td data-commerce-window>' + v(w.from) + ' → ' + v(w.to) + '</td></tr><tr><td>Fuseau de la journée commerciale</td><td>' + v(w.timezone) + '</td></tr>'
-      + '<tr><td>Panier moyen des ventes payées</td><td>' + (s.kpis.basket ? v(s.kpis.basket.value) + ' ' + v(s.kpis.basket.unit) : 'Non projeté') + '</td></tr>'
+      + '<tr><td>Panier moyen des ventes payées</td><td>' + (s.kpis.basket ? v(s.kpis.basket.value) + ' ' + v(s.kpis.basket.unit) : 'Non disponible') + '</td></tr>'
       + '<tr><td>Produits actifs vendus</td><td>' + v(s.kpis.soldProducts) + '</td></tr>'
       + '<tr><td>Achats payés sans compte identifié</td><td>' + v(s.buyers && s.buyers.unidentified) + '</td></tr></tbody></table></div></section>'
       + '<section class="panel"><h2>Signaux de décision du serveur</h2><div class="sheet"><table class="table"><thead><tr><th>Signal</th><th>Précision</th><th>Nombre</th></tr></thead><tbody>'

@@ -12,7 +12,7 @@ const cp = require('child_process');
 
 const gatePath = path.join(__dirname, '../../scripts/touched-tests-gate.js');
 
-function runGate(files, thresholds = {}) {
+function runGate(files, thresholds = {}, fixtures = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'komerce-touched-tests-css-'));
   try {
     fs.mkdirSync(path.join(root, 'governance'), { recursive: true });
@@ -21,6 +21,11 @@ function runGate(files, thresholds = {}) {
       JSON.stringify(thresholds, null, 2),
     );
 
+    for (const [name, content] of Object.entries(fixtures)) {
+      const target = path.join(root, name);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content);
+    }
     return cp.spawnSync(process.execPath, [
       gatePath,
       '--root', root,
@@ -66,4 +71,13 @@ describe('touched-tests gate — complétion CSS', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toContain('couverture non mesurable isolément pour le cliquet configuré');
   });
+});
+
+ test('recognizes exact static CSS consumer, not comments or wrong paths', () => {
+  const source = 'public/boutique/css/mobile-shell-convergence.css';
+  const testFile = 'public/boutique/tests/unit/hero-ultra-mobile.test.js';
+  const code = "const shellCssPath = path.resolve(__dirname, '../../css/mobile-shell-convergence.css'); const shellCss = fs.readFileSync(shellCssPath, 'utf8'); expect(shellCss).toContain('pointer-events');";
+  for (const [content, status] of [[code, 0], ['/*'+code+'*/', 1], [code.replace('../../css/', '../../other/'), 1], [code.replace('expect(shellCss)', 'expect(other)'), 1]]) {
+    expect(runGate([source, testFile], {}, {[testFile]: content}).status).toBe(status);
+  }
 });

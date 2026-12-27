@@ -299,6 +299,8 @@ body.km-compact-module:has(> header) .cg-detail-head{top:0;padding:6px 0 8px}
 @media(max-width:767px){.km-product-link{min-height:44px}}
 .km-product-link:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .cg-table:has(.km-product-link) th:last-child,.cg-table:has(.km-product-link) td:last-child:empty{width:1%;padding:0}
+.cg-table:has(td:last-child button) th:last-child{width:120px;padding:8px}
+.cg-table td:last-child :is(button,.button,.open-row){white-space:nowrap;overflow-wrap:normal;width:auto;min-height:36px}
 @media(max-width:700px){.km-product-link img{width:36px;height:36px}}
 
 /* Catalogue pays : workspace unique, actions dans les identités produit. */
@@ -308,6 +310,8 @@ body.km-compact-module:has(> header) .cg-detail-head{top:0;padding:6px 0 8px}
 .km-market-metrics small,.km-market-product small{display:block;color:var(--km-color-muted)}
 .km-market-metrics strong{display:block;font-size:18px;overflow-wrap:anywhere}
 .km-market-catalog-context .tabs,.km-market-pager,.km-market-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.km-market-actions .button{min-height:36px;padding:6px 14px}
+@media(max-width:767px){.km-market-actions .button{min-height:44px}}
 .km-market-register{min-width:0;max-width:100%;overflow-x:auto}
 .km-market-product summary{cursor:pointer;min-width:0}
 .km-market-product dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:4px 12px;margin:10px 0}
@@ -500,7 +504,7 @@ dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24p
   display:block;width:46px;height:46px;max-width:100%;object-fit:contain;flex:none;
 }
 .km-product-link .km-product-placeholder{
-  display:block;padding:3px;color:var(--km-color-muted,#68788a);font-size:10px;font-weight:400;
+  display:block;padding:3px;color:var(--km-color-muted,#68788a);font-size:11px;font-weight:400;
   line-height:1.15;text-align:center;text-decoration:none;overflow-wrap:anywhere;
 }
 .km-product-link > :is(div,span):not(.km-product-thumbnail){min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -590,7 +594,7 @@ main[data-pilot-shell-context] > .km-compact-hero{gap:8px;align-items:flex-start
 /* V44 supervision: native cards and phase arrows in one horizontal row.
    Scroll only this strip when six readable cards cannot fit. */
 [data-v44-post-load].ops52-flow {
-  display:grid; grid-template-columns:repeat(6,minmax(175px,1fr));
+  display:grid; grid-template-columns:repeat(6,minmax(132px,1fr));
   grid-template-rows:auto; grid-auto-flow:column; gap:14px; align-items:stretch;
   max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
 }
@@ -648,7 +652,15 @@ body[data-destination="orders"] .km-order-record-context strong {color:var(--km-
 /* Compact identity first; only the selected account action consumes space. */
 dialog.km-central-users-dialog[data-mode=detail] {width:min(640px,calc(100% - 24px));padding:16px 20px;}
 .km-central-users-dialog .km-central-users-header {position:sticky;top:0;background:#fff;z-index:2;margin:0 0 12px;padding:4px 0 8px;border-bottom:1px solid var(--km-color-line);}
-.km-central-users-dialog .km-user-dialog-close {width:40px;padding:4px;font-size:23px;line-height:1;}
+.km-central-users-dialog .km-user-dialog-close {width:auto;min-height:40px;padding:8px 14px;font-size:14px;line-height:1.3;white-space:nowrap;}
+dialog.km-central-users-dialog[data-v44-market-post] > .km-central-users-header {position:static;height:auto;}
+/* Fiche personne : une page simple, sans cadre dans un cadre ni titre en double. */
+dialog.km-central-users-dialog[data-v44-market-post][open] {background:transparent;padding:0;border:0;border-radius:0;}
+dialog.km-central-users-dialog[data-v44-market-post] > h2 {display:none;}
+dialog.km-central-users-dialog[data-v44-market-post] > .km-central-users-header {background:transparent;border-bottom:0;padding:0;margin:0 0 12px;}
+.km-user-activation {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:14px 16px;border:1px solid #e8c98a;border-radius:8px;background:#fff8ea;}
+.km-user-activation > :is(h3,p,label) {flex:1 1 100%;margin:0;}
+.km-user-activation > label {display:grid;gap:6px;}
 .km-central-user-detail > p {margin:3px 0;}
 .km-central-user-detail > h2 {margin:0 0 4px;}
 .km-central-user-detail > h3 {margin:12px 0 4px;}
@@ -786,3 +798,4 @@ body.km-compact-module main button.link { box-sizing: border-box; min-height: 40
 body.km-compact-module #other-actions .v43-check { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
 body.km-compact-module #other-actions .v43-check input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
 body.km-compact-module #other-actions [data-wform][hidden] { display: none; }
+.l5-identities :is(th,td):nth-child(n+3) {white-space:nowrap;}

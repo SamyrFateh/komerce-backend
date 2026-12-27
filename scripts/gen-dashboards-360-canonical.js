@@ -54,6 +54,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 const os = require('os');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -1100,8 +1101,7 @@ if (require.main === module) {
   }
 
   if (!fs.existsSync(DOCS)) fs.mkdirSync(DOCS, { recursive: true });
-  fs.writeFileSync(OUT_JSON, JSON.stringify(model, null, 2));
-  fs.writeFileSync(OUT_MD, renderMd(model));
+  writeProjection([OUT_JSON, JSON.stringify(model, null, 2)], [OUT_MD, renderMd(model)]);
   console.log(`${GRN}${BLD}✔ DASHBOARDS_360_CANONICAL généré${R} ${DIM}(${model.summary.navItems} items nav, ${model.summary.canonicalModules} modules, ${model.summary.apiEdgesTraced} arêtes API)${R}`);
   console.log(`${CYN}  docs/DASHBOARDS_360_CANONICAL.md${R}  +  ${CYN}docs/DASHBOARDS_360_CANONICAL.json${R}`);
   const s = model.summary;

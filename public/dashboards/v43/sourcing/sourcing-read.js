@@ -1,7 +1,7 @@
 /* Sourcing global: canonical GET projections only. No market fallback, no writers. */
 (function(){
 'use strict';
-const API='/api/admin/workspaces/sourcing',CAPS='/api/market-delegation/session/capabilities',NP='Non projeté';
+const API='/api/admin/workspaces/sourcing',CAPS='/api/market-delegation/session/capabilities',NP='Non disponible';
 const main=document.getElementById('main'),esc=v=>String(v??NP).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
 const str=v=>typeof v==='string'&&v.trim()?v:null;
@@ -46,18 +46,18 @@ function render(data){
  const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,...passageFilters,requests:[]},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
 
  const btn=(label,action,ref)=>'<button type="button" class="sl-btn" data-sl="'+esc(action)+'"'+(ref==null?'':' data-ref="'+esc(ref)+'"')+'>'+esc(label)+'</button>';
- e.actionLink=item=>item.ref?btn('Consulter le dossier','action-item',item.ref):'<span class="muted">Non projeté</span>';
+ e.actionLink=item=>item.ref?btn('Consulter le dossier','action-item',item.ref):'<span class="muted">Non disponible</span>';
  const v=window.V43SourcingReference(e);
  let body;
  if(state.view==='source')body=v.source();
- else if(state.view==='history')body=run?v.panel('Détail technique du passage',v.kv([['Passage',run.ref],['Source',run.provider],['Date',run.date],['État',knownLabel(passageLabels,run.status)],['Certification fournisseur',run.runtime]])+v.table(['Étape','État','Traités','Total'],rows(c.selected?.stages).map(s=>[esc(s.key),esc(s.status),esc(num(s.processed)),esc(num(s.total))]))):'<p>Non projeté</p>';
+ else if(state.view==='history')body=run?v.panel('Détail technique du passage',v.kv([['Passage',run.ref],['Source',run.provider],['Date',run.date],['État',knownLabel(passageLabels,run.status)],['Certification fournisseur',run.runtime]])+v.table(['Étape','État','Traités','Total'],rows(c.selected?.stages).map(s=>[esc(s.key),esc(s.status),esc(num(s.processed)),esc(num(s.total))]))):'<p>Non disponible</p>';
  else if(state.view==='population'){
   const p=data.population;
   body=v.panel(({received:'Produits reçus',ready:'Retenus par Sourcing',deferred:'Mis de côté',discarded:'Écartés automatiquement'})[state.kind]+' · '+esc(num(p?.total)),v.table(['Produit','Identifiant source','Situation'],rows(p?.items).map(i=>[str(i.supplier_product_id)?btn(i.product_name??NP,'item',i.supplier_product_id):esc(i.product_name),esc(i.supplier_product_id),esc(i.issue_label)]))+rows(p?.unlisted).map(i=>'<p class="muted">'+esc(i.label)+' : '+esc(num(i.count))+'</p>').join('')+'<p class="muted">Lignes projetées : '+esc(num(p?.listed))+' / '+esc(num(p?.total))+'</p>');
  }else if(state.view==='item'){
   const i=data.item;
   body=v.panel(str(i.product_name)||NP,v.kv([['Identifiant source',i.supplier_product_id],['Candidat',i.candidate_ref],['Produit Catalogue',i.product_ref],['Classement',i.canonical_category],['Situation',i.certification?.outcome],['Motif',i.certification?.reason],['Prix fournisseur',NP],['Poids',NP]])+v.kv([['Préparation',typeof i.refinery?.done==='boolean'?(i.refinery.done?'Terminée':'Non terminée'):NP],['Classement commercial',i.commercial_review?.status],['Douane et calcul',i.customs_review?.status],['Validation Sourcing',typeof i.certification?.sourcing_certified==='boolean'?(i.certification.sourcing_certified?'Certifiée':'Non certifiée'):NP],['Catalogue',i.catalogue_status]]));
- }else if(state.tab==='sources')body=(sources.length?v.sources():v.panel('Sources','<p>Aucune source configurée renvoyée par le serveur.</p>'))+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non projeté dans cette vue.</p>':'');
+ }else if(state.tab==='sources')body=(sources.length?v.sources():v.panel('Sources','<p>Aucune source configurée renvoyée par le serveur.</p>'))+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non disponible dans cette vue.</p>':'');
  else if(state.tab==='passages')body='<p class="muted">Filtres appliqués aux passages de cette page.</p>'+v.passages()+'<div class="sl-row">'+(state.offset>0?btn('Précédent','page',Math.max(0,state.offset-30)):'')+(Number.isSafeInteger(data.passages?.next_offset)?btn('Suivant','page',data.passages.next_offset):'')+'</div>';
  else if(run){
   const count=run.counts.action;

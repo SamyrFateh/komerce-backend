@@ -193,6 +193,7 @@ module.exports = {
       'routes/market-delegation-cash-control.js',
       'routes/market-delegation-network.js',
       'routes/market-delegation-provider.js',
+      'routes/market-delegation-supplier.js',
       'routes/market-delegation-catalog.js',
       'routes/market-delegation-session.js',
       'routes/market-delegation-management-recovery.js',
@@ -283,6 +284,8 @@ module.exports = {
   db: {
     tables: [
       'capability_registry: RW!',
+      'supplier_local_offers: R',
+      'suppliers: R',
       'client_requests: RW!',
       'product_skus: R',
       'market_operating_assignments: RW!',
@@ -336,6 +339,7 @@ module.exports = {
       "POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/agents/invite",
       "GET /api/market-delegation/session/capabilities",
       "GET /api/markets/:marketCode/local-stock",
+      "GET /api/markets/:marketCode/local-stock/products",
       "PUT /api/markets/:marketCode/local-stock/:productId/exposure",
       "POST /api/markets/:marketCode/local-stock/receipts",
       "GET /api/markets/:marketCode/local-stock/receipts/:key",

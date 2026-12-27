@@ -27,7 +27,7 @@ function stepVerdict({oracle,http,capture,error}){
 }
 function parse(argv){
  const v=k=>argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1],list=(k,all)=>{const x=v(k)?v(k).toUpperCase().split(','):all;need(x.every(y=>all.includes(y)),'CERT_OPTION_'+k.toUpperCase());return x;};
- return {markets:list('marches',['CM','CG','KM']),circuits:list('circuits',['LOCAL','IMPORT','MIXED']),fresh:argv.includes('--nouvelle'),readonly:argv.includes('--verifier'),campaign:v('campagne')||null};
+ return {markets:list('marches',['CM','CG','KM']),circuits:list('circuits',['LOCAL','IMPORT','MIXED']),fresh:argv.includes('--nouvelle'),cases:argv.some(x=>x==='--cas'||x.startsWith('--cas=')),only:v('cas')?.split(',')||null,readonly:argv.includes('--verifier'),campaign:v('campagne')||null};
 }
 /** Matrice marchés × circuits × étapes × rôles, recalculée depuis le journal. */
 function matrix(state,markets=Object.keys(M.MARKETS)){
@@ -110,7 +110,7 @@ async function main(env=process.env,argv=process.argv.slice(2)){
     let error=null;const t=Date.now(),who=A[m][s.role],ok=()=>before.verdict==='PASS'&&http().ok&&(s.id!=='SAV_ORACLE'||sav());
     const sav=()=>http().last.some(x=>x.reference===cur.bound[key]?.order_reference&&x.items===products.length);
     if(before.verdict==='FAIL'||before.verdict==='BLOCKED')error='ETAT_AMBIGU';
-    else if(!ok())try{need(who,'COMPTE_ABSENT');await G.play(s.id,{campaign,market:m,circuit,products,relay:A[m].relais?.relais,relayId:A[m].relais?.relais_id,ref:cur.bound[key]?.order_reference,orderId:cur.bound[key]?.order_id});}catch(e){error=e.code||'GESTE_ECRAN';J.append('GESTE_ERREUR',{market:key,step:s.id,code:error,detail:String(e.detail||e.message||'').slice(0,900)});say('    '+error+' '+String(e.detail||e.message||'').split('\n').slice(0,3).join(' ').slice(0,420));}
+    else if(!ok())try{need(who,'COMPTE_ABSENT');await G.play(s.id,{campaign,market:m,circuit,products,relay:A[m].relais?.relais,relayId:A[m].relais?.relais_id,forwarderId:A[m].transitaire?.id,ref:cur.bound[key]?.order_reference,orderId:cur.bound[key]?.order_id});}catch(e){error=e.code||'GESTE_ECRAN';J.append('GESTE_ERREUR',{market:key,step:s.id,code:error,detail:String(e.detail||e.message||'').slice(0,900)});say('    '+error+' '+String(e.detail||e.message||'').split('\n').slice(0,3).join(' ').slice(0,420));}
     let after=before;for(let i=0;i<4;i++){after=await read();if(after.verdict!=='NOT_PROVEN')break;await new Promise(r=>setTimeout(r,1200));}
     if(s.id==='BUYER'&&after.verdict==='PASS'&&!cur.bound[key])J.append('BIND',{market:key,order_id:after.pg.order_id,order_reference:after.pg.order_reference});
     if(s.id==='SAV_ORACLE'&&after.verdict==='PASS'&&!sav())after={...after,verdict:'NOT_PROVEN',missing:['SAV_ARTICLES_ELIGIBLES']};
@@ -141,8 +141,12 @@ async function main(env=process.env,argv=process.argv.slice(2)){
    // Deux commandes import ouvertes sur le même marché se mélangeraient au Hub : la seconde attend que la première aboutisse.
    const imported=c!=='LOCAL';if(imported&&!hub){say('— '+m+' · '+CIRCUIT_LABEL[c]+' : reporté, le circuit import précédent du marché est bloqué');continue;}
    const done=await play(m,c);if(imported)hub=done;}current=null;}
-  for(const m of opt.markets)await responsive(m);
+  if(!opt.cases)for(const m of opt.markets)await responsive(m);
   need(!link.lost,'CERT_CONNEXION_PG_PERDUE');
+  // ---- 5. cas particuliers du quotidien, sur leurs propres produits et commandes
+  if(opt.cases&&!opt.readonly)for(const m of opt.markets){const K=require('./cas.cjs'),mine=K.own(campaign,m);say('=== '+m+' · cas particuliers');
+   try{for(const p of Object.values(mine))await P.prepareProduct({db,p,admin,pricers:null,gate});}catch(e){check({kind:'CAS PREPARATION',market:m,role:'direction',verdict:'BLOCKED',detail:e.detail||e.code||e.message});continue;}
+   current={key:m+'~CAS'};await K({G,open:pool.open,fresh:pool.fresh,db,base:BASE}).run({campaign,market:m,circuit:'CAS',relay:A[m].relais?.relais,relayId:A[m].relais?.relais_id,forwarderId:A[m].transitaire?.id,clientId:A[m].client?.id},{record:check,shot,only:opt.only});}
   const out=report({dir,campaign,fp,health,entries:J.read(),vault});J.append('EXPORT',{dir:path.basename(out.dir)});
   say('rapport : '+out.file);say('métier : '+out.report.totals.business.PASS+'/'+out.report.totals.business.total+' étapes PASS — responsive : '+out.report.totals.responsive.PASS+'/'+out.report.totals.responsive.total);
   return out;

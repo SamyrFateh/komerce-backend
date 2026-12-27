@@ -941,7 +941,7 @@
     const observed=step.id==='ECO.03'&&evidence?'Observé : '+evidence.budgeted_posts+' poste(s) budgété(s) sur '+evidence.posts+'.':null;
     const p=step.proof,held=p?(p.source==='PREPARATION'?'validée le '+String(p.recorded_at||'').slice(0,10)+(p.evidence_ref?' · preuve '+p.evidence_ref:''):'portée par la politique en vigueur'):'aucune validation enregistrée';
     const why=kit.field({label:'Justification de la validation',name:'justification',current:held,placeholder:'10 caractères minimum',hint:'Ce que le responsable marché a vérifié pour « '+step.label+' ».'+(observed?' '+observed:'')});
-    const ref=kit.field({label:'Référence de preuve',name:'evidence_ref',placeholder:'revue://…',hint:'Document ou décision qui atteste la vérification.'});
+    const ref=kit.field({label:'Référence de preuve',name:'evidence_ref',placeholder:'Ex. compte rendu du 12 janvier',hint:'Document ou décision qui atteste la vérification.'});
     kit.finish();
     kit.onSubmit(async()=>{
       const body={step:ECO_VALIDATION_KEY[step.id],justification:why.value.trim(),evidence_ref:ref.value.trim()};

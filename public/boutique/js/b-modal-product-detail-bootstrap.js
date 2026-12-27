@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        modal_lifecycle, product_id, product_detail_v1, responsive_breakpoint, market_context
  * @outputs       shared_modal_selection_state, responsive_product_modal_render
- * @depends       b-bus.js, b-store.js, b-modal-mobile-product.js, b-modal-desktop-product.js, view-models/modal-selection-model.js, market-context.js
+ * @depends       b-bus.js, b-store.js, b-utils.js, b-modal-mobile-product.js, b-modal-desktop-product.js, view-models/modal-selection-model.js, market-context.js
  * @used-by       main.js
  * @db-read       none
  * @db-write      none
@@ -20,7 +20,7 @@
 
 import { bus } from './b-bus.js';
 import { state, dom } from './b-store.js';
-import { createModalSelection } from './view-models/modal-selection-model.js';
+import { OPTION_STATE, createModalSelection, selectModalOption } from './view-models/modal-selection-model.js';
 import { isDesktop } from './b-scroll-owner.js';
 import {
   clearMobileProductDetailState,
@@ -92,18 +92,21 @@ function renderDetailUnavailable() {
   container.appendChild(el);
 }
 
-// V4 : un seul bouton favori natif, déplacé (et non cloné) dans la galerie
-// mobile. Le listener de b-modal-core reste attaché au même noeud et le
-// breakpoint desktop le restitue à son emplacement initial dans le titre.
+// Favori et partage : un seul bouton natif chacun, déplacé (et non cloné) à côté du prix
+// sur mobile, sous le pouce et hors de la photo. Les listeners restent attachés au même
+// noeud et le breakpoint desktop restitue chacun à son emplacement initial.
 function syncFavoritePlacement(mode) {
   const root = dom.modal || document.getElementById('k-modal');
   const favorite = root?.querySelector('#k-modal-fav-btn');
   const target = root?.querySelector(
-    mode === 'mobile' ? '.k-modal-img-wrap' : '.k-modal-name-row'
+    mode === 'mobile' ? '.k-modal-price-row' : '.k-modal-name-row'
   );
   if (favorite && target && favorite.parentElement !== target) {
     target.appendChild(favorite);
   }
+  const share = root?.querySelector('#k-modal-share-fab');
+  const shareTarget = root?.querySelector(mode === 'mobile' ? '.k-modal-price-row' : '.k-modal-img-wrap');
+  if (share && shareTarget && share.parentElement !== shareTarget) shareTarget.appendChild(share);
 }
 
 function renderResponsiveProductDetail(detail, selection, forceMedia) {
@@ -135,6 +138,35 @@ function onViewportResize() {
   _resizeTimer = setTimeout(syncResponsiveComposition, 120);
 }
 
+async function fetchProductDetail(productId) {
+  const marketCode = currentMarketCode();
+  const marketQuery = marketCode ? `?market=${encodeURIComponent(marketCode)}` : '';
+  const response = await fetch(`/api/products/${productId}/detail${marketQuery}`, { credentials: 'include' });
+  if (!response.ok) throw new Error(`Product detail HTTP ${response.status}`);
+  return response.json();
+}
+
+// Choix du client par produit, le temps de la visite : revenir sur une fiche mobile retrouve
+// la couleur et la taille choisies. Rien n'est rejoué si le choix n'est plus disponible.
+const _choices = new Map();
+
+function rememberChoice() {
+  const id = currentProductId();
+  const chosen = state.modalSelection?.selected_options;
+  if (id && chosen && Object.keys(chosen).length) _choices.set(id, { ...chosen });
+}
+
+function restoreChoice(detail, selection, productId) {
+  const chosen = viewportMode() === 'mobile' && _choices.get(productId);
+  if (!chosen) return selection;
+  return Object.entries(chosen).reduce((current, [key, value]) => {
+    const known = current.option_states?.[key]?.some(
+      (option) => option.value === value && option.state === OPTION_STATE.AVAILABLE
+    );
+    return known ? selectModalOption(detail, current, key, value) : current;
+  }, selection);
+}
+
 async function loadProductDetail(product) {
   if (!product) return;
 
@@ -146,21 +178,12 @@ async function loadProductDetail(product) {
   renderDetailSkeleton();
 
   try {
-    const marketCode = currentMarketCode();
-    const marketQuery = marketCode ? `?market=${encodeURIComponent(marketCode)}` : '';
-    const response = await fetch(`/api/products/${productId}/detail${marketQuery}`, {
-      credentials: 'include',
-    });
-    if (!response.ok) {
-      throw new Error(`Product detail HTTP ${response.status}`);
-    }
-
-    const detail = await response.json();
+    const detail = await fetchProductDetail(productId);
     if (generation !== _generation) return;
     if (!state.modalOpen) return;
     if (currentProductId() !== productId) return;
 
-    const selection = createModalSelection(detail);
+    const selection = restoreChoice(detail, createModalSelection(detail), productId);
     state.modalProductDetail = detail;
     state.modalSelection = selection;
     renderResponsiveProductDetail(detail, selection, true);
@@ -182,6 +205,9 @@ export function setupProductDetailModal() {
     syncFavoritePlacement(viewportMode());
     loadProductDetail(product);
   });
+
+  bus.on('modal:selection-rendered', rememberChoice);
+
 
   if (state.modalOpen && state.modalProduct && !state.modalProductDetail) {
     loadProductDetail(state.modalProduct);

@@ -36,7 +36,7 @@ test('KOMBOX scannée : contenu attendu et repère affichés en lecture seule, e
   await expect(page.locator('[data-relay-box-item]')).toContainText('Chaise');
   await expect(page.locator('[data-relay-box-item]')).toContainText('À contrôler');
   await expect(page.locator('[data-relay-box-summary]')).toContainText('2Articles attendus');
-  await expect(page.locator('[data-relay-box-summary]')).toContainText('Non projetéRéception attestée');
+  await expect(page.locator('[data-relay-box-summary]')).toContainText('Non disponibleRéception attestée');
   await scan.fill('UNKNOWN'); await scan.press('Enter');
   await expect(page.locator('[data-relay-box-result]')).toContainText('KOMBOX introuvable pour ce relais');
   // Lecture seule : uniquement des GET, aucun champ d'écriture.

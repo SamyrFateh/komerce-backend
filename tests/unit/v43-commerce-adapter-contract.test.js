@@ -3,7 +3,7 @@
  * @test-runner jest
  * @test-requires none
  * @brief Contrat de Commerce V43 (lectures) : chaque champ serveur lu par l'adaptateur (variables `$`) existe dans les sérialiseurs réels (services/dashboard-commerce.js, session-capabilities) ;
- * fixture des tests navigateur sans clé inconnue ; refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non projeté » ; lecture seule : GET uniquement, et aucun
+ * fixture des tests navigateur sans clé inconnue ; refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non disponible » ; lecture seule : GET uniquement, et aucun
  * INSERT / UPDATE / DELETE sur le chemin des lectures retenues (services/dashboard-commerce.js).
  * @komerce-arch v43-front
  */
@@ -53,13 +53,13 @@ describe('contrat de l\'adaptateur Commerce V43', () => {
     expect(flat(fx.commerce('KM', model)).filter(k => !ok.has(k))).toEqual([]);
   });
 });
-describe('Commerce V43 : périmètre, refus, Non projeté, lecture seule', () => {
+describe('Commerce V43 : périmètre, refus, Non disponible, lecture seule', () => {
   test('périmètres : admin = marchés de la session ; autre rôle : refusé', () => {
     expect(adapter.scopesFor(caps('admin'))).toEqual(['CM', 'KM']);
     expect(adapter.scopesFor(caps('market_operator', { destinations: ['hub'] }))).toEqual([]);
     expect(adapter.build({ caps: caps('agent_relais', { destinations: ['relay'] }), market: 'KM', data: {} })).toEqual({ denied: true });
   });
-  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé : lecture absente (Non projeté)', async () => {
+  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé : lecture absente (Non disponible)', async () => {
     const calls = [];
     const s = await adapter.load(async u => { calls.push(u); return caps('admin'); }, { market: 'ZZ' });
     expect(s.denied).toBe(true); expect(calls).toEqual(['/api/market-delegation/session/capabilities']);

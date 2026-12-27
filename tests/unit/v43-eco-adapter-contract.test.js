@@ -4,7 +4,7 @@
  * @test-requires none
  * @brief Contrat de Prix & économie V43 (ECO V13, lectures) : chaque champ serveur lu par l'adaptateur (variables `$`) existe dans le sérialiseur réel
  * (services/economic-cost-center-read-model.js, economic-cost-reference-service.js, hub-internal-invoice-service.js, market-delegation-cost-statement-service.js) ;
- * la fixture des tests navigateur ne contient aucune clé inconnue ; refus (rôle, marché hors délégation), « Non projeté » (jamais zéro), aucune écriture.
+ * la fixture des tests navigateur ne contient aucune clé inconnue ; refus (rôle, marché hors délégation), « Non disponible » (jamais zéro), aucune écriture.
  * @komerce-arch hub-v42-pixel
  */
 'use strict';
@@ -59,7 +59,7 @@ describe('contrat de l\'adaptateur Prix & économie V43', () => {
 });
 
 const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: null, markets: [{ market_code: 'CM', capabilities: ['pricing.read'] }, { market_code: 'KM', capabilities: [] }], destinations: ['eco'], ...over });
-describe('Prix & économie V43 : périmètre, refus, Non projeté', () => {
+describe('Prix & économie V43 : périmètre, refus, Non disponible', () => {
   const NOW = new Date('2026-11-30T09:00:00Z');
   test('admin : groupe + marchés affectés ; responsable marché : seulement pricing.read ; autres rôles : refusés', () => {
     expect(adapter.scopesFor(caps('admin'))).toEqual(['GROUP', 'CM', 'KM']);
@@ -82,7 +82,7 @@ describe('Prix & économie V43 : périmètre, refus, Non projeté', () => {
     await adapter.load(async u => { calls.push(u); return u.includes('capabilities') ? caps('admin') : fx.costCenters('CM'); }, { scope: 'CM', period: '2026-10-01', now: NOW });
     expect(calls.filter(u => u.includes('cost-centers'))).toEqual(['/api/admin/workspaces/pricing/cost-centers?periodStart=2026-11-01', '/api/admin/workspaces/pricing/market/CM/cost-centers?periodStart=2026-10-01']);
   });
-  test('lecture refusée ou absente = indisponible, jamais zéro ; la maquette de rendu affiche « Non projeté »', async () => {
+  test('lecture refusée ou absente = indisponible, jamais zéro ; la maquette de rendu affiche « Non disponible »', async () => {
     const s = await adapter.load(async u => { if (u.includes('capabilities')) return caps('admin'); const e = new Error('x'); e.status = 403; throw e; }, { now: NOW });
     expect(s.unavailable).toBe(true); expect(s.result).toBeUndefined();
     const el = { querySelector: () => ({ innerHTML: '' }) }; const nodes = {}; el.querySelector = id => (nodes[id] = nodes[id] || { innerHTML: '' });

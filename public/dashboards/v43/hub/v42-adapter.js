@@ -1,6 +1,6 @@
 /**
  * @brief Adaptateur de données du front V42 : traduit les lectures serveur EXISTANTES vers la structure d'état que le rendu de la maquette attend.
- * Règles : aucune donnée inventée (champ sans source = vide ou « Non projeté »), aucune autorité côté front (acteur et marché viennent de la session).
+ * Règles : aucune donnée inventée (champ sans source = vide ou « Non disponible »), aucune autorité côté front (acteur et marché viennent de la session).
  * Convention de contrat : toute lecture d'un champ serveur passe par une variable préfixée `$` (ex. `$po.reference`) ;
  * tests/unit/v42-adapter-contract.test.js vérifie que chaque champ ainsi lu existe dans le sérialiseur serveur correspondant.
  * `opts.actors` (rôle serveur -> acteur de la maquette) permet au Hub V43 de réutiliser cet adaptateur sans le dupliquer.
@@ -10,7 +10,7 @@
   'use strict';
   const RAIL = { SEA_STANDARD: 'SEA', AIR_EXPRESS: 'AIR' };
   const ACTORS = { admin: 'direction', agent_hub: 'amina' };
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   const groupOf = (market, relay, rail) => [market, relay, rail].join('|');
 
   /** Étape maquette d'une PO : brouillon/validation = « À lancer » ; engagée ou envoyée non confirmée = « Achat fournisseur attendu » ; confirmée ou reçue = « Arrivage attendu ». */
@@ -51,7 +51,7 @@
         ...($po.confirmed_at && $po.amount ? { actual: $po.amount.value } : {}), check: 'manual', pay: 'none',
         send: $po.confirmed_at ? 'confirmed' : $po.sent_at ? 'sent' : 'none' };
     }
-    // Unités et KOMBOX : quantités du dossier (aucun code d'étiquette individuel n'est lu : « Non projeté »).
+    // Unités et KOMBOX : quantités du dossier (aucun code d'étiquette individuel n'est lu : « Non disponible »).
     const lineOf = ($row, code) => {
       const po = pos.find(p => uuidOfRef[p.id] === $row.purchase_order_id);
       return po && po.lines.find(l => l.order === $row.order_ref && product[l.sku][0] === $row.product) || po && po.lines.find(l => l.order === $row.order_ref) || null;

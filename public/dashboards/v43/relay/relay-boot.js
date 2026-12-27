@@ -20,9 +20,11 @@
     // dossiers nominatifs opérationnels tant qu'un autre espace n'est pas ouvert.
     const trackingFirst = embedded && !!nativeMount && !recipe;
     const A = window.V43RelayAdapter;
+    const shellScope = !recipe && window.parent !== window ? query?.get('v44_scope') : null;
+    const shellMarket = /^[A-Z]{2}$/.test(shellScope || '') ? shellScope : null;
     const trackingCaps = trackingFirst ? await fetchJson('/api/market-delegation/session/capabilities') : null;
     const trackingState = () => A.build({caps: trackingCaps, orders:{orders:[]}});
-    const state = trackingFirst ? trackingState() : await A.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
+    const state = trackingFirst ? trackingState() : await A.load(fetchJson, recipe, { operational: embedded && !!nativeMount, market: shellMarket });
     const trackingAccess = trackingFirst ? {
       load: async (targetTab) => {
         const fresh = await A.load(fetchJson, null, {operational:true, historyOnly:targetTab==='history'});
@@ -180,10 +182,20 @@
     const finishCurrent = () => state._relay.receiptDraft
       ? 'Terminer ou quitter le contrôle de la KOMBOX.'
       : 'Terminer ou quitter la session de remise.';
+    const PICKUP_TEXT = {
+      PICKUP_SESSION_UNKNOWN: 'Code inconnu dans ce relais. Vérifiez-le avec le client ; après 5 erreurs, la remise se bloque.',
+      PICKUP_SESSION_CREDENTIAL_INVALID: 'Code incomplet ou illisible. Demandez au client de le relire.',
+      PICKUP_SESSION_ALREADY_USED: 'Ce code a déjà servi. Le client doit en afficher un nouveau.',
+      PICKUP_SESSION_NOT_ACTIVE: 'Ce code n’est plus valable. Le client doit en afficher un nouveau.',
+      PICKUP_SESSION_EXPIRED: 'Ce code a expiré. Le client doit en afficher un nouveau.',
+      PICKUP_SESSION_NO_ELIGIBLE_ORDER: 'Rien à remettre à ce client dans ce relais.',
+      PICKUP_SESSION_AGENT_LOCKED: 'Trop de codes erronés : la remise est bloquée pour vous',
+    };
+    const pickupText = r => r.code === 'PICKUP_SESSION_AGENT_LOCKED' ? PICKUP_TEXT[r.code] + (r.retryAfterMin ? ' pendant ' + r.retryAfterMin + ' minute(s).' : ' quelques minutes.') : PICKUP_TEXT[r.code] || null;
     const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel', 'pickup-attest-local']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
-      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
+      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount, market: shellMarket });
       if (fresh.denied || (state._relay?.canScan && (!fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId))) {
         throw new Error('Périmètre du comptoir non relu.');
       }
@@ -215,7 +227,10 @@
     const readSession = async (allowClosed = false) => {
       const q = await W0().run(fetch, W0().sessionRead(SES.id()));
       if (!q.ok) {
-        if ([401,403,404,410].includes(q.status)) SES.clear(); else SES.suspend();
+        const busyServer = q.status === 0 || q.status === 429 || q.status >= 500;
+        if ([401,403,404,410].includes(q.status)) SES.clear();
+        else if (busyServer && SES.authorized() || SES.waiting()) SES.hold();
+        else SES.suspend();
         throw new Error((q.code ? q.code + ' · ' : '') + (q.message || 'Lecture de session impossible.'));
       }
       if (!q.data || q.data.sessionId !== SES.id() || !Array.isArray(q.data.orders)) {
@@ -226,6 +241,23 @@
         SES.clear();
         if (!allowClosed || !q.data.status) throw new Error('Session de retrait non ouverte : ' + String(q.data.status || 'état inconnu'));
       }
+      return q.data.status;
+    };
+    // Relit seule la remise en attente ; rien n'est rejoué, seul le GET est répété.
+    let heldRead = null;
+    const readWhenFree = c => {
+      if (heldRead) return;
+      const id = SES.id(); let left = 60;
+      const next = () => { heldRead = setTimeout(async () => {
+        heldRead = null;
+        if (SES.id() !== id || !SES.waiting()) return;
+        if (busy) return next();
+        busy = true;
+        try { await readSession(); c.render(); c.tell('Remise relue par le serveur, vous pouvez continuer.'); }
+        catch (e) { if (SES.waiting() && --left > 0) next(); else { if (SES.waiting()) SES.suspend(); c.render(); c.tell(e.message, true); } }
+        finally { busy = false; }
+      }, 5000); };
+      next();
     };
     const currentTab = () => app.querySelector('.v43-nav .tab.active button')?.dataset.id || '';
     // V44_RELAY_RECEIPT_LEASE_V1: scoped to the currently consulted receipt draft.
@@ -360,7 +392,9 @@
         if(receiptLeaseEnabled&&!receiptOwn(receiptScope()))throw Error('Prenez en charge cette réception avant confirmation.');
         const proof = val(c, '#v43ReceiptProof'), gap = c.$('#v43ReceiptGap')?.checked === true;
         if (!proof) throw new Error('Renseigner la référence de preuve.');
-        if (!d.scans.length) throw new Error('Scanner au moins un article ; utiliser la déclaration de non-réception si aucun article reçu.');
+        if (!d.scans.length && !gap) throw new Error('Scannez les articles reçus. Si la KOMBOX est vide, cochez « Clôturer avec écart ».');
+        // KOMBOX arrivée vide : non-réception déclarée, bornée à cette KOMBOX.
+        if (!d.scans.length) return { req: W0().receiveShipment(d.market, d.ship, { declare_unreceived: true, box_reference: d.box, proof_ref: proof }), done: () => { delete state._relay.receiptDraft; } };
         if (!gap && d.items.some(i => d.scans.filter(x => x.itemId === i.itemId).length !== i.expected)) throw new Error('Scan incomplet : terminer le contrôle ou déclarer explicitement l’écart.');
         return { req: W0().receiveShipment(d.market, d.ship, { scanned_labels: d.scans.map(x => x.code), close_with_gap: gap, proof_ref: proof }), done: () => { delete state._relay.receiptDraft; } };
       },
@@ -410,12 +444,13 @@
           busy = true; if (b) b.disabled = true;
           wipe(c, '#pickupCode');
           try {
-            try { await readSession(true); }
+            let closed = null;
+            try { closed = await readSession(true); }
             catch (e) {
               if (!SES.id()) { invalidate(true); return; }
               SES.suspend(); c.render(); c.tell(e.message, true); return;
             }
-            try { await reread(); c.tell('Session relue par le serveur.'); }
+            try { await reread(); c.tell(closed === 'CONSUMED' ? 'Remise bien enregistrée : le client peut partir.' : 'Session relue par le serveur.'); }
             catch (e) { invalidate(true); }
           }
           finally { busy = false; if (b && b.isConnected) b.disabled = false; }
@@ -430,19 +465,25 @@
           if(r.ok&&a==='relay-finish')await releaseReceiptLease(scope);
           if (uncertain(r)) {
             if (SES.id() && pickupActions.has(a)) {
-              SES.suspend(); wipe(c, '#phoneScan'); c.render();
-              return c.tell('Résultat non confirmé. Utilisez Vérifier le code pour relire la session.', true);
+              SES.suspend(); wipe(c, '#phoneScan');
+              SES.note?.('Connexion coupée : on ne sait pas encore si la remise est enregistrée. Relisez-la avant toute autre action, ne demandez pas de nouveau code.'); c.render();
+              return c.tell('Résultat non confirmé. Relisez la remise.', true);
             }
             if (a === 'pickup-auth') wipe(c, '#pickupCode');
             invalidate(true); return;
           }
-          if (!r.ok) return c.tell((r.code ? r.code + ' · ' : '') + r.message, true);
+          if (!r.ok) {
+            const plain = a === 'pickup-auth' && pickupText(r);
+            if (plain) { const typed = val(c, '#pickupCode'); SES.note?.(plain); c.render(); const field = c.$('#pickupCode'); if (field) field.value = typed; return c.tell(plain, true); }
+            return c.tell((r.code ? r.code + ' · ' : '') + r.message, true);
+          }
           if (g.done) g.done(r, c);
           // Relecture serveur de la session (GET #5406) : les compteurs affichés sont ceux du serveur, jamais une liste gardée en local.
           try { if (SES.id()) await readSession(); }
           catch (e) {
             if (!SES.id()) { invalidate(); return; }
             c.render();
+            if (SES.waiting()) { readWhenFree(c); return c.tell('Enregistré. Serveur momentanément occupé : la remise se relit toute seule, ne scannez rien.', true); }
             return c.tell('Enregistré par le serveur ; session non relue. ' + e.message + ' Utilisez Vérifier le code sans saisir de nouveau code.', true);
           }
           try { await reread(); if (g.verify && !g.verify()) throw new Error('Réception non confirmée par la file serveur.'); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }

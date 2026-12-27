@@ -18,7 +18,7 @@ const CSS_PATH = path.join(ROOT, 'css/modal-product-polish.css');
 const css = fs.readFileSync(CSS_PATH, 'utf8');
 
 describe('modal-product-polish — invariants topbar responsive', () => {
-  test('le panier conserve son offset mobile et rejoint le centre exact sur desktop', () => {
+  test('le panier rejoint la fermeture sur mobile et le centre exact sur desktop', () => {
     const beforeMobile = css.split('/* ── Mobile')[0];
 
     expect(beforeMobile).not.toMatch(
@@ -33,12 +33,8 @@ describe('modal-product-polish — invariants topbar responsive', () => {
       /#k-modal \.k-modal-cart-btn\s*\{([^}]+)\}/s
     )?.[1] ?? '';
 
-    expect(cart).toMatch(/position\s*:\s*absolute/);
-    expect(cart).toMatch(/top\s*:\s*50%/);
-    expect(cart).toMatch(/left\s*:\s*calc\(50%\s*\+\s*18px\)/);
-    expect(cart).toMatch(
-      /transform\s*:\s*translate\(-50%,\s*-50%\)/
-    );
+    expect(cart).toMatch(/position\s*:\s*relative/);
+    expect(cart).not.toMatch(/left\s*:/);
 
     const desktop = css.match(
       /@media \(min-width: 900px\) \{([\s\S]*)/
@@ -67,9 +63,8 @@ describe('modal-product-polish — invariants topbar responsive', () => {
       /#k-modal \.k-modal-cart-icon\s*\{([^}]+)\}/s
     )?.[1] ?? '';
 
-    expect(cart).toMatch(/width\s*:\s*42px/);
-    expect(cart).toMatch(/height\s*:\s*42px/);
-    expect(cart).toMatch(/left\s*:\s*calc\(50%\s*\+\s*18px\)/);
+    expect(cart).toMatch(/width\s*:\s*44px/);
+    expect(cart).toMatch(/height\s*:\s*44px/);
     expect(icon).toMatch(/width\s*:\s*31px/);
     expect(icon).toMatch(/height\s*:\s*31px/);
   });

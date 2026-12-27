@@ -32,6 +32,14 @@ function esc(s) {
 }
 
 describe('render-categories — renderCategoryRailMarkup', () => {
+  const { setPromoAvailability } = require('../../js/shop-schema.js');
+  beforeEach(() => setPromoAvailability(true));
+
+  it('Soldes disparaît du rail tant qu\'aucun produit n\'est en promotion', () => {
+    setPromoAvailability(false);
+    expect(renderCategoryRailMarkup('all')).not.toContain('data-cat="Soldes"');
+  });
+
   it('retourne une string HTML non vide pour les catégories par défaut', () => {
     const html = renderCategoryRailMarkup(null);
     expect(typeof html).toBe('string');

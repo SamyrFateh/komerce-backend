@@ -717,6 +717,8 @@ module.exports = {
       'dashboards/v44/bridge/global-access-admin.js',
       'dashboards/v44/bridge/manager-assistant.js',
       'dashboards/v44/bridge/human-supplier-qualification.js',
+      'dashboards/v44/bridge/sourcing-sources.js',
+      'dashboards/v44/bridge/suppliers-cockpit.js',
       'dashboards/v44/bridge/offer-continuity.js',
       'dashboards/v43/v43-boot.js',
       'dashboards/v43/purchase/index.html',

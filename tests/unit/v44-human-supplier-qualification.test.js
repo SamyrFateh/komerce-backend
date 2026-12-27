@@ -47,7 +47,7 @@ describe('lecture des choix (service)', () => {
         { product_ref: 'PRD-1', name: 'P', sku: 'S1', variant_combo: { couleur: 'rouge' }, identity_provider: 'whatsapp', identity_supplier: SUP },
         { product_ref: 'PRD-1', name: 'P', sku: 'S2', variant_combo: null, identity_provider: null, identity_supplier: null }] }) };
     const out = await readQualificationOptions({ supplier_id: SUP }, q);
-    expect(out.suppliers).toEqual([{ supplier_id: SUP, name: 'Fourn', provider: 'whatsapp' }]);
+    expect(out.suppliers).toEqual([{ supplier_id: SUP, name: 'Fourn', provider: 'whatsapp', recipe: false }]);
     expect(out.units.map(u => [u.sku, u.qualified, u.option_label])).toEqual([['S1', true, 'couleur : rouge'], ['S2', false, null]]);
   });
   test('fournisseur non humain : aucune unité', async () => {

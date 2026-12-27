@@ -92,9 +92,9 @@ describe('modal-mobile-canonical.css - suggestion responsibilities', () => {
     );
   });
 
-  test('V4 mobile — galerie 16:9, favori 44px overlay, détails hiérarchisés', () => {
-    expect(css).toMatch(/aspect-ratio:\s*16 \/ 9/);
-    expect(css).toMatch(/#k-modal \.k-modal-img-wrap > \.k-modal-fav-btn\s*\{[^}]*position:\s*absolute[^}]*width:\s*44px[^}]*height:\s*44px/s);
+  test('V4 mobile — galerie 5:4, favori et partage 44px près du prix, détails hiérarchisés', () => {
+    expect(css).toMatch(/aspect-ratio:\s*5 \/ 4/);
+    expect(css).toMatch(/\.k-modal-price-row > \.k-modal-fav-btn,[^{]*\.k-modal-share-fab:not\(\[hidden\]\)\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/s);
     expect(css).toMatch(/\.k-mdm-details-title\s*\{[^}]*font-size:\s*19px/s);
   });
 
@@ -113,7 +113,7 @@ describe('modal-mobile-canonical.css - suggestion responsibilities', () => {
       /#k-modal\s+\.k-sku-color-dot\s*\{[^}]*width:\s*30px[^}]*height:\s*30px/s
     );
     expect(css).toMatch(
-      /#k-modal\s+\.k-vp\s*\{[^}]*min-height:\s*34px[^}]*min-width:\s*48px/s
+      /#k-modal\s+\.k-vp\s*\{[^}]*min-height:\s*44px[^}]*min-width:\s*48px/s
     );
     expect(css).toMatch(
       /\.k-mdm-chip--delivery\s*\{[^}]*min-height:\s*40px/s
@@ -127,5 +127,13 @@ describe('modal-mobile-canonical.css - suggestion responsibilities', () => {
     expect(css).toMatch(
       /#k-modal\s+\.k-qty,[^}]*#k-modal\s+\.k-modal-actions\s+\.k-buy-now-btn\s*\{[^}]*height:\s*44px[^}]*border-radius:\s*14px/s
     );
+  });
+});
+
+describe('modal-mobile-canonical.css - fiche épurée', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../../css/modal-mobile-canonical.css'), 'utf8');
+
+  test('la réassurance du haut cède la place aux options', () => {
+    expect(css).toMatch(/#k-modal #k-modal-trust\s*\{\s*display:\s*none/);
   });
 });

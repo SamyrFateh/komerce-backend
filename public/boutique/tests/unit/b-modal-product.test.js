@@ -177,6 +177,20 @@ describe('b-modal-product', () => {
     });
   });
 
+  it('« Photo illustrative » suit la photo affichée et ne survit pas au produit suivant', () => {
+    const wrap = dom.modal.querySelector('.k-modal-img-wrap');
+    const flagged = () => wrap.classList.contains('is-illustrative');
+    buildCarouselSlides(makeProduct({ images: ['a.jpg', 'b.jpg'] }));
+    state.carouselIllustrative = [false, true];
+    goToSlide(1);
+    expect(flagged()).toBe(true);
+    goToSlide(0);
+    expect(flagged()).toBe(false);
+    goToSlide(1);
+    buildCarouselSlides(makeProduct({ images: ['c.jpg', 'd.jpg'] }));
+    expect(flagged()).toBe(false);
+  });
+
   describe('goToSlide', () => {
     beforeEach(() => {
       buildCarouselSlides(makeProduct({ images: ['a.jpg', 'b.jpg', 'c.jpg'] }));

@@ -16,7 +16,9 @@
  *
  * Périmètre :
  *   - navigateModal(direction) : produit suivant/précédent (avec transition animée).
- *   - updateModalNavArrows(list, idx) : flèches ←/→ + compteur dans la topbar (desktop).
+ *   - updateModalNavArrows(list, idx) : compteur et flèches de la topbar (ordinateur).
+ *   - Mobile (décision du 26/12/2026) : pas de passage d'un produit à l'autre. Balayer = photos,
+ *     vers le bas = fermer ; les suggestions et les sous-familles servent à voir d'autres produits.
  *
  * Note de découpage (ARCH-2) : la responsabilité « historique / retour catalogue »
  *   reste partiellement dans b-modal.js pour cette PR. Les flags _modalHistoryPushed /
@@ -39,13 +41,15 @@
 
 import { bus }        from './b-bus.js';
 import { state, dom } from './b-store.js';
+import { getModalNavList } from './catalog-visible-order.js';
+import { isDesktop } from './b-scroll-owner.js';
 
 'use strict';
 
   // ── Boutons ← → dans la topbar de la modal
   /**
    * Met à jour les flèches de navigation produit suivant/précédent.
-   * Visible mobile ET desktop (mobile : version compacte, cf. modal-shell.css).
+   * Ordinateur seulement (masquées sur mobile, cf. modal-shell.css).
    * @param {number} currentIndex - Index produit dans la liste
    * @param {number} total - Total produits disponibles
    */
@@ -59,7 +63,7 @@ import { state, dom } from './b-store.js';
       const prevBtn = document.createElement('button');
       prevBtn.id = 'k-modal-prev';
       prevBtn.className = 'k-modal-nav-btn';
-      prevBtn.textContent = '←';
+      prevBtn.textContent = '‹';
       prevBtn.setAttribute('aria-label', 'Produit précédent');
       prevBtn.title = 'Produit précédent (←)';
       prevBtn.addEventListener('click', () => navigateModal(-1));
@@ -71,7 +75,7 @@ import { state, dom } from './b-store.js';
       const nextBtn = document.createElement('button');
       nextBtn.id = 'k-modal-next';
       nextBtn.className = 'k-modal-nav-btn';
-      nextBtn.textContent = '→';
+      nextBtn.textContent = '›';
       nextBtn.setAttribute('aria-label', 'Produit suivant');
       nextBtn.title = 'Produit suivant (→)';
       nextBtn.addEventListener('click', () => navigateModal(1));
@@ -112,8 +116,8 @@ import { state, dom } from './b-store.js';
    * @param {number} direction - +1 (suivant) ou -1 (précédent)
    */
   function navigateModal(direction) {
-    if (!state.modalProduct) return;
-    const list = state.filtered.length ? state.filtered : state.products;
+    if (!state.modalProduct || !isDesktop()) return;
+    const list = getModalNavList(state.modalProduct.id);
     const currentIdx = list.findIndex(p => p.id === state.modalProduct.id);
     if (currentIdx === -1) return;
     const nextIdx = currentIdx + direction;

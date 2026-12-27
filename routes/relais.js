@@ -34,10 +34,14 @@ const express = require('express');
 const router  = express.Router();
 const db      = require('../db');
 const { isRelaisRoutable } = require('../services/routing');
+const jwt = require('jsonwebtoken');
+const { readAuthToken } = require('../utils/auth-cookie');
+const { sessionClaimsVerdict } = require('../utils/auth-token-policy');
+const { isE2eTestAccount } = require('../services/simulation-visibility');
 
 const PUBLIC_RELAY_COLUMNS = `
   r.id, r.market_id, m.code AS market_code, m.name AS market_name,
-  r.name, r.agent_name, r.phone, r.address, r.zone, r.hours, r.island, r.island_code,
+  r.name, r.phone, r.address, r.zone, r.hours, r.island, r.island_code,
   r.latitude, r.longitude, r.photo_url
 `;
 
@@ -58,7 +62,9 @@ function marketCodeFromPreviewReferrer(req) {
     const url = new URL(referrer);
     const host = String(req.get('host') || '').toLowerCase();
     if (host && url.host.toLowerCase() !== host) return null;
-    return normalizeMarketCode(url.searchParams.get('market'));
+    // Une fiche ouverte par son adresse (/KM/produit/…) porte déjà le pays dans son chemin.
+    const inPath = /^\/([A-Za-z]{2})(?:\/|$)/.exec(url.pathname);
+    return normalizeMarketCode(url.searchParams.get('market') || (inPath ? inPath[1] : null));
   } catch (_) {
     return null;
   }
@@ -104,6 +110,29 @@ async function listActiveRelays({ marketCode = null, compact = false } = {}) {
   return rows.filter((r) => isRelaisRoutable(r, { marketCode: r.market_code }));
 }
 
+// Relais créés par les outils de recette (préfixes réservés). Ils restent actifs pour les comptes de test marqués, mais un client
+// ordinaire ne les voit pas. Sans aucun vrai relais, on garde un seul relais de test par lieu : la boutique resterait sinon inutilisable.
+const TEST_RELAY = /^(?:E2E[- ]|CLAUDE-PAR |IT Hub Relais \d|Relais Test )/i;
+async function visibleRelays(req, rows) {
+  if (!rows.some((r) => TEST_RELAY.test(r.name || ''))) return rows;
+  if (await isE2eTestAccount(sessionUserId(req))) return rows;
+  const kept = [];
+  for (const market of new Set(rows.map((r) => r.market_id))) {
+    const all = rows.filter((r) => r.market_id === market), real = all.filter((r) => !TEST_RELAY.test(r.name || ''));
+    kept.push(...(real.length ? real : [...new Map(all.slice().reverse().map((r) => [r.island || r.zone || '', r])).values()].reverse()));
+  }
+  return rows.filter((r) => kept.includes(r));
+}
+/** Session facultative : une signature invalide ou absente vaut « client ordinaire », jamais une erreur. */
+function sessionUserId(req) {
+  const token = readAuthToken(req);
+  if (!token || !process.env.JWT_SECRET) return null;
+  try {
+    const claims = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    return sessionClaimsVerdict(claims).ok ? claims.id : null;
+  } catch (_) { return null; }
+}
+
 function rejectMalformedMarket(res, code) {
   if (code !== '') return false;
   res.status(400).json({ error: 'Code marché invalide', code: 'invalid_market_code' });
@@ -115,7 +144,8 @@ router.get('/', async (req, res, next) => {
   try {
     const marketCode = requestedMarketCode(req);
     if (rejectMalformedMarket(res, marketCode)) return;
-    const rows = await listActiveRelays({ marketCode });
+    const rows = await visibleRelays(req, await listActiveRelays({ marketCode }));
+    res.set('Cache-Control', 'private, no-store');
     res.json(rows);
   } catch(err) { next(err); }
 });
@@ -125,7 +155,8 @@ router.get('/public', async (req, res, next) => {
   try {
     const marketCode = requestedMarketCode(req);
     if (rejectMalformedMarket(res, marketCode)) return;
-    const rows = await listActiveRelays({ marketCode, compact: true });
+    const rows = await visibleRelays(req, await listActiveRelays({ marketCode, compact: true }));
+    res.set('Cache-Control', 'private, no-store');
     res.json({ relais: rows });
   } catch(err) { next(err); }
 });

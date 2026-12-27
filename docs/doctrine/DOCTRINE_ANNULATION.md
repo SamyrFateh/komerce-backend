@@ -1,8 +1,9 @@
 # Doctrine Annulation Komerce
 
-> **Version** : 1.1 — 2026-07-02 (resserrement : commande ferme dès l'achat fournisseur)
+> **Version** : 1.2 — 2026-12-26 (décision propriétaire : plus de plancher de 24 h après l'achat ; exception direction avant emballage)
 > **Statut** : document fondamental — complète DOCTRINE_NON_CONFORMITE.md (l'annulation est un choix du client ; la non-conformité est un défaut du produit — deux régimes qui ne se mélangent jamais)
 > **Code porteur** : `routes/orders/cancel.js`, `services/order-status-machine.js`, `routes/hub-mark-ordered.js`
+> **Changelog v1.2** : le client n'annule plus dès que l'achat fournisseur est engagé (PO engagée, pas le statut `ordered`, qui suit le paiement), même dans les 24 h. La direction peut accepter une annulation motivée tant qu'aucun article n'est rangé en KomBox : le client est remboursé, la pièce va au bac jaune du Hub et le responsable choisit le retour fournisseur. Les passages ci-dessous sur le plancher de 24 h ne valent plus que pour une commande sans achat engagé.
 > **Changelog v1.1** : F2 devient une demande discrétionnaire wallet-only (plus un droit), F3 fermée (force majeure hors barème), badge « Remboursable / Ferme » dans le suivi, barèmes multiples supprimés.
 
 ---
@@ -24,7 +25,7 @@ ferme.
 ## 2. La promesse client — deux phrases, zéro tableau
 
 > *« Annulation gratuite et remboursement à 100 % tant que votre produit
-> n'est pas acheté — et 24 h minimum, quoi qu'il arrive.
+> n'est pas acheté.
 > Une fois votre produit acheté, votre commande est ferme. »*
 
 C'est tout ce que le client doit savoir. Simple à expliquer au téléphone,
@@ -37,8 +38,8 @@ Le suivi de commande porte en permanence un badge d'état d'annulation, et
 
 | Moment | Badge affiché | Réalité |
 |---|---|---|
-| Avant `ordered` (ou dans le plancher 24 h) | 🟢 **Remboursable — annulation gratuite** | bouton annuler actif, 100 % |
-| Dès `ordered` | 🔒 **Commande ferme — produit acheté** | bouton annuler retiré, remplacé par « demander une annulation » |
+| Avant l'achat engagé | 🟢 **Remboursable — annulation gratuite** | bouton annuler actif, 100 % |
+| Dès l'achat engagé | 🔒 **Commande ferme — produit acheté** | bouton annuler retiré, remplacé par « demander une annulation » |
 
 Le franchissement du jalon déclenche une notification (« Votre produit a été
 acheté à Dubaï — votre commande est maintenant ferme ») : le client voit la
@@ -49,8 +50,8 @@ Pas de surprise = pas de litige de principe.
 
 | Fenêtre | Jalon | Régime |
 |---|---|---|
-| **F1 — Remboursable** | avant `ordered`, plancher 24 h | **Droit** : annulation en un clic, 100 %, wallet ou cash au choix. Aucune justification demandée, aucune limite de fréquence — ça ne coûte rien, plafonner serait punir la confiance. |
-| **F2 — Ferme, achetée** | `ordered` → scellé conteneur | **Demande, pas un droit** : bouton « demander une annulation » → file admin. Accordée au cas par cas ; si accordée : **wallet uniquement** (`CANCEL_REQUEST_WALLET_PCT`, 100 par défaut). Le cash ne ressort jamais après paiement fournisseur — la trésorerie ne fait pas l'aller-retour. Produit revendable → retour stock/catalogue. |
+| **F1 — Remboursable** | avant l'achat engagé | **Droit** : annulation en un clic, 100 %, wallet ou cash au choix. Aucune justification demandée, aucune limite de fréquence — ça ne coûte rien, plafonner serait punir la confiance. |
+| **F2 — Ferme, achetée** | achat engagé → rangement en KomBox | **Demande, pas un droit** : bouton « demander une annulation » → file admin. Accordée au cas par cas ; si accordée : **wallet uniquement** (`CANCEL_REQUEST_WALLET_PCT`, 100 par défaut). Le cash ne ressort jamais après paiement fournisseur — la trésorerie ne fait pas l'aller-retour. Produit revendable → retour stock/catalogue. |
 | **F3 — Ferme, embarquée** | scellé → arrivée | **Fermée.** Le produit arrivera, la commande sera honorée. Force majeure réelle (décès, départ définitif du territoire) : geste commercial exceptionnel, admin niveau 2, hors barème et **hors affichage** — un barème publié pour l'exception crée la règle. |
 | **F4 — Arrivée** | `available` au relais | Pas de l'annulation : circuit no-show (relances, délai de garde, puis `unsold_items`). |
 
@@ -94,14 +95,14 @@ visible admin — l'outil du jugement humain, pas une sanction algorithmique.
 
 | Clé | Défaut | Rôle |
 |---|---|---|
-| `CANCEL_FREE_WINDOW_HOURS` | 24 (existante) | Plancher de protection : droit plein garanti même si achat rapide |
+| `CANCEL_FREE_WINDOW_HOURS` | 24 (existante) | Délai d'annulation d'une commande payée sans achat engagé |
 | `CANCEL_REQUEST_WALLET_PCT` | 100 | Avoir wallet quand une demande F2 est accordée |
 | `CANCEL_PARTIAL_REFUND_PCT` | 80 (existante) | **Dépréciée** — fallback du code jusqu'au patch A-2, puis retrait (pattern C5) |
 
 ## 9. Règles à ne pas casser
 
 - Ne jamais faire payer une annulation avant `ordered` (F1 = 100 %, toujours).
-- Ne jamais retirer le plancher 24 h : c'est une promesse, pas un paramètre.
+- Ne jamais annuler un article déjà rangé en KomBox.
 - Ne jamais sortir du cash après paiement fournisseur — wallet uniquement.
 - Ne jamais publier de barème pour la force majeure F3 : geste hors barème,
   hors affichage, niveau admin 2, motif tracé.

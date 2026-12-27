@@ -11,35 +11,49 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '../..');
 const runner = require('../../scripts/setup-hooks-runner');
-const stamp = require('../../scripts/lib/preflight-stamp');
+const lp = require('../../scripts/ci-local-proof');
 
 function tempRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'komerce-hooks-'));
   const git = (...args) => cp.execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: cleanEnv() }).trim();
   git('init', '-q');
   git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x');
-  return { dir, git, head: git('rev-parse', 'HEAD') };
+  // Le hook appelle le vérificateur du dépôt poussé.
+  fs.symlinkSync(path.join(ROOT, 'scripts'), path.join(dir, 'scripts'), 'junction');
+  const head = git('rev-parse', 'HEAD');
+  return { dir, git, head };
 }
 
 function prePush(dir, stdin) {
   return cp.spawnSync('sh', [path.join(ROOT, 'scripts/hooks/pre-push')], { cwd: dir, input: stdin, encoding: 'utf8', env: cleanEnv() });
 }
 
-describe('hook pre-push : tampon pr:preflight vert', () => {
-  test('refuse un commit sans tampon, accepte le commit tamponné, ignore les suppressions', () => {
+/** Preuve sans changement à valider (base = tête) : la liste exigée est vide, l'identité reste vérifiée. */
+function prove(dir, head, level = 'full') {
+  const body = JSON.stringify({ v: lp.VERSION, level, head, base: head, steps: [], at: new Date().toISOString(),
+    tree: cp.execFileSync('git', ['rev-parse', `${head}^{tree}`], { cwd: dir, encoding: 'utf8', env: cleanEnv() }).trim() });
+  const file = path.join(dir, '.git/komerce-proof', `${head}${level === 'quick' ? '.quick' : ''}.json`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ body, signer: null, signature: null, seal: require('crypto').createHash('sha256').update(body).digest('hex') }));
+  return file;
+}
+
+describe('hook pre-push : qualification déjà acquise', () => {
+  test('refuse sans preuve, accepte le commit prouvé, ignore les suppressions, refuse une preuve altérée', () => {
     const { dir, head } = tempRepo();
     const line = `refs/heads/b ${head} refs/heads/b ${'0'.repeat(40)}\n`;
     const refused = prePush(dir, line);
     expect(refused.status).toBe(1);
     expect(refused.stdout).toContain('npm run pr:preflight');
+    expect(refused.stdout).toContain('aucune-preuve');
 
-    fs.writeFileSync(path.join(dir, '.git', stamp.STAMP_NAME), `${head}\n`);
-    expect(prePush(dir, line).status).toBe(0);
+    const file = prove(dir, head);
+    expect(prePush(dir, line)).toMatchObject({ status: 0, stdout: '' });
     expect(prePush(dir, `(delete) ${'0'.repeat(40)} refs/heads/b ${head}\n`).status).toBe(0);
     expect(prePush(dir, '').status).toBe(0);
 
-    fs.writeFileSync(path.join(dir, '.git', stamp.STAMP_NAME), 'autre\n');
-    expect(prePush(dir, line).status).toBe(1);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('full', 'fuII'));
+    expect(prePush(dir, line).stdout).toContain('preuve-corrompue');
   });
 
   test('marqueur géré : réinstallable par setup-hooks, distinct d’un hook personnel', () => {
@@ -50,6 +64,7 @@ describe('hook pre-push : tampon pr:preflight vert', () => {
 describe('setup-hooks.sh : installation du pre-push léger', () => {
   function withInstaller() {
     const repo = tempRepo();
+    fs.rmSync(path.join(repo.dir, 'scripts'));
     fs.mkdirSync(path.join(repo.dir, 'scripts/hooks'), { recursive: true });
     fs.copyFileSync(path.join(ROOT, 'scripts/hooks/pre-push'), path.join(repo.dir, 'scripts/hooks/pre-push'));
     const run = () => cp.execFileSync('bash', [path.join(ROOT, 'scripts/setup-hooks.sh')], { cwd: repo.dir, encoding: 'utf8', env: cleanEnv() });
@@ -61,7 +76,7 @@ describe('setup-hooks.sh : installation du pre-push léger', () => {
     fs.mkdirSync(path.dirname(hook), { recursive: true });
     fs.writeFileSync(hook, '#!/bin/sh\n# KOMERCE-HOOK ancien\nexit 1\n');
     expect(run()).toContain('tampon pr:preflight vert');
-    expect(fs.readFileSync(hook, 'utf8')).toContain('pre-push-stamp v3');
+    expect(fs.readFileSync(hook, 'utf8')).toContain('pre-push-proof v4');
     if (process.platform !== 'win32') {
       expect(fs.statSync(hook).mode & 0o111).toBeTruthy();
     }
@@ -115,34 +130,11 @@ describe('setup-hooks-runner', () => {
   });
 });
 
-describe('preflight-stamp', () => {
-  test('refus : dry-run, head explicite, arbre sale ; accepté sinon', () => {
-    expect(stamp.refusal({ dryRun: true, headRef: 'HEAD', dirtyFiles: 0 })).toBe('dry-run');
-    expect(stamp.refusal({ dryRun: false, headRef: 'abc', dirtyFiles: 0 })).toMatch(/n'est pas HEAD/);
-    expect(stamp.refusal({ dryRun: false, headRef: 'HEAD', dirtyFiles: 2 })).toMatch(/2 fichier/);
-    expect(stamp.refusal({ dryRun: false, headRef: 'HEAD', dirtyFiles: 0 })).toBeNull();
-  });
-
-  test('writeGreen écrit le SHA à l’emplacement git du tampon', () => {
-    const write = jest.fn();
-    const file = stamp.writeGreen({ sha: 'abc', gitPath: name => `/repo/.git/${name}`, write });
-    expect(file).toBe('/repo/.git/komerce-preflight-green');
-    expect(write).toHaveBeenCalledWith(path.resolve('/repo/.git/komerce-preflight-green'), 'abc\n');
-  });
-});
-
-test('quick stamp only authorizes the exact SHA on a PR branch, never main or a tag', () => {
+test('le prévol rapide autorise le commit exact sur une branche de PR, jamais main ni un tag', () => {
   const { dir, head } = tempRepo();
   const line = remote => `refs/heads/b ${head} ${remote} ${'0'.repeat(40)}\n`;
-  fs.writeFileSync(path.join(dir, '.git', stamp.READY_STAMP_NAME), head+'\n');
+  prove(dir, head, 'quick');
   expect(prePush(dir, line('refs/heads/feat/b')).status).toBe(0);
   expect(prePush(dir, line('refs/heads/main')).status).toBe(1);
   expect(prePush(dir, line('refs/tags/v1')).status).toBe(1);
-  fs.writeFileSync(path.join(dir, '.git', stamp.READY_STAMP_NAME), 'stale\n');
-  expect(prePush(dir, line('refs/heads/feat/b')).status).toBe(1);
-});
-test('quick publication proof never writes the full green stamp', () => {
-  const write = jest.fn();
-  expect(stamp.writeReady({sha:'abc',gitPath:name=>'/repo/.git/'+name,write})).toBe('/repo/.git/komerce-preflight-ready');
-  expect(write).toHaveBeenCalledWith(path.resolve('/repo/.git/komerce-preflight-ready'),'abc\n');
 });

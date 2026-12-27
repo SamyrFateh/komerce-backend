@@ -1,11 +1,11 @@
 /**
  * @komerce-arch
- * @role          preflight-green-stamp
+ * @role          preflight-final-state-guard
  * @domain        infrastructure
  * @layer         tooling
  * @criticality   medium
- * @inputs        git HEAD, résultat de pr:preflight
- * @outputs       .git/komerce-preflight-green (SHA vérifié par scripts/hooks/pre-push)
+ * @inputs        SHA attendu, SHA courant, nombre de fichiers suivis modifiés
+ * @outputs       erreur si HEAD ou l'arbre suivi a changé pendant la qualification
  * @depends       none
  * @used-by       scripts/pr-preflight.js
  * @db-read       none
@@ -17,25 +17,7 @@
  */
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
-
-const STAMP_NAME = 'komerce-preflight-green';
-const READY_STAMP_NAME = 'komerce-preflight-ready';
-
-/**
- * Le tampon n'est posé que si le preflight a validé exactement le commit qui
- * sera poussé : exécution réelle (pas --dry-run), sur HEAD, arbre suivi propre
- * au départ (sinon le preflight a validé un état qui n'est pas committé).
- * Retourne la raison du refus, ou null si le tampon peut être posé.
- */
-function refusal({ dryRun, headRef, dirtyFiles }) {
-  if (dryRun) return 'dry-run';
-  if (headRef !== 'HEAD') return `--head ${headRef} n'est pas HEAD`;
-  if (dirtyFiles > 0) return `${dirtyFiles} fichier(s) suivi(s) non committé(s)`;
-  return null;
-}
-
+/** Une preuve ne porte que sur le commit qui était HEAD, arbre suivi propre, au début et à la fin. */
 function assertFinalState({ expectedSha, actualSha, trackedDirtyCount }) {
   if (actualSha !== expectedSha) {
     throw new Error('HEAD modifié pendant le preflight : validation du commit final requise.');
@@ -45,13 +27,4 @@ function assertFinalState({ expectedSha, actualSha, trackedDirtyCount }) {
   }
 }
 
-function writeStamp(name, { sha, gitPath, write = fs.writeFileSync }) {
-  const file = gitPath(name);
-  write(path.resolve(file), `${sha}\n`);
-  return file;
-}
-
-function writeGreen(options) { return writeStamp(STAMP_NAME, options); }
-function writeReady(options) { return writeStamp(READY_STAMP_NAME, options); }
-
-module.exports = { STAMP_NAME, READY_STAMP_NAME, refusal, assertFinalState, writeGreen, writeReady };
+module.exports = { assertFinalState };

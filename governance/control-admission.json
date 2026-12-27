@@ -1,0 +1,5 @@
+{
+  "_": "Visa proprietaire, lu sur la branche de base. observation : tout est joue, la decision est affichee. effective : le controle est omis du job preflight.",
+  "siblingJobs": { "mode": "effective" },
+  "localProof": { "mode": "observation", "portable": [] }
+}

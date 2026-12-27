@@ -2,7 +2,7 @@
  * Adaptateur Alertes & exceptions V43 : lectures serveur -> état d'affichage. Fonction pure `build`, lectures GET seules dans `load`.
  * Lectures (routes/admin-action-center.js, services/action-center-workspace.js publicSignal/summaryFromStats, PR #5407 : @db-write none, un snooze échu est projeté « open »,
  * liste, compteurs et filtres cohérents, aucune écriture) : GET /api/admin/action-center/market/:code (signaux actifs open/acknowledged/snoozed) et, pour l'historique,
- * la même route avec ?status=resolved. Aucune écriture, aucun calcul : le total d'une liste est celui de `pagination`, une valeur absente ou un refus = null (« Non projeté »).
+ * la même route avec ?status=resolved. Aucune écriture, aucun calcul : le total d'une liste est celui de `pagination`, une valeur absente ou un refus = null (« Non disponible »).
  * Contrat de champs : tests/unit/v43-action-adapter-contract.test.js (variables `$`).
  */
 (function (root) {
@@ -22,7 +22,7 @@
     if (signal.signal_type !== 'cash_expiring') return nz(signal.title);
     const amount = signal.amount_display;
     return 'Cash non couvert — ' + (amount && Number.isFinite(amount.value) && typeof amount.label === 'string' && amount.label.trim()
-      ? amount.label : 'montant non projeté');
+      ? amount.label : 'montant non disponible');
   }
   function list($w) {
     if (!$w || !Array.isArray($w.signals)) return null;
@@ -51,13 +51,19 @@
     }
     const scopes = scopesFor(caps);
     if (!scopes.length) return { denied: true, caps, data: {} };
-    const code = market || scopes[0];
+    // Vue Groupe : les alertes se traitent pays par pays ; on dit combien il y en a partout et on ouvre celui qui en a le plus.
+    let group = null;
+    if (market === 'ALL' && scopes.length > 1) {
+      group = await Promise.all(scopes.map(async c => { const w = await optional(fetchJson, AC + encodeURIComponent(c)); return { market: c, total: w?.scope?.market?.code === c && Number.isSafeInteger(w.pagination?.total) ? w.pagination.total : null }; }));
+      market = [...group].sort((a, b) => (b.total || 0) - (a.total || 0))[0].market;
+    }
+    const code = market && market !== 'ALL' ? market : scopes[0];
     if (!scopes.includes(code)) return { ...build({ caps, market: code }), caps, data: {} };
     const u = AC + encodeURIComponent(code);
     const filter = severity ? 'severity=' + encodeURIComponent(severity) : '';
     const [active, history] = await Promise.all([optional(fetchJson, u + (filter ? '?' + filter : '')), optional(fetchJson, u + '?status=resolved' + (filter ? '&' + filter : ''))]);
     const data = { active, history };
-    return { ...build({ caps, market: code, data }), caps, data, severity };
+    return { ...build({ caps, market: code, data }), caps, data, severity, group };
   }
   async function verifySignal(fetchJson, { market, ref, expected, role, actor, receiptVersion, snoozedUntil }) {
     try {

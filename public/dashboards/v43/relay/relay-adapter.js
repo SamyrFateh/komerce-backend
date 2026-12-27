@@ -1,17 +1,17 @@
 /**
  * @brief Adaptateur du Comptoir Relais V43 (module Hub embarqué, acteur « relay »), LECTURES SEULES. Fonction pure `build` : lectures serveur existantes
  * -> état du rendu de la maquette. Aucune autorité côté front : le relais vient de GET /api/market-delegation/session/capabilities (relay.relais_id) ;
- * toute ligne hors périmètre (autre relais, marché non autorisé) est écartée ; une donnée sans lecture serveur reste « Non projeté » (null), jamais zéro.
+ * toute ligne hors périmètre (autre relais, marché non autorisé) est écartée ; une donnée sans lecture serveur reste « Non disponible » (null), jamais zéro.
  * Convention de contrat : lectures serveur via variables `$` (voir tests/unit/v43-relay-adapter-contract.test.js).
- * Lectures : session/capabilities ; GET /api/relay/orders, /api/relay/orders/:id, /api/relay/incidents, /api/relay/dashboard ;
- * GET /api/cash/collections, /api/cash/deposits ; GET /api/market-delegation/markets/:code/cash-custody (finance.read ; refus = Non projeté).
+ * Lectures : session/capabilities ; GET /api/relay/orders, /api/relay/orders/details, /api/relay/incidents, /api/relay/dashboard ;
+ * GET /api/cash/collections, /api/cash/deposits ; GET /api/market-delegation/markets/:code/cash-custody (finance.read ; refus = Non disponible).
  * Lectures V35 (lot B1.3-bis) sous /api/admin/workspaces/operations/market/:code : GET '' (files relais), /relay-shipments (expéditions > KOMBOX > commandes > articles),
  * /relay-shipments/:ref/bags/:bag, /relay/labels/resolve?code=, /relay/boxes/scan?code= (lectures pures, agent relais seul pour les deux scans).
- * Aucune session de retrait (client-session/*) n'expose d'état en lecture : « Non projeté ».
+ * Aucune session de retrait (client-session/*) n'expose d'état en lecture : « Non disponible ».
  */
 (function (root) {
   'use strict';
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   const ROLES = Object.freeze(['agent_relais', 'admin', 'market_operator']);
   const CONSULT = Object.freeze({ agent_relais: false, admin: true, market_operator: true });
   // Responsable de marché : gestes d'exécution relais déduits des capabilities effectives par marché (session/capabilities), jamais du rôle.
@@ -58,15 +58,15 @@
     const cash = (($col && $col.collections) || []).filter($c => byRef[$c.order_reference]).map($c => ({ id: 'REC-' + safe($c.id).slice(0, 8).toUpperCase(), ref: $c.order_reference,
       at: $c.confirmed_at, amount: money(Number($c.amount_kmf), 'KMF'), by: $c.agent_name || NP }));
     const deposits = (($dep && $dep.deposits) || []).map($x => ({ id: String($x.id), at: $x.deposited_at, amount: money(Number($x.amount_kmf), 'KMF'), proof: $x.reference || NP, status: $x.status, kind: $x.movement_kind || NP }));
-    const cases = (($inc && $inc.incidents) || []).filter($i => byRef[$i.order_reference]).map($i => ({ id: String($i.id), client: byRef[$i.order_reference].client, at: $i.created_at,
+    const cases = (($inc && $inc.incidents) || []).map($i => ({ id: String($i.id), client: byRef[$i.order_reference] ? byRef[$i.order_reference].client : NP, at: $i.created_at,
       type: $i.title || $i.incident_type, status: $i.status }));
-    // Garde cash du marché (multihop : habilités -> destinations finales) : lecture finance.read ; refusée (null) = « Non projeté ». account_ref jamais affiché.
+    // Garde cash du marché (multihop : habilités -> destinations finales) : lecture finance.read ; refusée (null) = « Non disponible ». account_ref jamais affiché.
     const guard = {};
     for (const [code, $g] of Object.entries(custody || {})) guard[code] = !$g ? null : {
       destinations: ($g.destinations || []).map($x => ({ label: $x.label, kind: $x.kind, currency: $x.currency, status: $x.status })),
       recipients: ($g.recipients || []).map($r => ({ name: $r.full_name, role: $r.role, limit: $r.holding_limit_kmf })),
       limits: { holding: $g.limits && $g.limits.max_holding_kmf, days: $g.limits && $g.limits.market_max_days } };
-    // Lectures V35 : une entrée par marché lu ; null = refusée, hors marché ou indisponible (« Non projeté », jamais zéro) ; absente = non lue.
+    // Lectures V35 : une entrée par marché lu ; null = refusée, hors marché ou indisponible (« Non disponible », jamais zéro) ; absente = non lue.
     const kombox = { read: !!shipments, markets: {} };
     for (const [code, $p] of Object.entries(shipments || {})) kombox.markets[code] = !$p || !$p.market || $p.market.code !== code ? null : { shipments: ($p.shipments || []).map($sh => ({
       reference: $sh.reference, stage: $sh.stage, forwarder: $sh.forwarder_name || null, mode: $sh.transport_mode || null, receivable: $sh.receivable === true,
@@ -98,12 +98,15 @@
         custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, ...(execution($caps) ? { exec: execution($caps) } : {}), marketCodes: marketCodes($caps), relays, canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
   }
 
-  /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non projeté ». */
-  async function load(fetchJson, context, { operational = false, historyOnly = false } = {}) {
+  /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non disponible ». */
+  async function load(fetchJson, context, { operational = false, historyOnly = false, market = null } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     if (!ROLES.includes(caps.role) || !Array.isArray(caps.destinations) || !caps.destinations.includes('relay') || (caps.role === 'agent_relais' && !caps.relay)) return build({ caps });
     const counter = operational && caps.role === 'agent_relais';
     if(historyOnly&&(!counter||context))throw new Error('Lecture historique réservée au relais opérationnel hors recette.');
+    // Marché choisi dans la barre du back-office : le serveur filtre, l'écran ne montre plus le relais d'un autre pays.
+    const scoped = !context && !counter && market && marketCodes(caps).includes(market) ? market : null;
+    const scopeQuery = scoped ? '&market=' + encodeURIComponent(scoped) : '';
     let orders;
     const optional = async url => { try { return await fetchJson(url); } catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) return null; throw e; } };
     if (context) {
@@ -129,10 +132,10 @@
         if (page.orders.length < 100) break;
       }
       orders = { orders: all, total: all.length };
-    } else orders = await fetchJson('/api/relay/orders?limit=50');
+    } else orders = await fetchJson('/api/relay/orders?limit=50' + scopeQuery);
     // Responsable habilité à encaisser : la liste par défaut commence à l'expédition et tait les paiements attendus.
     if (!context && execution(caps)?.cash.length) {
-      const due = await optional('/api/relay/orders?limit=100&status=pending');
+      const due = await optional('/api/relay/orders?limit=100&status=pending' + scopeQuery);
       const seen = new Set((orders.orders || []).map($o => $o.id)), more = (due?.orders || []).filter($o => !seen.has($o.id));
       orders = { ...orders, orders: [...(orders.orders || []), ...more] };
     }
@@ -147,7 +150,8 @@
     }
     const details = {};
     const ids = (orders.orders || []).filter($o => inScope(caps, $o)).map($o => $o.id);
-    for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map(async id => { details[id] = await optional('/api/relay/orders/' + encodeURIComponent(id)); }));
+// Une seule lecture pour tous les dossiers : une lecture par commande épuisait le quota de l'agent.
+    for (let i = 0; i < ids.length; i += 100) Object.assign(details, (await optional('/api/relay/orders/details?ids=' + ids.slice(i, i + 100).map(encodeURIComponent).join(',')))?.details || {});
     for (const id of Object.keys(details)) if (!details[id]) delete details[id];
     // Legacy cash lists are restricted by routes/cash.js to admin and relay agents.
     // The delegated finance workspace has its own reader; do not substitute its population here.
@@ -157,7 +161,7 @@
       legacyCash ? optional('/api/cash/collections') : null,
       legacyCash ? optional('/api/cash/deposits') : null
     ]);
-    const codes = context ? [context.market] : marketCodes(caps);
+    const codes = context ? [context.market] : scoped ? [scoped] : marketCodes(caps);
     const custody = {};
     for (const code of codes) {
       // Central admin capabilities do not imply an active finance.read membership.
@@ -180,7 +184,9 @@
         relays[code] = net?.market?.code === code && Array.isArray(net.relais) ? { rows: net.relais.filter(r => r && r.id && r.is_active !== false).map(r => ({ id: String(r.id), name: String(r.name || '') })) } : { error: true };
       } catch (e) { relays[code] = e && (e.status === 401 || e.status === 403) ? null : { error: true }; }
     }
-    return build({ caps, orders, details, incidents, dashboard, collections, deposits, custody, workspaces, shipments, relays });
+    // Le serveur borne aux marchés autorisés ; quand un pays est choisi à l'écran, seules ses pertes comptent.
+    const ofCountry = scoped && incidents ? { ...incidents, incidents: (incidents.incidents || []).filter($i => $i.market_code === scoped) } : incidents;
+    return build({ caps, orders, details, incidents: ofCountry, dashboard, collections, deposits, custody, workspaces, shipments, relays });
   }
 
   /** Marchés à lire : l'agent relais n'a que le marché de son relais affecté (caps.relay.market_code, lu serveur) ; admin / market_operator : leurs marchés autorisés. */

@@ -374,7 +374,7 @@ describe('allocateForOrderItem — engage AVANT tout paiement (Vague 2 D2)', () 
     expect(lockSql).toMatch(/FOR UPDATE/);
     const [insertSql, insertParams] = client.query.mock.calls[2];
     expect(insertSql).toMatch(/INSERT INTO local_stock_allocations/);
-    expect(insertParams).toEqual([LOCAL_STOCK_ID, ORDER_ID, 2]);
+    expect(insertParams).toEqual([LOCAL_STOCK_ID, ORDER_ID, 2, null]);
   });
 });
 

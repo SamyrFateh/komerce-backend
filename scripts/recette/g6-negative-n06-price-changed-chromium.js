@@ -15,7 +15,7 @@ const {chromium}=require('playwright');
 const db=require('../../db');
 const {confirmTarget}=require('./target-guard');
 const {observe,fullError,startTraceAfterAuth}=require('./canonical/observability');
-const {humanGoto,humanFill,humanClick}=require('./canonical/actors/human-gestures');
+const {humanGoto,humanFill,humanClick,closeProductSheet}=require('./canonical/actors/human-gestures');
 const {login}=require('./g6-canonical-forwarder-chromium');
 const {fixtureBuyer,authenticate}=require('./g6-negative-g5a-storefront-chromium');
 const {snapshotBuyerEffects,validateG5aEvidence}=require('./canonical/g5a-checkout-negative-oracles');
@@ -91,7 +91,7 @@ async function openProduct(page,product){
  const prev=Number(await page.locator('#k-modal-cart-badge').innerText().catch(()=>'0'))||0;
  await humanClick(null,add);
  await page.waitForFunction(n=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)>n,prev,{timeout:12000});
- await humanClick(null,page.locator('#k-modal-close'));
+ await closeProductSheet(page);
  await page.locator('#k-side-cart.has-items').waitFor({state:'visible',timeout:15000});
  const checkout=page.locator('#k-sc-checkout');
  if(await checkout.isVisible())await humanClick(null,checkout);

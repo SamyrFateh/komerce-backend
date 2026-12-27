@@ -97,6 +97,12 @@ const ENTRIES = [
   R('economic_risk_watermark_events', 'jalons de risque calcules sur commandes (FK RESTRICT users)', { uncertain: true }),
 
   // ── purge_via_fk : fermeture FK (verifiee contre PostgreSQL par le test d integration) ──
+  V('hub_scan_stations', 'postes Hub : le colis ouvert suit les unites Hub purgees ; recrees par le responsable'),
+  V('hub_station_parcels', 'colis ouverts au poste, enfants FK des unites Hub et des PO purgees'),
+  V('hub_piece_results', 'resultats de controle par piece, enfants FK des PO et etiquettes purgees'),
+  V('hub_piece_reassignments', 'reaffectations de recette, enfants FK des commandes purgees'),
+  V('hub_unit_supplier_aliases', 'alias unitaires, enfants FK des PO et etiquettes purgees'),
+  V('hub_station_scans', 'journal des scans, enfant FK des postes et resultats purges'),
   V('hub_supplier_receipt_checks', 'constats qualité des PO de recette, enfants FK des achats purgeables'),
   V('hub_supplier_receipt_check_lines', 'lignes des constats qualité, enfants FK des constats purgeables'),
   V('hub_supplier_return_attestations', 'preuves de retours fournisseur de recette, enfants FK des lignes de constat purgeables'),
@@ -107,7 +113,7 @@ const ENTRIES = [
   ...`basket_items cash_confirmation_controls cash_custody_provenance_edges catalog_enrichment_runs catalog_field_overrides catalog_media
 catalog_media_recovery_audit catalog_media_visual_fr_reviews catalog_publication_decision_audit catalog_stock_sync_state competitor_prices
 customs_shipment_parcels disputes economic_risk_cost_events import_runtime_item_events import_runtime_runs
-hub_box_bags hub_scan_labels hub_scan_label_box_scans international_shipment_hub_units international_shipment_relay_receipts local_stock local_stock_allocations local_stock_economic_lots local_stock_economic_lot_lines loyalty_rewards
+hub_box_bags hub_scan_labels hub_scan_label_box_scans international_shipment_hub_units international_shipment_relay_receipts local_stock local_stock_allocations local_stock_variants supplier_local_offers local_stock_economic_lots local_stock_economic_lot_lines loyalty_rewards
 market_price_observation_events market_price_observations mobile_money_transactions order_checkout_idempotency order_delivery_waves order_comments order_incidents
 order_item_cost_imputations order_item_real_cost_allocations order_items order_status_history parcel_events parcel_items
 pickup_client_session_items pickup_code_generations pickup_print_tokens pickup_reveal_codes price_history pricing_maturity_disposition_events pricing_strategies pricing_strategy_history
@@ -130,6 +136,8 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   // y compris en full. Un acteur encore reference bloque sa suppression, jamais une purge implicite.
   F('hub_task_leases', 'reservations de travail a duree limitee ; conservation jusqu a revue de retention', true),
   F('hub_task_lease_events', 'historique de reservation et reattribution ; conservation jusqu a revue de retention', true),
+  F('hub_station_settings', 'reglages du responsable Hub ; configuration', true),
+  S('hub_sort_lanes', 'voies de tri : celle d un relais de test part avec lui (FK CASCADE), les autres sont conservees'),
   F('market_eco_step_validations', 'preuves ECO append-only par marche ; conservation dans tous les modes'),
   F('market_cash_control_policies', 'politiques de controle cash'), F('market_cash_destinations', 'destinations cash'),
   F('market_central_collection_modes', 'modes de collecte centrale'), F('market_payment_providers', 'fournisseurs de paiement par marche'),
@@ -155,7 +163,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('economic_cost_budget_revisions', 'historique budgetaire versionne protege; fixtures identifiees hors purge globale'),
   F('economic_cost_commitments', 'engagements economiques et preuves proteges'),
   F('economic_cost_commitment_movements', 'historique de consommation et liberation protege'),
-  F('customs_categories', 'categories douane'), F('carriers', 'transporteurs'), F('suppliers', 'fournisseurs (achats)', true),
+  F('customs_categories', 'categories douane'), F('carriers', 'transporteurs'), F('suppliers', 'fournisseurs (achats)', true), F('supplier_market_scopes', 'marches locaux autorises des fournisseurs', true),
   F('boutique_categories', 'taxonomie boutique'), F('boutique_subcategories', 'taxonomie boutique'),
   F('catalog_exclusions', 'exclusions catalogue'), F('catalog_glossary', 'glossaire catalogue'),
   F('catalog_terminology_reference', 'terminologie de reference', true), F('catalog_taxonomy_audit', 'audit taxonomie'),
@@ -203,6 +211,7 @@ const FIXTURE_OWNER_COLUMNS = Object.freeze({
   decision_signal_global_access_grants: ['user_id'],
   webauthn_credentials: ['user_id'],
   hub_authorization_grants: ['user_id'],
+  hub_sort_lanes: ['relais_id'],
   e2e_test_accounts: ['user_id'],
   credential_action_tokens: ['user_id'],
 });
@@ -223,7 +232,7 @@ const FIXTURE_ROOT_TABLES = Object.freeze(['users', 'relais', 'partners']);
 const ACTIVITY_PRESERVED_GROUPS = Object.freeze({
   catalogue: `products product_skus product_variants product_attributes product_suppliers product_content_profile product_content_sections
     product_sku_physical_codes catalog_field_overrides catalog_field_sync_state catalog_enrichment_runs catalog_publication_decision_audit
-    catalog_stock_sync_state catalog_product_sale_holds local_stock local_stock_economic_lots`,
+    catalog_stock_sync_state catalog_product_sale_holds local_stock local_stock_variants supplier_local_offers local_stock_economic_lots`,
   medias: 'catalog_media catalog_media_recovery_audit catalog_media_visual_fr_reviews product_sku_media',
   prix: `product_market_exposure product_market_price_drafts product_market_price_draft_events economic_sku_rail_selection_events pricing_strategies pricing_strategy_history
     price_history competitor_prices market_price_observations market_price_observation_events`,
@@ -326,6 +335,11 @@ const FULL_MODE_PURGE_COLUMNS = Object.freeze([
   'market_cash_destinations.activated_by',
   'market_cash_destinations.proposed_by',
   'market_cash_control_policies.assignment_id',
+  // Decision proprietaire 2026-12-26 (« nettoyer tout le staging ») : traces laissees par les comptes de test retires.
+  'supplier_offer_continuity_policies.configured_by',
+  'hub_task_leases.actor_id',
+  'hub_task_lease_events.actor_id',
+  'hub_task_lease_events.previous_actor_id',
 ]);
 function resetScope(env = process.env) {
   const v = String(env.KOMERCE_STAGING_RESET_MODE || 'prudent').toLowerCase();

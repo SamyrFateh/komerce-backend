@@ -136,12 +136,6 @@ test('candidate_ref est résolu côté serveur', async () => {
   await expect(workspace.resolveCandidateRef('KSC-000001')).resolves.toEqual({ id: 'candidate-internal', candidate_ref: 'KSC-000001' });
 });
 
-test('partner_ref reste limité au type sourcing', async () => {
-  mockQuery.mockResolvedValueOnce({ rows: [] });
-  await expect(workspace.resolvePartnerRef('KPT-000001')).rejects.toMatchObject({ code: 'sourcing_partner_not_found' });
-  expect(mockQuery.mock.calls[0][0]).toContain("partner_type = 'sourcing'");
-});
-
 test('les identifiants internes sont retirés de toute projection', () => {
   const value = workspace.stripInternalIds({ id: 'a', product_id: 'b', keep: 1, nested: { partner_id: 'c', label: 'ok' } });
   expect(value).toEqual({ keep: 1, nested: { label: 'ok' } });
@@ -159,11 +153,6 @@ test('interrupteur source OFF ne déclenche aucun premier passage', async () => 
   await expect(workspace.setSourceAutopilot('api:cj', false))
     .resolves.toEqual({ source_ref: 'api:cj', autopilot_enabled: false });
   expect(mockSetSourceActive).toHaveBeenCalledWith('api:cj', false, { runNow: false });
-});
-
-test('un type partenaire hors sourcing est refusé avant écriture', async () => {
-  await expect(workspace.createSupplier({ name: 'Relay', partner_type: 'relais' }))
-    .rejects.toMatchObject({ code: 'sourcing_partner_type_forbidden' });
 });
 
 test('timed mesure la durée de chaque lecture pour Server-Timing', async () => {

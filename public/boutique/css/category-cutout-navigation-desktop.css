@@ -14,14 +14,16 @@
   html.k-home-premium-v1 .k-shelf-rail,
   .k-shelf-rail {
     display: grid;
-    grid-template-columns: repeat(8, minmax(72px, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(72px, 1fr);
     align-items: end;
     gap: 8px;
     width: 100%;
     height: auto;
     padding: 7px 18px 9px;
     overflow: visible;
-    background: var(--white);
+    background: var(--page-bg);
     border: 0;
     box-shadow: none;
   }
@@ -381,6 +383,8 @@
 
   /* pas de filtre premium sur l'image atlas */
   html.k-home-premium-v1 .k-shelf-rail .k-chip-photo img { filter: none; }
+  /* objet centré au-dessus de son nom */
+  .k-shelf-rail .k-cat-cutout .k-chip-photo.k-shelf-object-slot { margin-inline: auto; }
 }
 
 /* ══════════════════════════════════════════════════════════════════

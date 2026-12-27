@@ -36,4 +36,6 @@ watchPatterns = [
 
 [deploy]
 preDeployCommand = ["node scripts/migrate.js"]
-startCommand = "node server.js"
+# Regroupe la boutique avant de servir. Si cette étape échoue, le serveur démarre quand même
+# et sert les fichiers d'origine (bootstrap/storefront-bundle.js).
+startCommand = "node public/boutique/scripts/build-storefront.js; exec node server.js"

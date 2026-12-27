@@ -95,11 +95,11 @@ async function getRelayOperationalIncidents(user, { authorizedMarkets = null } =
   // Signalements locaux et incidents canoniques : même file de travail,
   // mêmes frontières relais/marché. Les retours après remise restent visibles.
   const { rows } = await db.query(`
-    SELECT x.id, x.order_id, x.order_reference,
+    SELECT x.id, x.order_id, x.order_reference, x.market_code,
            x.incident_type, x.severity, x.client_impact, x.title,
            x.status, x.created_at, x.resolver_domain, x.product_name, x.source
       FROM (
-        SELECT i.id::text AS id, o.id AS order_id, o.reference AS order_reference,
+        SELECT i.id::text AS id, o.id AS order_id, o.reference AS order_reference, m.code::text AS market_code,
                i.incident_type::text AS incident_type, i.severity::text AS severity,
                i.client_impact::text AS client_impact, i.title::text AS title,
                i.status::text AS status, i.created_at,
@@ -107,6 +107,7 @@ async function getRelayOperationalIncidents(user, { authorizedMarkets = null } =
                pr.name::text AS product_name, 'canonical'::text AS source
           FROM incidents i
           JOIN orders o ON o.id = ${incidentOrderIdSql}
+          LEFT JOIN markets m ON m.id = o.market_id
           LEFT JOIN order_items oi ON oi.id = i.order_item_id
           LEFT JOIN products pr ON pr.id = oi.product_id
          WHERE i.status IN ('open','investigating')
@@ -116,7 +117,7 @@ async function getRelayOperationalIncidents(user, { authorizedMarkets = null } =
            AND o.relais_id IS NOT NULL
            ${scope}
         UNION ALL
-        SELECT li.id::text AS id, o.id AS order_id, o.reference AS order_reference,
+        SELECT li.id::text AS id, o.id AS order_id, o.reference AS order_reference, m.code::text AS market_code,
                li.type::text AS incident_type,
                (CASE li.priority::text WHEN 'urgent' THEN 'critical'
                  WHEN 'high' THEN 'high' ELSE 'medium' END)::text AS severity,
@@ -127,6 +128,7 @@ async function getRelayOperationalIncidents(user, { authorizedMarkets = null } =
                'relay_report'::text AS source
           FROM order_incidents li
           JOIN orders o ON o.id = li.order_id
+          LEFT JOIN markets m ON m.id = o.market_id
          WHERE li.status IN ('open','in_progress')
            AND o.simulation_scope IS NULL
            AND o.relais_id IS NOT NULL

@@ -9,7 +9,7 @@
  * @depends       aucun (SQL pur ; miroir inverse de services/product-stock-service.js et services/local-stock-service.js)
  * @used-by       scripts/controlled-business-purge.js
  * @db-read       orders, order_items, parcels, parcel_items, products, local_stock_allocations
- * @db-write      product_skus.stock, products.stock, product_variants.stock, local_stock.qty_physical (transaction de l'appelant)
+ * @db-write      product_skus.stock, products.stock, product_variants.stock, local_stock.qty_physical, local_stock_variants.qty_physical (transaction de l'appelant)
  * @db-txn        caller-owned
  * @doctrine      staging_reset_activity_scope_restore_stock_counters_decremented_by_purged_orders
  * @impact-areas  database, staging, catalog, orders
@@ -85,6 +85,12 @@ async function applyStockRestoration(client) {
   const local = await client.query(
     `UPDATE local_stock ls SET qty_physical = ls.qty_physical + a.qty, updated_at = now()
        FROM (${CONSUMED_ALLOCATIONS}) a WHERE ls.id = a.local_stock_id`);
+  // Meme restitution par variante (migration 515) : sans elle, le total serait rendu mais la taille resterait invendable.
+  await client.query(
+    `UPDATE local_stock_variants v SET qty_physical = v.qty_physical + a.qty, updated_at = now()
+       FROM (SELECT local_stock_id, sku_id, SUM(quantity)::int AS qty FROM local_stock_allocations
+              WHERE consumed_at IS NOT NULL AND released_at IS NULL AND sku_id IS NOT NULL GROUP BY local_stock_id, sku_id) a
+      WHERE v.local_stock_id = a.local_stock_id AND v.sku_id = a.sku_id`);
   return { product_skus: sku.rowCount, products: prod.rowCount, product_variants: variants.rowCount, local_stock: local.rowCount };
 }
 

@@ -39,7 +39,9 @@ async function getAllActiveMarketCodes() {
      WHERE is_active = TRUE
      ORDER BY code ASC`
   );
-  return rows.map(row => row.code);
+  // Le navigateur refuse tout le contexte si un seul code n'est pas ISO alpha-2 : un marché mal codé
+  // ne doit pas fermer le poste du Hub, de la direction et des transitaires.
+  return rows.map(row => row.code).filter(code => /^[A-Z]{2}$/.test(String(code)));
 }
 
 async function getScopedMarketCodes(userId) {

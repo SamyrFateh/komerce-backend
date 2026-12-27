@@ -1,6 +1,6 @@
 /**
  * @brief États avancés de la maquette (S muté) et projection en lectures API existantes. Aucune donnée inventée côté app :
- * ce qui n'est pas projetable reste absent (« Non projeté »).
+ * ce qui n'est pas projetable reste absent (« Non disponible »).
  */
 'use strict';
 const AT = '2026-11-30T08:30:00.000Z', BY = 'Fixture V42';

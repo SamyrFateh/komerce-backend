@@ -1,10 +1,10 @@
 /**
  * Lecteurs purs de Pilotage V43 : environnement `E` du module extrait (pilot-reference.js). Ils PROJETTENT l'état de l'adaptateur vers les noms que le rendu de la référence
- * attend. Aucun calcul métier (la rentabilité est celle d'ECO, lue par le serveur) : seulement de l'affichage (séparateurs, mois en lettres). Une valeur absente = « Non projeté », jamais zéro.
+ * attend. Aucun calcul métier (la rentabilité est celle d'ECO, lue par le serveur) : seulement de l'affichage (séparateurs, mois en lettres). Une valeur absente = « Non disponible », jamais zéro.
  */
 (function (root) {
   'use strict';
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const STATUS = { PROVISIONAL: 'provisoire', NOT_RECONCILED: 'non rapproché', MARKET_RESULT_NOT_RECONCILED: 'non rapproché', UNAVAILABLE: NP };
   const { fmt, count } = typeof module !== 'undefined' && module.exports ? require('../kpi-money.js') : root.V43KpiMoney;
@@ -29,7 +29,7 @@
       kpiFreshness: () => (S.generatedAt ? ' · ' + utc(S.generatedAt) : ''),
       has: key => value(key) != null,
       metric: key => (value(key) == null ? NP : String(value(key))),
-      resultSub: () => { const m = k.result && month(k.result.month); return m ? m.name + ' ' + m.year + ' UTC · ' + st : NP; },
+      resultSub: () => { const m = k.result && month(k.result.month); return m ? m.name + ' ' + m.year + ' · ' + st : NP; },
       closureTitle: () => { const m = k.result && month(k.result.month); return m ? m.name + ' : ' + st : NP; },
       closureNote: () => (k.result && k.result.reasons && k.result.reasons.length ? 'Motifs serveur : ' + k.result.reasons.join(', ') : NP)
     };

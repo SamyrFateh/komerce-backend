@@ -60,7 +60,7 @@ async function recoverSourceMedia(productRef, actor, { database = db, promotionS
     const { rows: [existing] } = await tx.query(
       `SELECT COUNT(*)::int AS total,
               COUNT(*) FILTER (WHERE is_active=TRUE)::int AS active
-         FROM catalog_media WHERE product_id=$1`, [product.id]
+         FROM catalog_media WHERE product_id=$1 AND video_url IS NULL`, [product.id]
     );
     // An inactive media row may be deliberately disabled. Never silently
     // reactivate or overwrite it; manual review is required.

@@ -79,7 +79,8 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
           created_at timestamptz NOT NULL DEFAULT now()
         );
         CREATE TABLE markets (id uuid PRIMARY KEY, code text NOT NULL UNIQUE, name text NOT NULL);
-        CREATE TABLE orders (id uuid PRIMARY KEY, reference text, market_id uuid REFERENCES markets(id), created_at timestamptz NOT NULL DEFAULT now(), status text NOT NULL DEFAULT 'ordered', payment_status text NOT NULL DEFAULT 'paid');
+        CREATE TABLE orders (id uuid PRIMARY KEY, reference text, market_id uuid REFERENCES markets(id), created_at timestamptz NOT NULL DEFAULT now(), status text NOT NULL DEFAULT 'ordered', payment_status text NOT NULL DEFAULT 'paid',
+          relais_id uuid, payment_received_at timestamptz, cash_paid_at timestamptz, confirmed_at timestamptz);
         CREATE TABLE order_items (
           id uuid PRIMARY KEY,
           order_id uuid NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -116,6 +117,7 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
           CONSTRAINT purchase_orders_status_check CHECK (status = ANY (ARRAY['pending'::text, 'notified'::text, 'confirmed'::text, 'shipped'::text, 'hub_received'::text, 'cancelled'::text]))
         );
         -- Tables Hub minimales : la vue de progression lit le reçu d'une ligne regroupée dans les placements RECEIVE.
+        CREATE TABLE hub_scan_labels (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), purchase_line_id uuid, replaces_label_id uuid);
         CREATE TABLE hub_purchase_allocations (
           id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
           purchase_order_id uuid NOT NULL,

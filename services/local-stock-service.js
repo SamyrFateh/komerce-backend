@@ -13,8 +13,8 @@
  * @used-by-note  release à
  *                cancelled), order-checkout-service.js (resolve avant pricing),
  *                order-checkout-persistence.js (allocate à la création)
- * @db-read       local_stock, local_stock_allocations, products, markets, orders, order_items, parcel_items
- * @db-write      local_stock, local_stock_allocations
+ * @db-read       local_stock, local_stock_allocations, local_stock_variants, product_skus, products, markets, orders, order_items, parcel_items
+ * @db-write      local_stock, local_stock_allocations, local_stock_variants
  * @db-txn        multi_statement — resolveCheckoutFulfillmentSources/
  *                allocateForOrderItem/consumeAllocationsForOrder/
  *                releaseAllocationsForOrder EXIGENT le client de transaction
@@ -268,6 +268,34 @@ async function _activeAllocatedQuantity(localStockId, client = db) {
 }
 
 /**
+ * Un produit à plusieurs variantes ne réserve que des pièces réceptionnées dans la variante commandée :
+ * le total du produit ne prouve pas qu'il reste la bonne taille. Appelée sous le verrou de la ligne local_stock.
+ */
+async function _assertVariantAvailable(client, { localStockId, productId, skuId, quantity }) {
+  const { rows: [row] } = await client.query(
+    `SELECT (SELECT COUNT(*) FROM product_skus WHERE product_id = $2 AND is_active = TRUE)::int AS sku_count,
+            COALESCE((SELECT qty_physical FROM local_stock_variants WHERE local_stock_id = $1 AND sku_id = $3::uuid), 0)::int
+            - COALESCE((SELECT SUM(quantity) FROM local_stock_allocations
+                         WHERE local_stock_id = $1 AND sku_id = $3::uuid AND consumed_at IS NULL AND released_at IS NULL), 0)::int AS available`,
+    [localStockId, productId, skuId || null]
+  );
+  if (!row || row.sku_count <= 1 || row.available >= quantity) return;
+  throw Object.assign(new Error(`Stock local insuffisant dans cette variante (disponible ${row.available}, demandé ${quantity})`),
+    { code: 'local_stock_insufficient', product_id: productId, sku_id: skuId || null, available: row.available, requested: quantity });
+}
+
+/** Ajoute des pièces reçues à une variante. Le total du produit est écrit par setLocalStock dans la même transaction. */
+async function addVariantStock(client, { localStockId, skuId, quantity }) {
+  if (!client) throw new Error('addVariantStock: client de transaction requis');
+  if (!Number.isInteger(quantity) || quantity <= 0) throw new Error('addVariantStock: quantity doit être un entier positif');
+  await client.query(
+    `INSERT INTO local_stock_variants (local_stock_id, sku_id, qty_physical) VALUES ($1, $2, $3)
+     ON CONFLICT (local_stock_id, sku_id) DO UPDATE SET qty_physical = local_stock_variants.qty_physical + EXCLUDED.qty_physical, updated_at = now()`,
+    [localStockId, skuId, quantity]
+  );
+}
+
+/**
  * Résout la provenance transactionnelle d'un ensemble de demandes checkout.
  *
  * Règles V1 :
@@ -368,13 +396,14 @@ async function resolveCheckoutFulfillmentSources(
  * @param {object} client — client de transaction (obligatoire, jamais `db` global)
  * @param {object} params
  * @param {string} params.productId
+ * @param {string|null} [params.skuId] — variante commandée ; `null` = aucune variante résolue (refusé si le produit en a plusieurs)
  * @param {string} params.marketId
  * @param {string} params.orderId
  * @param {string} [params.location]
  * @param {number} params.quantity
  * @returns {Promise<object|null>}
  */
-async function allocateForOrderItem(client, { productId, marketId, orderId, location = DEFAULT_LOCATION, quantity }) {
+async function allocateForOrderItem(client, { productId, skuId, marketId, orderId, location = DEFAULT_LOCATION, quantity }) {
   if (!client) throw new Error('allocateForOrderItem: client de transaction requis');
   if (!Number.isInteger(quantity) || quantity <= 0) {
     throw new Error('allocateForOrderItem: quantity doit être un entier positif');
@@ -403,11 +432,13 @@ async function allocateForOrderItem(client, { productId, marketId, orderId, loca
     throw err;
   }
 
+  if (skuId !== undefined) await _assertVariantAvailable(client, { localStockId: localStock.id, productId, skuId, quantity });
+
   const { rows } = await client.query(
-    `INSERT INTO local_stock_allocations (local_stock_id, order_id, quantity)
-     VALUES ($1, $2, $3)
-     RETURNING id, local_stock_id, order_id, quantity, allocated_at, consumed_at, released_at`,
-    [localStock.id, orderId, quantity]
+    `INSERT INTO local_stock_allocations (local_stock_id, order_id, quantity, sku_id)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, local_stock_id, order_id, quantity, allocated_at, consumed_at, released_at, sku_id`,
+    [localStock.id, orderId, quantity, skuId || null]
   );
   return rows[0];
 }
@@ -429,7 +460,7 @@ async function allocateForOrderItem(client, { productId, marketId, orderId, loca
 async function consumeAllocationsForOrder(client, orderId) {
   if (!client) throw new Error('consumeAllocationsForOrder: client de transaction requis');
   const { rows: allocations } = await client.query(
-    `SELECT id, local_stock_id, quantity FROM local_stock_allocations
+    `SELECT id, local_stock_id, quantity, sku_id FROM local_stock_allocations
       WHERE order_id = $1 AND consumed_at IS NULL AND released_at IS NULL
       FOR UPDATE`,
     [orderId]
@@ -445,6 +476,14 @@ async function consumeAllocationsForOrder(client, orderId) {
         WHERE id = $1`,
       [alloc.local_stock_id, alloc.quantity]
     );
+    // Variante suivie : même décrément. Aucune ligne = produit sans suivi par variante.
+    if (alloc.sku_id) {
+      await client.query(
+        `UPDATE local_stock_variants SET qty_physical = qty_physical - $3, updated_at = now()
+          WHERE local_stock_id = $1 AND sku_id = $2`,
+        [alloc.local_stock_id, alloc.sku_id, alloc.quantity]
+      );
+    }
   }
   return allocations.length;
 }
@@ -489,13 +528,18 @@ async function releaseAllocationsForOrder(client, orderId, { restoreConsumed = f
                   ))
              )
            ))
-         RETURNING a.local_stock_id, a.quantity, a.consumed_at
+         RETURNING a.local_stock_id, a.sku_id, a.quantity, a.consumed_at
       ), totals AS (
         SELECT local_stock_id, SUM(quantity)::int AS quantity
           FROM changed WHERE consumed_at IS NOT NULL GROUP BY local_stock_id
       ), restored AS (
         UPDATE local_stock s SET qty_physical = s.qty_physical + t.quantity, updated_at = now()
           FROM totals t WHERE s.id = t.local_stock_id RETURNING s.id
+      ), variants AS (
+        UPDATE local_stock_variants v SET qty_physical = v.qty_physical + t.quantity, updated_at = now()
+          FROM (SELECT local_stock_id, sku_id, SUM(quantity)::int AS quantity FROM changed
+                 WHERE consumed_at IS NOT NULL AND sku_id IS NOT NULL GROUP BY local_stock_id, sku_id) t
+         WHERE v.local_stock_id = t.local_stock_id AND v.sku_id = t.sku_id RETURNING v.sku_id
       )
       SELECT COUNT(*)::int AS affected FROM changed
     `, [orderId]);
@@ -510,6 +554,7 @@ async function releaseAllocationsForOrder(client, orderId, { restoreConsumed = f
 }
 
 module.exports = {
+  addVariantStock,
   AVAILABILITY,
   FULFILLMENT_SOURCE,
   DEFAULT_LOCATION,

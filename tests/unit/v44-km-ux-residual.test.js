@@ -20,7 +20,7 @@ test('relay cash shows only projected session amounts and retains movement evide
  expect(h).toContain('Solde de ma session');expect(h).toContain('KDP-000009');
  expect(h).toContain('Réception finale contrôlée');expect(h).toContain('&lt;proof&gt;');expect(h).not.toContain('<proof>');
  expect(h).toContain('Périmètre et limites de lecture');
- expect(f.relayCustody({...s,market:'CM'})).toContain('Non projeté');
+ expect(f.relayCustody({...s,market:'CM'})).toContain('Non disponible');
  expect(f.relayCustody({...s,workspace:{...s.workspace,relayScoped:false}})).not.toContain('KDP-000009');
 });
 

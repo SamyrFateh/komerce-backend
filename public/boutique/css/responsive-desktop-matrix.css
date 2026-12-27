@@ -40,7 +40,9 @@
   /* Étagère catégories : même grammaire, densité laptop. */
   html.k-home-premium-v1 .k-shelf-rail,
   .k-shelf-rail {
-    grid-template-columns: repeat(8, minmax(58px, 1fr));
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(58px, 1fr);
     gap: 4px;
     padding: 5px 8px 7px;
   }

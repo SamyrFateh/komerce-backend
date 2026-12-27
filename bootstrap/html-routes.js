@@ -35,6 +35,8 @@ function documentationRequireRole(req, res, next) {
   return require('../middleware/auth').requireRole(DOCUMENTATION_ROLES)(req, res, next);
 }
 
+const { sendStorefront } = require('./storefront-bundle');
+
 function sendHtml(res, filePath, cache = 'no-cache') {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', cache);
@@ -78,7 +80,7 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
       log.error({ code, err: error.message }, 'Lecture des marchés actifs impossible');
       return res.status(503).send('Boutique temporairement indisponible');
     }
-    sendHtml(res, path.join(publicDir, 'boutique', 'index.html'));
+    await sendStorefront(res, path.join(publicDir, 'boutique'));
   }
 
 
@@ -451,6 +453,10 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
   // L'ancien écran n'est plus une autorité d'écriture. La page statique /hub/
   // renvoie aussi vers le cockpit canonique quand express.static répond avant.
   app.get('/hub', (_req, res) => res.redirect(302, '/admin/hub'));
+  // Hub Scan First (maquette V6) : trois écrans séparés, une seule page. L'autorité reste celle de /api/hub-station.
+  ['/admin/hub-poste', '/admin/hub-mural', '/admin/hub-responsable'].forEach((routePath) => {
+    app.get(routePath, (_req, res) => sendHtml(res, path.join(publicDir, 'hub', 'scan-first', 'index.html')));
+  });
 
   app.get('/event/create', (req, res) => redirectToBoutique(res));
   app.get('/event/manage/:creatorToken', (req, res) => redirectToBoutique(res));
@@ -493,7 +499,14 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
     if (req.path.startsWith('/api')) {
       return res.status(404).json({ error: 'Endpoint introuvable' });
     }
-    sendHtml(res, path.join(publicDir, 'boutique', 'index.html'));
+    // Un fichier absent (photo, plan du site…) n'est jamais remplacé par la
+    // boutique : la page reçue avec un statut 200 masquait l'erreur.
+    if (/\.(?!html$)[a-z0-9]{2,5}$/i.test(req.path)) {
+      return res.status(404).type('text/plain').send('Fichier introuvable');
+    }
+    // Une adresse inconnue le dit : l'accueil servi avec un statut 200 trompait le client et les moteurs.
+    res.status(404).set('Cache-Control', 'no-store');
+    return res.sendFile(path.join(publicDir, 'introuvable.html'));
   });
 }
 

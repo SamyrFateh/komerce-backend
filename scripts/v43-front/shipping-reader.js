@@ -1,11 +1,11 @@
 /**
  * Lecteurs purs d'Expéditions & douane V43 : environnement `E` du module extrait (shipping-reference.js). Ils PROJETTENT l'état de l'adaptateur vers les noms que le rendu
- * de la référence attend (commande, marché, unités, jalon, signal, preuve). Aucun calcul métier ; une donnée absente = « Non projeté », jamais zéro.
+ * de la référence attend (commande, marché, unités, jalon, signal, preuve). Aucun calcul métier ; une donnée absente = « Non disponible », jamais zéro.
  * Jalon : colis « shipped » = Transitaire, « in_transit » = Transport, dossier de douane actif = Douane (libellés de la table de phases de la référence).
  */
 (function (root) {
   'use strict';
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   const TRANSITAIRE_HIDDEN = ['Manifestes & preuves', 'Coûts documentés'];
   function make(S, h, label) {
     const rows = () => {

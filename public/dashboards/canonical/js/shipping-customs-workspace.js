@@ -744,7 +744,7 @@
         const row = text(doc, 'div', 'kmc-transit-v42-shipment', '');
         row.setAttribute('data-transit-shipment', sh.reference);
         row.appendChild(text(doc, 'strong', '', sh.reference));
-        row.appendChild(text(doc, 'span', 'kmc-workspace-note', [labels[sh.stage] || 'Étape non projetée', sh.forwarder_name || 'Non projeté', sh.hub_unit_count==null?'Quantité KOMBOX : Non projeté':sh.hub_unit_count + ' KOMBOX'].join(' · ')));
+        row.appendChild(text(doc, 'span', 'kmc-workspace-note', [labels[sh.stage] || 'Étape non disponible', sh.forwarder_name || 'Non disponible', sh.hub_unit_count==null?'Quantité KOMBOX : Non disponible':sh.hub_unit_count + ' KOMBOX'].join(' · ')));
         const open = text(doc, 'button', 'kmc-entity-360-action', context.journeyRef === sh.reference ? 'Ouvert' : 'Consulter');
         open.type = 'button';
         open.setAttribute('aria-pressed',String(context.journeyRef===sh.reference));

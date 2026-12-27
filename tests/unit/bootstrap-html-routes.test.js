@@ -23,6 +23,8 @@
 'use strict';
 
 const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
+const mockSendStorefront = jest.fn();
+jest.mock('../../bootstrap/storefront-bundle', () => ({ sendStorefront: mockSendStorefront, readStorefront: jest.fn() }));
 jest.mock('../../utils/logger', () => ({ child: () => mockLog }));
 
 const { mountHtmlRoutes } = require('../../bootstrap/html-routes');
@@ -571,7 +573,9 @@ describe('bootstrap/html-routes', () => {
 
     test('l’accès direct /hub/index.html redirige sans charger l’ancien JavaScript', () => {
       const source = require('fs').readFileSync(require('path').resolve(__dirname, '../../public/hub/index.html'), 'utf8');
-      expect(source).toContain("window.location.replace('/admin/hub')");
+      // La CSP bloque tout script inline : la redirection repose sur le meta refresh.
+      expect(source).toContain('http-equiv="refresh" content="0; url=/admin/hub"');
+      expect(source).not.toMatch(/<script(?![^>]*\bsrc=)/);
       expect(source).not.toContain('/hub/js/hub.js');
     });
   });
@@ -595,10 +599,7 @@ describe('bootstrap/html-routes', () => {
     test.each(['/Komerce_Boutique.html', '/boutique'])('%s sert boutique/index.html', async (routePath) => {
       const res = fakeRes();
       await app._routes[routePath]({query:{}}, res);
-      expect(res.sendFile).toHaveBeenCalledWith(
-        require('path').join(PUBLIC_DIR, 'boutique', 'index.html'),
-        expect.any(Function)
-      );
+      expect(mockSendStorefront).toHaveBeenCalledWith(res, require('path').join(PUBLIC_DIR, 'boutique'));
     });
 
     test('/login.html sert login.html', () => {
@@ -620,21 +621,13 @@ describe('bootstrap/html-routes', () => {
       expect(res.sendFile).not.toHaveBeenCalled();
     });
 
-    test('requête non-API inconnue → sert boutique/index.html (fallback SPA) via sendHtml(), no-cache', () => {
+    test('adresse inconnue → page « introuvable », statut 404', () => {
       const res = fakeRes();
+      res.set = jest.fn(() => res);
       app._routes['*']({ path: '/une-route-inconnue' }, res);
-      expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html; charset=utf-8');
-      // GAP-F4 (docs/gaps/GAP_BOUTIQUE_FRONTEND_CORRECTIONS.md) — le catch-all
-      // utilise désormais sendHtml() comme toutes les autres routes HTML de ce
-      // fichier, au lieu d'un res.sendFile() brut sans Cache-Control explicite
-      // (qui retombait sur le défaut d'Express, public/max-age=0 — trouvé en
-      // vérifiant /boutique.html en conditions réelles).
-      expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-cache');
-      expect(res.sendFile).toHaveBeenCalledWith(
-        require('path').join(PUBLIC_DIR, 'boutique', 'index.html'),
-        expect.any(Function)
-      );
-      expect(res.status).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.set).toHaveBeenCalledWith('Cache-Control', 'no-store');
+      expect(res.sendFile).toHaveBeenCalledWith(require('path').join(PUBLIC_DIR, 'introuvable.html'));
     });
   });
 

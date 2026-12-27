@@ -76,7 +76,7 @@ describe('vues de Commerce V43', () => {
     signals: [{ key: 'o', label: 'Commandes annulées', helper: 'h', count: '3' }], window: { from: 'a', to: 'b', timezone: 'UTC' } };
   let slot; const out = () => ({ innerHTML: '', ownerDocument: { getElementById: () => slot } });
   beforeEach(() => { slot = { innerHTML: '' }; });
-  test('indicateurs hors maquette et signaux du serveur sous « Autres actions » ; aucune marge ; lecture absente : Non projeté', () => {
+  test('indicateurs hors maquette et signaux du serveur sous « Autres actions » ; aucune marge ; lecture absente : Non disponible', () => {
     const el = out(); views.render(el, base);
     expect(el.innerHTML).not.toContain('<select id="market">'); expect(slot.innerHTML).toContain('Commandes annulées'); expect(slot.innerHTML).toContain('Panier moyen'); expect(slot.innerHTML).not.toMatch(/[Mm]arge/);
     const none = out(); views.render(none, { ...base, kpis: null });

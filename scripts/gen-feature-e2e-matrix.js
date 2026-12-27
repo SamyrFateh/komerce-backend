@@ -35,6 +35,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'docs', 'testing');
@@ -293,8 +294,7 @@ function main() {
   }
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  fs.writeFileSync(OUT_MD, md);
-  fs.writeFileSync(OUT_JSON, json);
+  writeProjection([OUT_MD, md], [OUT_JSON, json]);
   const t = data.tally;
   console.log(
     `✔ Matrice E2E générée — ${data.features.length} features · ` +

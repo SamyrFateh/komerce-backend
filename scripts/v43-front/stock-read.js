@@ -2,7 +2,7 @@
 
 (async function(){
   const main=document.getElementById('main');
-  const esc=value=>String(value??'Non projeté').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const esc=value=>String(value??'Non disponible').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const read=async(url,signal)=>{
     const response=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'},signal});
     if(!response.ok)throw Error('Lecture indisponible');
@@ -32,7 +32,7 @@
     target.innerHTML='<div class="km-stock-register"><table class="table km-business-table"><thead><tr>'+cols.map(c=>'<th scope="col">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((entry,i)=>{
       const url=imageUrl(entry.image),identity='<button type="button" class="km-product-link" data-b4-open="'+i+'">'+(url?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'">':'')+'<span>'+esc(entry.name??entry.cells[0])+'</span></button>';
       const label=available?({ENABLED:'Exposé',DISABLED:'Masqué'}[entry.cells[1]]??entry.cells[1]):entry.cells[1];
-      return '<tr><td data-label="Produit">'+identity+'</td><td data-label="Marché">'+esc(entry.market??'Non projeté')+'</td><td data-label="'+cols[2]+'">'+esc(label)+'</td><td data-label="'+cols[3]+'"'+(available?' class="km-number"':'')+'>'+esc(available?entry.quantity??'Non projeté':entry.cells[2])+'</td></tr>';
+      return '<tr><td data-label="Produit">'+identity+'</td><td data-label="Marché">'+esc(entry.market??'Non disponible')+'</td><td data-label="'+cols[2]+'">'+esc(label)+'</td><td data-label="'+cols[3]+'"'+(available?' class="km-number"':'')+'>'+esc(available?entry.quantity??'Non disponible':entry.cells[2])+'</td></tr>';
     }).join('')+(rows.length?'':'<tr><td colspan="4">Aucun produit dans ce périmètre.</td></tr>')+'</tbody></table></div>';
   }
   function renderList(){const rows=filtered();main.innerHTML=view(rows).list();renderBusinessRows(rows);}
@@ -60,7 +60,7 @@
         const pages=await Promise.all(scoped.map(async code=>{
           const page=await read('/api/markets/'+encodeURIComponent(code)+'/local-stock',signal);
           if(page?.market?.code!==code||!Array.isArray(page.stock))throw Error('Périmètre indisponible');
-          return page.stock.map(row=>({name:row.name,market:code,image:row.image_url,quantity:row.qty_physical,cells:[row.name+' · '+code,row.commercial_exposure,row.qty_physical==null?'Non projeté':row.qty_physical+' unité(s) physiques'],detail:[
+          return page.stock.map(row=>({name:row.name,market:code,image:row.image_url,quantity:row.qty_physical,cells:[row.name+' · '+code,row.commercial_exposure,row.qty_physical==null?'Non disponible':row.qty_physical+' unité(s) physiques'],detail:[
             ['Produit',row.name],['Marché',code],['État commercial',row.commercial_exposure],
             ['Unités physiques',row.qty_physical],['Lieu',row.location]
           ]}));

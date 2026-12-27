@@ -107,7 +107,7 @@
       return index < 0 ? 'upcoming' : i < index ? (options.previousDone === false ? 'unknown' : 'done') : i === index ? 'current' : 'upcoming';
     });
   }
-  const stateLabel = state => ({done:'Terminée',current:'En cours',upcoming:'À venir',unknown:'Non projeté',warning:'Attention',critical:'Anomalie'})[state];
+  const stateLabel = state => ({done:'Terminée',current:'En cours',upcoming:'À venir',unknown:'Non disponible',warning:'Attention',critical:'Anomalie'})[state];
   const marker = (state,i) => state === 'done' ? '✓' : activeState(state) ? String(i+1) : '·';
   /** Lecture seule : états indépendants, plusieurs phases peuvent avancer en parallèle. */
   function render(doc, options = {}) {

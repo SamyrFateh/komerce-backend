@@ -432,9 +432,22 @@
 
 /* Source-linked French customer presentation, shared by desktop and mobile.
    A caption is readable below the image, never inferred from source alt text. */
+/* Lue par les lecteurs d'écran ici, montrée en plein écran : sur la fiche, elle repoussait le nom et le prix. */
 .k-modal-media-fr-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.k-modal-fullscreen-caption {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
   box-sizing: border-box;
-  margin: 6px 0 10px;
+  margin: 0;
   padding: 9px 12px;
   background: var(--white);
   border: 1px solid var(--border-text-15);
@@ -447,3 +460,40 @@
   overflow-wrap: anywhere;
 }
 
+
+.k-modal-fullscreen-caption[hidden] { display: none; }
+
+/* ── Vidéo du fournisseur : dernière vue de la galerie ───────────────── */
+.k-modal-video-play {
+  position: absolute; top: 50%; z-index: 2;
+  min-width: 68px; height: 68px; padding: 0 0 0 5px;
+  transform: translate(-50%, -50%);
+  border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 82%, transparent); color: var(--white);
+  font-size: 26px; line-height: 1; cursor: pointer;
+  touch-action: pan-y;
+}
+.k-modal-video-play[hidden] { display: none; }
+.k-modal-video-play:disabled { padding: 0 18px; height: 44px; font-size: 14px; cursor: default; }
+.k-modal-video-play:focus-visible { outline: 3px solid var(--action-commerce); outline-offset: 3px; }
+.k-modal-video {
+  position: absolute; top: 0; z-index: 3;
+  width: 100%; height: 100%;
+  object-fit: contain; background: var(--white); /* fondu avec la piste : devient le fond de page */
+}
+.k-modal-thumb.is-video { position: relative; }
+.k-modal-thumb.is-video::after {
+  content: '▶'; position: absolute; inset: 0;
+  display: grid; place-items: center;
+  width: 28px; height: 28px; margin: auto; padding-left: 2px;
+  border-radius: 999px; background: color-mix(in srgb, var(--text) 82%, transparent);
+  color: var(--white); font-size: 12px;
+  pointer-events: none;
+}
+/* Pendant la lecture, le compteur couvrirait les commandes. */
+.k-modal-img-wrap:has(.k-modal-video) .k-modal-counter { visibility: hidden; }
+.k-modal-demonstration {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--cta-green); font-size: 14px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px;
+}

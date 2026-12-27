@@ -24,6 +24,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 const { build } = require('./lib/feature-360-builder.js');
 const { renderMd } = require('./lib/feature-360-render.js');
 
@@ -56,7 +57,6 @@ if (CHECK) {
   process.exit(1);
 }
 
-fs.writeFileSync(OUT_JSON, json);
-fs.writeFileSync(OUT_MD, md);
+writeProjection([OUT_JSON, json], [OUT_MD, md]);
 console.log(`${GRN}${BLD}✔ Feature 360 générée${R} ${DIM}(${model.summary.features} features · ${model.summary.healthy} healthy · ${model.summary.attention} attention · ${model.summary.blocked} blocked · ${model.summary.businessDependencies} business deps)${R}`);
 console.log(`${CYN}  docs/FEATURE_360.json${R} + ${CYN}docs/FEATURE_360.md${R}`);

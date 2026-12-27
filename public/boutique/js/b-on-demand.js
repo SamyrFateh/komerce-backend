@@ -197,6 +197,9 @@ function keepFabClear(){
  const ask=()=>{if(!queued){queued=true;requestAnimationFrame(place)}};
  window.addEventListener('scroll',ask,{passive:true,capture:true});window.addEventListener('resize',ask,{passive:true});
  bus.on('cart:update',ask);document.addEventListener('click',ask);ask();
+ // Les cartes arrivent après le premier calcul : replacer la bulle à chaque rendu de la grille.
+ const grid=document.getElementById('k-grid');
+ if(grid&&typeof MutationObserver==='function')new MutationObserver(ask).observe(grid,{childList:true});
 }
 export function setupOnDemand(){
  if(installed)return;installed=true;

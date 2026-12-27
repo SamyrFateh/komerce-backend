@@ -404,6 +404,14 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     }
     const { productMap, cost_estimated, pickupCodeRecipientUserId } = itemsResolved;
 
+    // N02 : un article annoncé « disponible maintenant » ne part jamais en import sans que le client le sache.
+    const announcedLocal = new Set(Array.isArray(body.expected_local_products) ? body.expected_local_products.map(String) : []);
+    if (!internalSimulation && items.some(item => announcedLocal.has(String(item.product_id)) && item._fulfillment_source !== FULFILLMENT_SOURCE.LOCAL_STOCK)) {
+      await client.query('ROLLBACK');
+      return fail(409, { code: 'availability_changed',
+        error: 'Un article n’est plus disponible tout de suite : il sera importé, avec un délai plus long. Vérifiez puis confirmez à nouveau.' });
+    }
+
     // Prix pays : uniquement LOCAL_ACTIVE et uniquement depuis market_id du
     // relais résolu côté serveur. Cette boundary recalcule aussi le total à
     // partir des prix effectifs (global/SKU quand aucun override, local actif

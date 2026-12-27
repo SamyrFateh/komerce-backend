@@ -77,7 +77,8 @@ function loadTestsBaseline() {
   try {
     const parsed = JSON.parse(raw);
     const set = new Set(parsed.exempt || []);
-    if (set.size === 0) console.log(`${C.ylw}⚠ Baseline trouvée mais "exempt" est vide ou absent — vérifier le contenu de ${path.basename(TESTS_BASELINE_FILE)}.${C.r}`);
+    // Une liste vide est un cliquet entièrement soldé ; seule son absence est suspecte.
+    if (!Array.isArray(parsed.exempt)) console.log(`${C.ylw}⚠ Baseline trouvée mais "exempt" est vide ou absent — vérifier le contenu de ${path.basename(TESTS_BASELINE_FILE)}.${C.r}`);
     return set;
   } catch (e) {
     console.log(`${C.red}⚠ Baseline présente mais JSON invalide (${e.message.slice(0,80)}) — traitée comme vide, donc toutes les cartes apparaîtront "hors baseline".${C.r}`);

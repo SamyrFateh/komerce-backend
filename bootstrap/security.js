@@ -17,6 +17,7 @@
 
 'use strict';
 
+const SUPPLIER_VIDEO_HOSTS = require('../config/supplier-video-hosts');
 const cors = require('cors');
 const helmet = require('helmet');
 const { v44Enabled } = require('./v44-front');
@@ -79,7 +80,7 @@ function buildHelmetOptions() {
         // Autoriser uniquement l'hôte utilisé par l'URL d'embed, sans élargir
         // frame-src à un wildcard externe.
         frameSrc:    ["'self'", "https://js.stripe.com", "https://hooks.stripe.com", "https://www.paypal.com", "https://www.sandbox.paypal.com", "https://www.google.com"],
-        mediaSrc:    ["'self'"],
+        mediaSrc:    ["'self'", ...SUPPLIER_VIDEO_HOSTS.map((host) => `https://${host}`)],
         objectSrc:   ["'none'"],
         frameAncestors: ["'none'"],
         baseUri:     ["'self'"],

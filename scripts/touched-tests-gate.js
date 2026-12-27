@@ -126,7 +126,13 @@ function loadThresholds() {
 
 function prBodyHasTestSection() {
   const body = argVal('--pr-body') || process.env.PR_BODY || '';
-  return /^##\s+(tests?|vérification|verification)/im.test(body);
+  const clean = body.replace(/<!--[\s\S]*?-->/g, '');
+  const section = clean.match(/^##[ \t]+(?:tests?|vérification|verification)\b[^\n]*\n([\s\S]*?)(?=^#{1,2}[ \t]|(?![\s\S]))/im);
+  if (!section) return false;
+  return section[1].split(/\r?\n/).some(line => {
+    const value = line.trim().replace(/^[-*+]\s+/, '').replace(/^\[[ xX]\]\s*/, '').trim();
+    return /[\p{L}\p{N}]/u.test(value) && !/^(?:todo|tbd|n\/?a|à compléter|a completer|aucun|none|<.*>)\s*[.!]?$/i.test(value);
+  });
 }
 
 function thresholdFor(file, thresholds) {
@@ -271,6 +277,30 @@ function testConsumesSourceContent(strippedContent, sourceStem) {
   return !fullyMocked;
 }
 
+// Recognize the canonical static CSS fixture idiom, not arbitrary mentions.
+function cssConsumer(raw, sourceFile, testFile) {
+  // Tokenize strings and comments before matching statements; quoted examples
+  // and commented-out reads cannot become executable-looking statements.
+  const tokens = raw.match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|[A-Za-z_$][\w$]*|[^\s]/g) || [];
+  const code = tokens.filter(t => !t.startsWith('//') && !t.startsWith('/*'));
+  const target = path.resolve(ROOT, sourceFile);
+  const paths = new Set();
+  for (let i = 0; i < code.length; i++) {
+    const t = code.slice(i, i + 13);
+    if (t[0] !== 'const' || t[2] !== '=' || t[3] !== 'path' || t[4] !== '.' || t[5] !== 'resolve' || t[6] !== '(' || t[7] !== '__dirname' || t[8] !== ',' || t[10] !== ')' || t[11] !== ';') continue;
+    const literal = t[9] || '';
+    if (!/^['"][.][.\/A-Za-z0-9_-]*\.css['"]$/.test(literal) || literal[0] !== literal.at(-1)) continue;
+    if (path.resolve(path.dirname(testFile), literal.slice(1, -1)) === target) paths.add(t[1]);
+  }
+  for (let i = 0; i < code.length; i++) {
+    const t = code.slice(i, i + 12);
+    if (t[0] === 'const' && t[2] === '=' && t[3] === 'fs' && t[4] === '.' && t[5] === 'readFileSync' && t[6] === '(' && paths.has(t[7]) && t[8] === ',' && /^['"]utf8['"]$/.test(t[9]) && t[10] === ')' && t[11] === ';') {
+      if (code.some((v, j) => v === 'expect' && code[j+1] === '(' && code[j+2] === t[1] && code[j+3] === ')')) return true;
+    }
+  }
+  return false;
+}
+
 function realConsumers(sourceFile, candidateTestFiles) {
   const stem = path.basename(sourceFile).replace(/\.(js|mjs|ts)$/, '');
   return candidateTestFiles.filter(testFile => {
@@ -280,7 +310,7 @@ function realConsumers(sourceFile, candidateTestFiles) {
     } catch {
       return false;
     }
-    return testConsumesSourceContent(stripCommentsAndStrings(raw), stem);
+    return sourceFile.endsWith('.css') ? cssConsumer(raw, sourceFile, testFile) : testConsumesSourceContent(stripCommentsAndStrings(raw), stem);
   });
 }
 
@@ -336,8 +366,8 @@ function measureCoverage(sourceFile, allTouchedTestFiles) {
       env: { ...process.env, NODE_ENV: 'test' },
     });
   } catch {
-    // Jest peut produire le résumé même si une assertion échoue. Le résumé est
-    // lu ci-dessous ; en son absence, la mesure est déclarée impossible.
+    // A coverage report cannot certify a failed test run.
+    return null;
   }
 
   const summaryPath = path.join(coverageDir, 'coverage-summary.json');

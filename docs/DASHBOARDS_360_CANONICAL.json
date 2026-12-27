@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-23T21:08:15.050Z",
+  "generatedAt": "2026-12-27T10:21:10.812Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
     "canonicalModules": 94,
-    "apiEdgesTraced": 401,
+    "apiEdgesTraced": 397,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
     "unprovenContracts": 103,
     "notFoundContracts": 0,
-    "notFoundDynamic": 24,
+    "notFoundDynamic": 23,
     "unresolvedFetches": 46,
     "legacyDependencies": 0,
     "clientMarketAuthoritySuspects": 0,
@@ -3240,14 +3240,6 @@
     },
     {
       "module": "sourcing-workspace.js",
-      "rawUrl": "/api/admin/workspaces/sourcing/suppliers/${encodeURIComponent(row.partner_ref)}/${row.is_active ? 'deactivate' : 'activate'}",
-      "httpMethod": "POST",
-      "normalized": "/api/admin/workspaces/sourcing/suppliers/{param}/{param}",
-      "matchedRoute": null,
-      "contractStatus": "NOT_FOUND_DYNAMIC"
-    },
-    {
-      "module": "sourcing-workspace.js",
       "rawUrl": "/api/admin/workspaces/sourcing/candidates/${param}",
       "httpMethod": "POST",
       "normalized": "/api/admin/workspaces/sourcing/candidates/{param}",
@@ -3300,14 +3292,6 @@
       "httpMethod": "GET",
       "normalized": "/api/admin/workspaces/sourcing/catalog-suppliers",
       "matchedRoute": "/api/admin/workspaces/sourcing/catalog-suppliers",
-      "contractStatus": "PROVEN"
-    },
-    {
-      "module": "sourcing-workspace.js",
-      "rawUrl": "/api/admin/workspaces/sourcing",
-      "httpMethod": "GET",
-      "normalized": "/api/admin/workspaces/sourcing",
-      "matchedRoute": "/api/admin/workspaces/sourcing",
       "contractStatus": "PROVEN"
     },
     {
@@ -3344,14 +3328,6 @@
     },
     {
       "module": "sourcing-workspace.js",
-      "rawUrl": "/api/admin/workspaces/sourcing/suppliers/${encodeURIComponent(row.partner_ref)}/${row.is_active ? 'deactivate' : 'activate'}",
-      "httpMethod": "POST",
-      "normalized": "/api/admin/workspaces/sourcing/suppliers/{param}/{param}",
-      "matchedRoute": null,
-      "contractStatus": "NOT_FOUND_DYNAMIC"
-    },
-    {
-      "module": "sourcing-workspace.js",
       "rawUrl": "/api/admin/workspaces/sourcing/candidates/${param}",
       "httpMethod": "POST",
       "normalized": "/api/admin/workspaces/sourcing/candidates/{param}",
@@ -3404,14 +3380,6 @@
       "httpMethod": "GET",
       "normalized": "/api/admin/workspaces/sourcing/catalog-suppliers",
       "matchedRoute": "/api/admin/workspaces/sourcing/catalog-suppliers",
-      "contractStatus": "PROVEN"
-    },
-    {
-      "module": "sourcing-workspace.js",
-      "rawUrl": "/api/admin/workspaces/sourcing",
-      "httpMethod": "GET",
-      "normalized": "/api/admin/workspaces/sourcing",
-      "matchedRoute": "/api/admin/workspaces/sourcing",
       "contractStatus": "PROVEN"
     },
     {
@@ -5114,7 +5082,7 @@
       "exportsGlobals": [
         "KomerceCanonicalSourcingWorkspace"
       ],
-      "fetchCount": 26
+      "fetchCount": 22
     },
     {
       "file": "standalone-shell-bootstrap-v4.js",
@@ -5355,7 +5323,6 @@
       "POST /api/admin/workspaces/shipping-customs/market/{param}/international{param} (international-journey-panel.js)",
       "POST /api/admin/workspaces/shipping-customs/market/{param}{param} (shipping-customs-workspace.js)",
       "POST /api/admin/workspaces/sourcing/candidates/{param} (sourcing-workspace.js)",
-      "POST /api/admin/workspaces/sourcing/suppliers/{param}/{param} (sourcing-workspace.js)",
       "POST /api/market-delegation/markets/{param}/network/relais/{param}/{param} (market-network.js)",
       "POST /api/markets/{param}/local-stock (pricing-economic-cockpit.js)",
       "POST /api/markets/{param}/local-stock/products (pricing-economic-cockpit.js)",

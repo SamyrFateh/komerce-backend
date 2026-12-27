@@ -67,6 +67,8 @@ jobs:
       META_WA_APP_SECRET: ci-test-meta-secret
       KOMERCE_DISABLE_CRONS: 'true'
       PORT: '3911'
+      # Même back-office que staging : la caisse du relais vit dans ces écrans.
+      V43_FRONT: '1'
     steps:
       - uses: actions/checkout@v4
         with:

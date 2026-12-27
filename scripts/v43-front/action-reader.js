@@ -1,22 +1,23 @@
 /**
  * Lecteurs purs d'Alertes & exceptions V43 : environnement `E` du module extrait (action-reference.js). Ils PROJETTENT l'état de l'adaptateur vers les noms que le rendu
- * de la référence attend. Aucune opération métier : libellés par table de correspondance, totaux = ceux du serveur (pagination, summary), valeur absente = « Non projeté ».
+ * de la référence attend. Aucune opération métier : libellés par table de correspondance, totaux = ceux du serveur (pagination, summary), valeur absente = « Non disponible ».
  */
 (function (root) {
   'use strict';
-  const NP = 'Non projeté';
+  const NP = 'Non disponible';
   const SEVERITY = { critical: 'Critique', urgent: 'Urgent', warning: 'À surveiller', info: 'Information' };
   const STATUS = { open: 'Ouvert', acknowledged: 'En cours', snoozed: 'Reporté', resolved: 'Résolu' };
-  const OWNER = { admin: 'Direction / admin', hub: 'Responsable Hub', finance: 'Finance', sourcing: 'Sourcing', customs: 'Transitaire', relais: 'Agent relais', purchasing: 'Achats' };
+  const OWNER = { admin: 'Direction / admin', market_operator: 'Responsable du pays', agent_hub: 'Agent Hub', agent_relais: 'Agent relais', hub: 'Responsable Hub', finance: 'Finance', sourcing: 'Sourcing', customs: 'Transitaire', relais: 'Agent relais', purchasing: 'Achats' };
+  const age = at => { const h = (Date.now() - Date.parse(at)) / 36e5; return !Number.isFinite(h) || h < 0 ? NP : h < 1 ? 'moins d’une heure' : h < 48 ? Math.floor(h) + ' h' : Math.floor(h / 24) + ' j'; };
   function make(S, h, label) {
-    const rows = (l, hist) => (l ? l.rows : []).map(r => ({ id: r.ref || NP, priority: SEVERITY[r.severity] || NP, market: S.market, motif: r.title || NP, owner: r.owner || '', age: NP, status: hist ? STATUS.resolved : (STATUS[r.status] || NP) }));
+    const rows = (l, hist) => (l ? l.rows : []).map(r => ({ id: r.ref || NP, priority: SEVERITY[r.severity] || NP, market: S.market, motif: r.title || NP, owner: r.owner || '', age: age(r.createdAt), status: hist ? STATUS.resolved : (STATUS[r.status] || NP) }));
     const complete = l => !!l && l.total === l.rows.length;
     const env = {
       NP, role: S.role, market: S.market, period: '30 jours', tab: '', scopeLabel: () => h.esc(label) + (S.scope && S.scope.currency ? ' · ' + h.esc(S.scope.currency) : ''),
       owner: o => (o ? OWNER[o] || o : NP),
       post: () => NP,
       rows: () => rows(S.active, false).concat(rows(S.history, true)),
-      /** Total affiché : la liste chargée si elle est complète, sinon le total serveur (pagination, onglet En cours) ; sinon « Non projeté » ; sinon « Non projeté ». */
+      /** Total affiché : la liste chargée si elle est complète, sinon le total serveur (pagination, onglet En cours) ; sinon « Non disponible » ; sinon « Non disponible ». */
       count: (tab, n) => {
         if (tab === 'En retard' || tab === 'Déléguées') return NP;
         const a = S.active, hi = S.history;

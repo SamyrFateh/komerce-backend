@@ -388,6 +388,36 @@ function mount({root=global.document,document=global.document,fetch:fetchFn=glob
     });
     list.parentNode.insertBefore(panel,list);
   }
+  /** Annulation acceptée par la direction après l'achat fournisseur ; le serveur refuse dès qu'un article est emballé. */
+  function ensureExceptionalCancelForm() {
+    if (userRole !== 'admin' || root.querySelector('#g8-exceptional-cancel')) return;
+    const panel=node('details','case'); panel.id='g8-exceptional-cancel'; panel.style.marginBottom='20px';
+    const summary=append(panel,'summary','case-head','Annuler une commande déjà achetée');
+    summary.style.cursor='pointer';
+    const box=append(panel,'div','case-body');
+    append(box,'p','hint','À accepter seulement si l’article peut être retourné au fournisseur. Possible tant que rien n’est emballé. Le client est remboursé, puis le Hub met l’article au bac jaune et le responsable choisit « Retour fournisseur ».');
+    const form=append(box,'form','proof-form');
+    const field=(name,text)=>{const label=append(form,'label','field');append(label,'span','',text);const input=append(label,'input');input.name=name;input.type='text';input.required=true;input.autocomplete='off';return input;};
+    const reference=field('order_reference','Référence de commande'); reference.maxLength=80; reference.pattern='[A-Za-z0-9][A-Za-z0-9._-]{1,79}';
+    const reason=field('reason','Motif (8 caractères minimum)'); reason.minLength=8; reason.maxLength=500;
+    const button=append(form,'button','action action-warning','Annuler et rembourser le client');
+    button.type='submit'; button.setAttribute('data-g8-action','exceptional-cancel');
+    const notice=append(box,'p','case-summary','Aucune annulation faite.'); notice.setAttribute('role','status');
+    form.addEventListener('submit',async event=>{
+      event.preventDefault(); if(!form.reportValidity())return;
+      button.disabled=true;
+      try{
+        const ref=reference.value.trim().toUpperCase(),order=await json('/api/orders/'+encodeURIComponent(ref));
+        if(!order.id||String(order.reference).toUpperCase()!==ref)throw Error('Commande introuvable.');
+        if(!window.confirm('Annuler la commande '+order.reference+' et rembourser le client ?'))return;
+        const result=await json('/api/orders/'+encodeURIComponent(order.id)+'/cancel','POST',{reason:reason.value.trim()});
+        notice.textContent=order.reference+' · '+String(result.message||'Commande annulée').replace(/[.\s]+$/,'')+'. Prévenez le Hub : l’article est à retourner.';
+        form.reset();
+      }catch(error){notice.textContent=error.message;}
+      finally{button.disabled=false;}
+    });
+    list.parentNode.insertBefore(panel,list);
+  }
   function ensureN27RemnantForm() {
     if (userRole !== 'admin' || root.querySelector('#g8-n27-remnant')) return;
     const panel=node('details','case'); panel.id='g8-n27-remnant'; panel.style.marginBottom='20px';
@@ -535,6 +565,7 @@ function mount({root=global.document,document=global.document,fetch:fetchFn=glob
           const readiness=await json('/api/admin/orders/n27-remnant-readiness');
           if(readiness.enabled===true)ensureN27RemnantForm();
         }catch(_){}
+        ensureExceptionalCancelForm();
       }
       const compensationEntry = root.querySelector('[data-g6-sav-compensation-entry]');
       if (compensationEntry && userRole === 'admin') compensationEntry.hidden = false;

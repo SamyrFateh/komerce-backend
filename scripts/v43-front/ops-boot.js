@@ -16,7 +16,7 @@
   };
   try {
     const requested=window.parent!==window&&typeof URLSearchParams!=='undefined'?new URLSearchParams(location.search||'').get('v44_scope'):null;
-    state = await window.V43OpsAdapter.load(fetchJson, /^[A-Z]{2}$/.test(requested||'')?{market:requested}:{});
+    state = await window.V43OpsAdapter.load(fetchJson, /^(?:[A-Z]{2}|ALL)$/.test(requested||'')?{market:requested}:{});
     if (state.denied) { denied(); return; }
     draw();
     document.addEventListener('click', async ev => {

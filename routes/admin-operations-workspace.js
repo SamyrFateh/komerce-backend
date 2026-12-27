@@ -31,6 +31,7 @@ const boxShipment = require('../services/hub-box-shipment-service');
 const bagBox = require('../services/hub-bag-box-service');
 const { checkBoxRail } = require('../services/hub-combox-destination-guard');
 const physicalIdentity = require('../services/hub-physical-identity');
+const pieceCustody = require('../services/hub-piece-custody');
 const hubOps = require('../services/hub-operations');
 const shipmentJourney = require('../services/international-shipment-journey');
 const relayReceipts = require('../services/relay-shipment-receipt');
@@ -724,10 +725,11 @@ router.post(
   async (req, res, next) => {
     try {
       const body = req.body || {};
-      // V35 : poids positif obligatoire à la fermeture (refus si absent, nul, négatif ou non numérique).
-      const weightKg = typeof body.weight_kg === 'number' || /^\d{1,6}(?:[.,]\d{1,3})?$/.test(String(body.weight_kg || ''))
+      // V35 : poids positif ; facultatif en maritime seulement (décision du 25/12/2026, contrôlée par closeBox).
+      const given = body.weight_kg != null && String(body.weight_kg).trim() !== '';
+      const weightKg = !given ? null : typeof body.weight_kg === 'number' || /^\d{1,6}(?:[.,]\d{1,3})?$/.test(String(body.weight_kg))
         ? Number(String(body.weight_kg).replace(',', '.')) : NaN;
-      if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 100000) {
+      if (given && (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 100000)) {
         return res.status(400).json({ error: 'Poids de la COMBOX positif obligatoire', code: 'HUB_BOX_WEIGHT_REQUIRED' });
       }
       const refused = await boxMarketGuard(req.params.unitId, req.workspaceMarket.id, null);
@@ -742,22 +744,12 @@ router.post(
         if (!await boxScanMatches(client,body.box_reference_scan,box,req.workspaceMarket.id)) {
           throw Object.assign(new Error('Scannez la référence ou le QR de la COMBOX'), { status: 409, code: 'HUB_BOX_SCAN_MISMATCH' });
         }
-        if (box.state === 'PACKED') return { id: box.id, state: box.state, already_closed: true };
-        const sequence = ['RECEIVED','IDENTIFIED','QUALITY_CHECKED','LOCATED','ALLOCATED','PICKED','PACKED'];
-        if (!sequence.includes(box.state)) throw Object.assign(new Error('COMBOX non fermable'), { status: 409, code: 'HUB_BOX_NOT_CLOSABLE' });
-        const { rows: [contents] } = await client.query(
-          'SELECT COUNT(*)::integer AS count FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL',
-          [box.id]
-        );
-        if (Number(contents.count) < 1) throw Object.assign(new Error('COMBOX vide'), { status: 409, code: 'HUB_BOX_EMPTY' });
-        for (let i = sequence.indexOf(box.state) + 1; i < sequence.length; i++) {
-          await physicalIdentity.transitionPhysicalUnit(client, {
-            unitId: box.id, toState: sequence[i], actorId: req.user.id,
-            details: { operator_action: 'close_combox' },
-          });
+        try {
+          return await pieceCustody.closeBox(client, { boxId: box.id, weightKg, actorId: req.user.id });
+        } catch (error) {
+          if (error instanceof physicalIdentity.HubPhysicalError) throw Object.assign(new Error(error.message), { status: 409, code: error.code });
+          throw error;
         }
-        await physicalIdentity.recordBoxGrossWeight(client, { unitId: box.id, weightKg });
-        return { id: box.id, state: 'PACKED', already_closed: false };
       });
       return res.json(result);
     } catch (err) { return sendWorkspaceError(err, res, next); }

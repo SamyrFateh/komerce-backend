@@ -29,6 +29,7 @@
     display: flex;
     flex-direction: column;
     gap: 0;
+    padding-top: 6px;
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -44,8 +45,6 @@
     position: relative;
   }
 
-  /* Favori aligné sur la première ligne du titre, sans flottement
-     dans la zone prix/référence quand le titre prend deux lignes. */
   #k-modal .k-modal-name-row {
     display: flex;
     align-items: flex-start;
@@ -53,28 +52,29 @@
     gap: 8px;
   }
 
-  #k-modal .k-modal-fav-btn {
-    flex: 0 0 40px;
-    width: 40px;
-    height: 40px;
-    margin: 0;
-  }
-
-  /* Sur mobile le bouton favori existant est replacé DANS le média par
-     b-modal-product-detail-bootstrap.js : aucun clone, aucun faux coeur.
-     Le positionnement n'affecte pas la PDP desktop. */
-  #k-modal .k-modal-img-wrap > .k-modal-fav-btn {
-    position: absolute;
-    top: 12px;
-    right: 12px;
+  /* Favori et partage : à côté du prix, sous le pouce, hors de la photo. Ce sont les boutons
+     natifs déplacés par b-modal-product-detail-bootstrap.js, pas des clones. */
+  #k-modal .k-modal-price-row > .k-modal-fav-btn,
+  #k-modal .k-modal-price-row > .k-modal-share-fab:not([hidden]) {
+    position: static;
+    flex: 0 0 44px;
+    align-self: center;
+    display: grid;
+    place-items: center;
     width: 44px;
     height: 44px;
+    margin: 0;
     padding: 0;
     border-radius: 50%;
-    background: var(--surface-sand-94);
+    background: var(--surface-white-96);
     border: 1px solid var(--border-text-10);
-    z-index: 5;
+    box-shadow: none;
+    color: var(--text);
+    font-size: 20px;
+    cursor: pointer;
+    order: 9;
   }
+  #k-modal .k-modal-price-row > .k-modal-fav-btn { margin-left: auto; order: 8; }
 
   #k-modal .k-modal-info h2 {
     font-size: 18px;
@@ -110,7 +110,10 @@
     margin-top: 4px;
     align-items: baseline;
     justify-content: space-between;
+    position: relative;
   }
+  /* La ligne du prix porte favori et partage : le stock passe à droite de la référence. */
+  #k-modal .k-modal-price-row > .k-mdm-stock-pill { position: absolute; right: 0; bottom: calc(100% + 1px); }
 
   /* ── M1 : Pill stock, à droite du prix (spec §5.5) ──────────── */
   .k-mdm-stock-pill {
@@ -209,13 +212,38 @@
     display: none;
   }
 
+  /* Mobile : la réassurance suit les options (.k-mdm-trust), pas l'inverse. */
+  #k-modal #k-modal-trust { display: none; }
+
+  /* Un seul choix possible : une ligne, pas un bouton. */
+  #k-modal .k-vg--single .k-vg-label { margin-bottom: 0; padding: 6px 0; }
+  #k-modal .k-vg--single .k-vg-label-val { color: var(--text); }
+
+  /* Stock local : une seule phrase, sans la redite « Disponible maintenant ». */
+  #k-modal .k-local-stock-badge { margin: 2px 0; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--cta-green); }
+  #k-modal .k-local-stock-badge__primary { display: none; }
+
+  #k-modal .k-modal-img-wrap.is-illustrative::after {
+    content: 'Photo illustrative';
+    position: absolute;
+    bottom: 14px;
+    left: 12px;
+    z-index: 4;
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: var(--surface-sand-94);
+    color: var(--text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
   /* ── MDM-2 : Media height ──────────────────────────────────── */
 
   /* P1 hauteur du hero (2026-07, lot audit-3) : le cadrage vh (48vh multi,
      36vh single) rendait la hauteur du hero dépendante du mode galerie
      plutôt que d'un ratio stable — Golden Elite (multi-image) produisait un
      cadre visiblement plus haut qu'une fixture SVG single-image, à contenu
-     équivalent. Remplacé par un ratio 16:9 compact, identique
+     équivalent. Remplacé par un ratio 5:4 (photo lisible, prix encore au premier écran), identique
      quel que soit gallery-mode ou has-variants : la hauteur ne dépend plus
      que de la largeur du wrapper, donc cohérente entre produits.
 
@@ -230,12 +258,12 @@
   #k-modal .k-modal-img-wrap[data-gallery-mode="multiple"],
   #k-modal .k-modal-img-wrap[data-gallery-mode="single"] {
     width: 100%;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 5 / 4;
     height: auto;
     min-height: 150px;
-    max-height: 62vh;
-    max-height: 62dvh;
-    max-height: calc(var(--k-modal-vvh, 100dvh) * 0.62);
+    max-height: 42vh;
+    max-height: 42dvh;
+    max-height: calc(var(--k-modal-vvh, 100dvh) * 0.42);
   }
 
   /* MDM-9 : le sujet réel (single-image) reste compensé par un zoom CSS
@@ -262,12 +290,12 @@
      évolue. */
   #k-modal.k-modal--has-variants .k-modal-img-wrap,
   #k-modal.k-modal--has-variants .k-modal-img-wrap[data-gallery-mode="multiple"] {
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 5 / 4;
     height: auto;
     min-height: 150px;
-    max-height: 62vh;
-    max-height: 62dvh;
-    max-height: calc(var(--k-modal-vvh, 100dvh) * 0.62);
+    max-height: 42vh;
+    max-height: 42dvh;
+    max-height: calc(var(--k-modal-vvh, 100dvh) * 0.42);
   }
 
   #k-modal .k-modal-img-wrap[data-gallery-mode="single"] .k-modal-slide {
@@ -435,7 +463,7 @@
 
   #k-modal .k-vp {
     flex: 0 0 auto;
-    min-height: 34px;
+    min-height: 44px;
     height: auto;
     min-width: 48px;
     max-width: 160px;

@@ -65,3 +65,13 @@ describe('Certification Chromium',()=>{
   const gabarit=fs.readFileSync(path.join(DIR,'Komerce-Certification.ps1'),'utf8');expect(gabarit).not.toMatch(/https?:\/\/|Invoke-WebRequest|railway/i);expect(gabarit).not.toMatch(/[^\x00-\x7F]/);
  });
 });
+
+test('cas particuliers : produits propres à chaque passage, base en lecture seule, un seul mauvais code', () => {
+  const fs = require('node:fs'), path = require('node:path'), file = path.join(__dirname, '../../scripts/recette/local/c04-guided/cas.cjs');
+  const src = fs.readFileSync(file, 'utf8'), cases = require(file), own = cases.own('XAAAAA', 'KM');
+  expect(own.local.source).toBe('LOCAL_STOCK'); expect(own.imp.source).toBe('IMPORT'); expect(own.local.tag).not.toContain('XAAAAA');
+  expect(src).not.toMatch(/\b(INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b/);
+  const list = cases({ G: { tools: {} }, open: null, db: null }).list.map(x => x.id);
+  expect(list).toEqual(expect.arrayContaining(['N07', 'N09', 'N13', 'N23', 'N24', 'N25', 'N26', 'N28', 'N39-F1', 'N39-F3', 'N40']));
+  expect(list.at(-1)).toBe('N23');
+});

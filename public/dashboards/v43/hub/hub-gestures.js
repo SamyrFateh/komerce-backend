@@ -66,8 +66,8 @@
       (!fill || x.market === m) && String(x.allocation_id) === String(label.allocation_id));
     if (matches.length !== 1) throw new Error(matches.length ? 'Plusieurs sources pour cette allocation : aucune sélection automatique.' : 'Article absent des allocations de ce poste.');
     const target = matches[0];
-    if (fill && !target.from_unit_id) throw new Error('Réception source non projetée.');
-    if (Number(target.quantity) < 1 || !Number.isFinite(Number(target.quantity))) throw new Error('Quantité disponible non projetée ou insuffisante.');
+    if (fill && !target.from_unit_id) throw new Error('Réception source non disponible.');
+    if (Number(target.quantity) < 1 || !Number.isFinite(Number(target.quantity))) throw new Error('Quantité disponible non disponible ou insuffisante.');
     const payload = { allocation_id: target.allocation_id, box_reference_scan: boxScan, evidence_method: 'SCAN', evidence_code: code, quantity: 1 };
     return fill ? [W.boxFill(m, sb.id, { ...payload, from_unit_id: target.from_unit_id })] : [W.boxUnfill(m, sb.id, payload)];
   }

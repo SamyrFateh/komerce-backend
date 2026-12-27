@@ -65,6 +65,13 @@ describe('dashboard-admin-context', () => {
     expect(String(mockQuery.mock.calls[0][0])).not.toContain('operator_market_scopes');
   });
 
+  test('un marché actif mal codé est ignoré : il ne ferme pas le poste central à tout le monde', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ code: 'KM' }, { code: 'Z3' }] }).mockResolvedValue({ rows: [{ code: 'KM', currency: 'KMF' }] });
+    const context = await resolveDashboardAdminContext({ id: 'hub-1', role: 'agent_hub' });
+    expect(context.access.allowedMarkets).toEqual(['KM']);
+    expect(context.access.defaultMarket).toBe('KM');
+  });
+
   test('market = uniquement les grants actifs du user, dans un ordre serveur stable', async () => {
     mockHasGlobal.mockResolvedValue(false);
     mockQuery.mockResolvedValueOnce({ rows: [{ code: 'CM' }, { code: 'CG' }] });

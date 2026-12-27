@@ -84,7 +84,7 @@ test('C15–C18 : scan en vol, transition concurrente refusée et marché verrou
   await expect(box.locator('[name=qr_code]')).toHaveValue('KB-1');await expect(page.locator('#market')).toBeEnabled();
 });
 
-test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ puis fermeture attestée', async ({ page }) => {
+test('poste transitaire : dossier et preuve par KOMBOX, suivi, refus de départ puis fermeture attestée', async ({ page }) => {
   const reads = [], writes = [];
   let tracking, container, stage = 'handed_over';
   const boxes = ['KB-1', 'KB-2'].map(reference => ({ reference, unit_id: 'UNIT-' + reference, status: { key: 'hub_handed_over' }, proofs: [
@@ -123,7 +123,7 @@ test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ 
   await expect(reader).toContainText('REMISE-KB-1 · Acteur hub-1');
   await expect(reader).toContainText('REMISE-KB-2 · Acteur hub-1');
   await expect(reader).not.toContainText('CHARGE-KB-1');
-  const manifest = page.locator('#main').getByRole('region', { name: 'Manifeste des KomBox' });
+  const manifest = page.locator('#main').getByRole('region', { name: 'Manifeste des KOMBOX' });
   await expect(manifest.locator('[data-carrier-box]')).toHaveCount(2);
   await expect(manifest.locator('[data-carrier-box="KB-1"]')).toContainText('Poids brut 12.5 kg');
   await expect(page.locator('[name=event_type] option[value=HUB_HANDOVER]')).toHaveCount(0);
@@ -296,7 +296,7 @@ test('réponse POST perdue : seul le GET rétablit le dossier et affiche le scan
   expect(reads.filter(r => r === WS + '/international/INT-77')).toHaveLength(2);
 });
 
-test('deux KomBox chargées peuvent partir séparément sans faire avancer le dossier au premier départ', async ({ page }) => {
+test('deux KOMBOX chargées peuvent partir séparément sans faire avancer le dossier au premier départ', async ({ page }) => {
   const writes = [];
   let stage = 'forwarder_received';
   const boxes = ['KB-1', 'KB-2'].map(reference => ({
@@ -353,7 +353,7 @@ test('deux KomBox chargées peuvent partir séparément sans faire avancer le do
   ]);
 });
 
-test('recette G08 : ouvre la KomBox de la commande exacte sans mutation', async ({page}) => {
+test('recette G08 : ouvre la KOMBOX de la commande exacte sans mutation', async ({page}) => {
   const reads=[],writes=[];
   const recipe='?recette=G08&market=KM&order=K000001&shipment=INT-77&box=KB-1';
   const exact=async (_market, ref)=>({json:ref?{

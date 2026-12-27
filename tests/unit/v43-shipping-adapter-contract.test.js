@@ -3,7 +3,7 @@
  * @test-runner jest
  * @test-requires none
  * @brief Contrat d'Expéditions & douane V43 (lectures) : chaque champ serveur lu par l'adaptateur (variables `$`) existe dans le sérialiseur réel (shipping-customs-workspace, session-capabilities) ;
- * fixture des tests navigateur sans clé inconnue ; refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non projeté » ; lecture seule (GET uniquement, workspace sans écriture).
+ * fixture des tests navigateur sans clé inconnue ; refus (rôle non habilité, marché hors périmètre : aucun appel) ; « Non disponible » ; lecture seule (GET uniquement, workspace sans écriture).
  * @komerce-arch v43-front
  */
 'use strict';
@@ -60,14 +60,14 @@ const route = (calls, role = 'admin') => async u => {
   if (u.includes('capabilities')) return caps(role);
   return fx.workspace(/market\/(\w+)/.exec(u)[1], { rows, name: 'M', currency: 'KMF' });
 };
-describe('Expéditions & douane V43 : périmètre, refus, Non projeté, lecture seule', () => {
+describe('Expéditions & douane V43 : périmètre, refus, Non disponible, lecture seule', () => {
   test('périmètres : admin et transitaire = marchés de la session ; tout autre rôle (destination absente) : refusé', () => {
     expect(adapter.scopesFor(caps('admin'))).toEqual(['CM', 'KM']);
     expect(adapter.scopesFor(caps('agent_transitaire'))).toEqual(['CM', 'KM']);
     expect(adapter.scopesFor(caps('market_operator', { destinations: ['hub'] }))).toEqual([]);
     expect(adapter.build({ caps: caps('agent_relais', { destinations: ['relay'] }), market: 'KM', data: {} })).toEqual({ denied: true });
   });
-  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé par le serveur : lecture absente (Non projeté)', async () => {
+  test('marché hors périmètre : aucun appel autre que les capacités ; marché refusé par le serveur : lecture absente (Non disponible)', async () => {
     const calls = [];
     const s = await adapter.load(route(calls), { market: 'ZZ' });
     expect(s.denied).toBe(true); expect(calls).toEqual(['/api/market-delegation/session/capabilities']);

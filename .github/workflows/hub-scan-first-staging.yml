@@ -1,0 +1,107 @@
+name: Hub Scan First recette Chromium (staging)
+# Recette réelle sur des lots fictifs RUN8 isolés. Aucun déploiement, aucune commande réelle.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'recette (Chromium complet) ou guide (lot intact pour la recette manuelle)'
+        required: true
+        type: choice
+        default: recette
+        options: [recette, guide]
+      markets:
+        description: 'guide : marchés des lots, ex. KM ou KM CM CG'
+        required: false
+        default: KM
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: komerce-hub-v1-http-actions-staging
+  cancel-in-progress: false
+
+jobs:
+  recette:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_TARGET_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      HTTP_RUNNER_BASE_URL: https://komerce-backend-production.up.railway.app
+      HUB_V1_E2E_APPLY_MODE: approved
+      HUB_V1_STAGING_DISPOSABLE_MODE: '1'
+      HUB_V1_STAGING_EXISTING_FIXTURE_ACTIONS: '1'
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+      E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+      E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
+      E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
+      E2E_MARKET_OPERATOR_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_EMAIL }}
+      E2E_MARKET_OPERATOR_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_PASSWORD }}
+      E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+      E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+      E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+      E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
+      STRIPE_SECRET_KEY: sk_test_certification_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_certification_placeholder
+      PAYPAL_CLIENT_ID: ci-certification-placeholder
+      PAYPAL_CLIENT_SECRET: ci-certification-placeholder
+      PAYPAL_WEBHOOK_ID: ci-certification-placeholder
+      META_WA_APP_SECRET: ci-certification-placeholder
+      AUTHKEY_API_KEY: ci-certification-placeholder
+      JWT_SECRET: ci-certification-placeholder
+      QR_SECRET: ci-certification-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Refuse any other staging write run in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=in_progress&per_page=50" --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and (.name|test(\"staging|g6|recette|certif|campagne\";\"i\")))] | length")
+          test "$n" = "0"
+      - name: Require precise Railway database target
+        run: node scripts/recette/target-guard.js
+      - name: Lots fictifs puis Chromium
+        shell: bash
+        env:
+          MODE_INPUT: ${{ inputs.mode }}
+          MARKETS_INPUT: ${{ inputs.markets }}
+        run: |
+          set -euo pipefail
+          MODE="$MODE_INPUT"
+          export E2E_EXPECTED_DEPLOY_SHA="$(curl -fsS "$STAGING_BASE_URL/health/version" | node -pe 'JSON.parse(require("fs").readFileSync(0)).commit')"
+          MARKETS="KM CM CG KM"
+          if [ "$MODE" = guide ]; then MARKETS="${MARKETS_INPUT:-KM}"; fi
+          PLAN=""
+          for M in $MARKETS; do
+            RUN8="$(node -p 'require("crypto").randomBytes(4).toString("hex").toUpperCase()')"
+            export HUB_V1_CERTIFICATION_RUN="$RUN8"
+            node scripts/recette/hub-v1-certification-runner.js --allow-remote-staging --run="$RUN8" --market="$M" --stop-after=2 --dry-run
+            node scripts/recette/hub-v1-certification-runner.js --allow-remote-staging --run="$RUN8" --market="$M" --stop-after=2
+            PLAN="$PLAN,$M:$RUN8"
+          done
+          HUB_SCAN_MODE="$MODE" HUB_SCAN_PLAN="$PLAN" node scripts/recette/hub-scan-first-staging-chromium.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hub-scan-first-${{ github.run_id }}
+          path: |
+            test-results/hub-scan-first-staging
+            test-results/hub-v1-cert
+          retention-days: 30

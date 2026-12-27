@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-23T21:08:25.167Z",
+  "generatedAt": "2026-12-27T11:12:50.360Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1012,
-    "protected": 955,
+    "total": 1060,
+    "protected": 1003,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -455,6 +455,20 @@
     },
     {
       "key": "POST /api/admin/catalog/approval-queue/{id}/approve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/catalog/approval-queue/{id}/demonstration",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/catalog/approval-queue/{id}/media/{mediaId}/video-review",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -3990,7 +4004,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/activate",
+      "key": "GET /api/admin/workspaces/sourcing/supplier-products",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -3998,7 +4012,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/deactivate",
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/activate",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4006,7 +4020,63 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/update",
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/deactivate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/imports",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/new-product",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/products",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/update",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/suppliers/{supplierId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/suppliers",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4675,6 +4745,222 @@
       ]
     },
     {
+      "key": "POST /api/hub-station/boxes/{id}/approve-close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/boxes/{id}/label",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/boxes/sheet",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/boxes",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/commands/sheet",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "PATCH /api/hub-station/containers/{kind}/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/forwarders/sheet",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/labels/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/lanes",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/parcels/{id}/reopen",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/pieces/{id}/photo",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/pieces/{id}/reassign",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/pieces/{id}/resolve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/purchase-orders/{id}/sheet",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/purchase-orders/{id}/unit-aliases",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "PUT /api/hub-station/settings",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/shipments/sheet",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/shipments",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/stations/{id}/photo",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/stations/{id}/release",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/stations/{id}/scan",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/stations/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "PATCH /api/hub-station/stations/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/stations",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/stations",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/supervision",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/wall",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "GET /api/hub/administration",
       "level": "PROTECTED",
       "roles": [
@@ -4721,7 +5007,6 @@
         "admin",
         "agent_hub",
         "market_operator",
-        "agent_relais",
         "finance",
         "sourcing",
         "support"
@@ -5377,6 +5662,61 @@
     },
     {
       "key": "POST /api/market-delegation/markets/{marketCode}/structure-events",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/approve",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/confirm",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/supplier-products",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/activate",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/deactivate",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/imports",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/products",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/update",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/suppliers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6627,6 +6967,15 @@
       ]
     },
     {
+      "key": "GET /api/relay/orders/details",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
       "key": "GET /api/relay/orders",
       "level": "PROTECTED",
       "roles": [
@@ -7028,8 +7377,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7037,8 +7385,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7046,8 +7393,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7055,8 +7401,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7064,8 +7409,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7095,8 +7439,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7104,8 +7447,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7113,8 +7455,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7122,8 +7463,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7131,8 +7471,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7140,8 +7479,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7149,8 +7487,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7158,8 +7495,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7248,8 +7584,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7257,8 +7592,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {
@@ -7266,8 +7600,7 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub",
-        "agent_relais"
+        "agent_hub"
       ]
     },
     {

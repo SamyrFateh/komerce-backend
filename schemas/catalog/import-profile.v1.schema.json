@@ -104,7 +104,7 @@
       "additionalProperties": false,
       "required": ["unsupported_video", "lossy_mapping", "duplicate_relation", "asset_reuse", "missing_brand", "missing_image", "unknown_fields"],
       "properties": {
-        "unsupported_video":  { "type": "string", "enum": ["QUARANTINE_PRODUCT", "REJECT_PRODUCT"] },
+        "unsupported_video":  { "type": "string", "enum": ["QUARANTINE_PRODUCT", "REJECT_PRODUCT", "PROMOTE_IF_QUALIFIED"] },
         "lossy_mapping":      { "type": "string", "enum": ["QUARANTINE_PRODUCT", "REJECT_PRODUCT"] },
         "duplicate_relation": { "type": "string", "enum": ["DEDUPLICATE_AND_AUDIT", "REJECT_PRODUCT"] },
         "asset_reuse":        { "type": "string", "enum": ["ALLOW_AND_AUDIT"] },

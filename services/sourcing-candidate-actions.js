@@ -279,6 +279,7 @@ async function promoteCandidate(id, body = {}, actorId = null, options = {}) {
       productId,
       normalizedSourceContract: candidate.normalized_source_contract || null,
     });
+    await require('./supplier-registry-service').keepSupplierOnPromotion(client, { candidate, productId, actorId });
 
     await client.query(
       `UPDATE sourcing_candidates

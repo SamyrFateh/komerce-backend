@@ -4,7 +4,7 @@
  *  - GET /api/admin/dashboard/unified/market/:code?period=N : KPIs du marché (ventes payées, exceptions critiques, retards critiques) et Résultat économique, lu par le serveur
  *    dans le lecteur ECO (readMarketPeriodDecision, transaction READ ONLY) : la rentabilité n'est JAMAIS recalculée ici ;
  *  - GET /api/admin/dashboard/commerce/market/:code?period=N : seul le sous-total `collected` (journal client daté, customerCashSubtotal) alimente « Encaissements nets attestés ».
- * Aucun calcul : valeurs serveur telles quelles ; une valeur absente ou un refus = null (« Non projeté »), jamais zéro.
+ * Aucun calcul : valeurs serveur telles quelles ; une valeur absente ou un refus = null (« Non disponible »), jamais zéro.
  * Contrat de champs : tests/unit/v43-pilot-adapter-contract.test.js (variables `$`).
  */
 (function (root) {

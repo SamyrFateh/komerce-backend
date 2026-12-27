@@ -10,6 +10,133 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+
+## Revue GitHub, corrections retenues et robot de jeux de données — 27/12/2026 (Claude)
+
+- **Corrigé :** achat jamais confié au fournisseur refusé à la réception Hub (#3022) ; colis partagé compté pour chaque commande dans la maturité des coûts (#3028) ; contrôle d'achat par variante exacte (#3025) ; écran Alertes du test de nuit quand un seul pays est confié.
+- **Ménage GitHub :** 90 PR et 148 tickets de lancement fermés, aucune branche supprimée, scanner métier intact. **En pause sur décision du propriétaire.**
+- **Jeux de données :** le robot canonique est `g13-catalogue-seed` (workflow « G13 catalogue seed »). Ne pas en créer un second.
+- **Prochaine action :** produits de recette en vente, puis commande complète sur le staging.
+
+## Multimédia, étape 4 : lien de démonstration — 26/12/2026 (Opus)
+
+- **Étape 3 (#5946) :** fusionnée, rejouée sur staging avec une vidéo d'essai. Reste une vraie vidéo AliExpress, après validation par le propriétaire.
+- **Étape 4 :** lien https choisi et confirmé à la main dans le dossier Catalogue, retirable. Le client voit « Voir la démonstration du produit ↗ » dans les détails, seulement sans vidéo validée. Aucun import ne l'écrit. Migration 514, additive.
+- **Périmètre :** Catalogue et `public/boutique`. Responsable : Opus. Prochaine action : mesurer les médias CJ (nouvelle lecture seule à autoriser), puis vidéo manuelle des fournisseurs locaux.
+
+## Multimédia, étape 3 : la vidéo dans la fiche — 26/12/2026 (Opus)
+
+- **Fait :** #5944 (fond unique) et #5943 (vidéos fournisseur, étape 2) fusionnées ; fond contrôlé sur staging, CSP vidéo active.
+- **Étape 3 :** la couverture de la vidéo validée est la dernière vue de la galerie, avec ▶. Aucune lecture automatique ; quitter la vue, le produit ou la fiche arrête la lecture. Sans vidéo validée, la fiche ne change pas.
+- **Corrigé au passage :** le halo blanc revenait à partir de la deuxième photo d'une fiche.
+- **À prouver :** lecture d'une vraie vidéo AliExpress sur staging, après une première validation humaine.
+- **Périmètre :** `public/boutique` seulement. Responsable : Opus. Prochaine action : étape 4, lien « Voir la démonstration du produit ».
+
+## Boutique : un seul fond, photos fondues dans le décor — 26/12/2026 (Opus)
+
+- **Demande propriétaire :** supprimer les halos blancs autour des photos, partout, et harmoniser le fond.
+- **Règle :** fond crème unique (`--page-bg`) pour page, fiche, panier, en-tête, barre du bas et favoris. Le blanc reste réservé à ce qui se touche ou se remplit (boutons, champs, formulaire de commande). Le bandeau vert ne change pas.
+- **Photos :** fondu CSS (`multiply`) et découpe au contour réel ; aucun fichier image modifié, aucune photo retouchée.
+- **Périmètre :** `public/boutique` seulement. Responsable : Opus. Fusionné (#5944), contrôlé sur staging.
+- **V2 mobile (#5931) :** fusionnée et contrôlée sur staging ; retour sur téléphone réel attendu.
+
+## Boutique mobile : feuilleter les fiches d'une main, fiche épurée — 26/12/2026 (Opus)
+
+**Responsable : Opus.** Branche `opus/boutique-feuilletage-mobile`. Mandat propriétaire du 26/12 (#5427, 8089898932), essai staging, tous marchés ; ordinateur inchangé. Zone réservée : `public/boutique/js/b-modal-*`, `css/modal-*`.
+- **Feuilletage :** flèches de part et d'autre de la photo, sous sa médiane, immobiles d'un produit à l'autre ; compteur seul en haut ; balayage sur la photo unique et le bloc titre, jamais sur une galerie, les options ou les bords de l'écran.
+- **Sans flash :** l'ancienne photo reste posée jusqu'à la suivante ; une seule fiche préparée d'avance, jamais en économie de données.
+- **Épuré :** options avant la réassurance ; choix unique sur une ligne ; stock local sur une ligne ; panier près de la croix ; « ← » seulement s'il ramène à un produit.
+- **Corrigé au passage :** « Déjà en stock aux Comores » s'affichait aussi au Cameroun et au Congo.
+- **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture, 320, 390 et 430 px, KM, CM et CG ; 7 à 12 images vides par changement avant, 0 après ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
+- **Statut :** #5928 fusionnée le 26/12, vérifiée sur staging (`33bbf0abf`), essayée par le propriétaire.
+- **V2 après son essai (branche `opus/fiche-mobile-balayage`, maquette validée par lui le 26/12, avis GPT 8090849917) :** croix à gauche, panier à droite ; favori et partage près du prix ; flèches avec la miniature du voisin ; balayer = photos du produit, puis un geste annonce discrètement le voisin et le suivant y passe ; balayer ne change jamais la couleur ; le choix est retrouvé en revenant sur la fiche ; « Photo illustrative » quand la photo ne prouve pas la couleur ; tirer vers le bas ferme, seulement en haut de fiche.
+- **Preuve locale V2 (technique) :** Chromium tactile à 320, 390 et 430 px sur l'API de staging en lecture ; ordinateur identique au pixel à 900 et 1440 px. Pas d'essai sur téléphone réel.
+- **Prochaine action :** déploiement staging, puis essai du propriétaire. Aucune promotion en production.
+
+## Multimédia fournisseur : photos au Tri, puis vidéos — 26/12/2026 (Opus)
+
+**Responsable : Opus.** Accord du propriétaire le 26/12 : exploiter tout le contenu multimédia fourni par le sourcing, sans référentiel parallèle. Plan : #5427, 8097319981. Une PR par étape.
+- **Étape 1 (branche `opus/hub-tri-photos-variante`) :** au poste Tri, les photos actives de la variante attendue défilent toutes les 3 s dans le même cadre ; produit à variante unique, toutes ses photos ; sinon photo générale annoncée « vérifier la variante ». Aucun geste ajouté, D1–D7 inchangées. Import CJ : une photo partagée reste rattachée à chaque variante (effet au prochain import).
+- **Preuve locale (technique) :** 24 tests PostgreSQL du poste, essai Chromium du défilement à 1280 et 600 px sur données simulées.
+- **Statut étape 1 :** #5941 fusionnée le 26/12, servie sur staging. Pas encore vue avec un vrai colis.
+- **Mesure (lecture seule, branche `audit/multimedia-readonly`, non fusionnée) :** 6 candidats AliExpress sur 19 ont une vidéo approuvée, avec adresse et couverture. CJ non mesuré : la sélection n'a remonté que des produits de test.
+- **Étape 2 (branche `opus/multimedia-videos-fournisseur`, migration 513) :** vidéo portée par `catalog_media`, jamais active comme image ; contrat V2 `video` ; AliExpress et JSON (`PROMOTE_IF_QUALIFIED`) ; reprise des produits déjà importés ; validation humaine dans le dossier Catalogue. Rien n'est lisible par le client sans validation, et une vidéo écartée ne retient jamais le produit.
+- **Étapes suivantes :** lecture dans la fiche (étape 3) ; vidéos et photos CJ après mesure ; ajout manuel pour un fournisseur local. Staging seulement.
+
+## Hub : postes agents Tri, Fermeture, Départ — 26/12/2026 (Claude)
+
+**Responsable : Claude (Opus).** Branche `sonnet/v44-hub-postes-agents`. Décisions propriétaire du 25/12 (#5427). Zone réservée : `services/hub-station-*`, `services/hub-dispatch-station.js`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 512.
+- **Livré :** postes Fermeture et Départ sur les services canoniques, activité portée par le poste, poids facultatif en maritime, « Kanban Hub » remplacé par le mural, agent Hub dirigé vers son poste, ouverture de KomBox et d'expédition par le responsable.
+- **Corrigé (recette staging du 26/12, 36 PASS, 2 FAIL) :** réglages verrouillés dès qu'un poste avait servi ; ancien Kanban encore ouvert par le menu ; base reconstruite sans ligne de réglages ; tables non déclarées dans la carte logistique.
+- **Preuve locale (technique) :** 21 tests PostgreSQL, 47 contrôles Chromium, guide de 39 gestes joué intégralement.
+- **Prochaine action :** fusion, puis workflow « Hub Scan First recette Chromium (staging) », puis recette guidée du propriétaire et des partenaires.
+
+## Back-office : audit complet, écrans puis serveur — 26/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `claude/backoffice-audit-ecrans`, puis une PR serveur. Mandat propriétaire du 26/12 : lister, corriger, fusionner. Zone réservée : `scripts/v43-front/**`, `public/dashboards/v43/**`, `public/dashboards/v44/bridge/**`.
+- **Chiffres :** un marché sans commande affiche 0 dans la chaîne des opérations ; compteur Emballage sans la carte permanente ; Opérations et Finance annoncent le pays affiché quand « Groupe » est choisi.
+- **Relais :** l'écran suit le pays choisi (il montrait le relais du Congo partout).
+- **Mots :** table unique `scripts/lib/v43-wording.js`, appliquée par le builder, empreintes recalculées ; « Non projeté » devient « Non disponible », KOMBOX a une seule orthographe, heures locales, dates françaises.
+- **Preuve locale (technique) :** Chromium sur banc jetable, 20 pages, 7 métiers ; injection de code dans les noms neutralisée sur toutes les pages visitées.
+- **Statut :** écrans #5904 fusionnée le 26/12 ; serveur #5905.
+- **Serveur (branche `claude/backend-cloisonnement-relais`) :** l'agent relais n'accède plus aux vues centrales `/api/v2/orders`, `/api/v2/ops`, au Kanban global ni aux factures d'un autre relais ; facture inconnue = 404 ; nom de l'agent retiré de la liste publique des relais ; « Paiements en attente » raccordé dans Commerce.
+- **Données manquantes (branche `claude/backoffice-donnees-manquantes`) :** vue Groupe réelle dans Opérations et Finance ; client, montant et date dans Commandes (nom du client seulement avec `client.read`) ; montant des factures ; ancienneté par étape ; taux de retrait. Carte « Étapes suivies » retirée : aucun parcours attendu n'est défini. Les refus CSP de la console restent : ils bloquent les boutons de la maquette d'origine.
+- **Statut :** #5906 fusionnée le 26/12.
+- **À décider (propriétaire) :** droits `pricing.read` et `finance.read` accordés aux comptes relais et Hub ; retrait de l'ancien back-office `admin-legacy`.
+
+## Boutique : trouver, charger vite, cartes (audit, lots 1 à 3) — 26/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `claude/boutique-lot1-trouver`. Accord propriétaire du 26/12 sur l'audit boutique (91 corrections, neuf lots). Zone réservée : `public/boutique/**`.
+- **Trouver :** recherche sans accent, au pluriel, par début de mot et par référence, sur tout le catalogue et au clavier ; ordre stable ; « suivant » suit l'écran ; Soldes masqué sans promotion ; un rayon masqué partout cède ses produits au rayon visible qui les déclare (Enfant et Sport → Mode & Beauté, Sur-mesure → Créations).
+- **Charger :** photos réduites chez CJ, AliExpress et ImageKit, 3,8 Mo → 0,3 Mo à l'accueil mobile ; Stripe chargé à la commande ; fichier absent = 404 ; page hors ligne ; repli des photos sans attribut inline, que la CSP bloquait.
+- **Cartes :** boutons 44 px, nom sur deux lignes, trois colonnes dès 220 px par carte, libellés 12 px, rayons ordinateur centrés, bulle conseiller replacée à chaque rendu.
+- **Preuve locale (technique) :** Chromium, fichiers de la branche et API de staging en lecture seule, KM, CM et CG, de 320 à 1440 px. Pas d'essai sur téléphone réel.
+- **Hors lot :** regroupement des scripts et styles (18 à 20), pagination serveur (21), libellés « Bricol. » et « Perso. » (donnée d'administration).
+- **Statut :** #5902 fusionnée le 26/12, accord du propriétaire.
+- **Lots 4 et 5 (branche `claude/boutique-lots-4-5`) :** couleurs, tailles et modèles en français et rangés (`js/modal-option-display.js`), liste au-delà de six choix, photo plus haute, fiche utilisable au clavier et annoncée aux lecteurs d'écran ; panier : cibles de 44 px, quantité plafonnée au stock connu, confirmation avant « Vider ».
+- **Statut :** #5907 fusionnée le 26/12.
+- **Lots 6 à 9 (branche `claude/boutique-lots-6-9`) :** avec plusieurs relais, le client choisit (aucun relais présumé) ; motif visible sous un paiement indisponible ; phrase lisible quand le réseau coupe ; une adresse par produit `/KM/produit/KPR-…` avec aperçu de partage, données pour les moteurs et anciens liens redirigés ; `robots.txt` (fermé aux moteurs hors production), `sitemap.xml`, page « introuvable » en 404 ; « Aide et informations » (relais du pays, questions fréquentes) ; suivi de commande depuis le pied de page ; rapport et fichiers de test retirés du site.
+- **Statut :** #5908 fusionnée le 26/12, servie sur staging (`4353ab39`) : page produit, ancien lien, 404, robots et plan du site vérifiés en lecture. Audit boutique clos côté code ; zone libérée.
+- **Boutons des cartes (branche `claude/boutique-boutons-compromis`) :** retour du propriétaire sur Samsung, 44 px trop gros à l'œil. « + » 36 px, cœur 32 px, « − 2 + » 92 × 34 px, bulle conseiller 36 px ; la zone de toucher reste à 44 px. #5911 fusionnée le 26/12.
+- **Petites corrections (branche `claude/boutique-petites-corrections`) :** points 23, 34, 35 et 39 de l'audit, numéros de la page d'aide. Audit : 81 points sur 91 ; restent 18 à 21 (chantier vitesse) et 12, 62, 82, 83, 86, 87 (propriétaire).
+- **Statut :** #5912 fusionnée le 26/12.
+- **Vitesse, points 18 à 21 (branche `claude/boutique-vitesse`) :** `npm run build` regroupe et allège scripts et styles dans `public/boutique/build/dist/` (non versionné) ; `bootstrap/storefront-bundle.js` les sert, et garde les fichiers d'origine si le build manque. Catalogue : 60 produits d'abord, la suite par pages de 250 ; ordre SQL total. Ancienne copie `public/boutique/dist/` retirée. Banc local, 3G lente : première carte 9,4 s → 3,9 s.
+- **Statut :** #5913 fusionnée le 26/12 ; le regroupement n'a pas tourné sur Railway, car `railway.json` impose sa commande de build. Corrigé dans la PR suivante.
+- **Hero ordinateur à 80 px (branche `claude/boutique-hero-ordinateur`) :** décision propriétaire du 26/12. Slogan, scène et boutons sur une ligne ; première carte de 491 à 366 px (écran de 1366 px). Commande de build Railway complétée.
+- **Statut :** #5914 fusionnée le 26/12.
+- **Hero ordinateur, règle changée (branche `claude/boutique-hero-personnages`) :** décision propriétaire du 26/12, la cliente et l'agent sur ordinateur (112 px), les mains sur mobile ; toujours identique dans tous les pays. `railway.toml` prime sur `railway.json` : le regroupement de la boutique est lancé au démarrage, avec repli.
+- **Statut :** #5915 fusionnée le 26/12 ; staging servi avec les fichiers regroupés (`16932c89`). Audit boutique : 85 points sur 91.
+- **Recherche, panier latéral ouvert (branche `claude/boutique-recherche-panier-ouvert`) :** la barre tombait à 64 px à 1280 px ; l'en-tête passe en icônes selon sa largeur réelle.
+- **À décider (propriétaire) :** textes légaux, newsletter, numéro WhatsApp par pays, e-mail d'assistance, icône du panier.
+
+## Hub Scan First : poste agent, Kanban géant, supervision — 25/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `sonnet/v44-hub-scan-first`. Mandat propriétaire du 25/12, maquette V6 et D1–D7 (#5427). Zone réservée : `services/hub-station-*`, `routes/hub-station.js`, `public/hub/scan-first/`, migration 511.
+- **Livré :** trois écrans raccordés aux services V44, identité réservée dès la PO, double scan, onze exceptions, réaffectation décidée par le responsable. Dossier : `docs/recette/hub-scan-first/README.md`.
+- **Preuve locale (technique) :** Chromium et PostgreSQL réels sur KM, CM et CG. Pas de certification staging.
+- **Après déploiement :** au prochain rafraîchissement du schéma, classer les huit nouvelles tables dans `governance/golden-staging-clean-policy.json` comme dans `staging-reset-classification.js`.
+- **Prochaine action :** revue de la PR, puis essai physique avec une vraie douchette.
+
+## Flash des cartes produits sur mobile — 25/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `sonnet/v44-cartes-sans-flash`. Mandat propriétaire du 25/12, correctif ciblé.
+- **Cause prouvée (geste filmé) :** halo tactile du navigateur. La carte est cliquable, donc Android peignait tout son rectangle à chaque « + ». Le halo n'était neutralisé qu'à partir de 900 px. Ni reconstruction, ni image rechargée, ni déplacement.
+- **Correctif :** halo neutralisé sur la carte à toutes les tailles ; la carte ne se réduit plus quand on appuie sur un de ses boutons ; un ajout n'écrit plus dans les contrôles des autres cartes.
+- **Preuve locale (technique) :** écart nul sur toutes les images filmées ; 6 appuis = quantité 6 et badge 6, fiche jamais ouverte, positions stables, sur KM, CM, CG.
+- **Complément (retour propriétaire) :** toucher « Komerce » teintait tout le bandeau (halo sur le lien) et reconstruisait le catalogue dans un autre ordre. Halo retiré pour toute la boutique (`html`, propriété héritée) ; déjà en boutique, « Komerce » et l'onglet Boutique remontent en haut sans rien reconstruire.
+- **Prochaine action :** déploiement staging, puis essai du propriétaire sur Android et iPhone réels. Retour arrière : `c925878f8`, aucune migration.
+
+## Hero canonique V44 « le trajet » — 25/12/2026 (Claude)
+
+**Responsable : Claude.** Branche `sonnet/v44-hero-canonique`. Mandat propriétaire du 25/12 : hero mobile validé sur téléphone réel (staging, `b1eb8855a`, #5896), à généraliser à tous les marchés, mobile et desktop.
+- **Règle :** un seul Hero, un seul visuel (`komerce-hero-trajet-mobile.webp`), une seule charte (`--hero-band`, `--hero-accent`, `--hero-stripe`). Aucune variante par pays ; un test l'interdit. Un marché futur n'a rien à ajouter.
+- **Retiré :** couleurs et liserés de drapeaux (KM, CM, CG, DJ, YT), badge et sous-titre par pays du desktop, personnages, six images devenues inutiles.
+- **Liseré commun :** vert et orange Komerce ; l'ancien liseré vu à l'essai reprenait le drapeau comorien.
+- **Desktop :** même scène, slogan et boutons conservés ; logo du carton repris de l'en-tête sans copie. Nom « Komerce » identique dans tous les onglets mobiles.
+- **Preuve locale (technique) :** KM, CM, CG et un marché fictif identiques au pixel à 360, 900, 1200, 1440 et 1920 px ; catalogue, recherche, panier et onglets joués avec données simulées.
+- **Reste hors lot :** image de partage social (`og:image`), encore avec personnages, commune à tous les marchés ; champs admin « Accroche pays » et « Livraison », désormais sans effet sur le Hero.
+- **Clos :** #5897 déployée (`c925878f8`). Staging réel : hero identique au pixel entre KM, CM et CG à 360 et 1440 px, catalogues et devises corrects. Retour arrière : `b1eb8855a`, aucune migration.
+
 ## Assistance métier interactive V44 — 23/12/2026 (Opus)
 
 **Responsable : Opus.** Mandat propriétaire, lots A1 à A5. Branche `opus/v44-assistant-eco` pour A1.
@@ -324,3 +451,80 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 ## G6 M06 — préparation de fixture (22/11/2026)
 
 **Responsable :** GPT. **Statut :** raccordement partiel au runner canonique proposé en PR; M06 reste bloqué dans le dispatch complet des 46 (`NOT_BOUND` pour la certification de bout en bout); aucun writer staging exécuté. **Base vérifiée :** #5086 (`6b38d28e600174114bd9991a4cc54d7c5c25eb78`), correction M03 conservée; #5127 COMBOX directe fusionnée; #5129 parcours acheteur sur commande fusionné; #5130 capture d’achat manuel multi-vendeur fusionnée; #5132 autorisation interne distincte du paiement fusionnée; #5137 réception Hub physique fusionnée; #5142 composition directe et fermeture COMBOX fusionnées; #5146 remise au transitaire fusionnée. **Contrat de fixture :** KM, produit central Hub MANUAL `KPR-000255`, stock interne nul, vente sur commande et commande acheteur quantité 3. Le formulaire Hub et la capture d’achat conservent les faits et preuves fournis par l’opérateur; engagement indicatif 30 EUR; autorisation égale au total confirmé, sans débit externe. **Chaîne désormais raccordée dans le graphe M06 :** BUYER → RELAY_CASH → HUB_PO → HUB_COMMITMENT → HUB_VENDOR_READINESS → achat manuel → autorisation interne distincte → réception physique → COMBOX directe → remise au transitaire → réception transitaire/suivi/arrivée → douane et transport local → réception relais → retrait client → oracle de disponibilité SAV. Les adaptateurs finaux réutilisent les écrans canoniques avec la quantité réelle M06 (3) et un oracle SAV en lecture seule; le graph ne les certifie pas à lui seul. **Vérification ciblée :** 32 tests unitaires ciblés verts sur plans/liaisons M06 et dispatch 46, syntaxe des adaptateurs et diff check verts. **Limite :** aucun parcours staging de bout en bout joué; M06 demeure `NOT_BOUND` pour le dispatch complet des 46 tant que la preuve Chromium/PostgreSQL de chaque étape n’a pas été exécutée et examinée. Les assertions #5086 M03 restent inchangées.
+
+### Governance Full Auto V44 — finalisation (25/12/2026)
+
+**Responsable :** Opus (développement), propriétaire (visas). **Statut :** #5890 et #5891 fusionnées ; convergence finale sur la branche locale `gpt/v44-governance-convergence-final`, sans push ni PR. **Périmètre :** moteur unique poste / hook / CI, décision d'admission par contrôle (`governance/control-admission.json`), transport et vérification de cible. **Non prouvé :** exécution réelle sur GitHub, comparaison Windows ↔ GitHub, transport réel. **Prochaine action :** qualification Windows, PR, lecture du résumé du job preflight, puis visa `siblingJobs`. Mode opératoire : `docs/ci/GOUVERNANCE_PREUVES_LOCALES.md`.
+
+### Recette V44 staging, remise au client, #5821 et #5825 (26/12/2026)
+
+**Responsable :** Claude (Opus). **Périmètre :** `middleware/rate-limit.js` (quota global), `relay-session.js` et `relay-boot.js` (V43), affichage de la remise dans `v44/bridge/relay.js`, robots `scripts/recette/v44-commande-complete-staging-chromium.js` et `c04-guided/gestes.cjs`.
+**Acquis staging :** Hub à la douchette 48/48 (run 51925194277) ; commande complète KM 12/14 (commande KM-IT01-B7NV800, run 51935541544), de l'achat client à la réception au relais. **Acquis local :** KM import, stock local et mixte complets au Chromium.
+**Cause du blocage de la remise :** HTTP 429 sur la relecture de session, quota global de 500 requêtes par 15 min et par IP. Accord propriétaire du 26/12 : quota par personne connectée, `/api/auth` et anonymes toujours par IP, limiteurs dédiés inchangés.
+**#5821 et #5825 :** code de #5827 et #5826 déjà présent sur `main` ; 26 preuves PostgreSQL vertes le 26/12 (`g6-annulation-finance`, `g6-checkout`).
+**Prochaine action :** rejouer la remise sur staging, puis argent et stock, puis une commande CM et une CG.
+
+### Certification nocturne réparée (26/12/2026)
+
+**Responsable :** Claude (Opus). **Périmètre :** `tests/e2e-cash/*`, `nightly-e2e-certification.yml`. Les tests ouvraient d'anciens écrans ; aucun chiffre faux trouvé. Les espèces se jouent maintenant dans « Gérer les remises » (écran V43/V44) ; la remise d'un colis par un délégué est prouvée refusée sans le code du client. **Local :** 34/34. **Prochaine action :** lire le premier passage nocturne sur `main`.
+**Constat mise en production :** `bootstrap/v44-front.js` n'active la V44 que sur staging ; décision propriétaire nécessaire pour la production.
+
+### Robot de recette unique, local et staging (26/12/2026)
+
+**Responsable :** Claude (Opus). **Décision propriétaire :** un seul robot Chromium, `scripts/recette/local/c04-guided/` (`gestes.cjs` partagé). Il crée ses propres fournisseurs, produits, prix et commandes, joue les vrais écrans avec un compte par rôle et relit PostgreSQL.
+- **Local, à chaque changement important :** `autopilot.cjs --marches=KM`, circuits import, stock local et mixte, puis `--cas` pour tous les cas particuliers, ou `--cas=N02,N19` pour ne rejouer que ceux-là. Jamais tous à la fois si un seul a changé.
+- **Staging, avant une ouverture ou une démonstration :** workflow « V44 commande complète Chromium recette (staging) », une commande par pays.
+- **CI et base réelle :** les règles métier (`tests/e2e-api/g6-*` et preuves PostgreSQL associées).
+**Campagne des 51 cas** (`campaign-*.js`, `batch sweep`) : en sommeil, rien n'est supprimé, ne pas la relancer ni la compléter. **Ne pas ouvrir d'autre campagne.** Les anciens robots `g6-dynamic-fresh-full-*` du staging ne servent plus de preuve sur les écrans V44.
+**Acquis du 26/12 :** commande complète KM sur staging 14/14 (run du 26/12, commande KM-IT01-B7NV800) ; 154 preuves PostgreSQL vertes.
+
+**Les 46 scénarios, marché KM seul (décision propriétaire du 26/12), soit 44 sans M04 et M05 :**
+- **Prouvés à l'écran, en local :** M01, M02, M03, M06, N01, N02, N03, N04, N06, N07, N08, N09, N11, N12, N17, N18, N19, N20, N21, N23, N24, N25, N26, N27, N28, N29, N32, N35, N37, N39. N30 partiel : Commande 360° et relais ; les tableaux de bord excluent les commandes de test.
+- **Prouvés à l'écran, sur staging :** N14, N15, N16 (recette Hub 48/48), N22 (ancien passage, deux relais KM).
+- **N05 et N33 :** vus sur la boutique staging (KPR-000165) : bouton bloqué sans taille, deux tailles sur deux lignes ; l'achat lui-même est prouvé côté serveur (`g6-checkout`).
+- **Prouvés côté serveur seulement :** N13 et N40 (la garde de recette refuse tout écart à l'écran), N10, N31, N34, N36, N38.
+- **Limites :** N21 joué avec un relais d'un autre pays ; N19 et N20 lus au relais, pas au transport ; en local, un achat de deux pièces ne peut pas être confirmé (garde : une pièce).
+- **Règle d'annulation (décision propriétaire du 26/12) :** le client n'annule plus dès que l'achat fournisseur est engagé, même dans les 24 h. La direction peut l'accepter avec un motif tant que rien n'est emballé (page Remboursements, « Annuler une commande déjà achetée ») ; la pièce va au bac jaune, puis « Retour fournisseur ». Prouvé en local par N39-F1, N39-F2, N39-DIR, N39-HUB.
+- **Défauts trouvés et corrigés :** la marchandise d'une commande annulée et remboursée partait au client et bloquait la réception de toute la KomBox (désormais bac jaune au tri, refus à la fermeture) ; un article « disponible maintenant » passait en import sans prévenir (désormais `availability_changed`, seconde confirmation) ; un relais ne pouvait pas déclarer une KomBox vide ; le panier affichait « cj_color : Green ».
+
+### 26/12 — Vérité des chiffres du back-office V44 (Opus) · branche `claude/verite-v44`
+
+- **Méthode :** copie locale de la base du banc, 78 commandes connues (Comores, Cameroun, Congo) ; chaque écran V44 lu dans Chromium et comparé à la base.
+- **Exact dès la première lecture :** ventes payées, encaissements nets, commandes créées et actives, paiements en attente, acheteurs, taux de retrait, remboursements, stocks, par pays et en groupe.
+- **Corrigé :** alertes de paiement, de colis et de perte sans pays, donc invisibles de tous les responsables (`services/signal-service.js`) ; vue Groupe des Alertes qui montrait un pays sans le dire ; perte totale absente du comptoir relais ; âge et propriétaire des alertes ; montant des reçus de remboursement ; total des listes ; libellés techniques.
+- **Contrôle de nuit :** `tests/e2e-cash/backoffice-v43-truth.spec.js` (Commerce, Alertes, Relais).
+- **Reste à savoir :** « Responsable non désigné » pour KM, CM et CG est exact, la désignation n'a pas été faite sur les comptes de recette ; elle est à faire pour chaque pays avant l'ouverture. Une perte n'entre dans les Alertes qu'après son délai de traitement (24 h). Le résultat économique reste « Non disponible » tant que les centres de coûts ne sont pas remplis.
+
+### 26/12 — Fiche mobile sans passage entre produits, auréoles blanches (Opus) · branche `claude/fiche-geste`
+
+- **Décision propriétaire :** sur mobile, on ne passe plus d'un produit à l'autre dans la fiche ; balayer = photos, vers le bas = fermer. Les suggestions et les sous-familles servent à voir d'autres produits. Après une suggestion, une flèche ramène au produit d'origine. Ordinateur inchangé.
+- **Auréoles :** sur Safari et les Chrome plus anciens, le cadre de la photo forme un calque isolé sans fond et le blanc réapparaissait ; il porte désormais le fond de page. Bande blanche à droite des rayons corrigée.
+- **Vérifié :** 2 725 tests boutique ; Safari (WebKit 26) et Chrome avec l'ancien comportement simulé, sur les données du staging.
+- **Reste :** les photos avec un vrai décor ou un fond gris clair ne peuvent pas se fondre ; il faut une autre photo principale ou un détourage.
+
+### 27/12 — Nettoyage complet du staging : FAIT (Opus) · PR #5951, exécution 52036261857
+
+- **Décision propriétaire :** repartir de zéro sur le staging, puis recréer des comptes de recette propres et importer les vrais produits. Photos (« décor pleine carte », sans détourage) : à juger avec les vrais produits.
+- **Fait :** le mode `full` connaît les réservations de travail du Hub, les voies de tri des relais de test et les conditions fournisseur saisies par des comptes de test. Les modes `prudent` et `activity` gardent les journaux du Hub.
+- **Ordre :** répétition sans blocage, sauvegarde, accord explicite du propriétaire, effacement, comptes, import. **Aucun autre agent ne doit écrire sur le staging pendant l'effacement.**
+- **27/12, exécuté sur accord du propriétaire :** sauvegarde locale prouvée par restauration (12/12 contrôles), puis effacement `RESET_OK`, vérification indépendante verte. Boutiques KM, CM et CG vides et en service.
+- **Comptes recréés (11, vérifiés) :** admin, responsables (multi-pays, KM, CM, CG), finance, sourcing, agent Hub, responsable Hub, agent relais, transitaire. Le relais n'a que réception, remise et encaissement ; l'agent Hub n'a aucun droit finance (audit n° 8).
+- **Audit n° 38 :** « Recette guidée » réservée à la direction et aux comptes de recette (`guidedRecipe` dans `/api/market-delegation/session/capabilities`), branche `claude/recette-guidee-acces`.
+- **Reste :** comptes client, accès des partenaires, import des vrais produits avec toutes leurs photos, puis une commande complète de contrôle. Les preuves de recette antérieures portent sur des données effacées.
+
+### 27/12 — Lien d'activation remis par la direction (Opus) · branche `claude/lien-activation`
+
+- **Décision propriétaire :** aucun service d'e-mail n'est branché. Sur le staging seulement, la direction peut copier un lien d'activation neuf depuis la fiche d'un compte à activer et l'envoyer elle-même. Le lien précédent est annulé, valable 24 h, une seule fois ; refusé en production.
+- **Clients de recette KM, CM et CG :** recréés. **Partenaires CM et CG :** comptes personnels créés par le propriétaire ; la recette guidée se joue avec les comptes de recette « responsable » de leur pays.
+- **Liste d'ouverture :** brancher un service d'e-mail (Brevo) et vérifier un envoi réel.
+- **Fiche utilisateur refaite (demande propriétaire) :** « ← Retour aux utilisateurs » remplace la croix, activation en tête, « Supprimer l'utilisateur » remplace « Anonymiser le compte » (même traitement serveur, historique conservé), comptes supprimés absents de la liste, droits par domaine repliés et masqués quand une fiche est ouverte.
+
+### 27/12 — Sourcing et cockpit fournisseurs (Opus) · branche `claude/sourcing-lot1`
+
+- **Décisions propriétaire :** registre fournisseur unique `suppliers` ; circuit Hub ou local porté par l'offre ; achat local sans PO, facture obligatoire ; le responsable approuve seul ses offres locales, la Direction garde le paiement et l'approbation des fiches produit ; retour au fournisseur local après l'ouverture.
+- **Lot 1 :** gestes de l'écran Sources rétablis (perdus par #5581), ON refusé par le serveur si la source n'est pas certifiée, confirmation avant tout passage réel, sources et fournisseurs de recette masqués sans suppression.
+- **Constats à traiter :** stock local compté par produit et non par variante (lot 5) ; fournisseur perdu à la promotion (lot 4) ; Portefeuille branché sur `partners` et non `suppliers` (lot 2).
+- **Suite :** lots 2 à 6, un par un. Aucun fournisseur réel appelé pendant les tests.
+- **Lot 2 (`claude/fournisseurs-lot2`) :** Portefeuille devient Fournisseurs, sur `suppliers` ; plus d'écriture Sourcing dans `partners` ; offre confirmée depuis sa variante ; un refus connu sur une source se libère après relecture.
+- **Lots 3 à 6 (`claude/fournisseurs-lots3-6`) :** offre locale (`supplier_local_offers`, migration 516) distincte de l'achat Hub ; stock local réservé par variante (`local_stock_variants`, migration 515) ; Rattacher, Créer, Importer depuis la fiche ; fournisseur conservé à la promotion ; espace Fournisseurs du responsable, borné à son pays par `local_offer.manage`.
+- **Reste :** retour au fournisseur local, après l'ouverture (décision propriétaire). La disponibilité affichée en boutique reste au niveau du produit ; le refus par variante se fait à la commande.

@@ -99,7 +99,7 @@ test('douane: les trois groupes proviennent des étapes courantes, sans faux zé
   expect(html).toContain('<strong>1</strong><span>Après mainlevée</span>');
   expect(html).not.toMatch(/data-wform="(?:transition|customsAmount|createCustoms|linkCustoms)"/);
   const unavailable=w.KomerceV44Customs({...base,journeys:null});
-  expect(unavailable).toContain('<strong>Non projeté</strong><span>Arrivés · douane</span>');
+  expect(unavailable).toContain('<strong>Non disponible</strong><span>Arrivés · douane</span>');
 });
 
 

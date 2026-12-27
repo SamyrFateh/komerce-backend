@@ -56,6 +56,7 @@ module.exports = {
   files: {
     js: [
       '../js/b-komerce.js',
+      '../js/b-help.js',
       '../js/b-komerce-nav-identity.js',
     ],
     css: [

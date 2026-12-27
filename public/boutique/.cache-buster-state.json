@@ -1,23 +1,23 @@
 {
   "versions": {
-    "base.css": 269,
-    "components.css": 692,
-    "desktop.css": 158,
+    "base.css": 302,
+    "components.css": 736,
+    "desktop.css": 165,
     "checkout-desktop-v2.css": 1,
     "discovery-desktop-v2.css": 7,
     "service-detail.css": 20260920,
-    "critical-home.css": 5
+    "critical-home.css": 10
   },
   "hashes": {
-    "critical-home.css": "98f936730561",
-    "base.css": "22fa7e8f4f4b",
-    "components.css": "d1dd942dfcc1",
-    "desktop.css": "95ad68d7a07e",
+    "critical-home.css": "4040b9331514",
+    "base.css": "522930dc12cb",
+    "components.css": "d78b268be515",
+    "desktop.css": "e09f6cb0390b",
     "checkout-desktop-v2.css": "448a3576e613",
     "discovery-desktop-v2.css": "87e4796036eb",
     "service-detail.css": "7e835bd532f1"
   },
-  "updatedAt": "2026-12-23T12:20:27.200Z",
+  "updatedAt": "2026-12-26T20:04:36.056Z",
   "changedBundles": [
     "components.css"
   ]

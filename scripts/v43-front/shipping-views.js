@@ -7,8 +7,8 @@
   'use strict';
   const R = () => root.V43ShippingReader || require('./shipping-reader.js');
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NPT = '<div class="note" data-projection="non-projete">Non projeté : la lecture des expéditions n’est pas fournie par le serveur pour ce marché.</div>';
-  const v = (x, unit) => (x == null ? 'Non projeté' : esc(x) + (unit ? ' ' + unit : ''));
+  const NPT = '<div class="note" data-projection="non-projete">Non disponible : la lecture des expéditions n’est pas fournie par le serveur pour ce marché.</div>';
+  const v = (x, unit) => (x == null ? 'Non disponible' : esc(x) + (unit ? ' ' + unit : ''));
   function instance(s, tab) {
     const E = R().make(s, { esc }, s.scope && s.scope.name ? s.scope.name : 'Marché ' + s.market);
     E.tab = tab || '';
@@ -31,7 +31,7 @@
     const boxes = detail.box_journey.boxes;
     const units = new Map((detail.hub_units || []).map(unit => [unit.unit_id, unit]));
     const count = event => boxes.filter(box => box.proofs.some(proof => proof.event_type === event)).length;
-    return '<section class="panel" aria-label="Manifeste des KomBox">'
+    return '<section class="panel" aria-label="Manifeste des KOMBOX">'
       + '<h3>' + esc(ship.reference) + '</h3><p>' + v(ship.forwarder_name) + ' · ' + esc(ship.stage) + '</p>'
       + (ship.customs_reference ? '<p>Douane ' + v(ship.customs_reference) + ' · Droits et taxes ' + v(ship.customs_paid_kmf, 'KMF') + '</p>' : '')
       + '<p>Suivi ' + v(ship.tracking_reference) + ' · Conteneur ' + v(ship.container_reference)
@@ -46,7 +46,7 @@
           + ' · Acteur ' + esc(p.actor_id) + ' · ' + esc(p.occurred_at)
           + (p.transport ? ' · Suivi ' + v(p.transport.tracking_reference || p.transport.bill_of_lading_ref)
             + ' · Conteneur ' + v(p.transport.container_reference) : '') + '</li>').join('') + '</ul>'
-          : '<p>Aucun scan confirmé</p>') + '</article>').join('') + '</div>' : '<p>Aucune KomBox dans le manifeste.</p>')
+          : '<p>Aucun scan confirmé</p>') + '</article>').join('') + '</div>' : '<p>Aucune KOMBOX dans le manifeste.</p>')
       + '</section>';
   }
   function gestures(s, { reference, customs = false } = {}) {
@@ -63,10 +63,10 @@
       + '<datalist id="v43Journeys">' + refs + '</datalist><datalist id="v43Parcels">' + parcels.map(r => option(r, '')).join('') + '</datalist>'
       + (s.journeys === null ? '<p role="status">Liste des dossiers indisponible. Saisissez une référence connue.</p>' : '')
       + '<div class="panel shipping-action-form" data-wform="readJourney">' + ref() + btn('readJourney', 'Ouvrir le dossier') + journeyProofs(s.journey) + '</div>'
-      + '<div class="panel shipping-action-form" data-wform="boxScan"><h3>Scanner une KomBox</h3>' + ref()
+      + '<div class="panel shipping-action-form" data-wform="boxScan"><h3>Scanner une KOMBOX</h3>' + ref()
       + '<label class="field">Geste<select name="event_type">' + (hub ? option('HUB_HANDOVER', 'Remise par le Hub') : '')
-      + (carrier ? option('CARRIER_ACCEPTED', 'Prise en charge') + option('CARRIER_LOADED', 'Chargement') + option('CARRIER_DEPARTED', 'Départ de cette KomBox') : '') + '</select></label>'
-      + (carrier ? '<div data-transition-fields="CARRIER_DEPARTED" hidden>' + checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime de cette KomBox') + '</div>' : '')
+      + (carrier ? option('CARRIER_ACCEPTED', 'Prise en charge') + option('CARRIER_LOADED', 'Chargement') + option('CARRIER_DEPARTED', 'Départ de cette KOMBOX') : '') + '</select></label>'
+      + (carrier ? '<div data-transition-fields="CARRIER_DEPARTED" hidden>' + checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime de cette KOMBOX') + '</div>' : '')
       + inp('qr_code', 'Code du carton') + proof() + checkbox('confirmed', 'Je confirme le geste physique après scan') + btn('boxScan', 'Confirmer le scan') + '</div>'
       + '<div class="panel shipping-action-form" data-wform="transition"><h3>Valider une étape du dossier</h3>' + ref()
       + '<label class="field">Nouvelle étape<select name="to_stage">' + (hub ? option('handed_over', 'Remis au transitaire') : '')

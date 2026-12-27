@@ -84,6 +84,7 @@ module.exports = {
     tables: [
       'local_stock: RW',
       'local_stock_allocations: RW',
+      'local_stock_variants: RW',
       'products: R',
       'markets: R',
       'relais: R',

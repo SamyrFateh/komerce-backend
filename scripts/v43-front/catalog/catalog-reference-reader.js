@@ -1,6 +1,6 @@
 'use strict';
 // Pure view projection; no local aggregation of paginated business data.
-const NP='Non projeté';
+const NP='Non disponible';
 const selectable=new Set(['all','work','approved']);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statusLabels={catalog_approved:'Approuvé Catalogue',catalog_approved_inactive:'Approuvé · inactif',taxonomy_to_confirm:'Classement Boutique à confirmer',editorial_to_complete:'FR à compléter',approval_pending:'Prêt à valider',processing:'Préparation automatique',source_to_normalize:'Fait fournisseur manquant',sourcing_deferred:'Surveillance Sourcing',excluded:'Écarté',sourcing_category_review:'Famille de calcul à déterminer',sourcing_review:'Revue Sourcing',rejected:'Rejeté'};

@@ -32,7 +32,7 @@ describe('mobile home catalogue exhaustiveness', () => {
       isMobile: true,
       renderCard: (product) => `<article data-product-id="${product.id}">${product.name}</article>`,
       normalizeCategory: (category) => category,
-      shuffle: (list) => list,
+      arrange: (list) => list,
     });
 
     expect(html).toContain('<span class="k-sec-header-count">18</span>');

@@ -129,4 +129,18 @@ async function humanDoubleClickOnce(page,target,{allowedFor,scenario=process.env
   return {attempts:1,mutations,double_click:true};
  }finally{pg.off('request',onRequest);}
 }
-module.exports={humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress,humanSetInputFiles,humanDoubleClickOnce,waitReady,GestureBlockedError};
+// Fiche produit : elle se ferme seule après « Ajouter ». On ne clique la croix que si la fiche est encore ouverte.
+async function closeProductSheet(page){
+ const close=page.locator('#k-modal-close');
+ const gone=await close.waitFor({state:'hidden',timeout:2500}).then(()=>true,()=>false);
+ if(!gone)await humanClick(page,close);
+ await close.waitFor({state:'hidden',timeout:5000});
+}
+// Bouton « + » offert au client pour ce produit : celui de la fiche si elle est ouverte, sinon celui de sa ligne au panier.
+async function quantityButton(page,productId,sign='+'){
+ const sheet=page.locator(sign==='+'?'#k-qty-plus':'#k-qty-minus');
+ await page.locator('#k-modal-close').waitFor({state:'hidden',timeout:1500}).catch(()=>{});
+ if(await sheet.isVisible().catch(()=>false))return sheet;
+ return page.locator(`#k-sc-items .k-sc-step-${sign==='+'?'plus':'minus'}[data-pid="${productId}"]`).last();
+}
+module.exports={closeProductSheet,quantityButton,humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress,humanSetInputFiles,humanDoubleClickOnce,waitReady,GestureBlockedError};

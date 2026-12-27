@@ -63,7 +63,7 @@ describe('vues de Pilotage V43', () => {
     kpis: { paid: { value: '10', unit: 'KMF' }, alerts: null, delays: null, result: null }, cash: null, clocks: { flow: { from: '2026-10-29', to: '2026-11-27', timezone: 'UTC' }, economic: { period_start: '2026-11-01' } } };
   let slot; const out = () => ({ innerHTML: '', ownerDocument: { getElementById: () => slot } });
   beforeEach(() => { slot = { innerHTML: '' }; });
-  test('sélecteur de marché ; horloges du serveur sous « Autres actions » ; lecture absente : « Non projeté », aucune carte', () => {
+  test('sélecteur de marché ; horloges du serveur sous « Autres actions » ; lecture absente : « Non disponible », aucune carte', () => {
     const el = out(); views.render(el, base);
     expect(el.innerHTML).toContain('<select id="market">'); expect(slot.innerHTML).toContain('Autres actions'); expect(slot.innerHTML).toContain('2026-11-01');
     const none = out(); views.render(none, { ...base, kpis: null, clocks: null });

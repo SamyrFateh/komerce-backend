@@ -96,9 +96,9 @@ for(const [id,tab,label=id] of pixelCases){
     docs:['Mention de maquette en pied retirée.','Lien du cockpit raccordé et notice adaptée.'],
     settings:['Mention de maquette en pied retirée.'],
     users:['États d’activation issus du registre serveur, actions indisponibles et mentions de simulation retirées.'],
-    markets:['Niveaux de readiness, référents et contrôles sans champ serveur correspondant affichés Non projeté. Les actions d’écriture restent indisponibles.'],
+    markets:['Niveaux de readiness, référents et contrôles sans champ serveur correspondant affichés Non disponible. Les actions d’écriture restent indisponibles.'],
     communications:['Identifiants canoniques typés, horodatage avec secondes et libellés de statut serveur. Mention de simulation remplacée par la notice du registre.'],
-    providers:['Bandeau de simulation et pied de version du prototype retirés.','Périmètre du registre global affiché.','Décision runtime absente affichée Non projeté.','Notice de raccordement remplacée par la source effectivement consultée.']
+    providers:['Bandeau de simulation et pied de version du prototype retirés.','Périmètre du registre global affiché.','Décision runtime absente affichée Non disponible.','Notice de raccordement remplacée par la source effectivement consultée.']
    };
    const report={id,tab,...result,panels,residuals:residuals[id]};
    fs.mkdirSync(OUT,{recursive:true});
@@ -240,7 +240,7 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
   await expect(invite.getByLabel('Nom complet',{exact:true})).toHaveCSS('min-height','44px');
   await expect(invite.getByRole('button',{name:'Envoyer une invitation sécurisée'})).toBeVisible();
   expect(await invite.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&b.top>=-1&&b.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;})).toBe(true);
-  await invite.getByRole('button',{name:'Fermer',exact:true}).click();
+  await invite.getByRole('button',{name:'← Retour aux utilisateurs',exact:true}).click();
   await expect(invite).toHaveCount(0);
   await expect(page.getByRole('button',{name:'+ Inviter un responsable marché'})).toBeFocused();
  }
@@ -283,15 +283,15 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  await expect(dialog.getByText('Mot de passe réinitialisé ; preuve serveur relue.')).toBeVisible();
  await expect(dialog.getByLabel('Nouveau mot de passe',{exact:true})).toHaveValue('');
  expect(writes[2]).toEqual({operation:'password',actor,preparation:'user-v43'});
-  await dialog.locator("summary").filter({hasText:"Anonymiser le compte"}).click(); await expect(dialog.locator("details.km-user-context-action[open]")).toHaveCount(1);
+  await dialog.locator("summary").filter({hasText:"Supprimer l’utilisateur"}).click(); await expect(dialog.locator("details.km-user-context-action[open]")).toHaveCount(1);
  await dialog.getByLabel('Saisir l’adresse e-mail du compte pour confirmer').fill('responsable@example.test');
  page.once('dialog',d=>d.accept());
- await dialog.getByRole('button',{name:'Anonymiser définitivement'}).click();
- await expect(dialog.getByText('Compte anonymisé ; preuve serveur relue.')).toBeVisible();
- await expect(dialog.getByText('Compte anonymisé définitivement · accès désactivé.')).toBeVisible();
+ await dialog.getByRole('button',{name:'Supprimer définitivement'}).click();
+ await expect(dialog.getByText('Utilisateur supprimé.')).toBeVisible();
+ await expect(dialog.getByText('Utilisateur supprimé : accès coupé et coordonnées effacées.')).toBeVisible();
  expect(writes[3]).toEqual({operation:'anonymize',actor,preparation:'user-v43'});
  expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
- await dialog.getByRole('button',{name:'Fermer',exact:true}).click();
+ await dialog.getByRole('button',{name:'← Retour aux utilisateurs',exact:true}).click();
  await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 

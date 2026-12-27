@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/invoice-service.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       invoices, orders
+ * @db-read       invoices, orders, users
  * @db-write      invoices
  * @db-txn        resolve_before_behavior_change
  * @doctrine      facture_apres_paiement_confirme, telechargement_authentifie_uniquement
@@ -54,7 +54,18 @@ async function requireInvoiceOrderAccess(req, res, next) {
       return res.status(400).json({ error: 'orderId invalide — UUID attendu' });
     }
 
-    if (['admin', 'agent_hub', 'agent_relais'].includes(role)) {
+    if (['admin', 'agent_hub'].includes(role)) {
+      return next();
+    }
+
+    // Une facture porte le nom et les coordonnées du client : l'agent relais n'ouvre que celles de son relais.
+    if (role === 'agent_relais') {
+      const { rows: owned } = await db.query(
+        `SELECT 1 FROM orders o JOIN users u ON u.id = $2
+         WHERE o.id = $1 AND u.relais_id IS NOT NULL AND o.relais_id = u.relais_id LIMIT 1`,
+        [orderId, req.user.id]
+      );
+      if (!owned.length) return res.status(404).json({ error: 'Commande introuvable' });
       return next();
     }
 
@@ -138,6 +149,8 @@ router.get('/:orderId/download', ...guard, requireInvoiceOrderAccess, async (req
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(invoice.pdf_content);
   } catch (err) {
+    if (String(err.message).includes('introuvable')) return res.status(404).json({ error: 'Commande introuvable' });
+    if (String(err.message).includes('non payée')) return res.status(400).json({ error: err.message });
     next(err);
   }
 });

@@ -80,6 +80,8 @@ function readCensus(rows,total) {
       || !rows.every(row=>row.population_token===first.population_token)) return null;
   const counts=Object.fromEntries(STAGES.map(stage=>[stage.key,{GREEN:0,ORANGE:0,RED:0,UNKNOWN:0}]));
   const seen=new Set();
+  // Date du dernier mouvement de la commande restée le plus longtemps immobile, par étape.
+  const oldest={};
   let sum=0;
   for (const cell of first.population_distribution) {
     if (!cell || !Object.prototype.hasOwnProperty.call(counts,cell.stage)
@@ -89,6 +91,7 @@ function readCensus(rows,total) {
     if(seen.has(key)) return null;
     seen.add(key);
     counts[cell.stage][cell.health]=cell.count;
+    if(cell.oldest && Number.isFinite(Date.parse(cell.oldest)) && (!oldest[cell.stage] || Date.parse(cell.oldest)<Date.parse(oldest[cell.stage]))) oldest[cell.stage]=cell.oldest;
     sum+=cell.count;
   }
   if(sum!==total) return null;
@@ -96,7 +99,7 @@ function readCensus(rows,total) {
     const key=row.current_stage;
     if (!counts[key] || !counts[key][row.health]) return null;
   }
-  return Object.freeze({token:first.population_token,stage_counts:Object.freeze(Object.fromEntries(
+  return Object.freeze({token:first.population_token,stage_oldest:Object.freeze(oldest),stage_counts:Object.freeze(Object.fromEntries(
     Object.entries(counts).map(([key,value])=>[key,Object.freeze(value)])))});
 }
 
@@ -519,8 +522,8 @@ async function getControlChain(options = {}) {
            -- le LIMIT : le total décrit toute la population canonique éligible.
            COUNT(*) OVER () AS population_total,
            -- Census and stable ordering token use the same scoped SQL snapshot.
-           (SELECT COALESCE(jsonb_agg(jsonb_build_object('stage',d.current_stage,'health',d.health,'count',d.n)), '[]'::jsonb)
-              FROM (SELECT current_stage,health,COUNT(*)::int AS n FROM projected GROUP BY current_stage,health) d) AS population_distribution,
+           (SELECT COALESCE(jsonb_agg(jsonb_build_object('stage',d.current_stage,'health',d.health,'count',d.n,'oldest',d.oldest)), '[]'::jsonb)
+              FROM (SELECT current_stage,health,COUNT(*)::int AS n,MIN(last_fact_at) AS oldest FROM projected GROUP BY current_stage,health) d) AS population_distribution,
            (SELECT md5(COALESCE(string_agg(jsonb_build_array(order_reference,current_stage,health,last_fact_at)::text, ',' ORDER BY order_reference), ''))
               FROM projected) AS population_token,
            current_stage,

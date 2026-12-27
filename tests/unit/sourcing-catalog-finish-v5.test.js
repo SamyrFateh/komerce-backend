@@ -37,7 +37,7 @@ test('Sourcing : trois rubriques et aucune classification produit dupliquée', (
   const s=load('public/dashboards/canonical/js/sourcing-workspace.js');
   expect(load('public/dashboards/canonical/js/import-runtime.js')).toContain("tab('sources', 'Sources'");
   expect(s).toContain('sourcingRemedy');
-  expect(s).toContain('Fournisseurs sourcing');
+  expect(s).not.toContain('Fournisseurs sourcing');
   expect(s).not.toContain("const classify = makeButton(doc, 'Classer'");
   expect(s).not.toContain("'Découvrir 20 '");
   expect(s).toContain("panel.setAttribute('role','tabpanel')");

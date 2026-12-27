@@ -31,7 +31,7 @@ test('Sourcing garde Hero + décisions puis ses vrais outils métier',()=>{
   expect(workspace).toContain('renderCandidates(rootNode');
   expect(workspace).toContain('renderImports(rootNode');
   expect(workspace).toContain('renderPortfolio(rootNode');
-  expect(workspace).toContain('renderSuppliers(rootNode');
+  expect(workspace).not.toContain('renderSuppliers(');
 });
 
 test('Sourcing V43 embedded confirms the commercial pair only, and rereads the exact candidate',()=>{

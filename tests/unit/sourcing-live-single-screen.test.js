@@ -112,7 +112,8 @@ test('Le formulaire manuel historique obéit au masquage et n’est plus une pag
   const legacy=read('public/dashboards/canonical/js/sourcing-workspace.js');
   expect(css).toContain('.kmc-sourcing-workspace [hidden][hidden] { display: none; }');
   expect(legacy).toContain('redirected: true');
-  expect(legacy).toContain('partnerManagement');
+  expect(legacy).not.toContain('partnerManagement');
+  expect(legacy).toContain("'/admin#page=sourcing'");
 });
 
 test('L’ancien lien Remise au Catalogue n’ouvre plus une page technique sans action',()=>{

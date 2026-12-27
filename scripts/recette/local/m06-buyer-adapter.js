@@ -49,7 +49,7 @@ async function runBuyer({env,identity,getHealth}){
  const ok=(name,details={})=>{report.steps.push({name,status:'PASS',...details});save();console.log('[VERT] '+name);};
  const req=createRequire(path.join(root,'package.json'));
  const {Client}=req('pg'),{chromium}=req('playwright');
- const {humanGoto,humanFill,humanClick,humanCheck}=req('./scripts/recette/canonical/actors/human-gestures');
+ const {humanGoto,humanFill,humanClick,humanCheck,closeProductSheet,quantityButton}=req('./scripts/recette/canonical/actors/human-gestures');
  const {computeDbFingerprint}=req('./services/target-identity');
  const {parseReference}=req('./services/order-reference-v2');
  const {checkQualifiedCheckout}=req('./services/checkout-qualified-supplier-guard');
@@ -136,8 +136,8 @@ async function runBuyer({env,identity,getHealth}){
   mark('PANIER_3_UNITES');const badge=page.locator('#k-modal-cart-badge');
   check((Number(await badge.innerText().catch(()=> '0'))||0)===0,'LOCAL_CART_NOT_EMPTY');
   await humanClick(null,add);await page.waitForFunction(()=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===1);
-  for(let n=2;n<=3;n++){await humanClick(null,page.locator('#k-qty-plus'));await page.waitForFunction(q=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===q,n);}
-  await humanClick(null,page.locator('#k-modal-close'));await page.locator('#k-side-cart.has-items').waitFor({state:'visible'});
+  for(let n=2;n<=3;n++){await humanClick(null,await quantityButton(page,fixture.product_id));await page.waitForFunction(q=>Number(document.querySelector('#k-modal-cart-badge')?.textContent||0)===q,n);}
+  await closeProductSheet(page);await page.locator('#k-side-cart.has-items').waitFor({state:'visible'});
   await shot('03-panier-trois-unites');ok('PANIER_3_UNITES');
   mark('CHECKOUT_CASH');await humanClick(null,page.locator('#k-sc-checkout'));await page.locator('#k-order-modal.open').waitFor({state:'visible'});
   const summary=page.locator('#ck-relais-summary');await summary.waitFor({state:'visible'});

@@ -1488,6 +1488,20 @@
       },
       {
         "feature": "catalog",
+        "category": "ui",
+        "declared": "public/introuvable.html",
+        "resolvedPath": "public/introuvable.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "catalog",
+        "category": "bootstrap",
+        "declared": "bootstrap/storefront-pages.js",
+        "resolvedPath": "bootstrap/storefront-pages.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
         "category": "middleware",
         "declared": "middleware/require-catalog-global-authority.js",
         "resolvedPath": "middleware/require-catalog-global-authority.js",
@@ -2469,6 +2483,20 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/catalog-supplier-video.js",
+        "resolvedPath": "services/catalog-supplier-video.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "services/catalog-demonstration.js",
+        "resolvedPath": "services/catalog-demonstration.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/catalog-visual-fr-human-review-write.js",
         "resolvedPath": "services/catalog-visual-fr-human-review-write.js",
         "status": "resolved-in-technical-graph"
@@ -3078,6 +3106,13 @@
       {
         "feature": "catalog",
         "category": "migrations",
+        "declared": "migrations/513_catalog_media_supplier_video.sql",
+        "resolvedPath": "migrations/513_catalog_media_supplier_video.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
         "declared": "migrations/107_product_variants_axis_display_name.sql",
         "resolvedPath": "migrations/107_product_variants_axis_display_name.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -3199,6 +3234,13 @@
         "category": "config",
         "declared": "config/import-profiles/komerce-test-dummyjson.v1.json",
         "resolvedPath": "config/import-profiles/komerce-test-dummyjson.v1.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "config",
+        "declared": "config/supplier-video-hosts.js",
+        "resolvedPath": "config/supplier-video-hosts.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -3393,6 +3435,34 @@
       {
         "feature": "catalog",
         "category": "boutique",
+        "declared": "js/catalog-search.js",
+        "resolvedPath": "public/boutique/js/catalog-search.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "boutique",
+        "declared": "js/modal-option-display.js",
+        "resolvedPath": "public/boutique/js/modal-option-display.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "boutique",
+        "declared": "js/product-address.js",
+        "resolvedPath": "public/boutique/js/product-address.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "boutique",
+        "declared": "js/session-hint.js",
+        "resolvedPath": "public/boutique/js/session-hint.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "boutique",
         "declared": "js/b-catalog-desktop-enhancers.js",
         "resolvedPath": "public/boutique/js/b-catalog-desktop-enhancers.js",
         "status": "resolved-in-technical-graph"
@@ -3493,6 +3563,13 @@
         "category": "boutique",
         "declared": "js/b-modal-nav.js",
         "resolvedPath": "public/boutique/js/b-modal-nav.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "boutique",
+        "declared": "js/catalog-visible-order.js",
+        "resolvedPath": "public/boutique/js/catalog-visible-order.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -3668,6 +3745,13 @@
         "category": "tests",
         "declared": "tests/unit/product-360.test.js",
         "resolvedPath": "tests/unit/product-360.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/storefront-pages.test.js",
+        "resolvedPath": "tests/unit/storefront-pages.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -4641,6 +4725,27 @@
         "category": "tests",
         "declared": "tests/unit/catalog-visual-fr-human-review-write.test.js",
         "resolvedPath": "tests/unit/catalog-visual-fr-human-review-write.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/integration/catalog-supplier-video-postgres.test.js",
+        "resolvedPath": "tests/integration/catalog-supplier-video-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-supplier-video-route.test.js",
+        "resolvedPath": "tests/unit/catalog-supplier-video-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/catalog-demonstration-route.test.js",
+        "resolvedPath": "tests/unit/catalog-demonstration-route.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -6580,6 +6685,20 @@
         "category": "dash",
         "declared": "dashboards/v44/bridge/human-supplier-qualification.js",
         "resolvedPath": "public/dashboards/v44/bridge/human-supplier-qualification.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/sourcing-sources.js",
+        "resolvedPath": "public/dashboards/v44/bridge/sourcing-sources.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/suppliers-cockpit.js",
+        "resolvedPath": "public/dashboards/v44/bridge/suppliers-cockpit.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -13508,6 +13627,13 @@
       {
         "feature": "infrastructure",
         "category": "scripts",
+        "declared": "scripts/recette/v44-commande-complete-staging-chromium.js",
+        "resolvedPath": "scripts/recette/v44-commande-complete-staging-chromium.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
         "declared": "scripts/v43-finance-terminal-pg-proof.js",
         "resolvedPath": "scripts/v43-finance-terminal-pg-proof.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -14063,6 +14189,69 @@
         "category": "scripts",
         "declared": "scripts/lib/preflight-stamp.js",
         "resolvedPath": "scripts/lib/preflight-stamp.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/unit-resume.js",
+        "resolvedPath": "scripts/lib/unit-resume.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/local-qualification.js",
+        "resolvedPath": "scripts/lib/local-qualification.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/ci-local-proof.js",
+        "resolvedPath": "scripts/ci-local-proof.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/gov-headers.js",
+        "resolvedPath": "scripts/gov-headers.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/input-recorder.js",
+        "resolvedPath": "scripts/lib/input-recorder.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/write-projection.js",
+        "resolvedPath": "scripts/lib/write-projection.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lib/projections.js",
+        "resolvedPath": "scripts/lib/projections.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "governance/proof-signers.json",
+        "resolvedPath": "governance/proof-signers.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "governance/control-admission.json",
+        "resolvedPath": "governance/control-admission.json",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -14854,6 +15043,13 @@
         "category": "ci",
         "declared": ".github/workflows/staging-client-recette-provision.yml",
         "resolvedPath": ".github/workflows/staging-client-recette-provision.yml",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "ci",
+        "declared": ".github/workflows/v44-commande-complete-staging.yml",
+        "resolvedPath": ".github/workflows/v44-commande-complete-staging.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -15783,6 +15979,13 @@
       {
         "feature": "infrastructure",
         "category": "tests",
+        "declared": "tests/unit/v44-commande-complete-staging.test.js",
+        "resolvedPath": "tests/unit/v44-commande-complete-staging.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "tests",
         "declared": "tests/unit/staging-chromium-credentials-preflight.test.js",
         "resolvedPath": "tests/unit/staging-chromium-credentials-preflight.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -16518,6 +16721,13 @@
       {
         "feature": "logistics",
         "category": "ci",
+        "declared": ".github/workflows/hub-scan-first-staging.yml",
+        "resolvedPath": ".github/workflows/hub-scan-first-staging.yml",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "ci",
         "declared": ".github/workflows/hub-v1-certification-dual-proof.yml",
         "resolvedPath": ".github/workflows/hub-v1-certification-dual-proof.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -16846,6 +17056,13 @@
       },
       {
         "feature": "logistics",
+        "category": "migrations",
+        "declared": "migrations/511_hub_scan_first.sql",
+        "resolvedPath": "migrations/511_hub_scan_first.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
         "category": "docs",
         "declared": "docs/doctrine/DOCTRINE_DENSITE_VALEUR.md",
         "resolvedPath": "docs/doctrine/DOCTRINE_DENSITE_VALEUR.md",
@@ -16919,6 +17136,34 @@
         "category": "utils",
         "declared": "utils/pickup-receipt-html.js",
         "resolvedPath": "utils/pickup-receipt-html.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-piece-custody.js",
+        "resolvedPath": "services/hub-piece-custody.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-station-service.js",
+        "resolvedPath": "services/hub-station-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-dispatch-station.js",
+        "resolvedPath": "services/hub-dispatch-station.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "services/hub-station-supervision.js",
+        "resolvedPath": "services/hub-station-supervision.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -17225,6 +17470,27 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "public/hub/scan-first/index.html",
+        "resolvedPath": "public/hub/scan-first/index.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/hub/scan-first/hub-scan.css",
+        "resolvedPath": "public/hub/scan-first/hub-scan.css",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/hub/scan-first/hub-scan.js",
+        "resolvedPath": "public/hub/scan-first/hub-scan.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "public/dashboards/canonical/js/hub-phase-header.js",
         "resolvedPath": "public/dashboards/canonical/js/hub-phase-header.js",
         "status": "resolved-on-disk-no-header"
@@ -17511,6 +17777,13 @@
       },
       {
         "feature": "logistics",
+        "category": "routes",
+        "declared": "routes/hub-station.js",
+        "resolvedPath": "routes/hub-station.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
         "category": "boutique",
         "declared": "js/b-tracking.js",
         "resolvedPath": "public/boutique/js/b-tracking.js",
@@ -17591,6 +17864,41 @@
         "category": "tests",
         "declared": "tests/unit/global-task-leases.test.js",
         "resolvedPath": "tests/unit/global-task-leases.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-scan.test.js",
+        "resolvedPath": "tests/unit/hub-scan.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-piece-custody.test.js",
+        "resolvedPath": "tests/unit/hub-piece-custody.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-station.test.js",
+        "resolvedPath": "tests/unit/hub-station.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-dispatch-station.test.js",
+        "resolvedPath": "tests/unit/hub-dispatch-station.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/integration/hub-station-postgres.test.js",
+        "resolvedPath": "tests/integration/hub-station-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -19983,6 +20291,13 @@
       {
         "feature": "market-delegation",
         "category": "routes",
+        "declared": "routes/market-delegation-supplier.js",
+        "resolvedPath": "routes/market-delegation-supplier.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "routes",
         "declared": "routes/market-delegation-catalog.js",
         "resolvedPath": "routes/market-delegation-catalog.js",
         "status": "resolved-in-technical-graph"
@@ -21439,6 +21754,20 @@
       {
         "feature": "orders",
         "category": "tests",
+        "declared": "tests/unit/guided-journey-facts-service.test.js",
+        "resolvedPath": "tests/unit/guided-journey-facts-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/guided-journey-route.test.js",
+        "resolvedPath": "tests/unit/guided-journey-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
         "declared": "tests/unit/checkout-observation-reader.test.js",
         "resolvedPath": "tests/unit/checkout-observation-reader.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -22691,6 +23020,13 @@
       },
       {
         "feature": "platform-ops",
+        "category": "bootstrap",
+        "declared": "bootstrap/storefront-bundle.js",
+        "resolvedPath": "bootstrap/storefront-bundle.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "platform-ops",
         "category": "compositionRoots",
         "declared": "public/boutique/js/main.js",
         "resolvedPath": "public/boutique/js/main.js",
@@ -22834,6 +23170,13 @@
         "category": "tests",
         "declared": "tests/unit/versioned-asset-cache.test.js",
         "resolvedPath": "tests/unit/versioned-asset-cache.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "platform-ops",
+        "category": "tests",
+        "declared": "tests/unit/storefront-bundle.test.js",
+        "resolvedPath": "tests/unit/storefront-bundle.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -23562,6 +23905,20 @@
         "category": "services",
         "declared": "services/purchasing-admin-service.js",
         "resolvedPath": "services/purchasing-admin-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
+        "declared": "services/supplier-registry-service.js",
+        "resolvedPath": "services/supplier-registry-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
+        "declared": "services/market-supplier-service.js",
+        "resolvedPath": "services/market-supplier-service.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -26061,6 +26418,13 @@
         "category": "services",
         "declared": "services/sourcing-human-supplier-qualification-read.js",
         "resolvedPath": "services/sourcing-human-supplier-qualification-read.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "sourcing",
+        "category": "services",
+        "declared": "utils/recipe-data.js",
+        "resolvedPath": "utils/recipe-data.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -33040,6 +33404,14 @@
       },
       {
         "feature": "market-delegation",
+        "entry": "GET /api/markets/:marketCode/local-stock/products",
+        "method": "GET",
+        "path": "/api/markets/{id}/local-stock/products",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
         "entry": "PUT /api/markets/:marketCode/local-stock/:productId/exposure",
         "method": "PUT",
         "path": "/api/markets/{id}/local-stock/{id}/exposure",
@@ -35456,7 +35828,7 @@
       },
       {
         "feature": "sourcing",
-        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/update",
+        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:supplierId/update",
         "method": "POST",
         "path": "/api/admin/workspaces/sourcing/suppliers/{id}/update",
         "routeFile": "routes/admin-sourcing-workspace.js",
@@ -35464,7 +35836,7 @@
       },
       {
         "feature": "sourcing",
-        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/deactivate",
+        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:supplierId/deactivate",
         "method": "POST",
         "path": "/api/admin/workspaces/sourcing/suppliers/{id}/deactivate",
         "routeFile": "routes/admin-sourcing-workspace.js",
@@ -35472,7 +35844,7 @@
       },
       {
         "feature": "sourcing",
-        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/activate",
+        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:supplierId/activate",
         "method": "POST",
         "path": "/api/admin/workspaces/sourcing/suppliers/{id}/activate",
         "routeFile": "routes/admin-sourcing-workspace.js",
@@ -38940,6 +39312,12 @@
       },
       {
         "from": "purchasing",
+        "to": "market-delegation",
+        "raw": "market-delegation (local_offer.manage et audit délégué : market-supplier-service borne les fournisseurs et offres locales au pays du responsable)",
+        "resolved": true
+      },
+      {
+        "from": "purchasing",
         "to": "documents",
         "raw": "documents (rendu PDF interne du bon de commande validé)",
         "resolved": true
@@ -39248,6 +39626,12 @@
         "from": "shared-cart",
         "to": "auth-identity",
         "raw": "auth-identity (projection boutique : b-share-cart.js consomme identité et téléphone)",
+        "resolved": true
+      },
+      {
+        "from": "sourcing",
+        "to": "market",
+        "raw": "market (services/fx-authority.js : parité fixe XAF/EUR du prix indicatif importé, aucune conversion locale)",
         "resolved": true
       },
       {
@@ -39652,6 +40036,14 @@
       {
         "boutiqueManifest": "account",
         "category": "js",
+        "declared": "../js/b-help.js",
+        "resolvedPath": "public/boutique/js/b-help.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "account",
+        "category": "js",
         "declared": "../js/b-komerce-nav-identity.js",
         "resolvedPath": "public/boutique/js/b-komerce-nav-identity.js",
         "exists": true,
@@ -39948,6 +40340,38 @@
       {
         "boutiqueManifest": "catalog",
         "category": "js",
+        "declared": "../js/catalog-search.js",
+        "resolvedPath": "public/boutique/js/catalog-search.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "js",
+        "declared": "../js/modal-option-display.js",
+        "resolvedPath": "public/boutique/js/modal-option-display.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "js",
+        "declared": "../js/product-address.js",
+        "resolvedPath": "public/boutique/js/product-address.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "js",
+        "declared": "../js/catalog-visible-order.js",
+        "resolvedPath": "public/boutique/js/catalog-visible-order.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "js",
         "declared": "../js/b-desktop-global-cart-access.js",
         "resolvedPath": "public/boutique/js/b-desktop-global-cart-access.js",
         "exists": true,
@@ -39974,6 +40398,14 @@
         "category": "js",
         "declared": "../js/b-greeting.js",
         "resolvedPath": "public/boutique/js/b-greeting.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "js",
+        "declared": "../js/session-hint.js",
+        "resolvedPath": "public/boutique/js/session-hint.js",
         "exists": true,
         "status": "resolved-on-disk"
       },
@@ -40374,6 +40806,14 @@
         "category": "tests",
         "declared": "../tests/unit/b-greeting.test.js",
         "resolvedPath": "public/boutique/tests/unit/b-greeting.test.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "catalog",
+        "category": "tests",
+        "declared": "../tests/unit/session-hint.test.js",
+        "resolvedPath": "public/boutique/tests/unit/session-hint.test.js",
         "exists": true,
         "status": "resolved-on-disk"
       },
@@ -41764,6 +42204,14 @@
       {
         "boutiqueManifest": "shared-cart-modal",
         "category": "js",
+        "declared": "../js/b-modal-video.js",
+        "resolvedPath": "public/boutique/js/b-modal-video.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "shared-cart-modal",
+        "category": "js",
         "declared": "../js/b-modal-product.js",
         "resolvedPath": "public/boutique/js/b-modal-product.js",
         "exists": true,
@@ -42597,6 +43045,15 @@
         "to": "catalog",
         "channels": [
           {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "public/boutique/js/b-komerce.js",
+                "targetFile": "public/boutique/js/session-hint.js"
+              }
+            ]
+          },
+          {
             "channel": "data-read",
             "evidence": [
               {
@@ -42873,6 +43330,10 @@
               {
                 "sourceFileId": "public/boutique/js/b-komerce.js",
                 "targetFile": "public/boutique/js/b-bus.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-help.js",
+                "targetFile": "public/boutique/js/b-store.js"
               },
               {
                 "sourceFileId": "public/boutique/tests/unit/b-komerce.test.js",
@@ -43326,6 +43787,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "bootstrap/storefront-pages.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
                 "sourceFileId": "middleware/require-catalog-global-authority.js",
                 "targetFile": "db.js"
               },
@@ -43698,6 +44163,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/catalog-supplier-video-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/catalog-product-detail.test.js",
                 "targetFile": "db.js"
               },
@@ -43858,6 +44327,15 @@
         "to": "market",
         "channels": [
           {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "bootstrap/storefront-pages.js",
+                "targetFile": "services/public-market-storefront.js"
+              }
+            ]
+          },
+          {
             "channel": "data-read",
             "evidence": [
               {
@@ -43876,6 +44354,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "bootstrap/storefront-pages.js",
+                "targetFile": "services/market-local-price-resolution-service.js"
+              },
               {
                 "sourceFileId": "routes/products.js",
                 "targetFile": "services/market-local-price-resolution-service.js"
@@ -44011,6 +44493,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "bootstrap/storefront-pages.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-catalog.js",
                 "targetFile": "public/boutique/js/b-bus.js"
               },
@@ -44077,6 +44563,10 @@
               {
                 "sourceFileId": "public/boutique/js/view-models/product-card-view-model.js",
                 "targetFile": "public/boutique/js/b-utils.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/catalog-visible-order.js",
+                "targetFile": "public/boutique/js/b-store.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-modal-product-detail-bootstrap.js",
@@ -44428,12 +44918,20 @@
                 "targetFile": "public/boutique/js/b-modal-image-ux.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-modal-mobile-product.js",
+                "targetFile": "public/boutique/js/b-modal-video.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
                 "targetFile": "public/boutique/js/b-modal-product.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
                 "targetFile": "public/boutique/js/b-modal-image-ux.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-desktop-product.js",
+                "targetFile": "public/boutique/js/b-modal-video.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-subcat.js",
@@ -46239,6 +46737,10 @@
               {
                 "sourceFileId": "routes/admin-operations-workspace.js",
                 "targetFile": "services/hub-physical-identity.js"
+              },
+              {
+                "sourceFileId": "routes/admin-operations-workspace.js",
+                "targetFile": "services/hub-piece-custody.js"
               },
               {
                 "sourceFileId": "routes/admin-operations-workspace.js",
@@ -48912,6 +49414,10 @@
                 "targetFile": "services/transport-rails.js"
               },
               {
+                "sourceFileId": "services/pricing-maturity.js",
+                "targetFile": "services/parcel-order-membership.js"
+              },
+              {
                 "sourceFileId": "tests/integration/market-cost-attributions-conservation-real-db.test.js",
                 "targetFile": "tests/integration/test-harness/seed-helpers.js"
               },
@@ -49485,6 +49991,14 @@
               {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/admin-catalog-workspace.js"
+              },
+              {
+                "sourceFileId": "bootstrap/security.js",
+                "targetFile": "config/supplier-video-hosts.js"
+              },
+              {
+                "sourceFileId": "server.js",
+                "targetFile": "bootstrap/storefront-pages.js"
               }
             ]
           }
@@ -49808,6 +50322,10 @@
               },
               {
                 "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/hub-station.js"
+              },
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/carriers.js"
               },
               {
@@ -49973,6 +50491,10 @@
               {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/market-delegation-provider.js"
+              },
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/market-delegation-supplier.js"
               },
               {
                 "sourceFileId": "bootstrap/api-routes.js",
@@ -50203,12 +50725,20 @@
                 "targetFile": "routes/simulator.js"
               },
               {
+                "sourceFileId": "bootstrap/html-routes.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
+              },
+              {
                 "sourceFileId": "server.js",
                 "targetFile": "middleware/internal-static-guard.js"
               },
               {
                 "sourceFileId": "server.js",
                 "targetFile": "middleware/versioned-asset-cache.js"
+              },
+              {
+                "sourceFileId": "server.js",
+                "targetFile": "bootstrap/storefront-bundle.js"
               },
               {
                 "sourceFileId": "tests/unit/v44-front.test.js",
@@ -50697,6 +51227,14 @@
                 "targetFile": "middleware/auth.js"
               },
               {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "utils/auth-cookie.js"
+              },
+              {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "utils/auth-token-policy.js"
+              },
+              {
                 "sourceFileId": "routes/logistics.js",
                 "targetFile": "middleware/auth.js"
               },
@@ -50706,6 +51244,10 @@
               },
               {
                 "sourceFileId": "routes/hub.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
                 "targetFile": "middleware/auth.js"
               },
               {
@@ -50859,6 +51401,10 @@
               {
                 "sourceFileId": "routes/scan-terminal.js",
                 "targetFile": "config/central-transit-roles.js"
+              },
+              {
+                "sourceFileId": "routes/relais.js",
+                "targetFile": "services/simulation-visibility.js"
               },
               {
                 "sourceFileId": "tests/integration/relay-shipment-receipt-postgres.test.js",
@@ -51347,11 +51893,23 @@
                 "targetFile": "validators/index.js"
               },
               {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/local-relay-receipt-service.test.js",
                 "targetFile": "db.js"
               },
               {
                 "sourceFileId": "tests/unit/hub-box-shipment-service.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/hub-station.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/hub-station-postgres.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -51649,6 +52207,10 @@
               {
                 "sourceFileId": "routes/hub.js",
                 "targetFile": "middleware/market-operator-object-scope.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "services/market-delegation-service.js"
               },
               {
                 "sourceFileId": "tests/unit/market-transport-sale-rate-command.test.js",
@@ -52070,6 +52632,14 @@
               {
                 "sourceFileId": "routes/hub.js",
                 "targetFile": "services/hub-administration-board.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "services/hub-authorization-service.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "services/purchasing-completion-service.js"
               },
               {
                 "sourceFileId": "tests/integration/hub-live-cockpit-postgres.test.js",
@@ -53505,6 +54075,10 @@
                 "targetFile": "middleware/auth.js"
               },
               {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
                 "sourceFileId": "routes/market-delegation-catalog.js",
                 "targetFile": "middleware/auth.js"
               },
@@ -53679,6 +54253,10 @@
                 "targetFile": "middleware/require-dashboard-global-authority.js"
               },
               {
+                "sourceFileId": "routes/market-delegation-session.js",
+                "targetFile": "services/simulation-visibility.js"
+              },
+              {
                 "sourceFileId": "routes/market-delegation-client.js",
                 "targetFile": "services/client-index.js"
               },
@@ -53817,6 +54395,10 @@
               },
               {
                 "sourceFileId": "routes/market-delegation-provider.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
                 "targetFile": "db.js"
               },
               {
@@ -54231,6 +54813,23 @@
               {
                 "sourceFileId": "scripts/recette/rm5712-local-seed.js",
                 "targetFile": "services/hub-authorization-service.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "services/market-supplier-service.js"
+              }
+            ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "suppliers",
+                "mode": "R"
+              },
+              {
+                "table": "supplier_local_offers",
+                "mode": "R"
               }
             ]
           }
@@ -54272,6 +54871,10 @@
               {
                 "sourceFileId": "services/session-capabilities-service.js",
                 "targetFile": "middleware/require-sourcing-global-authority.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "services/sourcing-workspace.js"
               }
             ]
           }
@@ -54875,8 +55478,16 @@
                 "targetFile": "services/central-hub-on-order.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-checkout.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
+              },
+              {
                 "sourceFileId": "tests/unit/order-checkout-item-resolution.test.js",
                 "targetFile": "services/product-sku-service.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
               },
               {
                 "sourceFileId": "public/boutique/js/b-cart.js",
@@ -54901,6 +55512,10 @@
               {
                 "sourceFileId": "public/boutique/js/b-cart.js",
                 "targetFile": "public/boutique/js/view-models/modal-cart-product-model.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-cart-quote.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
               }
             ]
           },
@@ -57479,6 +58094,10 @@
                 "targetFile": "public/boutique/js/b-komerce-nav-identity.js"
               },
               {
+                "sourceFileId": "public/boutique/js/boutique.js",
+                "targetFile": "public/boutique/js/b-help.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-nav.js",
                 "targetFile": "public/boutique/js/b-komerce.js"
               },
@@ -57616,6 +58235,10 @@
                 "targetFile": "public/boutique/js/b-pager.js"
               },
               {
+                "sourceFileId": "public/boutique/js/boutique.js",
+                "targetFile": "public/boutique/js/product-address.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-nav.js",
                 "targetFile": "public/boutique/js/b-catalog.js"
               },
@@ -57738,6 +58361,10 @@
               {
                 "sourceFileId": "middleware/internal-static-guard.js",
                 "targetFile": "bootstrap/v44-front.js"
+              },
+              {
+                "sourceFileId": "bootstrap/storefront-bundle.js",
+                "targetFile": "utils/logger.js"
               },
               {
                 "sourceFileId": "services/monitoring.js",
@@ -58732,6 +59359,14 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
                 "sourceFileId": "services/purchase-line-snapshot.js",
                 "targetFile": "services/g6-local-recipe-scope-guard.js"
               },
@@ -58984,6 +59619,14 @@
                 "targetFile": "services/hub-task-leases.js"
               },
               {
+                "sourceFileId": "services/purchasing-engagement-service.js",
+                "targetFile": "services/hub-opaque-labels.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-cj-grouped-execution.js",
+                "targetFile": "services/hub-opaque-labels.js"
+              },
+              {
                 "sourceFileId": "services/hub-authorization-service.js",
                 "targetFile": "services/hub-task-leases.js"
               },
@@ -59079,6 +59722,26 @@
               {
                 "sourceFileId": "services/supplier-payment-settlement-service.js",
                 "targetFile": "services/fx-authority.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "purchasing",
+        "to": "market-delegation",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/market-supplier-service.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
+              {
+                "sourceFileId": "services/market-supplier-service.js",
+                "targetFile": "services/market-delegation-team-service.js"
               }
             ]
           }
@@ -59230,8 +59893,20 @@
                 "targetFile": "services/sourcing-canonical-unit-product-sku-resolution.js"
               },
               {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "services/sourcing-qualified-continuity-worklist.js"
+              },
+              {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "utils/recipe-data.js"
+              },
+              {
                 "sourceFileId": "services/purchasing-engagement-service.js",
                 "targetFile": "services/sourcing-qualified-continuity-read.js"
+              },
+              {
+                "sourceFileId": "routes/purchasing.js",
+                "targetFile": "utils/recipe-data.js"
               },
               {
                 "sourceFileId": "tests/unit/allegro-fulfillment-adapter.test.js",
@@ -60249,8 +60924,24 @@
                 "targetFile": "public/boutique/js/product-store.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-modal-core.js",
+                "targetFile": "public/boutique/js/catalog-visible-order.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-core.js",
+                "targetFile": "public/boutique/js/product-address.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-nav.js",
+                "targetFile": "public/boutique/js/catalog-visible-order.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-modal-cart.js",
                 "targetFile": "public/boutique/js/view-models/modal-cart-product-model.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-cart.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
               },
               {
                 "sourceFileId": "services/shared-cart-creation.js",
@@ -60259,6 +60950,10 @@
               {
                 "sourceFileId": "services/shared-cart-creation.js",
                 "targetFile": "services/catalog-market-exposure-service.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-share-cart.js",
+                "targetFile": "public/boutique/js/session-hint.js"
               }
             ]
           },
@@ -60519,6 +61214,10 @@
                 "targetFile": "public/boutique/js/b-store.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-modal-nav.js",
+                "targetFile": "public/boutique/js/b-scroll-owner.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-modal-cart.js",
                 "targetFile": "public/boutique/js/b-bus.js"
               },
@@ -60593,6 +61292,10 @@
               {
                 "sourceFileId": "public/boutique/tests/unit/group-side-cart.test.js",
                 "targetFile": "public/boutique/js/b-scroll-owner.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-modal-video.js",
+                "targetFile": "public/boutique/js/b-bus.js"
               },
               {
                 "sourceFileId": "public/boutique/tests/unit/b-modal-core.test.js",
@@ -60926,10 +61629,6 @@
             "channel": "static-code",
             "evidence": [
               {
-                "sourceFileId": "services/sourcing-workspace.js",
-                "targetFile": "services/partner-admin-service.js"
-              },
-              {
                 "sourceFileId": "routes/admin-sourcing-workspace.js",
                 "targetFile": "services/import-lot-registry.js"
               },
@@ -61179,11 +61878,11 @@
               },
               {
                 "sourceFileId": "routes/admin-sourcing-workspace.js",
-                "targetFile": "db.js"
+                "targetFile": "middleware/upload.js"
               },
               {
                 "sourceFileId": "routes/admin-sourcing-workspace.js",
-                "targetFile": "middleware/upload.js"
+                "targetFile": "db.js"
               },
               {
                 "sourceFileId": "tests/unit/sourcing-scanner.test.js",
@@ -61284,6 +61983,22 @@
       },
       {
         "from": "sourcing",
+        "to": "market",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/sourcing-workspace.js",
+                "targetFile": "services/fx-authority.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "sourcing",
         "to": "market-delegation",
         "channels": [
           {
@@ -61346,8 +62061,20 @@
                 "targetFile": "services/supplier-source-resolution.js"
               },
               {
+                "sourceFileId": "services/sourcing-candidate-actions.js",
+                "targetFile": "services/supplier-registry-service.js"
+              },
+              {
                 "sourceFileId": "services/sourcing-human-supplier-qualification.js",
                 "targetFile": "services/supplier-source-resolution.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-workspace.js",
+                "targetFile": "services/supplier-registry-service.js"
+              },
+              {
+                "sourceFileId": "routes/admin-sourcing-workspace.js",
+                "targetFile": "services/supplier-registry-service.js"
               },
               {
                 "sourceFileId": "tests/unit/sourcing-golden-e2e-service.test.js",
@@ -61364,6 +62091,10 @@
             "evidence": [
               {
                 "table": "suppliers",
+                "mode": "R"
+              },
+              {
+                "table": "supplier_local_offers",
                 "mode": "R"
               }
             ]
@@ -62048,10 +62779,10 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2843
+        "filesObserved": 2881
       },
       "boutique": {
-        "filesObserved": 221,
+        "filesObserved": 229,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -63319,6 +64050,7 @@
       ],
       "readers": [
         "catalog",
+        "market-delegation",
         "orders",
         "sourcing"
       ],
@@ -64935,6 +65667,19 @@
       "lifecycleOwner": "local-stock",
       "resolution": "single-writer"
     },
+    "local_stock_variants": {
+      "writers": [
+        {
+          "feature": "local-stock",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "local-stock",
+      "resolution": "single-writer"
+    },
     "relay_product_return_receipts": {
       "writers": [
         {
@@ -65066,6 +65811,110 @@
       "readers": [
         "orders"
       ],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_station_settings": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_sort_lanes": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_station_parcels": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_scan_stations": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_piece_results": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_unit_supplier_aliases": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_piece_reassignments": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_station_scans": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
       "lifecycleOwner": "logistics",
       "resolution": "declared-table-owner"
     },
@@ -65653,6 +66502,22 @@
       "lifecycleOwner": "market-delegation",
       "resolution": "declared-table-owner"
     },
+    "supplier_local_offers": {
+      "writers": [
+        {
+          "feature": "purchasing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [
+        "market-delegation",
+        "sourcing"
+      ],
+      "lifecycleOwner": "purchasing",
+      "resolution": "declared-table-owner"
+    },
     "client_requests": {
       "writers": [
         {
@@ -66113,6 +66978,19 @@
       "readers": [],
       "lifecycleOwner": "providers-services",
       "resolution": "single-writer"
+    },
+    "supplier_market_scopes": {
+      "writers": [
+        {
+          "feature": "purchasing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "purchasing",
+      "resolution": "declared-table-owner"
     },
     "purchase_order_stage_notes": {
       "writers": [
@@ -66695,8 +67573,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 788,
-        "technicalNodesOwned": 788,
+        "technicalNodesTotal": 801,
+        "technicalNodesOwned": 801,
         "technicalOrphans": 0
       },
       "dash": {
@@ -66710,8 +67588,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 108,
-        "technicalNodesOwned": 108,
+        "technicalNodesTotal": 115,
+        "technicalNodesOwned": 115,
         "technicalOrphans": 0
       }
     },

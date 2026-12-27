@@ -22,6 +22,7 @@ jest.mock('../../services/credential-action-store', () => ({
 }));
 jest.mock('../../services/credential-invitation-email', () => ({
   sendCredentialLink: jest.fn().mockResolvedValue({ sent: true }),
+  credentialLink: jest.fn((token) => 'https://example.test/activate-account.html#token=' + token),
 }));
 
 jest.mock('../../services/market-operator-provisioning', () => ({
@@ -787,4 +788,38 @@ test('le renvoi préparé par un ancien acteur refuse avant de remplacer le lien
     .set('X-Delegation-Actor', 'ancien-admin');
   expect(response.status).toBe(403);
   expect(credentialStore.createActionToken).not.toHaveBeenCalled();
+});
+
+describe('lien d’activation remis à la direction', () => {
+  const previous = process.env.KOMERCE_ENV;
+  const url = '/api/admin/users/00000000-0000-4000-8000-000000000001/resend-invitation';
+  afterEach(() => { if (previous === undefined) delete process.env.KOMERCE_ENV; else process.env.KOMERCE_ENV = previous; });
+  function pendingUser(required = true) {
+    const client = { release: jest.fn(), query: jest.fn(async (sql) => (/FROM users WHERE id/.test(sql)
+      ? { rows: [{ id: 'u', email: 'p@example.test', role: 'market_operator', account_activation_required: required }] } : { rows: [] })) };
+    db.getClient.mockResolvedValue(client);
+  }
+  test('staging : lien neuf rendu, aucun e-mail envoyé', async () => {
+    setAuth(ADMIN); process.env.KOMERCE_ENV = 'staging'; pendingUser(); invitations.sendCredentialLink.mockClear();
+    const res = await request(app).post(url).send({ delivery: 'link' });
+    expect(res.status).toBe(200);
+    expect(res.body.activation_link).toMatch(/^https:.*#token=a{64}$/);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(invitations.sendCredentialLink).not.toHaveBeenCalled();
+  });
+  test.each([['production'], [undefined]])('hors staging (%s) : refus avant tout nouveau lien', async (value) => {
+    setAuth(ADMIN); if (value) process.env.KOMERCE_ENV = value; else delete process.env.KOMERCE_ENV;
+    credentialStore.createActionToken.mockClear();
+    const res = await request(app).post(url).send({ delivery: 'link' });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('ACTIVATION_LINK_STAGING_ONLY');
+    expect(credentialStore.createActionToken).not.toHaveBeenCalled();
+  });
+  test('compte déjà activé : refus, et le renvoi ordinaire ne rend jamais le lien', async () => {
+    setAuth(ADMIN); process.env.KOMERCE_ENV = 'staging'; pendingUser(false);
+    expect((await request(app).post(url).send({ delivery: 'link' })).status).toBe(409);
+    pendingUser();
+    const res = await request(app).post(url).send({});
+    expect(JSON.stringify(res.body)).not.toMatch(/token|activation_link/);
+  });
 });

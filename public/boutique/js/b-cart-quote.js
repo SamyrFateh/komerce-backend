@@ -16,13 +16,10 @@
 import { state } from './b-store.js';
 import { bus } from './b-bus.js';
 import { fmt } from './b-utils.js';
+import { displayCombo } from './modal-option-display.js';
 
 const PDF_PATH = '/api/orders/quote-pdf';
 const PREVIEW_PATH = PDF_PATH;
-const AXIS_LABELS = Object.freeze({
-  cj_color: 'Couleur', color: 'Couleur', couleur: 'Couleur',
-  cj_size: 'Taille', size: 'Taille', taille: 'Taille',
-});
 let installed = false;
 
 function currentMarketCode() {
@@ -57,12 +54,7 @@ function cartSignature() {
   ]));
 }
 
-export function quoteVariantLabel(combo) {
-  if (!combo || typeof combo !== 'object' || Array.isArray(combo)) return '';
-  return Object.entries(combo).map(([key, value]) =>
-    (AXIS_LABELS[String(key).toLowerCase()] || key) + ' : ' + value
-  ).join(' · ');
-}
+export { displayCombo as quoteVariantLabel };
 
 function addRow(parent, name, amount, bold = false) {
   const row = document.createElement('div');
@@ -96,7 +88,7 @@ export function renderQuotePreview(container, quote) {
 
   const heading = document.createElement('p');
   heading.className = 'k-quote-section-title';
-  heading.textContent = 'Articles de ton panier';
+  heading.textContent = 'Articles de votre panier';
   container.appendChild(heading);
 
   const rows = document.createElement('div');
@@ -111,7 +103,7 @@ export function renderQuotePreview(container, quote) {
     name.textContent = String(item.product_name || 'Produit');
     product.appendChild(name);
 
-    const variant = quoteVariantLabel(item.variant_combo);
+    const variant = displayCombo(item.variant_combo);
     if (variant) {
       const attrs = document.createElement('span');
       attrs.className = 'k-quote-variant';
@@ -222,7 +214,7 @@ export function setupCartQuote() {
             <img class="k-quote-logo" src="/images/Logo_Komerce.png" alt="Komerce" width="142" height="44">
             <div class="k-quote-header-copy">
               <h2 id="k-quote-title">Devis estimatif</h2>
-              <p>Ton panier, sans passer commande.</p>
+              <p>Votre panier, sans passer commande.</p>
             </div>
           </div>
           <button type="button" class="k-quote-close" aria-label="Fermer">×</button>
@@ -278,7 +270,7 @@ export function setupCartQuote() {
       locked = null;
       cachedPdf = null;
       result.hidden = true;
-      status.textContent = 'Ton panier a changé. Ferme cette fenêtre pour actualiser le devis.';
+      status.textContent = 'Votre panier a changé. Fermez cette fenêtre pour actualiser le devis.';
     };
     bus.on('cart:update', invalidate);
     dialog.querySelector('.k-quote-close').focus();
@@ -336,7 +328,7 @@ export function setupCartQuote() {
       result.hidden = false;
       status.textContent = '';
     } catch (error) {
-      status.textContent = error?.message || 'Devis indisponible. Ferme puis rouvre cette fenêtre.';
+      status.textContent = error?.message || 'Devis indisponible. Fermez puis rouvrez cette fenêtre.';
     }
   }
 

@@ -347,7 +347,7 @@ test.each([true,false])('G10 ouvre uniquement une commande projetée au relais (
  expect(calls.every(([,method])=>!method)).toBe(true);
 });
 
-test('G07 propose uniquement la KomBox corrélée par le dossier Hub avant le départ',async()=>{
+test('G07 propose uniquement la KOMBOX corrélée par le dossier Hub avant le départ',async()=>{
  const events={},main={querySelectorAll:()=>[],dataset:{},innerHTML:'',addEventListener:(k,f)=>events[k]=f};
  const window={addEventListener(){}};window.parent=window;
  const actor={id:'00000000-0000-4000-8000-000000000001',role:'admin'};

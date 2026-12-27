@@ -273,3 +273,35 @@ describe('navigateModal', () => {
     expect(scrollEl.style.transform).toBe('translateX(24px)');
   });
 });
+
+describe('ordre des cartes affichées', () => {
+  it('« suivant » ouvre la carte voisine à l’écran, pas celle de la liste interne', () => {
+    const opened = [];
+    bus.on('modal:open', payload => opened.push(payload.id));
+    state.products = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    state.filtered = [...state.products];
+    state.modalProduct = state.products[0];
+    document.body.insertAdjacentHTML('beforeend',
+      '<div id="k-grid"><div class="k-card" data-id="a"></div><div class="k-card" data-id="c"></div><div class="k-card" data-id="b"></div></div>');
+    navigateModal(1);
+    jest.runAllTimers();
+    expect(opened).toEqual(['c']);
+  });
+});
+
+describe('mobile : aucun passage d\'un produit à l\'autre', () => {
+  it('ne crée ni flèche sur la photo ni changement de fiche', () => {
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+    window.innerWidth = 390;
+    dom.modal.innerHTML = '<div class="k-modal-product-zone"><div class="k-modal-img-wrap"><img></div></div>';
+    state.products = [{ id: 'a' }, { id: 'b' }];
+    state.modalProduct = state.products[0];
+    const opened = jest.fn();
+    bus.on('modal:open', opened);
+    updateModalNavArrows(state.products, 0);
+    navigateModal(1);
+    jest.runAllTimers();
+    expect(dom.modal.querySelectorAll('.k-modal-img-wrap button')).toHaveLength(0);
+    expect(opened).not.toHaveBeenCalled();
+  });
+});

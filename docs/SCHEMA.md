@@ -48,13 +48,13 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 281 | Vérifié sur le dump live Railway. |
+| Tables | 292 | Vérifié sur le dump live Railway. |
 | Vues | 21 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 581 | Performance + contraintes uniques |
-| Foreign keys | 612 | Cohérence relationnelle |
-| Fonctions | 180 | Fonctions présentes dans le dump live Railway. |
-| Triggers | 251 | Triggers présents dans le dump live Railway. |
+| Index | 590 | Performance + contraintes uniques |
+| Foreign keys | 665 | Cohérence relationnelle |
+| Fonctions | 182 | Fonctions présentes dans le dump live Railway. |
+| Triggers | 252 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
 
 ---
@@ -1180,4 +1180,55 @@ Migration additive : appliquer avant activation des lecteurs/écrivains de conti
 ### Validations préparatoires ECO (migration 507)
 
 `market_eco_step_validations` : identifiant UUID, marché, étape (`charges`, `coefficient`, `floor`, `margin`, `simulation`), justification, référence probante, observations serveur JSON, auteur et date. FKs marchés/utilisateurs RESTRICT, index par marché/étape/date, déclencheur interdisant UPDATE et DELETE. Journal append-only distinct de l'approbation ECO.08.
+<!-- /schema-pending -->
+
+<!-- schema-pending: hub_station_settings, hub_sort_lanes, hub_station_parcels, hub_scan_stations, hub_piece_results, hub_unit_supplier_aliases, hub_piece_reassignments, hub_station_scans (migration 511, intended_migration_schema ; présence live à vérifier) -->
+### Hub Scan First (migration 511)
+
+Additif, #5427 D1–D7. Allocations, placements, custody et réceptions restent les seules vérités de quantité.
+
+- `hub_scan_labels` : + `purchase_line_id` (identité réservée à la PO), `activated_at` (NULL = réservée, pièce pas encore reçue conforme ; les étiquettes antérieures sont actives), `retired_at` et `retired_reason` (jamais réutilisable), `replaces_label_id`. `allocation_id` peut passer une seule fois de NULL à une valeur.
+- `hub_physical_units.full_at` timestamptz nullable : KOMBOX constatée pleine au scan ; l'état canonique ne change pas.
+- `hub_station_settings` : ligne unique, dépôt direct, voies, imprimante.
+- `hub_sort_lanes` : voie scannable avec marché, relais et rail de transport.
+- `hub_station_parcels` : unité physique du colis ouvert au poste et sa PO ; ouverture, clôture, réouverture.
+- `hub_scan_stations` : poste, colis ouvert, pièce présentée (`pending`), confirmations en cours (`mode`). Migration 512 : `activity` (`SORT` tri, `PACK` fermeture, `SHIP` départ), portée par le poste et non par l'agent ; `pending` est NULL quand rien n'est en main.
+- `hub_piece_results` : un résultat par pièce (`CONFORMING`, `DEFECT`, `DISPUTE`, `UNKNOWN`, `EXCESS`, `DUPLICATE`), append-only par déclencheur ; annulation, photo et décision s'ajoutent. Index unique partiel : une identité comptée une seule fois.
+- `hub_unit_supplier_aliases` : numéro de pièce fournisseur → une identité, dans une PO.
+- `hub_piece_reassignments` : changement de client décidé, motif et conséquences figées.
+- `hub_station_scans` : journal, clé primaire = clé de requête (rejeu sans second effet).
+- `order_reference_unit_labels` : `label_id` ne peut changer que si l'ancienne étiquette est retirée.
+<!-- /schema-pending -->
+
+<!-- schema-pending: catalog_media.video_url, catalog_media.video_state, catalog_media.video_reviewed_by, catalog_media.video_reviewed_at (migration 513) -->
+### Vidéo fournisseur (`catalog_media`, migration 513)
+
+- `catalog_media.video_url` : adresse directe de la vidéo fournie avec le produit ; `url` garde l'image de couverture et la ligne reste inactive comme image. Une vidéo au plus par produit.
+- `catalog_media.video_state` : `PENDING`, `APPROVED` ou `REJECTED`. Seule une vidéo `APPROVED` est rendue publique ; aucune valeur ne retient le produit.
+- `catalog_media.video_reviewed_by` : auteur de la décision humaine, vide tant que la vidéo est à valider.
+- `catalog_media.video_reviewed_at` : date de cette décision ; une adresse qui change remet la vidéo à `PENDING`.
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_content_profile.demonstration_url, product_content_profile.demonstration_confirmed_by, product_content_profile.demonstration_confirmed_at (migration 514) -->
+### Lien de démonstration (`product_content_profile`, migration 514)
+
+- `product_content_profile.demonstration_url` : adresse https externe choisie à la main ; montrée au client seulement sans vidéo fournisseur validée.
+- `product_content_profile.demonstration_confirmed_by` : personne qui a ouvert et confirmé ce lien.
+- `product_content_profile.demonstration_confirmed_at` : date de cette confirmation.
+<!-- /schema-pending -->
+
+<!-- schema-pending: local_stock_variants, local_stock_allocations.sku_id (migration 515) ; supplier_market_scopes, supplier_local_offers, suppliers.owner_market_id (migration 516) -->
+### `local_stock_variants`
+
+Migration 515. Répartition du stock local par SKU (`local_stock_id`, `sku_id`, `qty_physical`) ; `local_stock` reste le total du produit. Un produit à plusieurs variantes ne réserve que des pièces reçues dans la variante commandée. `local_stock_allocations.sku_id` : variante réservée.
+
+### `supplier_market_scopes`
+
+Migration 516. Marchés (`supplier_id`, `market_id`) où un fournisseur central manuel peut aussi vendre en circuit local.
+
+### `supplier_local_offers`
+
+Migration 516. Offre d'achat locale : un fournisseur, une variante, un marché, avec prix, devise, quantité, preuve et approbation. Distincte de `product_suppliers`, qui porte l'achat via le Hub.
+
+`suppliers.owner_market_id` (migration 516) : marché du responsable qui gère ce fournisseur local, avec `owner_scope = 'market'`.
 <!-- /schema-pending -->

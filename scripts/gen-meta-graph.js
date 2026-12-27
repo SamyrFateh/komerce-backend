@@ -26,6 +26,7 @@
 
 const fs   = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 
 const ROOT = path.resolve(__dirname, '..');
 const DOCS = path.join(ROOT, 'docs');
@@ -268,6 +269,6 @@ if (SAVE) {
   process.exit(0);
 }
 if (CHECK) process.exit(runCheck(model));
-fs.writeFileSync(OUT_JSON, JSON.stringify(model, null, 2)); fs.writeFileSync(OUT_MD, renderMd(model));
+writeProjection([OUT_JSON, JSON.stringify(model, null, 2)], [OUT_MD, renderMd(model)]);
 console.log(`${GRN}${BLD}✔ META_GRAPH généré${R} ${DIM}(${model.summary.endpointsConsumed} endpoints, ${model.summary.sharedEndpoints} partagés, ${model.summary.phantomSeams} fantômes, ${model.summary.sharedTables} tables 2-fronts)${R}`);
 console.log(`${CYN}  docs/META_GRAPH.md${R} + ${CYN}docs/META_GRAPH.json${R}`);

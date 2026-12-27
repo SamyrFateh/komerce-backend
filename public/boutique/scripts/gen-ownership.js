@@ -21,6 +21,7 @@
 
 const fs   = require('fs');
 const path = require('path');
+const { writeProjection } = require('../../../scripts/lib/write-projection');
 
 const ROOT    = path.resolve(__dirname, '..');
 const CSS_DIR = path.join(ROOT, 'css');
@@ -202,7 +203,7 @@ Ce fichier répond à une seule question : **quand je touche X, qu'est-ce que j'
 try {
   const md = render();
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.writeFileSync(OUT, md, 'utf8');
+  writeProjection([OUT, md]);
   console.log('✅ Carte de propriété générée →', path.relative(ROOT, OUT));
 } catch (err) {
   console.error('❌ Génération échouée :', err.message);

@@ -259,7 +259,7 @@ describe('UX1 — identité du quota global sans affaiblir les protections IP', 
     expect(globalRateLimitKey(req(expired))).toBe(expected);
   });
 
-  it('conserve les mutations, login et OTP sur quota IP même avec une session valide', () => {
+  it('compte par personne connectée en boutique et au relais, mais garde login et OTP sur quota IP', () => {
     const { globalRateLimitKey } = loadFreshModule({
       REDIS_URL: '', NODE_ENV: 'test', DISABLE_RATE_LIMIT: '0', JWT_SECRET: secret,
     });
@@ -268,10 +268,11 @@ describe('UX1 — identité du quota global sans affaiblir les protections IP', 
       method, originalUrl, ip: '203.0.113.7',
       headers: { authorization: 'Bearer ' + token },
     });
-    expect(globalRateLimitKey(request('POST', '/api/admin/orders/close'))).toBe('ip:203.0.113.7');
+    expect(globalRateLimitKey(request('POST', '/api/admin/orders/close'))).toBe('user:hub-user-1');
+    expect(globalRateLimitKey(request('GET', '/api/pickup/client-session/x'))).toBe('user:hub-user-1');
+    expect(globalRateLimitKey(request('POST', '/API/AUTH/login'))).toBe('ip:203.0.113.7');
     expect(globalRateLimitKey(request('GET', '/api/auth/login'))).toBe('ip:203.0.113.7');
     expect(globalRateLimitKey(request('POST', '/api/auth/otp'))).toBe('ip:203.0.113.7');
-    expect(globalRateLimitKey(request('GET', '/api/administer/something'))).toBe('ip:203.0.113.7');
   });
 });
 

@@ -40,6 +40,7 @@ jest.mock('../../js/b-utils.js', () => ({
   apiGet: mockApiGet,
   apiPost: mockApiPost,
   PRODUCT_IMAGE_FALLBACK_URL: 'data:image/svg+xml,<svg/>',
+  imageRemoveOnErrorAttr: jest.fn((host) => `data-k-remove-on-error=\"${host || ''}\"`),
   productImageFallbackAttr: jest.fn(() => 'onload="this.classList.add(\'k-img-ok\')" onerror="this.src=\'data:image/svg+xml,<svg/>\'"'),
   applyProductImageFallback: jest.fn(),
 }));

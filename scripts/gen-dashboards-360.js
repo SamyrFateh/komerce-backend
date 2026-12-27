@@ -43,6 +43,7 @@
 
 const fs   = require('fs');
 const path = require('path');
+const { writeProjection } = require('./lib/write-projection');
 
 const ROOT          = path.resolve(__dirname, '..');
 const JS_DIR         = path.join(ROOT, 'public/dashboards/admin/js');
@@ -634,8 +635,7 @@ function main() {
   }
 
   if (!fs.existsSync(DOCS)) fs.mkdirSync(DOCS, { recursive: true });
-  fs.writeFileSync(OUT_JSON, JSON.stringify(model, null, 2));
-  fs.writeFileSync(OUT_MD, renderMd(model));
+  writeProjection([OUT_JSON, JSON.stringify(model, null, 2)], [OUT_MD, renderMd(model)]);
   console.log(`${GRN}${BLD}✔ DASHBOARDS_360 généré${R} ${DIM}(${model.summary.modules} modules, ${model.summary.routes} routes, ${model.summary.apiMethodsExported} méthodes API)${R}`);
   console.log(`${CYN}  docs/DASHBOARDS_360.md${R}  +  ${CYN}docs/DASHBOARDS_360.json${R}`);
   if (model.summary.orphanRoutes || model.summary.missingApiMethods || model.summary.deadApiMethods || model.summary.doctrineViolations) {

@@ -54,7 +54,7 @@ describe('vues d\'Alertes & exceptions V43 : rendu par le module extrait', () =>
     expect(el.innerHTML).toContain('data-v43-signal="KSG-000001"'); expect(el.innerHTML).toContain('id="signal-severity" aria-label="Priorité"'); expect(el.innerHTML).toContain('<select id="market">'); expect(el.innerHTML).toContain('1 exception(s) · En cours'); expect(tab).toBe('En cours');
     const one = out(); views.render(one, { ...base, scopes: ['KM'] }, 'Historique'); expect(one.innerHTML).toContain('Comores · KMF'); expect(one.innerHTML).toContain('0 exception(s) · Historique');
   });
-  test('marché refusé par le serveur : « Non projeté », jamais un compteur ; un seul périmètre : pas de sélecteur', () => {
+  test('marché refusé par le serveur : « Non disponible », jamais un compteur ; un seul périmètre : pas de sélecteur', () => {
     const el = out(); views.render(el, { ...base, scopes: ['KM'], active: null, history: null }, '');
     expect(el.innerHTML).toContain('data-projection="non-projete"'); expect(el.innerHTML).not.toContain('<select'); expect(el.innerHTML).not.toContain('exception(s)');
   });
