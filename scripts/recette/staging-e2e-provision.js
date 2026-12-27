@@ -58,6 +58,10 @@ const PROFILES = Object.freeze([
   { key: 'sourcing', prefix: 'SOURCING', role: 'sourcing', name: 'E2E Sourcing', sourcingGrant: true },
   { key: 'agent_hub', prefix: 'AGENT_HUB', role: 'agent_hub', name: 'E2E Agent Hub' },
   { key: 'agent_relais', prefix: 'AGENT_RELAIS', role: 'agent_relais', name: 'E2E Agent Relais', relayMarket: HOME_MARKET },
+  // Un agent par pays : la commande complète se joue dans chaque marché avec l'agent du relais de ce marché.
+  ...['KM', 'CM', 'CG'].map((market) => ({
+    key: `agent_relais_${market.toLowerCase()}`, prefix: `AGENT_RELAIS_${market}`, role: 'agent_relais', name: `E2E Agent Relais ${market}`, relayMarket: market, optional: true,
+  })),
   { key: 'agent_transitaire', prefix: 'AGENT_TRANSITAIRE', role: 'agent_transitaire', name: 'E2E Agent Transitaire', scope: { market: HOME_MARKET, scopeRole: 'viewer' } },
   { key: 'hub_director', prefix: 'HUB_DIRECTOR', role: 'agent_hub', name: 'E2E Responsable Hub', optional: true,
     hubGrants: ['purchase_commitment', 'supplier_payment'] },
@@ -202,6 +206,8 @@ async function ensureMarketOperatorLead(client, deps, { userId, email, marketCod
   return { market: marketCode, capabilities: capabilities.length, amount_limits: capabilityLimits, operating_lead: lead };
 }
 
+// La boutique range les relais des Comores par île : sans île, le relais de recette n'est jamais proposé au client.
+const RELAY_ISLAND = Object.freeze({ KM: { island: 'Grande Comore', islandCode: 'MORONI' } });
 async function ensureRelays(client, deps, actorId) {
   const out = {};
   for (const code of MARKET_CODES) {
@@ -213,11 +219,15 @@ async function ensureRelays(client, deps, actorId) {
     const current = (await deps.relais.listRelais(client, { marketId: market.id })).find((r) => r.name === name);
     let relay = current; let status = 'unchanged';
     if (!current) {
-      relay = await deps.relais.createRelais(client, { marketId: market.id, name, agentName: null, phone: '+000000000', address: `Point de recette ${code}`, zone: 'E2E' });
+      relay = await deps.relais.createRelais(client, { marketId: market.id, name, agentName: null, phone: '+000000000', address: `Point de recette ${code}`, zone: 'E2E', ...RELAY_ISLAND[code] });
       status = 'created';
     } else if (current.is_active !== true) {
       await deps.relais.setRelaisActive(client, { marketId: market.id, relaisId: current.id, active: true });
       status = 'reactivated';
+    }
+    if (current && RELAY_ISLAND[code] && !current.island_code) {
+      await deps.relais.updateRelais(client, { marketId: market.id, relaisId: current.id, patch: RELAY_ISLAND[code] });
+      status = 'island_set';
     }
     out[code] = { id: relay.id, status };
   }
@@ -264,7 +274,7 @@ async function run({ db, mode, env = process.env, deps = defaultDeps(), guard } 
         entry.extra_markets = [];
         for (const code of extraMarkets) entry.extra_markets.push(await ensureMarketOperatorLead(client, deps, { userId: res.id, email: account.email, marketCode: code, actorId: actor.id }));
       }
-      if (extraMarkets.length && account.relayMarket) {
+      if (extraMarkets.length && account.key === 'agent_relais') {
         entry.extra_relay_memberships = [];
         for (const code of extraMarkets) entry.extra_relay_memberships.push(await ensureRelayAgentMembership(client, deps, { userId: res.id, marketCode: code, actorId: actor.id }));
       }
