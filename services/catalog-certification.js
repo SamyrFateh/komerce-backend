@@ -19,7 +19,7 @@
 
 const { validatePublicationUpdate } = require('./product-publication-guard');
 const { evaluateQualifiedSupplierOffer } = require('./catalog-qualified-supplier-offer');
-const { skuSourceResolvedSql } = require('./supplier-source-resolution');
+const { skuSourceResolvedSql, eligibleSourceFromWhereSql } = require('./supplier-source-resolution');
 const { inspectMediaSet } = require('./catalog-media-visual-fr-proof');
 const { reconcileCertificationBatch } = require('../utils/certification-accounting');
 
@@ -235,7 +235,17 @@ async function loadCatalogProductCertificationFacts(q, productId) {
           ORDER BY candidate.updated_at DESC NULLS LAST, candidate.created_at DESC
           LIMIT 1
        ) sc ON TRUE
-       LEFT JOIN suppliers source_supplier ON source_supplier.id=sc.supplier_id
+       -- Un import API ne porte pas de fournisseur du registre : la preuve est alors le rattachement réel,
+       -- celui que lira l'achat, pour la même plateforme que l'offre importée. Sans rattachement, refus maintenu.
+       LEFT JOIN suppliers source_supplier ON source_supplier.id=COALESCE(sc.supplier_id,(
+         SELECT ps.supplier_id
+         ${eligibleSourceFromWhereSql({
+           productSql: 'p.id',
+           providerSql: "sc.normalized_source_contract->'sellable_units'->0->'supplier_order_identity'->>'provider'",
+         })}
+           AND sc.normalized_source_contract->'sellable_units'->0->'supplier_order_identity'->>'provider' IS NOT NULL
+         ORDER BY ps.priority ASC, ps.created_at ASC, ps.id ASC
+         LIMIT 1))
        LEFT JOIN media ON media.product_id=p.id
        LEFT JOIN sku ON sku.product_id=p.id
        LEFT JOIN exposure ON exposure.product_id=p.id
