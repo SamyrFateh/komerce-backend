@@ -411,6 +411,7 @@ module.exports = {
       { fn: 'createManualLine', file: 'services/purchasing-engagement-service.js' },
     ],
     consumes: [
+      'market-delegation (local_offer.manage et audit délégué : market-supplier-service borne les fournisseurs et offres locales au pays du responsable)',
       'documents (rendu PDF interne du bon de commande validé)',
       'supplier-connectivity (autorité provider, Supplier Order Identity opaque et contrats adapter fail-closed)',
       'external-provider-contracts (contrat transverse de preuve provider : Conversation + KNOWN/DERIVED/UNKNOWN + P0..P4 consommé par les proofs Purchasing)',
