@@ -810,6 +810,7 @@ module.exports = {
       { fn: 'resolveCatalogProductReadMode', file: 'services/catalog-product-source-read-service.js' },
     ],
     consumes: [
+      'market-delegation (fiche produit locale : fournisseurs du marché, offre locale et réception au relais par les services délégués, sans second writer ; preuve: services/product-sheet-service.js)',
       'external-provider-contracts (contrat transverse de preuve provider : Conversation + KNOWN/DERIVED/UNKNOWN + P0..P4 consommé par les scripts Allegro catalog)',
       'sourcing (API internes findCanonicalProductIdsForCatalogProduct, collectCanonicalProductProjectionById et applyCanonicalSourceReadSeam)',
       'notifications (alert persistence via utils/alerts.js)',
