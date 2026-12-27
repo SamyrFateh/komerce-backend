@@ -206,6 +206,8 @@ async function ensureMarketOperatorLead(client, deps, { userId, email, marketCod
   return { market: marketCode, capabilities: capabilities.length, amount_limits: capabilityLimits, operating_lead: lead };
 }
 
+// La boutique range les relais des Comores par île : sans île, le relais de recette n'est jamais proposé au client.
+const RELAY_ISLAND = Object.freeze({ KM: { island: 'Grande Comore', islandCode: 'MORONI' } });
 async function ensureRelays(client, deps, actorId) {
   const out = {};
   for (const code of MARKET_CODES) {
@@ -217,11 +219,15 @@ async function ensureRelays(client, deps, actorId) {
     const current = (await deps.relais.listRelais(client, { marketId: market.id })).find((r) => r.name === name);
     let relay = current; let status = 'unchanged';
     if (!current) {
-      relay = await deps.relais.createRelais(client, { marketId: market.id, name, agentName: null, phone: '+000000000', address: `Point de recette ${code}`, zone: 'E2E' });
+      relay = await deps.relais.createRelais(client, { marketId: market.id, name, agentName: null, phone: '+000000000', address: `Point de recette ${code}`, zone: 'E2E', ...RELAY_ISLAND[code] });
       status = 'created';
     } else if (current.is_active !== true) {
       await deps.relais.setRelaisActive(client, { marketId: market.id, relaisId: current.id, active: true });
       status = 'reactivated';
+    }
+    if (current && RELAY_ISLAND[code] && !current.island_code) {
+      await deps.relais.updateRelais(client, { marketId: market.id, relaisId: current.id, patch: RELAY_ISLAND[code] });
+      status = 'island_set';
     }
     out[code] = { id: relay.id, status };
   }

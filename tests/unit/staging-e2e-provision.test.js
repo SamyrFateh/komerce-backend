@@ -51,8 +51,9 @@ function fakeWorld() {
     team: { inviteTeamMember: jest.fn(async (_c, a) => { w.calls.push(`lead:${a.assignmentId}:${a.grantsOperatingLead}:${a.actorIsCentral}`); w.leads.add(`${a.assignmentId}:u-?`); return { kind: 'membership' }; }) },
     relais: {
       listRelais: jest.fn(async (_c, { marketId }) => w.relais.filter((r) => r.market_id === marketId)),
-      createRelais: jest.fn(async (_c, a) => { const r = { id: `r-${++w.seq}`, market_id: a.marketId, name: a.name, is_active: true }; w.relais.push(r); return r; }),
+      createRelais: jest.fn(async (_c, a) => { const r = { id: `r-${++w.seq}`, market_id: a.marketId, name: a.name, is_active: true, island_code: a.islandCode || null }; w.relais.push(r); return r; }),
       setRelaisActive: jest.fn(),
+      updateRelais: jest.fn(async (_c, a) => { w.relais.find((r) => r.id === a.relaisId).island_code = a.patch.islandCode; }),
     },
     delegation: {
       resolveActiveAssignmentByMarketCode: jest.fn(async (_c, code) => ({ assignment_id: `a-${code}` })),
@@ -194,6 +195,17 @@ describe('run', () => {
     ]);
     expect(JSON.stringify(report)).not.toContain('@komerce.test');
     expect(JSON.stringify(report)).not.toContain('SECRETVALUE');
+  });
+
+  test('le relais des Comores porte son île ; un ancien relais sans île est complété une seule fois', async () => {
+    const { db, deps, guard, w } = fakeWorld();
+    const env = baseEnv({ KOMERCE_STAGING_E2E_PROVISION_ACK: ACK_VALUE });
+    await run({ db, mode: 'execute', env, deps, guard });
+    const km = w.relais.find((r) => r.name === 'E2E Relais KM');
+    expect(km.island_code).toBe('MORONI');
+    km.island_code = null;
+    expect((await run({ db, mode: 'execute', env, deps, guard })).relais.KM.status).toBe('island_set');
+    expect((await run({ db, mode: 'execute', env, deps, guard })).relais.KM.status).toBe('unchanged');
   });
 
   test('un agent relais par pays, rattaché au relais de ce pays seulement', async () => {
