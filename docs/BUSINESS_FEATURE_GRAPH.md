@@ -2927,7 +2927,7 @@ Meta Graph monté : oui.
 | economic-engine | dashboard | static-code | 17 | **DECLARED_AND_OBSERVED** |
 | economic-engine | infrastructure | static-code | 131 | **DECLARED_AND_OBSERVED** |
 | economic-engine | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| economic-engine | logistics | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
+| economic-engine | logistics | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
 | economic-engine | loyalty | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | economic-engine | market | static-code | 15 | **DECLARED_AND_OBSERVED** |
 | economic-engine | market-autonomy | static-code | 4 | **DECLARED_AND_OBSERVED** |
