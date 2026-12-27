@@ -54187,6 +54187,10 @@
                 "targetFile": "middleware/require-dashboard-global-authority.js"
               },
               {
+                "sourceFileId": "routes/market-delegation-session.js",
+                "targetFile": "services/simulation-visibility.js"
+              },
+              {
                 "sourceFileId": "routes/market-delegation-client.js",
                 "targetFile": "services/client-index.js"
               },

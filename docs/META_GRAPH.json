@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T19:32:59.806Z",
+  "generatedAt": "2026-12-27T01:14:26.341Z",
   "sources": {
     "backend": {
       "nodes": 2580
@@ -2456,10 +2456,12 @@
       "status": "UNKNOWN",
       "routeFile": "routes/market-delegation-session.js",
       "services": [
-        "services/session-capabilities-service.js"
+        "services/session-capabilities-service.js",
+        "services/simulation-visibility.js"
       ],
       "tables": [
-        "users"
+        "users",
+        "e2e_test_accounts"
       ]
     },
     "/api/purchasing/supplier-payments/finance-queue": {
@@ -5994,6 +5996,15 @@
       "boutique": [],
       "dashboards": [
         "canonical/js/demo-order-flow.js"
+      ]
+    },
+    "e2e_test_accounts": {
+      "routes": [
+        "routes/market-delegation-session.js"
+      ],
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/finance-journal-workspace.js"
       ]
     },
     "order_comments": {

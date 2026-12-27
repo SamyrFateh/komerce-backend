@@ -3036,7 +3036,7 @@ Meta Graph monté : oui.
 | market-delegation | auth | static-code | 19 | **DECLARED_AND_OBSERVED** |
 | market-delegation | auth-identity | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | catalog | static-code, data-read | 10 | **DECLARED_AND_OBSERVED** |
-| market-delegation | dashboard | static-code | 4 | **DECLARED_AND_OBSERVED** |
+| market-delegation | dashboard | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | decision-signals | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | economic-engine | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | market-delegation | infrastructure | static-code | 40 | **DECLARED_AND_OBSERVED** |
