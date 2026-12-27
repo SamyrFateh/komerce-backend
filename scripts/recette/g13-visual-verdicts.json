@@ -6,10 +6,42 @@
    "https://cf.cjdropshipping.com/15838560/904579066665.jpg": {
     "verdict": "APPROVED",
     "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200311/8566844747203.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200311/1175894573931.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200311/2025088431324.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200311/875554537708.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
    }
   },
   "G13-02": {
    "https://cf.cjdropshipping.com/quick/product/2de4dd27-2d04-493d-b4cf-fd9bd9d13615.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/quick/product/49ad4bff-7855-4ab3-8b3f-871aaa7feeeb.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/quick/product/174b63f0-0283-4d5e-8d40-079e0d728595.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/quick/product/e9a3b95f-06d1-4cea-af6d-f53673ad72e7.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/quick/product/0f1a6a3f-2807-426c-b916-4c8ff7946ec5.jpg": {
     "verdict": "APPROVED",
     "text_presence": "NONE"
    }
@@ -30,6 +62,41 @@
    "https://cf.cjdropshipping.com/20200908/3765912208910.jpg": {
     "verdict": "APPROVED",
     "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200908/29053790149320.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200908/468840871032.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200908/1783096513318.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200908/3353506515314.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200908/1144426976591.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200908/326284117346.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/20200908/1890870735205.png": {
+    "verdict": "APPROVED",
+    "text_presence": "PRESENT",
+    "source_transcription": "7.5CM / 39.5CM (x3)",
+    "french_translation": "Dimensions de chaque lampe : diamètre 7,5 cm, hauteur 39,5 cm.",
+    "french_presentation": {
+     "kind": "caption",
+     "text": "Dimensions de chaque lampe : diamètre 7,5 cm, hauteur 39,5 cm.",
+     "reviewed": true
+    }
    }
   },
   "G13-06": {
@@ -54,6 +121,66 @@
    "https://oss-cf.cjdropshipping.com/product/2026/11/06/01/2ae656ce-da67-4b65-831b-48879fd961bc_trans.jpeg": {
     "verdict": "APPROVED",
     "text_presence": "NONE"
+   },
+   "https://oss-cf.cjdropshipping.com/product/2026/11/25/11/1f986db6-d804-4110-b4bb-d808737b4c05.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://oss-cf.cjdropshipping.com/product/2026/11/06/01/3b6c6b9b-86dd-4cdc-b9e8-067b6615f78a_trans.jpeg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://oss-cf.cjdropshipping.com/product/2026/11/21/08/e1553737-3d90-496d-8fb0-49cff78c1a8c.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://oss-cf.cjdropshipping.com/product/2026/11/06/01/5cd964ed-78f2-4e63-b8fd-c42d4d348b72_trans.jpeg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://oss-cf.cjdropshipping.com/product/2026/11/06/01/8f527a10-f9de-49b7-bc59-aa8c59e5c3eb_trans.jpeg": {
+    "verdict": "APPROVED",
+    "text_presence": "PRESENT",
+    "source_transcription": "Premium faux fabric, durable and thick / 16 back corners with composite sponge / Stuffed with cotton inside the paws and limbs for a full, three-dimensional shape",
+    "french_translation": "Tissu imitation écailles, épais et résistant. 16 crêtes dorsales en mousse. Pattes rembourrées de coton pour un effet de volume.",
+    "french_presentation": {
+     "kind": "caption",
+     "text": "Tissu imitation écailles, épais et résistant. 16 crêtes dorsales en mousse. Pattes rembourrées de coton pour un effet de volume.",
+     "reviewed": true
+    }
+   },
+   "https://oss-cf.cjdropshipping.com/product/2026/11/06/01/5a3faf8f-e578-48a6-a09a-4291633d640e_trans.jpeg": {
+    "verdict": "APPROVED",
+    "text_presence": "PRESENT",
+    "source_transcription": "Kids' favorite dinosaur costume, available in three colors: sizes S, M, L, and XL.",
+    "french_translation": "Costume de dinosaure pour enfant, proposé en trois couleurs, tailles S, M, L et XL.",
+    "french_presentation": {
+     "kind": "caption",
+     "text": "Costume de dinosaure pour enfant, proposé en trois couleurs, tailles S, M, L et XL.",
+     "reviewed": true
+    }
+   },
+   "https://oss-cf.cjdropshipping.com/product/2026/11/06/01/510a3513-2c02-4ff2-8f16-0bb7ff5cd931_trans.jpeg": {
+    "verdict": "APPROVED",
+    "text_presence": "PRESENT",
+    "source_transcription": "Matching Set / One-piece bodysuit",
+    "french_translation": "Ensemble assorti : combinaison une pièce.",
+    "french_presentation": {
+     "kind": "caption",
+     "text": "Ensemble assorti : combinaison une pièce.",
+     "reviewed": true
+    }
+   },
+   "https://oss-cf.cjdropshipping.com/product/2026/11/06/01/2296425e-8b48-44e7-94f5-8bcd8137fcca_trans.jpeg": {
+    "verdict": "APPROVED",
+    "text_presence": "PRESENT",
+    "source_transcription": "Matching Set / One-piece bodysuit",
+    "french_translation": "Ensemble assorti : combinaison une pièce.",
+    "french_presentation": {
+     "kind": "caption",
+     "text": "Ensemble assorti : combinaison une pièce.",
+     "reviewed": true
+    }
    }
   },
   "G13-10": {
@@ -90,6 +217,30 @@
    "https://cf.cjdropshipping.com/1622363478634.jpg": {
     "verdict": "APPROVED",
     "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1622363478349.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1622363478348.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1622363478346.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1622363478340.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1622363478359.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1622363478343.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
    }
   },
   "G13-16": {
@@ -106,6 +257,22 @@
   },
   "G13-18": {
    "https://cf.cjdropshipping.com/1617949939911.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1617949927321.png": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1617949939907.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1617949939912.jpg": {
+    "verdict": "APPROVED",
+    "text_presence": "NONE"
+   },
+   "https://cf.cjdropshipping.com/1617949927318.png": {
     "verdict": "APPROVED",
     "text_presence": "NONE"
    }
