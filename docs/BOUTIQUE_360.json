@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T20:28:05.057Z",
+  "generatedAt": "2026-12-27T17:17:09.827Z",
   "summary": {
-    "modules": 114,
-    "withHeader": 114,
+    "modules": 115,
+    "withHeader": 115,
     "events": 27,
     "declaredActive": 44,
     "declaredDead": 9,
@@ -1160,6 +1160,7 @@
         "b-scroll-owner.js",
         "b-modal-product.js",
         "b-modal-image-ux.js",
+        "b-simple-facts.js",
         "view-models/modal-selection-model.js",
         "view-models/modal-cart-product-model.js",
         "view-models/product-content-model.js"
@@ -1172,6 +1173,7 @@
       ],
       "listens": [],
       "imports": [
+        "b-simple-facts",
         "b-store",
         "b-bus",
         "b-utils",
@@ -1281,6 +1283,7 @@
         "b-utils.js",
         "b-modal-product.js",
         "b-modal-image-ux.js",
+        "b-simple-facts.js",
         "view-models/modal-selection-model.js",
         "view-models/modal-cart-product-model.js"
       ],
@@ -1299,6 +1302,7 @@
         "b-modal-product",
         "b-modal-image-ux",
         "b-modal-video",
+        "b-simple-facts",
         "b-modal-buybox-shared",
         "delivery-mode-model",
         "b-modal-product-fields",
@@ -2142,6 +2146,30 @@
       "doctrine": [],
       "depends": [],
       "usedBy": [],
+      "emits": [],
+      "listens": [],
+      "imports": [],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
+      "file": "public/boutique/js/b-simple-facts.js",
+      "id": "b-simple-facts",
+      "hasHeader": true,
+      "role": "simple-product-facts-renderer",
+      "domain": "catalog",
+      "layer": "ui-renderer",
+      "criticality": "medium",
+      "doctrine": [
+        "docs/doctrine/DOCTRINE_PRODUCT_DETAIL_CONTRACT.md"
+      ],
+      "depends": [
+        "(none)"
+      ],
+      "usedBy": [
+        "b-modal-mobile-product.js",
+        "b-modal-desktop-product.js"
+      ],
       "emits": [],
       "listens": [],
       "imports": [],
@@ -4090,6 +4118,7 @@
         "modal-product-lot4-hybrid",
         "modal-desktop-density",
         "modal-mobile-canonical",
+        "simple-facts",
         "modal-enriched-content",
         "modal-cart-sku-guard",
         "cart",

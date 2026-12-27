@@ -10,7 +10,7 @@
 
 ## 1. Inventaire CSS
 
-48 fichier(s) source sur disque, 0 orphelin(s), 0 source(s) bundle manquante(s).
+49 fichier(s) source sur disque, 0 orphelin(s), 0 source(s) bundle manquante(s).
 
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
@@ -60,6 +60,7 @@
 | `shared-list-side-cart.css` | 935 | components.css |
 | `shared-list-side-cart-responsive.css` | 91 | components.css |
 | `side-cart-desktop-polish.css` | 323 | desktop.css |
+| `simple-facts.css` | 64 | components.css |
 | `tokens.css` | 606 | base.css |
 | `wallet.css` | 191 | components.css |
 
@@ -70,8 +71,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=302
  2. /boutique/css/dist/critical-home.css?v=10
- 3. /boutique/css/dist/components.css?v=736
- 4. /boutique/css/dist/components.css?v=736
+ 3. /boutique/css/dist/components.css?v=737
+ 4. /boutique/css/dist/components.css?v=737
  5. /boutique/css/dist/desktop.css?v=165
 ```
 

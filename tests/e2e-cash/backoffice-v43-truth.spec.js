@@ -91,7 +91,9 @@ test.describe.serial('Vérité du nouveau back-office — Comores', () => {
 
   test('Relais : les pertes du pays, et elles seules', async () => {
     const losses = await n(`SELECT COUNT(*) n FROM incidents i JOIN orders o ON o.id = i.order_id WHERE o.market_id = $1 AND o.simulation_scope IS NULL
-      AND i.status IN ('open','investigating') AND o.status::text NOT IN ('cancelled','refunded','collected')`, [market.id]);
+      AND i.status IN ('open','investigating') AND o.status::text NOT IN ('cancelled','refunded','collected')
+      -- Même règle que la file du relais : un incident sans impact client, ou sans relais, n'y figure pas.
+      AND i.client_impact <> 'none' AND o.relais_id IS NOT NULL`, [market.id]);
     const answer = await (await context.request.get('/api/relay/incidents')).json();
     expect(answer.incidents.filter(i => i.market_code === MARKET)).toHaveLength(losses);
     expect(answer.incidents.some(i => i.order_id === lost)).toBe(true);

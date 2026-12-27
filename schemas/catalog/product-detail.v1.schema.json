@@ -424,6 +424,11 @@
                 "minLength": 1,
                 "maxLength": 128
               },
+              "icon": {
+                "type": "string",
+                "pattern": "^M[0-9MmLlHhVvCcAaZz .,-]+$",
+                "maxLength": 400
+              },
               "label": {
                 "type": "string",
                 "minLength": 1,

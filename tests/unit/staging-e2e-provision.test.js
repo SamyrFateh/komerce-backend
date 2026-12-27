@@ -51,8 +51,9 @@ function fakeWorld() {
     team: { inviteTeamMember: jest.fn(async (_c, a) => { w.calls.push(`lead:${a.assignmentId}:${a.grantsOperatingLead}:${a.actorIsCentral}`); w.leads.add(`${a.assignmentId}:u-?`); return { kind: 'membership' }; }) },
     relais: {
       listRelais: jest.fn(async (_c, { marketId }) => w.relais.filter((r) => r.market_id === marketId)),
-      createRelais: jest.fn(async (_c, a) => { const r = { id: `r-${++w.seq}`, market_id: a.marketId, name: a.name, is_active: true }; w.relais.push(r); return r; }),
+      createRelais: jest.fn(async (_c, a) => { const r = { id: `r-${++w.seq}`, market_id: a.marketId, name: a.name, is_active: true, island_code: a.islandCode || null }; w.relais.push(r); return r; }),
       setRelaisActive: jest.fn(),
+      updateRelais: jest.fn(async (_c, a) => { w.relais.find((r) => r.id === a.relaisId).island_code = a.patch.islandCode; }),
     },
     delegation: {
       resolveActiveAssignmentByMarketCode: jest.fn(async (_c, code) => ({ assignment_id: `a-${code}` })),
@@ -141,7 +142,7 @@ describe('run', () => {
     expect(w.relais.map((r) => r.market_id)).not.toContain('m-DJ');
     expect(w.relais).toHaveLength(4);
     // L'agent relais appartient au marche de son relais : membership d'execution via le writer canonique, receive, remise et encaissement (execution.cash.confirm).
-    expect(w.calls.filter((c) => c.startsWith('addMembership:'))).toEqual(['addMembership:a-KM:execution.parcel.receive+execution.parcel.collect+execution.cash.confirm:true']);
+    expect(w.calls.filter((c) => c.startsWith('addMembership:'))).toEqual(['KM', 'KM', 'CM', 'CG'].map((m) => `addMembership:a-${m}:execution.parcel.receive+execution.parcel.collect+execution.cash.confirm:true`));
     const by = Object.fromEntries(report.profiles.map((p) => [p.profile, p]));
     expect(by.admin.password).toBe('not_touched');
     expect(by.market_operator.market_scope).toMatchObject({ market: 'KM', role: 'manager' });
@@ -149,7 +150,7 @@ describe('run', () => {
     expect(by.agent_relais.relais).toEqual({ market: 'KM', status: 'assigned' });
     expect(by.sourcing.sourcing_global_authority).toBe('granted');
     expect(by.hub_director.hub_grants).toEqual({ purchase_commitment: 'granted', supplier_payment: 'granted' });
-    expect(deps.users.createAdminUser).toHaveBeenCalledTimes(7);
+    expect(deps.users.createAdminUser).toHaveBeenCalledTimes(10);
     expect(deps.users.createAdminUser.mock.calls.some(([, a]) => a.role === 'admin')).toBe(false);
   });
 
@@ -194,6 +195,31 @@ describe('run', () => {
     ]);
     expect(JSON.stringify(report)).not.toContain('@komerce.test');
     expect(JSON.stringify(report)).not.toContain('SECRETVALUE');
+  });
+
+  test('le relais des Comores porte son île ; un ancien relais sans île est complété une seule fois', async () => {
+    const { db, deps, guard, w } = fakeWorld();
+    const env = baseEnv({ KOMERCE_STAGING_E2E_PROVISION_ACK: ACK_VALUE });
+    await run({ db, mode: 'execute', env, deps, guard });
+    const km = w.relais.find((r) => r.name === 'E2E Relais KM');
+    expect(km.island_code).toBe('MORONI');
+    km.island_code = null;
+    expect((await run({ db, mode: 'execute', env, deps, guard })).relais.KM.status).toBe('island_set');
+    expect((await run({ db, mode: 'execute', env, deps, guard })).relais.KM.status).toBe('unchanged');
+  });
+
+  test('un agent relais par pays, rattaché au relais de ce pays seulement', async () => {
+    const { db, deps, guard } = fakeWorld();
+    const env = { ...baseEnv({ KOMERCE_STAGING_E2E_PROVISION_ACK: ACK_VALUE }) };
+    for (const market of ['KM', 'CM', 'CG']) {
+      env[`E2E_AGENT_RELAIS_${market}_EMAIL`] = `relais-${market}@komerce.test`;
+      env[`E2E_AGENT_RELAIS_${market}_PASSWORD`] = PW(market);
+    }
+    const report = await run({ db, mode: 'execute', env, deps, guard });
+    const agents = report.profiles.filter((x) => x.profile.startsWith('agent_relais_'));
+    expect(agents.map((x) => [x.profile, x.relais.market, x.extra_relay_memberships])).toEqual([
+      ['agent_relais_km', 'KM', undefined], ['agent_relais_cm', 'CM', undefined], ['agent_relais_cg', 'CG', undefined],
+    ]);
   });
 
   test('mot de passe changé dans le secret : mis à jour via le writer canonique', async () => {

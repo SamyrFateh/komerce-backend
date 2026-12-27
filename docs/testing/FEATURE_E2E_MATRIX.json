@@ -206,8 +206,8 @@
         ]
       },
       "tests": {
-        "declared": 223,
-        "proofs": 227,
+        "declared": 225,
+        "proofs": 229,
         "byCategory": {
           "unit": [
             "tests/unit/product-360.test.js",
@@ -437,6 +437,8 @@
             "tests/integration/catalog-stock-sync-concurrency-real-db.test.js",
             "tests/integration/catalog-approval-queue-contract.test.js",
             "tests/integration/catalog-supplier-video-postgres.test.js",
+            "tests/integration/catalog-to-validate-postgres.test.js",
+            "tests/integration/product-sheet-postgres.test.js",
             "tests/integration/catalog-import-json.integration.test.js"
           ],
           "e2e-api": [

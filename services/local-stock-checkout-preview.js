@@ -7,7 +7,7 @@
  * @inputs        market_id, checkout_demands, location
  * @outputs       checkout_fulfillment_preview
  * @depends       db.js, services/local-stock-service.js
- * @used-by       routes/local-stock.js
+ * @used-by       routes/local-stock.js, services/public-cart-quote-service.js
  * @db-read       local_stock, local_stock_allocations
  * @db-write      none
  * @db-txn        read_only_projection_no_lock

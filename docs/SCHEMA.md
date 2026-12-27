@@ -1232,3 +1232,13 @@ Migration 516. Offre d'achat locale : un fournisseur, une variante, un marché, 
 
 `suppliers.owner_market_id` (migration 516) : marché du responsable qui gère ce fournisseur local, avec `owner_scope = 'market'`.
 <!-- /schema-pending -->
+
+<!-- schema-pending: catalog_glossary.kind, catalog_glossary.icon, catalog_glossary.is_generic (migration 517) -->
+
+Colonnes ajoutées au glossaire Catalogue (migration 517, intended_migration_schema ; présence live à vérifier) :
+
+- `catalog_glossary.kind` : `TERM` terminologie historique, `OBJECT` nom court pour le client, `FACT` phrase courte avec dessin. Traduction commerciale, jamais une preuve de classement douanier.
+- `catalog_glossary.icon` : clé du dessin (`config/catalog-fact-icons.js`), obligatoire pour `FACT`.
+- `catalog_glossary.is_generic` : nom utilisé seulement si aucune expression plus précise ne correspond.
+
+<!-- /schema-pending -->

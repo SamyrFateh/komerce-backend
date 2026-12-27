@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        product_detail_v1, modal_selection_state
  * @outputs       mobile_product_modal_dom
- * @depends       b-store.js, b-utils.js, b-modal-product.js, b-modal-image-ux.js, view-models/modal-selection-model.js, view-models/modal-cart-product-model.js
+ * @depends       b-store.js, b-utils.js, b-modal-product.js, b-modal-image-ux.js, b-simple-facts.js, view-models/modal-selection-model.js, view-models/modal-cart-product-model.js
  * @used-by       b-modal-product-detail-bootstrap.js
  * @db-read       none
  * @db-write      none
@@ -58,6 +58,7 @@ import {
 import { buildCarouselSlides, goToSlide } from './b-modal-product.js';
 import { setupImageUX } from './b-modal-image-ux.js';
 import { appendDemonstrationLink } from './b-modal-video.js';
+import { renderSimpleFacts, stopListening } from './b-simple-facts.js';
 import { wireBuyNowButton } from './b-modal-buybox-shared.js';
 import { reconcileDeliverySelection } from './view-models/delivery-mode-model.js';
 import { paintDetailFields } from './b-modal-product-fields.js';
@@ -797,6 +798,10 @@ export function renderMobileProductDetail(
     state.modalDeliverySelection
   );
 
+  // Fiche simple : les dessins se lisent avant tout le reste.
+  const simpleFacts = renderSimpleFacts(detail);
+  if (simpleFacts) root.appendChild(simpleFacts);
+
   // MDM-4: Option axes — le produit se configure avant toute information
   // logistique. Sur mobile, Couleur/Taille/etc. restent donc immédiatement
   // après l'identité commerciale.
@@ -822,7 +827,18 @@ export function renderMobileProductDetail(
   root.appendChild(trust);
 
   // MDM-7: Description below fold
-  renderBelowFold(detail, root, contentVm);
+  if (simpleFacts) {
+    // Le texte reste disponible, replié : il ne concurrence plus les dessins.
+    const more = document.createElement('details');
+    more.className = 'k-simple-more';
+    const label = document.createElement('summary');
+    label.textContent = 'Plus de détails';
+    more.appendChild(label);
+    renderBelowFold(detail, more, { ...contentVm, highlights: [] });
+    if (more.childElementCount > 1) root.appendChild(more);
+  } else {
+    renderBelowFold(detail, root, contentVm);
+  }
 
   // MDM-3: Identity into shell DOM
   renderIdentity(detail, selection);
@@ -835,6 +851,7 @@ export function renderMobileProductDetail(
 }
 
 export function clearMobileProductDetailState() {
+  stopListening();
   state.modalProductDetail = null;
   state.modalSelection = null;
   state.modalMediaSignature = '';

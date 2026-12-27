@@ -44,7 +44,7 @@ async function loadGlossary() {
   const { rows } = await db.query(
     `SELECT term_source, term_fr, note
        FROM catalog_glossary
-      WHERE is_active = TRUE
+      WHERE is_active = TRUE AND kind = 'TERM'
       ORDER BY term_source`
   );
   return rows;

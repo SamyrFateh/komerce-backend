@@ -121,7 +121,8 @@ async function updateCandidate(id, body = {}, actorId = null, q = db) {
   return rows[0];
 }
 
-async function scanCandidate(id, actorId = null, q = db) {
+/** `keepState` : refaire l'analyse d'un produit déjà remis au Catalogue (douane complétée) sans le sortir du Catalogue. */
+async function scanCandidate(id, actorId = null, q = db, { keepState = false } = {}) {
   const candidate = await requireCandidate(id, q);
   const config = await pricingEngine.loadGlobalConfig();
   const scan = await scanner.scanCandidate(candidate, { config });
@@ -133,9 +134,9 @@ async function scanCandidate(id, actorId = null, q = db) {
   };
   const { rows } = await q.query(
     `UPDATE sourcing_candidates
-        SET scan_result = $1, scan_at = NOW(), confidence = $2, state = 'scanned', updated_by = $3
+        SET scan_result = $1, scan_at = NOW(), confidence = $2, state = CASE WHEN $5::boolean THEN state ELSE 'scanned' END, updated_by = $3
       WHERE id = $4 RETURNING *`,
-    [JSON.stringify(merged), scan.confidence, actorId || null, id]
+    [JSON.stringify(merged), scan.confidence, actorId || null, id, keepState]
   );
   await q.query(
     `INSERT INTO sourcing_candidate_events (candidate_id, event_type, result, triggered_by)
@@ -143,6 +144,15 @@ async function scanCandidate(id, actorId = null, q = db) {
     [id, JSON.stringify(merged), actorId || null]
   );
   return rows[0];
+}
+
+/** Justificatifs commerciaux rattachés au candidat, sur le journal existant : référence, fichiers et empreintes. */
+async function recordCommercialProofs(candidateRef, { reference = null, files = [] } = {}, actorId = null, q = db) {
+  const { rows: [candidate] } = await q.query('SELECT id FROM sourcing_candidates WHERE candidate_ref = $1', [candidateRef]);
+  if (!candidate) throw new SourcingCandidateActionError(404, 'Candidat introuvable', 'candidate_not_found');
+  await q.query(
+    `INSERT INTO sourcing_candidate_events (candidate_id, event_type, changes, triggered_by) VALUES ($1, 'note_added', $2, $3)`,
+    [candidate.id, JSON.stringify({ commercial_proofs: { reference, files: files.map(f => ({ url: f.url, sha256: f.sha256, file_id: f.file_id || null, name: f.name || null })) } }), actorId || null]);
 }
 
 async function watchlistCandidate(id, actorId = null, q = db) {
@@ -602,6 +612,7 @@ async function linkCandidateToExistingProduct(client, { importId, supplierName, 
 }
 
 module.exports = {
+  recordCommercialProofs,
   linkCandidateToExistingProduct,
   SourcingCandidateActionError,
   SourcingCatalogueHandoffError,
