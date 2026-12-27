@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2591,
-    "edges": 12532,
+    "edges": 12533,
     "dbTables": 294,
     "doctrines": 932,
     "impactAreas": 219,
@@ -40808,7 +40808,8 @@
         "product_skus",
         "products",
         "purchase_orders",
-        "purchase_lines"
+        "purchase_lines",
+        "supplier_local_offers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -122643,6 +122644,12 @@
     },
     {
       "from": "services/supplier-source-resolution.js",
+      "to": "db:supplier_local_offers",
+      "type": "db-read",
+      "label": "supplier_local_offers"
+    },
+    {
+      "from": "services/supplier-source-resolution.js",
       "to": "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md",
       "type": "doctrine",
       "label": "docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md"
@@ -172521,7 +172528,8 @@
         "product_skus",
         "products",
         "purchase_orders",
-        "purchase_lines"
+        "purchase_lines",
+        "supplier_local_offers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -172539,6 +172547,7 @@
         "db:products",
         "db:purchase_lines",
         "db:purchase_orders",
+        "db:supplier_local_offers",
         "db:suppliers",
         "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md",
         "impact:catalog",
