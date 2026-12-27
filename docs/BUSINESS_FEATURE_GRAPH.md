@@ -284,7 +284,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 43
 - interfaces exposed: 159
 - internal APIs: 3
-- dependencies (consumes): 18 — market-control-plane, sourcing, local-stock, refunds, platform-ops, customs, business-rules, auth-identity, market, market-autonomy, market-delegation, infrastructure, logistics, catalog, auth, dashboard, orders, loyalty
+- dependencies (consumes): 19 — market-control-plane, sourcing, local-stock, purchasing, refunds, platform-ops, customs, business-rules, auth-identity, market, market-autonomy, market-delegation, infrastructure, logistics, catalog, auth, dashboard, orders, loyalty
 - consumers: 16 — catalog, customs, dashboard, infrastructure, logistics, loyalty, market-autonomy, market-control-plane, market-delegation, orders, platform-ops, purchasing, refunds, sourcing, admin-dashboard, decision-signals
 
 ### external-provider-contracts _(technical-transversal)_
@@ -613,7 +613,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - interfaces exposed: 45
 - internal APIs: 14
 - dependencies (consumes): 16 — market-delegation, documents, supplier-connectivity, external-provider-contracts, sourcing, catalog, infrastructure, orders, business-rules, auth, dashboard, market, economic-engine, notifications, incident-management, logistics
-- consumers: 11 — catalog, dashboard, infrastructure, logistics, market-delegation, orders, payments, platform-ops, refunds, sourcing, decision-signals
+- consumers: 12 — catalog, dashboard, economic-engine, infrastructure, logistics, market-delegation, orders, payments, platform-ops, refunds, sourcing, decision-signals
 
 ### recommendations _(business-feature)_
 
@@ -2407,6 +2407,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | economic-engine | market-control-plane (`market-control-plane (economic-eco-journey lit getControlPlane pour la préparation ECO du marché, sans autorité d’activation)`) | ✔ |
 | economic-engine | sourcing (`sourcing (lecture de pricing_global_access_grants, dont le writer admin est le service générique d autorités globales)`) | ✔ |
 | economic-engine | local-stock (`local-stock (provenance LOCAL_STOCK : applicabilité de la chaîne import au CDR ; preuve: services/pricing-engine.js -> services/local-stock-service.js)`) | ✔ |
+| economic-engine | purchasing (`purchasing (circuit d approvisionnement lu par le CDR : produit acheté dans ce seul marché ; preuve: services/pricing-engine.js -> services/supplier-source-resolution.js, lecture seule)`) | ✔ |
 | economic-engine | refunds (`refunds (dépendance data cross-feature observée et gouvernée par O5)`) | ✔ |
 | economic-engine | platform-ops (`platform-ops (dépendance data cross-feature observée et gouvernée par O5)`) | ✔ |
 | economic-engine | customs (`customs (dépendance data cross-feature observée et gouvernée par O5)`) | ✔ |
@@ -2712,11 +2713,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (1)
+### DETTE / DRIFT ACTIONNABLE (0)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ economic-engine -> purchasing — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "economic-engine" vers "purchasing"
+- none
 
 ### TOPOLOGIE ATTENDUE — hors dette (48)
 
@@ -2937,7 +2938,7 @@ Meta Graph monté : oui.
 | economic-engine | market-delegation | static-code | 9 | **DECLARED_AND_OBSERVED** |
 | economic-engine | orders | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | economic-engine | platform-ops | data-read | 2 | **DECLARED_AND_OBSERVED** |
-| economic-engine | purchasing | static-code | 1 | **OBSERVED_UNDECLARED** |
+| economic-engine | purchasing | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | economic-engine | refunds | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | economic-engine | sourcing | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | incident-management | decision-signals | static-code | 1 | **DECLARED_AND_OBSERVED** |
@@ -3233,7 +3234,6 @@ Meta Graph monté : oui.
 - `dashboard` → `loyalty` (canaux: static-code)
 - `dashboard` → `platform` (canaux: static-code)
 - `dashboard` → `settlement` (canaux: static-code)
-- `economic-engine` → `purchasing` (canaux: static-code)
 - `infrastructure` → `auth-passkey` (canaux: static-code)
 - `infrastructure` → `business-rules` (canaux: static-code)
 - `infrastructure` → `decision-signals` (canaux: static-code)
@@ -3309,11 +3309,11 @@ Composition-root owners (dérivés de l'ownership des fichiers wiring, pas du no
 | NON_RUNTIME_TEST | 22 | non-runtime-evidence |
 | TECHNICAL_PRIMITIVE | 0 | technical-dependency-policy |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 | business-dependency-declare-candidate |
-| CROSS_FEATURE_DIRECT_IMPORT | 1 | boundary-remediation-required |
+| CROSS_FEATURE_DIRECT_IMPORT | 0 | boundary-remediation-required |
 | BUSINESS_FEATURE_INTERFACE | 0 | business-dependency-declare-candidate |
 | PILOTING_CAPABILITY | 0 | piloting-capability-dependency |
 | UNCLASSIFIED | 0 | _(bloquant si > 0)_ |
-| **TOTAL** | **38** | |
+| **TOTAL** | **37** | |
 
 ### Projection dependencies
 
@@ -3384,7 +3384,7 @@ Consommation réelle d'un service transversal métier — candidat `contract.con
 
 require() direct d'un fichier d'une autre business-feature — couture à casser AVANT déclaration.
 
-- `economic-engine` → `purchasing` — business-file-import, RUNTIME_ONLY _(exception: direct-import)_
+- _none_
 
 ### Business feature interfaces
 
