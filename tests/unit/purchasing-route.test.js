@@ -160,8 +160,8 @@ describe('GET /api/purchasing/suppliers', () => {
     const res = await request(app).get('/api/purchasing/suppliers');
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
-      { id: 's1', name: 'Fournisseur A', has_api_key: true },
-      { id: 's2', name: 'Fournisseur B', has_api_key: false },
+      { id: 's1', name: 'Fournisseur A', recipe: false, has_api_key: true },
+      { id: 's2', name: 'Fournisseur B', recipe: false, has_api_key: false },
     ]);
     const [sql, params] = db.query.mock.calls[0];
     expect(sql).not.toMatch(/platform = \$/);

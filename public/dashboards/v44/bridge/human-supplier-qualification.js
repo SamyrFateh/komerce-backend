@@ -39,7 +39,7 @@
   const res=await fetcher(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
   if(!res.ok)throw Error('Lecture indisponible ('+res.status+').');return res.json();
  }
- async function mount(host,{fetcher=root.fetch.bind(root),actor=null,win=root}={}){
+ async function mount(host,{fetcher=root.fetch.bind(root),actor=null,isAdmin=false,win=root}={}){
   const doc=host.ownerDocument;
   const el=(tag,text,parent)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(parent)parent.append(n);return n;};
   const section=el('section',null,host);section.className='panel';section.dataset.humanSupplierQualification='true';
@@ -60,10 +60,13 @@
   const note=field('Note',doc.createElement('input'));note.type='text';note.maxLength=1000;
   const submit=el('button','Qualifier cette unité',form);submit.type='submit';submit.className='v44-qualification-submit primary';
   const opt=(sel,value,text,disabled)=>{const o=el('option',text,sel);o.value=value;if(disabled)o.disabled=true;return o;};
-  opt(supplier,'','— Choisir —');for(const s of options.suppliers)opt(supplier,s.supplier_id,s.name+' ('+(s.provider==='whatsapp'?'WhatsApp':'Local')+')');
+  const fillSuppliers=recipe=>{supplier.replaceChildren();opt(supplier,'','— Choisir —');for(const s of options.suppliers)if(recipe||s.recipe!==true)opt(supplier,s.supplier_id,s.name+' ('+(s.provider==='whatsapp'?'WhatsApp':'Local')+')'+(s.recipe===true?' · Recette':''));};
+  fillSuppliers(false);
+  const operational=options.suppliers.filter(s=>s.recipe!==true).length;
+  if(isAdmin&&options.suppliers.length>operational){const l=el('label',null,null);l.className='v44-source-filter';const c=el('input',null,l);c.type='checkbox';el('span','Afficher les fournisseurs de recette',l);form.before(l);c.addEventListener('change',()=>{fillSuppliers(c.checked);supplier.dispatchEvent(new win.Event('change'));});}
   opt(currency,'','— Choisir —');for(const c of options.currencies)opt(currency,c,c);
   const resetUnits=t=>{unit.replaceChildren();opt(unit,'',t);};resetUnits('Choisissez d’abord un fournisseur');
-  status.textContent=options.suppliers.length?'Prêt.':'Aucun fournisseur local ou WhatsApp actif.';
+  status.textContent=operational?'Choisissez un fournisseur.':'Aucun fournisseur local ou WhatsApp enregistré. Créez-en un depuis « Importer et traiter des produits » (Candidats).';
   let supplierRevision=0;
   supplier.addEventListener('change',async()=>{
    const revision=++supplierRevision,selected=supplier.value;
@@ -72,6 +75,7 @@
     const data=await getJson(fetcher,API+'/options?supplier_id='+encodeURIComponent(selected));
     if(revision!==supplierRevision||supplier.value!==selected||!section.isConnected)return;
     resetUnits(data.units.length?'— Choisir —':'Aucun produit rattaché à ce fournisseur');
+    status.dataset.feedbackState='';status.textContent=data.units.length?'Choisissez le produit et l’unité.':'Aucun produit rattaché à ce fournisseur. Ouvrez la fiche du produit dans le Catalogue, puis « Rattachement fournisseur ».';
     for(const u of data.units)opt(unit,JSON.stringify([u.product_ref,u.sku]),u.product_name+' · '+u.sku+(u.option_label?' ('+u.option_label+')':'')+(u.qualified?' — déjà qualifiée':''));
    }catch(e){if(revision===supplierRevision&&section.isConnected)resetUnits('Lecture indisponible');}
    finally{if(revision===supplierRevision&&section.isConnected)unit.disabled=false;}

@@ -159,6 +159,7 @@ module.exports = {
       'migrations/476_global_authority_revocation_audit.sql',
       'services/sourcing-human-supplier-qualification.js',
       'services/sourcing-human-supplier-qualification-read.js',
+      'utils/recipe-data.js',
       'services/sourcing-workspace.js',
       'services/sourcing-source-autopilot.js',
       'services/suppliers/aliexpress-discovery.js',

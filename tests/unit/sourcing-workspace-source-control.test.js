@@ -96,84 +96,52 @@ test('projection cockpit lit seulement les contrôles source nécessaires', asyn
 });
 
 
-test('OFF → ON prépare les capacités, certifie un vrai import puis active Production et autopilot', async () => {
-  mockListSources.mockResolvedValue([{
-    source_ref:'api:aliexpress',
-    label:'AliExpress',
-    status:'active',
-    autopilot_enabled:false,
-    runtime_enabled:true,
-    connector_ready:true, credential_status:'valid',
-    discovery_ready:true,
-    discovery_enabled:false,
-    sync_enabled:false,
-    import_enabled:false,
-    production_enabled:false,
-    production_runtime_certified:false,
-  }]);
-  mockRequireSource.mockResolvedValue({
-    source_ref:'api:aliexpress',
-    status:'active',
-    discovery_enabled:true,
-    sync_enabled:true,
-    import_enabled:true,
-    production_enabled:false,
-    production_certified_capture_id:'capture-1',
-    production_certified_at:'2026-09-29T09:00:00Z',
-  });
+test('ON refuse une source non certifiée : aucune préparation, aucun import, aucune activation', async () => {
+  mockRequireSource.mockResolvedValue({ source_ref:'api:aliexpress', status:'active', production_certified_at:null });
   mockHasRuntimeCertification.mockReturnValue(false);
-  mockRunSourceImportNow.mockResolvedValue({
-    status:'certified',
-    source_ref:'api:aliexpress',
-    run_ref:'KIR-000005',
-    pipeline_status:'CANONICAL_RESOLVED',
-  });
-  mockSetSourceActive.mockResolvedValue({
-    source_ref:'api:aliexpress',
-    autopilot_enabled:true,
-  });
 
-  const actor = { id:'admin-1', role:'admin' };
-  const result = await workspace.activateSourceAutopilot('api:aliexpress', actor);
-
-  expect(mockSetCapability.mock.calls.slice(0,3).map(call => call.slice(0,3))).toEqual([
-    ['api:aliexpress','discovery',true],
-    ['api:aliexpress','sync',true],
-    ['api:aliexpress','import',true],
-  ]);
-  expect(mockRunSourceImportNow).toHaveBeenCalledWith('api:aliexpress', {
-    actorId:'admin-1',
-    reason:'autopilot_activation_certification',
-  });
-  expect(mockSetCapability).toHaveBeenCalledWith(
-    'api:aliexpress','production',true,actor,'cockpit_autopilot_activation'
-  );
-  expect(mockSetSourceActive).toHaveBeenCalledWith('api:aliexpress', true, { runNow:false });
-  expect(result).toMatchObject({
-    autopilot_enabled:true,
-    prepared:true,
-    certification_run:{ run_ref:'KIR-000005', status:'certified' },
-  });
-});
-
-test('un vrai blocker runtime/connecteur garde le switch fail-closed', async () => {
-  mockListSources.mockResolvedValue([{
-    source_ref:'api:aliexpress',
-    label:'AliExpress',
-    status:'active',
-    autopilot_enabled:false,
-    runtime_enabled:true,
-    connector_ready:false,
-    connector_reason:'Credentials fournisseur absents',
-    discovery_ready:true,
-  }]);
-
-  await expect(workspace.activateSourceAutopilot('api:aliexpress', { id:'admin-1' }))
-    .rejects.toMatchObject({
-      status:409,
-      code:'sourcing_source_activation_blocked',
-      message:'Credentials fournisseur absents',
-    });
+  await expect(workspace.activateSourceAutopilot('api:aliexpress', { id:'admin-1', role:'admin' }))
+    .rejects.toMatchObject({ status:409, code:'sourcing_source_not_certified' });
   expect(mockSetCapability).not.toHaveBeenCalled();
   expect(mockRunSourceImportNow).not.toHaveBeenCalled();
+  expect(mockSetSourceActive).not.toHaveBeenCalled();
+});
+
+test('ON sur une source certifiée : active et lance un passage, sans ouvrir de capacité', async () => {
+  mockRequireSource.mockResolvedValue({ source_ref:'api:aliexpress', status:'active' });
+  mockHasRuntimeCertification.mockReturnValue(true);
+  mockSetSourceActive.mockResolvedValue({ source_ref:'api:aliexpress', autopilot_enabled:true });
+
+  await expect(workspace.activateSourceAutopilot('api:aliexpress', { id:'admin-1' }))
+    .resolves.toMatchObject({ autopilot_enabled:true });
+  expect(mockSetSourceActive).toHaveBeenCalledWith('api:aliexpress', true, { runNow:true });
+  expect(mockSetCapability).not.toHaveBeenCalled();
+});
+
+test('préparer : un vrai blocker runtime/connecteur reste fail-closed', async () => {
+  mockListSources.mockResolvedValue([{
+    source_ref:'api:aliexpress', label:'AliExpress', status:'active', autopilot_enabled:false, runtime_enabled:true,
+    connector_ready:false, connector_reason:'Credentials fournisseur absents', discovery_ready:true,
+  }]);
+  await expect(workspace.prepareSourceForCertification('api:aliexpress', { id:'admin-1' }))
+    .rejects.toMatchObject({ status:409, code:'sourcing_source_activation_blocked', message:'Credentials fournisseur absents' });
+  expect(mockSetCapability).not.toHaveBeenCalled();
+  expect(mockRunSourceImportNow).not.toHaveBeenCalled();
+});
+
+test('préparer : ouvre les capacités, certifie un vrai import puis autorise Production, automatique OFF', async () => {
+  mockListSources.mockResolvedValue([{
+    source_ref:'api:aliexpress', label:'AliExpress', status:'active', autopilot_enabled:false, runtime_enabled:true,
+    connector_ready:true, credential_status:'valid', discovery_ready:true, connection_test_status:'ok',
+    discovery_enabled:false, sync_enabled:false, import_enabled:false, production_enabled:false, production_runtime_certified:false,
+  }]);
+  mockRequireSource.mockResolvedValue({ source_ref:'api:aliexpress', status:'active', production_enabled:false });
+  mockHasRuntimeCertification.mockReturnValue(false);
+  mockRunSourceImportNow.mockResolvedValue({ status:'certified', source_ref:'api:aliexpress', run_ref:'KIR-000005' });
+
+  const actor = { id:'admin-1', role:'admin' };
+  await expect(workspace.prepareSourceForCertification('api:aliexpress', actor))
+    .resolves.toMatchObject({ autopilot_enabled:false, certification_run:{ run_ref:'KIR-000005' } });
+  expect(mockSetCapability.mock.calls.map(call => call[1])).toEqual(['discovery','sync','import','production']);
+  expect(mockSetSourceActive).not.toHaveBeenCalled();
 });

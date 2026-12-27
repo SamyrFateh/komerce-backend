@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        supplier_id (optionnel)
  * @outputs       listes de choix (fournisseurs humains, unités mappées) et état de qualification relu
- * @depends       db.js
+ * @depends       db.js, utils/recipe-data.js
  * @used-by       routes/admin-sourcing-workspace.js
  * @db-read       suppliers, product_suppliers, products, product_skus
  * @db-write      none
@@ -18,6 +18,7 @@
 'use strict';
 
 const db = require('../db');
+const { isRecipeSupplierName } = require('../utils/recipe-data');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CURRENCIES = ['AED', 'EUR', 'USD', 'KMF', 'PLN'];
 
@@ -36,7 +37,7 @@ async function readQualificationOptions({ supplier_id: supplierId } = {}, q = db
   const out = {
     scope: 'human_supplier_qualification',
     currencies: CURRENCIES,
-    suppliers: suppliers.map((s) => ({ supplier_id: s.id, name: s.name, provider: s.platform })),
+    suppliers: suppliers.map((s) => ({ supplier_id: s.id, name: s.name, provider: s.platform, recipe: isRecipeSupplierName(s.name) })),
     units: [],
   };
   if (supplierId == null || supplierId === '') return out;

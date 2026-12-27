@@ -61,6 +61,7 @@
 
 const express  = require('express');
 const router   = express.Router();
+const { isRecipeSupplierName } = require('../utils/recipe-data');
 const db       = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
 const log = require('../utils/logger').child({ module: 'purchasing' });
@@ -384,6 +385,7 @@ router.get('/suppliers', ...groupedGuard, async (req, res, next) => {
 
     const safe = rows.map(({ api_key_enc, api_secret_enc, ...s }) => ({
       ...s,
+      recipe: isRecipeSupplierName(s.name),
       has_api_key: !!api_key_enc,
     }));
 
