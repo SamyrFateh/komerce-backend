@@ -134,10 +134,10 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('market_delegation_audit', 'audit de delegation (configuration)', true),
   // Retention non arbitree : les nouvelles tables de coordination et leurs preuves restent protegees,
   // y compris en full. Un acteur encore reference bloque sa suppression, jamais une purge implicite.
-  F('hub_station_settings', 'reglages du responsable Hub ; configuration', true),
-  F('hub_sort_lanes', 'voies de tri declarees par le responsable Hub ; configuration', true),
   F('hub_task_leases', 'reservations de travail a duree limitee ; conservation jusqu a revue de retention', true),
   F('hub_task_lease_events', 'historique de reservation et reattribution ; conservation jusqu a revue de retention', true),
+  F('hub_station_settings', 'reglages du responsable Hub ; configuration', true),
+  S('hub_sort_lanes', 'voies de tri : celle d un relais de test part avec lui (FK CASCADE), les autres sont conservees'),
   F('market_eco_step_validations', 'preuves ECO append-only par marche ; conservation dans tous les modes'),
   F('market_cash_control_policies', 'politiques de controle cash'), F('market_cash_destinations', 'destinations cash'),
   F('market_central_collection_modes', 'modes de collecte centrale'), F('market_payment_providers', 'fournisseurs de paiement par marche'),
@@ -211,6 +211,7 @@ const FIXTURE_OWNER_COLUMNS = Object.freeze({
   decision_signal_global_access_grants: ['user_id'],
   webauthn_credentials: ['user_id'],
   hub_authorization_grants: ['user_id'],
+  hub_sort_lanes: ['relais_id'],
   e2e_test_accounts: ['user_id'],
   credential_action_tokens: ['user_id'],
 });
@@ -334,6 +335,11 @@ const FULL_MODE_PURGE_COLUMNS = Object.freeze([
   'market_cash_destinations.activated_by',
   'market_cash_destinations.proposed_by',
   'market_cash_control_policies.assignment_id',
+  // Decision proprietaire 2026-12-26 (« nettoyer tout le staging ») : traces laissees par les comptes de test retires.
+  'supplier_offer_continuity_policies.configured_by',
+  'hub_task_leases.actor_id',
+  'hub_task_lease_events.actor_id',
+  'hub_task_lease_events.previous_actor_id',
 ]);
 function resetScope(env = process.env) {
   const v = String(env.KOMERCE_STAGING_RESET_MODE || 'prudent').toLowerCase();
