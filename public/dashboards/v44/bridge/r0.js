@@ -683,10 +683,10 @@
           const request=tools.scopedFetch(fetcher,location.origin,user,journal,window.navigator.locks,notify);
           recheck.addEventListener('click',async()=>{if(!await request.recheck(recheck.dataset.operationId))warning.textContent='La preuve exacte reste indisponible.';});
           await window.KomerceCanonicalSourcingWorkspace.mountIntake({root:host,document,ui:window.KomerceCanonicalUI,fetch:request,user,confirm:window.confirm.bind(window),
-            // Route Achats existante, réservée par le serveur à l'administration et au Hub.
-            createSupplier:user.role!=='admin'?null:async name=>{
-              const res=await fetcher('/api/purchasing/suppliers',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({name,platform:'local',auto_order:false})});
-              const body=await res.json().catch(()=>null);if(!res.ok)throw Error(body?.error||'Création du fournisseur refusée.');return body;
+            // Même registre et mêmes contrôles que l'espace Fournisseurs.
+            createSupplier:async name=>{
+              const res=await request('/api/admin/workspaces/sourcing/suppliers',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({name,platform:'local'})});
+              const body=await res.json().catch(()=>null);if(!res.ok)throw Error(body?.error||'Création du fournisseur refusée.');return {id:body.result.supplier_id,name:body.result.name};
             }});
           notify(journal.get());
         }catch(error){started=false;if(root.isConnected)warning.textContent=error.message||'Actions Sourcing indisponibles.';}
@@ -698,6 +698,7 @@
       root.dataset.mounted = 'true';
       main.querySelectorAll('.sl-root > p.muted, .sl-root > .heading button[onclick^="v44Open"], [data-v44]').forEach(element => element.remove());
       suppressProfilePreview();
+      main.querySelectorAll('.sl-root .tabs button').forEach(tab=>{if(tab.textContent.trim()==='Portefeuille')tab.textContent='Fournisseurs';});
       // Keep the context outside the reader: async data rendering may replace
       // its contents. No additional reader, state or writer is introduced.
       const functionalSourcing=caps.role==='sourcing';
@@ -729,35 +730,16 @@
           }
           if(host.isConnected)return window.V44QualifiedOfferContinuity.mount(host,{exceptionsOnly,readOnly:exceptionsOnly,postLayout:true});
         };
-        const mountQualification=async host=>{
-          if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
-          await loadScript('/dashboards/v44/bridge/offer-approval.js');
-          await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
-          const user=await window.V44QualifiedOfferApproval.authority(window.fetch.bind(window),window.KomerceSourcingOperationTools).catch(()=>null);
-          if(host.isConnected)return window.V44HumanSupplierQualification.mount(host,{actor:user?.actor,isAdmin:caps.role==='admin'});
-        };
         const failure=host=>{if(host.isConnected)host.textContent='Lecture Sourcing indisponible ou accès refusé.';};
         if(sl.tab==='exceptions'){
           root.replaceChildren(body);
           void mountOffers(body,true).catch(()=>failure(body));
           return;
         }
-        // Keep mounted controls alive when changing contextual tabs, including
-        // pending/recovery state; only one panel is displayed at a time.
-        const menu=document.createElement('div');menu.className='tabs';
-        menu.setAttribute('aria-label','Actions du poste Sourcing');
-        const panels=['Qualification des unités','Revue des offres'].map((label,i)=>{
-          const host=document.createElement('div');host.hidden=i!==0;
-          const control=document.createElement('button');control.type='button';control.textContent=label;
-          menu.append(control);body.append(host);return {host,control,mounted:false};
-        });
-        function open(index){
-          panels.forEach((p,i)=>{p.host.hidden=i!==index;p.control.classList.toggle('on',i===index);p.control.setAttribute('aria-pressed',String(i===index));});
-          const p=panels[index];if(p.mounted)return;p.mounted=true;
-          void (index===0?mountQualification(p.host):mountOffers(p.host)).catch(()=>failure(p.host));
-        }
-        panels.forEach((p,i)=>p.control.addEventListener('click',()=>open(i)));
-        root.replaceChildren(menu,body);open(0);return;
+        // Confirmer une offre se fait depuis l'espace Fournisseurs, sur la variante concernée.
+        root.replaceChildren(body);
+        void mountOffers(body).catch(()=>failure(body));
+        return;
       }
       if (['overview', 'passages'].includes(sl.tab) && !sl.view) {
         const frame = document.createElement('iframe');
@@ -768,88 +750,29 @@
         return;
       }
       if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
-        const candidates = sl.tab === 'candidates';
-        if(candidates){
+        if(sl.tab === 'candidates'){
           const registry=document.createElement('div');root.replaceChildren(registry);mountCandidateRegistry(registry);
           if(['admin','sourcing'].includes(caps.role)&&caps.sourcingWrite===true&&destinations.includes('sourcing'))mountSourcingIntake(root,registry);
           return;
         }
-        // Authorized supplier management remains inside the V44 workstation.
-        // Reuse the Canonical editor and the existing scoped operation journal.
-        if (['admin','sourcing'].includes(caps.role) && caps.sourcingWrite===true && destinations.includes('sourcing')) {
-          const registryHost=document.createElement('div'),warning=document.createElement('p'),recheck=document.createElement('button');
-          warning.setAttribute('role','status');warning.hidden=true;
-          recheck.type='button';recheck.textContent='Relire la preuve serveur';recheck.hidden=true;
-          status.textContent='Chargement des fournisseurs…';
-          root.append(warning,recheck,registryHost);
-          void (async()=>{
-            if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
-            await loadScript('/dashboards/v44/bridge/offer-approval.js');
-            await loadScript('/dashboards/canonical/js/sourcing-workspace.js');
-            const tools=window.KomerceSourcingOperationTools,fetcher=window.fetch.bind(window);
-            const user=await window.V44QualifiedOfferApproval.authority(fetcher,tools);
-            if(!root.isConnected)return;
-            if(!user||!window.navigator?.locks)throw Error('Sourcing authority unavailable');
-            const journal=tools.mutationJournal(window.localStorage);
-            const notify=entry=>{
-              warning.hidden=!entry;
-              warning.textContent=entry?'Une opération Sourcing reste à vérifier. Aucun nouvel envoi automatique.':'';
-              recheck.hidden=!entry||entry.actor!==user.actor||entry.state!=='acknowledged';
-              recheck.dataset.operationId=entry?.id||'';
-            };
-            const request=tools.scopedFetch(fetcher,location.origin,user,journal,window.navigator.locks,notify);
-            recheck.addEventListener('click',async()=>{if(!await request.recheck(recheck.dataset.operationId))warning.textContent='La preuve exacte reste indisponible.';});
-            notify(journal.get());
-            await window.KomerceCanonicalSourcingWorkspace.mountSuppliers({root:registryHost,document,fetch:request,confirm:window.confirm.bind(window)});
-            status.remove();
-            // Preserve existing qualification and offer review for central Admin.
-            if(!functionalSourcing&&root.isConnected){
-              await loadScript('/dashboards/v44/bridge/offer-continuity.js');
-              if(root.isConnected)await window.V44QualifiedOfferContinuity.mount(root);
-              await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
-              if(root.isConnected)await window.V44HumanSupplierQualification.mount(root,{actor:user.actor,isAdmin:caps.role==='admin'});
-            }
-          })().catch(()=>{
-            if(!root.isConnected)return;
-            status.textContent='Gestion des fournisseurs indisponible ou accès refusé.';
-            if(!registryHost.querySelector('[data-v44-supplier-registry]'))registryHost.replaceChildren();
-          });
-          return;
-        }
-        const title = candidates ? 'Registre des candidats' : 'Portefeuille fournisseurs';
-        status.textContent = 'Chargement…';
-        fetch('/api/admin/workspaces/sourcing', {
-          credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
-        }).then(response => {
-          if (!response.ok) throw new Error('Lecture Sourcing indisponible.');
-          return response.json();
-        }).then(payload => {
-          if (!root.isConnected) return;
-          const rows = candidates ? payload?.candidates : payload?.suppliers;
-          if (payload?.scope?.mode !== 'global_sourcing' || !Array.isArray(rows)) throw new Error('Périmètre Sourcing invalide.');
-          const columns = candidates ? ['Référence', 'Produit', 'Fournisseur', 'État'] : ['Référence', 'Fournisseur', 'Statut'];
-          const values = rows.map(row => candidates
-            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state === 'imported_to_catalog' ? 'Importé au catalogue' : row.state]
-            : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
-          root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non disponible')))));
-          const registry = root.querySelector('table');
-          if (registry) { registry.classList.add('v44-business-table'); registry.dataset.v44SourcingRegistry = candidates ? 'candidates' : 'suppliers'; }
-          if (!candidates && !functionalSourcing) {
-            loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
-              if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);
-            }).then(() => loadScript('/dashboards/v44/bridge/human-supplier-qualification.js')).then(() => {
-              if (!root.isConnected) return null;
-              const tools = window.KomerceSourcingOperationTools;
-              const authority = tools && window.V44QualifiedOfferApproval
-                ? window.V44QualifiedOfferApproval.authority(window.fetch.bind(window), tools).catch(() => null) : Promise.resolve(null);
-              return authority.then(user => window.V44HumanSupplierQualification.mount(root, { actor: user && user.actor, isAdmin: caps.role === 'admin' }));
-            }).catch(() => {
-              if (root.isConnected) { const note=document.createElement('p'); note.textContent='Surveillance des offres indisponible.'; root.append(note); }
-            });
+        // Espace Fournisseurs : registre unique `suppliers`, lecture seule sans autorité d'écriture.
+        status.textContent='Chargement des fournisseurs…';
+        void (async()=>{
+          const {request,user,host}=await sourcingTransport(root);
+          await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
+          await loadScript('/dashboards/v44/bridge/suppliers-cockpit.js');
+          if(!root.isConnected)return;
+          status.remove();
+          const watch=document.createElement('details'),watchTitle=document.createElement('summary');
+          watchTitle.textContent='Surveillance de toutes les offres';watch.append(watchTitle);watch.hidden=true;
+          await window.V44SuppliersCockpit.mount(host,{request,actor:user?.actor,isAdmin:caps.role==='admin',onView:view=>{watch.hidden=functionalSourcing||view!=='list';}});
+          // Surveillance centrale des offres, conservée sous la liste pour la Direction.
+          if(!functionalSourcing&&root.isConnected){
+            root.append(watch);
+            await loadScript('/dashboards/v44/bridge/offer-continuity.js');
+            if(root.isConnected)await window.V44QualifiedOfferContinuity.mount(watch);
           }
-        }).catch(() => {
-          if (root.isConnected) status.textContent = 'Lecture Sourcing indisponible ou accès refusé.';
-        });
+        })().catch(()=>{if(root.isConnected){status.textContent='Fournisseurs indisponibles ou accès refusé.';if(!status.isConnected)root.append(status);}});
         return;
       }
       if (sl.tab !== 'sources' || sl.view) {
@@ -860,36 +783,44 @@
       // PR #5581 avait raccordé une consultation seule : les gestes reviennent par le même
       // transport vérifié (acteur, verrou, relecture) que le reste du poste Sourcing.
       status.textContent = 'Chargement des sources…';
-      const warning=document.createElement('p'),recheck=document.createElement('button'),sourcesHost=document.createElement('div');
-      warning.setAttribute('role','status');warning.hidden=true;
-      recheck.type='button';recheck.textContent='Relire la preuve serveur';recheck.hidden=true;
-      root.append(warning,recheck,sourcesHost);
       void (async()=>{
-        if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
-        await loadScript('/dashboards/v44/bridge/offer-approval.js');
+        const {request,user,host}=await sourcingTransport(root);
         await loadScript('/dashboards/v44/bridge/sourcing-sources.js');
-        const tools=window.KomerceSourcingOperationTools,fetcher=window.fetch.bind(window);
-        const canWrite=['admin','sourcing'].includes(caps.role)&&caps.sourcingWrite===true&&destinations.includes('sourcing')&&Boolean(window.navigator?.locks);
-        const user=canWrite?await window.V44QualifiedOfferApproval.authority(fetcher,tools).catch(()=>null):null;
         if(!root.isConnected)return;
-        let request=(url,options)=>fetcher(url,{...options,credentials:'same-origin',cache:'no-store'});
-        if(user){
-          const journal=tools.mutationJournal(window.localStorage);
-          const notify=entry=>{
-            warning.hidden=!entry;
-            warning.textContent=entry?'Une opération Sourcing reste à vérifier'+(entry.target?' · '+entry.target:'')+'. Aucun nouvel envoi automatique.':'';
-            recheck.hidden=!entry||entry.actor!==user.actor||entry.state!=='acknowledged';
-            recheck.dataset.operationId=entry?.id||'';
-          };
-          request=tools.scopedFetch(fetcher,location.origin,user,journal,window.navigator.locks,notify);
-          recheck.addEventListener('click',async()=>{if(!await request.recheck(recheck.dataset.operationId))warning.textContent='La preuve exacte reste indisponible.';});
-          notify(journal.get());
-        }
         status.remove();
-        await window.V44SourcingSources.mount(sourcesHost,{request,canWrite:Boolean(user),isAdmin:caps.role==='admin'});
+        await window.V44SourcingSources.mount(host,{request,canWrite:Boolean(user),isAdmin:caps.role==='admin'});
       })().catch(() => {
         if (root.isConnected) { status.textContent = 'Sources indisponibles ou accès refusé.'; if(!status.isConnected)root.append(status); }
       });
+    }
+
+    // Transport commun aux espaces Sources et Fournisseurs. Sans autorité relue, il ne sait que lire.
+    async function sourcingTransport(root){
+      const warning=document.createElement('p'),recheck=document.createElement('button'),host=document.createElement('div');
+      warning.setAttribute('role','status');warning.hidden=true;recheck.type='button';recheck.hidden=true;
+      root.append(warning,recheck,host);
+      if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+      await loadScript('/dashboards/v44/bridge/offer-approval.js');
+      const tools=window.KomerceSourcingOperationTools,fetcher=window.fetch.bind(window);
+      const canWrite=['admin','sourcing'].includes(caps.role)&&caps.sourcingWrite===true && destinations.includes('sourcing') && Boolean(window.navigator?.locks);
+      const user=canWrite?await window.V44QualifiedOfferApproval.authority(fetcher,tools).catch(()=>null):null;
+      if(!user)return {request:(url,options)=>fetcher(url,{...options,credentials:'same-origin',cache:'no-store'}),user:null,host};
+      const journal=tools.mutationJournal(window.localStorage);let request=null;
+      const notify=entry=>{
+        const release=Boolean(entry&&request?.canRelease(entry)),proof=Boolean(entry)&&entry.actor===user.actor&&entry.state==='acknowledged';
+        warning.hidden=!entry;
+        warning.textContent=!entry?'':release?'Le dernier geste sur '+entry.target+' a été refusé par le serveur. Vérifiez l’état affiché, puis libérez le poste.'
+          :'Une opération Sourcing reste à vérifier'+(entry.target?' · '+entry.target:'')+'. Aucun nouvel envoi automatique.';
+        recheck.hidden=!release&&!proof;recheck.textContent=release?'J’ai vérifié, libérer le poste':'Relire la preuve serveur';
+        recheck.dataset.operationId=entry?.id||'';recheck.dataset.release=String(release);
+      };
+      request=tools.scopedFetch(fetcher,location.origin,user,journal,window.navigator.locks,notify);
+      recheck.addEventListener('click',async()=>{
+        const id=recheck.dataset.operationId;
+        if(!await (recheck.dataset.release==='true'?request.release(id):request.recheck(id)))warning.textContent='La preuve exacte reste indisponible.';
+      });
+      notify(journal.get());
+      return {request,user,host};
     }
 
     const workspacesByPage = new Map();

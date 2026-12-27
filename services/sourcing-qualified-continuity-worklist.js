@@ -56,4 +56,4 @@ async function listPage(client,query={}, {inspectFn=inspect,now=new Date().toISO
   summary:{total:result.length,alerts:result.filter(x=>x.alert).length,suspended:result.filter(x=>!x.sellable).length}};
 }
 async function list(query){const c=await db.getClient();try{await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');const result=await listPage(c,query);await c.query('COMMIT');return result;}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}}
-module.exports={list,listPage,parsePage};
+module.exports={list,listPage,parsePage,inspect};

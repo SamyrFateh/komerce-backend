@@ -517,3 +517,4 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Lot 1 :** gestes de l'écran Sources rétablis (perdus par #5581), ON refusé par le serveur si la source n'est pas certifiée, confirmation avant tout passage réel, sources et fournisseurs de recette masqués sans suppression.
 - **Constats à traiter :** stock local compté par produit et non par variante (lot 5) ; fournisseur perdu à la promotion (lot 4) ; Portefeuille branché sur `partners` et non `suppliers` (lot 2).
 - **Suite :** lots 2 à 6, un par un. Aucun fournisseur réel appelé pendant les tests.
+- **Lot 2 (`claude/fournisseurs-lot2`) :** Portefeuille devient Fournisseurs, sur `suppliers` ; plus d'écriture Sourcing dans `partners` ; offre confirmée depuis sa variante ; un refus connu sur une source se libère après relecture.

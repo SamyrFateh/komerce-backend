@@ -6,18 +6,17 @@
  * @criticality   high
  * @inputs        business_references, sourcing_action_payloads, authenticated_actor
  * @outputs       global_sourcing_projection, sourcing_mutation_result
- * @depends       db.js, services/pricing-engine.js, services/customs-dynamic-category-classifier.js, services/sourcing-analysis.js, services/sourcing-mutations.js, services/sourcing-candidate-actions.js, services/sourcing-import-dispatch.js, services/sourcing-source-autopilot.js, services/sourcing-source-registry.js, services/sourcing-provider-control-policy.js, services/suppliers/catalog-import-orchestrator.js, services/partner-admin-service.js, utils/recipe-data.js
+ * @depends       db.js, services/pricing-engine.js, services/customs-dynamic-category-classifier.js, services/sourcing-analysis.js, services/sourcing-mutations.js, services/sourcing-candidate-actions.js, services/sourcing-import-dispatch.js, services/sourcing-source-autopilot.js, services/sourcing-source-registry.js, services/sourcing-provider-control-policy.js, services/suppliers/catalog-import-orchestrator.js, services/supplier-registry-service.js, utils/recipe-data.js
  * @used-by       routes/admin-sourcing-workspace.js
- * @db-read       products, sourcing_candidates, supplier_catalog_imports, suppliers, partners, suppliers_stats, sourcing_sources, sourcing_captures, boutique_categories, boutique_subcategories
+ * @db-read       products, sourcing_candidates, supplier_catalog_imports, suppliers, sourcing_sources, sourcing_captures, boutique_categories, boutique_subcategories
  * @db-write-via:sourcing-mutations products
  * @db-write-via:sourcing-candidate-actions sourcing_candidates, sourcing_candidate_events, products, catalog_media, product_variants, product_skus, product_sku_media
  * @db-write-via:catalog-import-orchestrator supplier_catalog_imports, sourcing_candidates
  * @db-write-via:sourcing-source-autopilot sourcing_sources, sourcing_captures
  * @db-write-via:sourcing-provider-control-policy sourcing_sources, sourcing_provider_control_events
- * @db-write-via:partner-admin-service partners
  * @db-txn        delegated_to_domain_authorities
- * @doctrine      global_sourcing_authority, browser_business_refs_only, sourcing_partners_only, source_autopilot_authority_delegated, workspace_orchestrates_not_reimplements
- * @impact-areas  sourcing, catalog, partners, admin-dashboard
+ * @doctrine      global_sourcing_authority, browser_business_refs_only, source_autopilot_authority_delegated, workspace_orchestrates_not_reimplements
+ * @impact-areas  sourcing, catalog, admin-dashboard
  * @version       2026-09
  */
 
@@ -34,7 +33,7 @@ const sourceAutopilot = require('./sourcing-source-autopilot');
 const sourceRegistry = require('./sourcing-source-registry');
 const providerPolicy = require('./sourcing-provider-control-policy');
 const catalogImport = require('./suppliers/catalog-import-orchestrator');
-const partnerAdmin = require('./partner-admin-service');
+const supplierRegistry = require('./supplier-registry-service');
 const pricingEngine = require('./pricing-engine');
 const categoryClassifier = require('./customs-dynamic-category-classifier');
 const commercialMapping = require('./supplier-commercial-category-mapping');
@@ -78,18 +77,6 @@ async function resolveCandidateRef(candidateRef, q = db) {
     [candidateRef]
   );
   if (!row) throw new SourcingWorkspaceError(404, 'Candidat introuvable', 'candidate_not_found');
-  return row;
-}
-
-async function resolvePartnerRef(partnerRef, q = db) {
-  const { rows: [row] } = await q.query(
-    `SELECT id, partner_ref
-       FROM partners
-      WHERE partner_ref = $1
-        AND partner_type = 'sourcing'`,
-    [partnerRef]
-  );
-  if (!row) throw new SourcingWorkspaceError(404, 'Fournisseur sourcing introuvable', 'sourcing_partner_not_found');
   return row;
 }
 
@@ -205,29 +192,6 @@ async function listCandidateRegistry({ state = 'all', offset = '0' } = {}) {
     has_more: rows.length > limit, candidates: rows.slice(0, limit) };
 }
 
-function sanitizePartner(row) {
-  if (!row) return row;
-  const { id, partner_type, ...rest } = row;
-  return { ...rest, partner_type: 'sourcing' };
-}
-
-async function listSourcingSuppliers() {
-  const [partners, stats] = await Promise.all([
-    partnerAdmin.listPartners({ type: 'sourcing' }),
-    partnerAdmin.getStats(),
-  ]);
-  const refById = new Map(partners.map(row => [String(row.id), row.partner_ref]));
-  const statsByRef = new Map();
-  for (const stat of stats) {
-    const partnerRef = refById.get(String(stat.partner_id));
-    if (partnerRef) statsByRef.set(partnerRef, stripInternalIds(stat));
-  }
-  return partners.map(row => ({
-    ...sanitizePartner(row),
-    stats: statsByRef.get(row.partner_ref) || null,
-  }));
-}
-
 function buildSummary({ portfolio, candidates, imports, suppliers, sources }) {
   const states = {};
   candidates.forEach(candidate => { states[candidate.state] = (states[candidate.state] || 0) + 1; });
@@ -258,7 +222,7 @@ async function buildWorkspace({ timings = null, candidateRef = null } = {}) {
     timed(timings, 'portfolio', listPortfolio()),
     timed(timings, 'imports', listImports()),
     timed(timings, 'candidates', listCandidates(candidateRef)),
-    timed(timings, 'suppliers', listSourcingSuppliers()),
+    timed(timings, 'suppliers', supplierRegistry.listSuppliers()),
     timed(timings, 'sources', sourceAutopilot.listSources()),
   ]);
   return {
@@ -815,27 +779,6 @@ async function setSourceAutopilot(sourceRef, enabled) {
   return sourceAutopilot.setSourceActive(sourceRef, Boolean(enabled), { runNow: Boolean(enabled) });
 }
 
-async function createSupplier(body) {
-  if (!body?.name) throw new SourcingWorkspaceError(400, 'name obligatoire', 'sourcing_partner_name_required');
-  if (body.partner_type && body.partner_type !== 'sourcing') {
-    throw new SourcingWorkspaceError(400, 'Le Workspace Sourcing ne gère que les fournisseurs sourcing', 'sourcing_partner_type_forbidden');
-  }
-  return sanitizePartner(await partnerAdmin.createPartner({ ...body, partner_type: 'sourcing' }));
-}
-
-async function updateSupplier(partnerRef, body) {
-  if (body?.partner_type && body.partner_type !== 'sourcing') {
-    throw new SourcingWorkspaceError(400, 'Le type partenaire ne peut pas sortir de sourcing', 'sourcing_partner_type_forbidden');
-  }
-  const partner = await resolvePartnerRef(partnerRef);
-  return sanitizePartner(await partnerAdmin.updatePartner(partner.id, { ...body, partner_type: 'sourcing' }));
-}
-
-async function setSupplierActive(partnerRef, isActive) {
-  const partner = await resolvePartnerRef(partnerRef);
-  return sanitizePartner(await partnerAdmin.updatePartner(partner.id, { is_active: Boolean(isActive), partner_type: 'sourcing' }));
-}
-
 module.exports = {
   timed,
   credentialStatus,
@@ -846,7 +789,6 @@ module.exports = {
   stripInternalIds,
   resolveProductRef,
   resolveCandidateRef,
-  resolvePartnerRef,
   buildWorkspace,
   listCandidateRegistry,
   listCatalogSuppliers,
@@ -878,7 +820,4 @@ module.exports = {
   deleteSourceRequest,
   listSourceRequests,
   testSourceConnection,
-  createSupplier,
-  updateSupplier,
-  setSupplierActive,
 };

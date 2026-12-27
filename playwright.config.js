@@ -73,7 +73,7 @@ const DASHBOARD_SPECS = [
   'v43-commerce',
   'v43-b4-pixel',
   'v43-catalogue',
-  'v43-sourcing', 'v44-sourcing-sources',
+  'v43-sourcing', 'v44-sourcing-sources', 'v44-suppliers-cockpit',
   'v43-stock',
   'v43-records',
   'relay-pickup-session',

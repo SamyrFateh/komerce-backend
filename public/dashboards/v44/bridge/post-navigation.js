@@ -114,12 +114,12 @@
   }
   function sourcingContext(tab) {
     return ({
-      work:['Mon poste','Qualifier les unités et examiner les observations des fournisseurs.'],
+      work:['Mon poste','Examiner les offres des fournisseurs locaux et WhatsApp. Pour confirmer une offre, ouvrez Fournisseurs.'],
       exceptions:['Mes exceptions','Consulter les offres suspendues ou à renouveler.'],
       overview:['Mes opérations','Suivre les passages et les indicateurs existants.'],
       passages:['Passages sourcing','Consulter le chemin de qualification et les opérations disponibles.'],
       candidates:['Registre des candidats','Rechercher les candidats par état ; le registre n’est pas une file de gestes à exécuter.'],
-      portfolio:['Portefeuille fournisseurs','Consulter les fournisseurs référencés, indépendamment des gestes de qualification.'],
+      portfolio:['Fournisseurs','Fiches, produits rattachés et offres d’achat. C’est le registre utilisé par les achats.'],
       sources:['Sources','Connecter, certifier et alimenter les fournisseurs connectés.'],
     })[tab] || null;
   }
