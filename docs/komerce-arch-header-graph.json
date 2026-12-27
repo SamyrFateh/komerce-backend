@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2580,
-    "edges": 12470,
+    "edges": 12472,
     "dbTables": 291,
     "doctrines": 929,
     "impactAreas": 219,
@@ -11603,13 +11603,15 @@
       ],
       "depends": [
         "middleware/auth.js",
-        "services/session-capabilities-service.js"
+        "services/session-capabilities-service.js",
+        "services/simulation-visibility.js"
       ],
       "usedBy": [
         "bootstrap/api-routes.js"
       ],
       "dbRead": [
-        "users"
+        "users",
+        "e2e_test_accounts"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -45839,6 +45841,11 @@
       "table": "providers"
     },
     {
+      "id": "db:e2e_test_accounts",
+      "type": "db-table",
+      "table": "e2e_test_accounts"
+    },
+    {
       "id": "db:market_team_invitations",
       "type": "db-table",
       "table": "market_team_invitations"
@@ -46307,11 +46314,6 @@
       "id": "db:hub_custody_events",
       "type": "db-table",
       "table": "hub_custody_events"
-    },
-    {
-      "id": "db:e2e_test_accounts",
-      "type": "db-table",
-      "table": "e2e_test_accounts"
     },
     {
       "id": "db:hub_task_leases",
@@ -72060,6 +72062,12 @@
       "label": "services/session-capabilities-service.js"
     },
     {
+      "from": "routes/market-delegation-session.js",
+      "to": "services/simulation-visibility.js",
+      "type": "depends",
+      "label": "services/simulation-visibility.js"
+    },
+    {
       "from": "bootstrap/api-routes.js",
       "to": "routes/market-delegation-session.js",
       "type": "uses",
@@ -72070,6 +72078,12 @@
       "to": "db:users",
       "type": "db-read",
       "label": "users"
+    },
+    {
+      "from": "routes/market-delegation-session.js",
+      "to": "db:e2e_test_accounts",
+      "type": "db-read",
+      "label": "e2e_test_accounts"
     },
     {
       "from": "routes/market-delegation-session.js",
@@ -141147,14 +141161,16 @@
       "purpose": null,
       "directDependsOn": [
         "middleware/auth.js",
-        "services/session-capabilities-service.js"
+        "services/session-capabilities-service.js",
+        "services/simulation-visibility.js"
       ],
       "directUsedBy": [
         "bootstrap/api-routes.js"
       ],
       "ownedFiles": [],
       "dbRead": [
-        "users"
+        "users",
+        "e2e_test_accounts"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -141169,6 +141185,7 @@
       ],
       "mustCheck": [
         "bootstrap/api-routes.js",
+        "db:e2e_test_accounts",
         "db:users",
         "doctrine:capability_is_the_authority_not_role",
         "doctrine:front_shows_only_what_server_allows",
@@ -141176,7 +141193,8 @@
         "impact:authorization",
         "impact:back-office-shell",
         "middleware/auth.js",
-        "services/session-capabilities-service.js"
+        "services/session-capabilities-service.js",
+        "services/simulation-visibility.js"
       ]
     },
     "routes/market-delegation-settlement.js": {
@@ -168868,6 +168886,7 @@
         "impact:relay",
         "owner:backend-core",
         "routes/hub-dashboard.js",
+        "routes/market-delegation-session.js",
         "routes/relay-dashboard.js"
       ]
     },
