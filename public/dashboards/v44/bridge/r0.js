@@ -1078,6 +1078,8 @@
         // Accès global (5 domaines) : action admin sous la liste des identités (liste de choix, motif, relecture serveur).
         const accessHost = document.createElement('div');
         main.append(accessHost);
+        const onSheet = event => { if (accessHost.isConnected) { accessHost.hidden = event.detail?.open === true; host.toggleAttribute('data-v44-user-sheet', accessHost.hidden); } else window.removeEventListener('km-v44-user-sheet', onSheet); };
+        window.addEventListener('km-v44-user-sheet', onSheet);
         loadScript('/dashboards/v44/bridge/global-access-admin.js')
           .then(() => { if (accessHost.isConnected) return window.V44GlobalAccessAdmin.mount(accessHost); })
           .catch(() => { accessHost.textContent = 'Accès Sourcing indisponible.'; });

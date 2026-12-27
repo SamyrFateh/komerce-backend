@@ -1423,6 +1423,10 @@ body.v44-post-shell > #nav > [data-v44-post-sidebar] {top:var(--km-shell-rendere
 }
 /* Accès global (Utilisateurs) : carte et grille canoniques ci-dessus ; seuls les écarts de mise en page sont ici. */
 [data-v44-transaction-forms="global-access"] { margin-top:14px; }
+[data-v44-transaction-forms="global-access"][hidden] { display:none; }
+[data-v44-user-sheet] iframe { border-color:transparent; }
+.v44-global-access > summary { padding:12px 16px;border:1px solid var(--km-color-line,#dfe5ec);border-radius:8px;background:var(--km-color-surface,#fff);font-size:14px;font-weight:600;cursor:pointer; }
+.v44-global-access[open] > summary { margin-bottom:8px; }
 [data-v44-transaction-forms="global-access"] .v44-form-intro { margin:0 0 12px;color:var(--km-color-muted,#68788a);font-size:13px; }
 [data-v44-transaction-forms="global-access"] .v4-form > button.ghost { padding:8px 14px;border:1px solid #9b302a;background:var(--km-color-surface,#fff);color:#9b302a; }
 @media(min-width:768px){

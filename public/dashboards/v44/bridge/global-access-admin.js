@@ -24,9 +24,11 @@
   const el=(t,x,p)=>{const n=doc.createElement(t);if(x!=null)n.textContent=x;if(p)p.append(n);return n;};
   // Structure canonique V44 : carte [data-wform] + grille .v4-form (transaction-forms.css), sans style propre à l'écran.
   host.dataset.v44TransactionForms='global-access';
-  const section=el('section',null,host);section.dataset.wform='globalAccess';section.dataset.sourcingAccessAdmin='true';
+  // Réglage rare et transversal : replié, pour ne pas se mêler à la liste des personnes.
+  const fold=el('details',null,host);fold.className='v44-global-access';el('summary','Droits étendus par domaine (catalogue, prix, sourcing…)',fold);
+  const section=el('section',null,fold);section.dataset.wform='globalAccess';section.dataset.sourcingAccessAdmin='true';
   el('h3','Accès global',section);
-  const intro=el('p','Autorité distincte du rôle : sans elle, un compte admin ne peut pas opérer le domaine choisi.',section);intro.className='v44-form-intro';
+  const intro=el('p','Donne à une personne le droit d’agir sur tout un domaine, pour tous les pays. À utiliser à une prise de poste, à retirer à un départ.',section);intro.className='v44-form-intro';
   const form=el('form',null,section);form.className='v4-form';form.noValidate=true;
   const field=(text,tag)=>{const l=el('label',null,form);el('span',text,l);return el(tag,null,l);};
   const dsel=field('Domaine','select');

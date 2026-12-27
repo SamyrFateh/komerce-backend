@@ -652,7 +652,15 @@ body[data-destination="orders"] .km-order-record-context strong {color:var(--km-
 /* Compact identity first; only the selected account action consumes space. */
 dialog.km-central-users-dialog[data-mode=detail] {width:min(640px,calc(100% - 24px));padding:16px 20px;}
 .km-central-users-dialog .km-central-users-header {position:sticky;top:0;background:#fff;z-index:2;margin:0 0 12px;padding:4px 0 8px;border-bottom:1px solid var(--km-color-line);}
-.km-central-users-dialog .km-user-dialog-close {width:40px;padding:4px;font-size:23px;line-height:1;}
+.km-central-users-dialog .km-user-dialog-close {width:auto;min-height:40px;padding:8px 14px;font-size:14px;line-height:1.3;white-space:nowrap;}
+dialog.km-central-users-dialog[data-v44-market-post] > .km-central-users-header {position:static;height:auto;}
+/* Fiche personne : une page simple, sans cadre dans un cadre ni titre en double. */
+dialog.km-central-users-dialog[data-v44-market-post][open] {background:transparent;padding:0;border:0;border-radius:0;}
+dialog.km-central-users-dialog[data-v44-market-post] > h2 {display:none;}
+dialog.km-central-users-dialog[data-v44-market-post] > .km-central-users-header {background:transparent;border-bottom:0;padding:0;margin:0 0 12px;}
+.km-user-activation {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:14px 16px;border:1px solid #e8c98a;border-radius:8px;background:#fff8ea;}
+.km-user-activation > :is(h3,p,label) {flex:1 1 100%;margin:0;}
+.km-user-activation > label {display:grid;gap:6px;}
 .km-central-user-detail > p {margin:3px 0;}
 .km-central-user-detail > h2 {margin:0 0 4px;}
 .km-central-user-detail > h3 {margin:12px 0 4px;}
@@ -790,3 +798,4 @@ body.km-compact-module main button.link { box-sizing: border-box; min-height: 40
 body.km-compact-module #other-actions .v43-check { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
 body.km-compact-module #other-actions .v43-check input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
 body.km-compact-module #other-actions [data-wform][hidden] { display: none; }
+.l5-identities :is(th,td):nth-child(n+3) {white-space:nowrap;}

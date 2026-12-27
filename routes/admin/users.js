@@ -420,13 +420,15 @@ router.post('/users/:id/resend-invitation', ...marketAuthorityGuard, async (req,
       const token = (await createActionToken(client, {
         userId: user.id, purpose: 'account_activation',
       })).token;
+      // Construit avant validation : une adresse publique absente annule tout, l'ancien lien reste bon.
+      const link = asLink ? credentialLink(token, 'account_activation') : null;
       await recordCentralUserOperation(client,prepared,{userId:user.id});
-      return { email: user.email, token };
+      return { email: user.email, token, link };
     },req);
     if (asLink) {
       log.info({ actorId: req.user.id, userId: req.params.id }, '[admin/users] Lien d’activation remis à la direction');
       res.set('Cache-Control', 'no-store');
-      return res.json({ success: true, invitation_sent: false, activation_link: credentialLink(result.token, 'account_activation'),
+      return res.json({ success: true, invitation_sent: false, activation_link: result.link,
         ...(req.get('X-Delegation-Actor') && { user_id: req.params.id }) });
     }
     const delivery = await sendCredentialLink({
