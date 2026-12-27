@@ -34,6 +34,7 @@
   const allowedClientId=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
   // Independent, read-only observation window. No fixture creation, no business writer.
   function observationAllowed(session,code){
+    if(session?.guidedRecipe===false)return false;
     return session?.destinations?.includes('orders')&&
       (session.role==='admin'&&session.central===true||session.role==='market_operator'&&session.markets?.some(m=>m.market_code===code&&m.capabilities?.includes('operations.read')));
   }

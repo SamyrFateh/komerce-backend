@@ -415,6 +415,7 @@
   // central admin, or a market manager holding operations.read on that market.
   const partnerJourneys=[['postes','Postes et métiers'],['commande','Dérouler une commande'],['argent','Dérouler l’argent'],['invendus','Dérouler un invendu']];
   function guidedRecipeUrl(role, destinations, caps, market) {
+    if (caps?.guidedRecipe===false) return null;
     if(!destinations.includes('orders'))return null;
     const readable=(caps?.markets||[]).filter(row=>/^[A-Z]{2}$/.test(row.market_code)&&
       (role==='admin'&&caps.central===true||role==='market_operator'&&row.capabilities?.includes('operations.read'))).map(row=>row.market_code);

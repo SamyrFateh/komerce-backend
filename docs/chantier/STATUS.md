@@ -494,8 +494,12 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Vérifié :** 2 725 tests boutique ; Safari (WebKit 26) et Chrome avec l'ancien comportement simulé, sur les données du staging.
 - **Reste :** les photos avec un vrai décor ou un fond gris clair ne peuvent pas se fondre ; il faut une autre photo principale ou un détourage.
 
-### 26/12 — Nettoyage complet du staging : outil prêt, effacement non lancé (Opus) · branche `claude/reset-staging-hub`
+### 27/12 — Nettoyage complet du staging : FAIT (Opus) · PR #5951, exécution 52036261857
 
 - **Décision propriétaire :** repartir de zéro sur le staging, puis recréer des comptes de recette propres et importer les vrais produits. Photos (« décor pleine carte », sans détourage) : à juger avec les vrais produits.
 - **Fait :** le mode `full` connaît les réservations de travail du Hub, les voies de tri des relais de test et les conditions fournisseur saisies par des comptes de test. Les modes `prudent` et `activity` gardent les journaux du Hub.
 - **Ordre :** répétition sans blocage, sauvegarde, accord explicite du propriétaire, effacement, comptes, import. **Aucun autre agent ne doit écrire sur le staging pendant l'effacement.**
+- **27/12, exécuté sur accord du propriétaire :** sauvegarde locale prouvée par restauration (12/12 contrôles), puis effacement `RESET_OK`, vérification indépendante verte. Boutiques KM, CM et CG vides et en service.
+- **Comptes recréés (11, vérifiés) :** admin, responsables (multi-pays, KM, CM, CG), finance, sourcing, agent Hub, responsable Hub, agent relais, transitaire. Le relais n'a que réception, remise et encaissement ; l'agent Hub n'a aucun droit finance (audit n° 8).
+- **Audit n° 38 :** « Recette guidée » réservée à la direction et aux comptes de recette (`guidedRecipe` dans `/api/market-delegation/session/capabilities`), branche `claude/recette-guidee-acces`.
+- **Reste :** comptes client, accès des partenaires, import des vrais produits avec toutes leurs photos, puis une commande complète de contrôle. Les preuves de recette antérieures portent sur des données effacées.
