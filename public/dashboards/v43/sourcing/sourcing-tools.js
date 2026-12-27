@@ -199,6 +199,12 @@
     return true;
   }
 
+  // Refus décidés avant toute écriture et tout appel fournisseur : rien à rapprocher.
+  const REFUSED_BEFORE_WRITE = new Set(['sourcing_actor_changed', 'sourcing_global_access_denied', 'HUB_TASK_LEASE_REQUIRED',
+    'HUB_TASK_INVALID', 'sourcing_source_not_certified', 'sourcing_source_connection_untested', 'sourcing_source_activation_blocked',
+    'sourcing_source_lifecycle_disabled', 'sourcing_autopilot_runtime_disabled', 'provider_capability_policy_off',
+    'provider_preproduction_capability_policy_off', 'sourcing_autopull_unavailable', 'sourcing_connector_not_ready',
+    'sourcing_credentials_not_valid', 'sourcing_source_already_exists']);
   const refusal = (error, status) => Response.json({ error }, { status });
 
   function scopedFetch(fetch, origin, user, journal, locks, notify = () => {}) {
@@ -246,8 +252,8 @@
             const response = await fetch(target.href, { ...options, headers, credentials: 'same-origin', cache: 'no-store' });
             const receipt = await response.clone().json().catch(() => null);
             if (!response.ok) {
-              // Ce code provient de la garde exécutée avant le writer.
-              if (receipt?.code === 'sourcing_actor_changed' || receipt?.code === 'sourcing_global_access_denied' || receipt?.code === 'HUB_TASK_LEASE_REQUIRED' || receipt?.code === 'HUB_TASK_INVALID') {
+              // Ces codes proviennent des gardes exécutées avant le writer.
+              if (REFUSED_BEFORE_WRITE.has(receipt?.code)) {
                 if (sameEntry(journal.get(), entry)) journal.clear();
                 return response;
               }

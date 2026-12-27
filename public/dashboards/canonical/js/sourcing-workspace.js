@@ -737,7 +737,8 @@
         try {
           const rows = await jsonRequest(context.fetch, `${ENDPOINT}/catalog-suppliers`, { timeoutMs: LOAD_TIMEOUT_MS });
           supplier.replaceChildren();
-          const options = Array.isArray(rows) ? rows : [];
+          // Les fournisseurs créés par une recette restent en base mais ne sont pas proposés.
+          const options = (Array.isArray(rows) ? rows : []).filter(row => row.recipe !== true);
           options.sort((a, b) => (a.system_key === 'central_hub' ? -1 : b.system_key === 'central_hub' ? 1 : a.name.localeCompare(b.name, 'fr')));
           options.forEach(row => {
             const option = doc.createElement('option');

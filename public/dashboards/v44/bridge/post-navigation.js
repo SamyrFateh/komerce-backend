@@ -120,7 +120,7 @@
       passages:['Passages sourcing','Consulter le chemin de qualification et les opérations disponibles.'],
       candidates:['Registre des candidats','Rechercher les candidats par état ; le registre n’est pas une file de gestes à exécuter.'],
       portfolio:['Portefeuille fournisseurs','Consulter les fournisseurs référencés, indépendamment des gestes de qualification.'],
-      sources:['Sources','Consulter les sources configurées et leur état réel.'],
+      sources:['Sources','Connecter, certifier et alimenter les fournisseurs connectés.'],
     })[tab] || null;
   }
   function mountChain(nav, role, destinations, page) {

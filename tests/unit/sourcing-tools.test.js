@@ -86,6 +86,15 @@ test.each([404, 409])('un refus HTTP %i conserve la preuve sans réémettre le P
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
+test('un refus décidé avant toute écriture libère le poste : source non certifiée', async () => {
+  const { fetch, send, stored } = setup();
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(Response.json({
+    error: 'Source non certifiée', code: 'sourcing_source_not_certified',
+  }, { status: 409 }));
+  expect((await send(source + '/activate', post)).status).toBe(409);
+  expect(stored()).toBeNull();
+});
+
 test('réponse perdue : journal partagé, pas de rejeu depuis un autre onglet', async () => {
   const { fetch, send, mount, stored } = setup();
   fetch.mockResolvedValueOnce(authority()).mockRejectedValueOnce(Error('connection'));

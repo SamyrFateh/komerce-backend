@@ -13,15 +13,15 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 912,
+    "scannedCodeFiles": 913,
     "filesWithFullHeaders": 827,
-    "filesWithLiteHeaders": 85,
-    "filesWithAnyHeaders": 912,
+    "filesWithLiteHeaders": 86,
+    "filesWithAnyHeaders": 913,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2580,
-    "edges": 12472,
+    "graphNodes": 2581,
+    "edges": 12475,
     "dbTables": 291,
     "doctrines": 929,
     "impactAreas": 219,
@@ -41,7 +41,7 @@
     "decision-signals": 14,
     "market": 10,
     "economic-engine": 78,
-    "sourcing": 45,
+    "sourcing": 46,
     "logistics": 87,
     "boutique": 25,
     "checkout": 4,
@@ -103,7 +103,7 @@
     "util-ui": 1,
     "ui-infrastructure": 1,
     "state": 1,
-    "util": 32,
+    "util": 33,
     "frontend": 1,
     "domain-helper": 4,
     "adapter": 6,
@@ -132,7 +132,7 @@
     "critical": 134,
     "medium": 165,
     "high": 515,
-    "low": 96,
+    "low": 97,
     "unknown": 2
   },
   "nodes": [
@@ -38939,7 +38939,8 @@
         "listes de choix (fournisseurs humains, unités mappées) et état de qualification relu"
       ],
       "depends": [
-        "db.js"
+        "db.js",
+        "utils/recipe-data.js"
       ],
       "usedBy": [
         "routes/admin-sourcing-workspace.js"
@@ -39913,7 +39914,8 @@
         "services/sourcing-source-registry.js",
         "services/sourcing-provider-control-policy.js",
         "services/suppliers/catalog-import-orchestrator.js",
-        "services/partner-admin-service.js"
+        "services/partner-admin-service.js",
+        "utils/recipe-data.js"
       ],
       "usedBy": [
         "routes/admin-sourcing-workspace.js"
@@ -44956,6 +44958,29 @@
         "checkout"
       ],
       "version": "2026-10"
+    },
+    {
+      "id": "utils/recipe-data.js",
+      "file": "utils/recipe-data.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "recipe-data",
+      "domain": "sourcing",
+      "layer": "util",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Reconnaître une source ou un fournisseur créé par une recette, d'après son préfixe réservé. Lecture seule : sert à masquer, jamais à supprimer.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [],
+      "version": null
     },
     {
       "id": "utils/reference.js",
@@ -119227,6 +119252,12 @@
       "label": "db.js"
     },
     {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "utils/recipe-data.js",
+      "type": "depends",
+      "label": "utils/recipe-data.js"
+    },
+    {
       "from": "routes/admin-sourcing-workspace.js",
       "to": "services/sourcing-human-supplier-qualification-read.js",
       "type": "uses",
@@ -120883,6 +120914,12 @@
       "to": "services/partner-admin-service.js",
       "type": "depends",
       "label": "services/partner-admin-service.js"
+    },
+    {
+      "from": "services/sourcing-workspace.js",
+      "to": "utils/recipe-data.js",
+      "type": "depends",
+      "label": "utils/recipe-data.js"
     },
     {
       "from": "routes/admin-sourcing-workspace.js",
@@ -128412,6 +128449,12 @@
       "to": "impact:checkout",
       "type": "impact",
       "label": "checkout"
+    },
+    {
+      "from": "utils/recipe-data.js",
+      "to": "owner:backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
     },
     {
       "from": "routes/hub-dashboard.js",
@@ -170003,7 +170046,8 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
-        "db.js"
+        "db.js",
+        "utils/recipe-data.js"
       ],
       "directUsedBy": [
         "routes/admin-sourcing-workspace.js"
@@ -170033,7 +170077,8 @@
         "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md",
         "impact:admin-dashboard",
         "impact:sourcing",
-        "routes/admin-sourcing-workspace.js"
+        "routes/admin-sourcing-workspace.js",
+        "utils/recipe-data.js"
       ]
     },
     "services/sourcing-human-supplier-qualification.js": {
@@ -171000,7 +171045,8 @@
         "services/sourcing-source-registry.js",
         "services/sourcing-provider-control-policy.js",
         "services/suppliers/catalog-import-orchestrator.js",
-        "services/partner-admin-service.js"
+        "services/partner-admin-service.js",
+        "utils/recipe-data.js"
       ],
       "directUsedBy": [
         "routes/admin-sourcing-workspace.js"
@@ -171118,7 +171164,8 @@
         "services/sourcing-provider-control-policy.js",
         "services/sourcing-source-autopilot.js",
         "services/sourcing-source-registry.js",
-        "services/suppliers/catalog-import-orchestrator.js"
+        "services/suppliers/catalog-import-orchestrator.js",
+        "utils/recipe-data.js"
       ]
     },
     "services/stripe-refund-authority.js": {
@@ -176131,6 +176178,27 @@
         "services/supplier-catalog-scanner.js",
         "utils/logger.js",
         "utils/rules.js"
+      ]
+    },
+    "utils/recipe-data.js": {
+      "role": "recipe-data",
+      "domain": "sourcing",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "owner:backend-core",
+      "purpose": "Reconnaître une source ou un fournisseur créé par une recette, d'après son préfixe réservé. Lecture seule : sert à masquer, jamais à supprimer.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [],
+      "mustCheck": [
+        "owner:backend-core",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/sourcing-workspace.js"
       ]
     },
     "utils/reference.js": {

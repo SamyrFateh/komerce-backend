@@ -6690,6 +6690,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/sourcing-sources.js",
+        "resolvedPath": "public/dashboards/v44/bridge/sourcing-sources.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/offer-continuity.js",
         "resolvedPath": "public/dashboards/v44/bridge/offer-continuity.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -26383,6 +26390,13 @@
         "category": "services",
         "declared": "services/sourcing-human-supplier-qualification-read.js",
         "resolvedPath": "services/sourcing-human-supplier-qualification-read.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "sourcing",
+        "category": "services",
+        "declared": "utils/recipe-data.js",
+        "resolvedPath": "utils/recipe-data.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -59778,6 +59792,10 @@
                 "targetFile": "services/sourcing-qualified-continuity-read.js"
               },
               {
+                "sourceFileId": "routes/purchasing.js",
+                "targetFile": "utils/recipe-data.js"
+              },
+              {
                 "sourceFileId": "tests/unit/allegro-fulfillment-adapter.test.js",
                 "targetFile": "services/sourcing-canonical-unit-product-sku-resolution.js"
               },
@@ -62620,7 +62638,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2875
+        "filesObserved": 2877
       },
       "boutique": {
         "filesObserved": 229,
@@ -67371,8 +67389,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 797,
-        "technicalNodesOwned": 797,
+        "technicalNodesTotal": 798,
+        "technicalNodesOwned": 798,
         "technicalOrphans": 0
       },
       "dash": {

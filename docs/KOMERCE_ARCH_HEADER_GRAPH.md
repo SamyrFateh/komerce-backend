@@ -6,15 +6,15 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 912
+- Scanned code files: 913
 - Files with full headers: 827
-- Files with lite headers: 85
-- Files with any headers: 912
+- Files with lite headers: 86
+- Files with any headers: 913
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2580
-- Edges: 12472
+- Graph nodes: 2581
+- Edges: 12475
 - DB tables: 291
 - Doctrines: 929
 - Impact areas: 219
@@ -70,7 +70,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - shared: 1
 - shared-cart: 25
 - shared-cart-modal: 8
-- sourcing: 45
+- sourcing: 46
 - supplier-connectivity: 4
 - tracking: 1
 - unsold-resolution: 1
@@ -117,7 +117,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-service: 5
 - ui-state: 1
 - unknown: 1
-- util: 32
+- util: 33
 - util-ui: 1
 - utility: 3
 - validators: 1
@@ -862,6 +862,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/sourcing-qualified-continuity-read.js -> owner backend-core (sourcing-qualified-continuity-read)
 - services/sourcing-qualified-continuity-worklist.js -> owner backend-core (sourcing-qualified-continuity-worklist)
 - services/sourcing-qualified-continuity-write.js -> owner backend-core (sourcing-qualified-continuity-write)
+- utils/recipe-data.js -> owner backend-core (recipe-data)
 
 ## DB Write Edges
 

@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        business_references, sourcing_action_payloads, authenticated_actor
  * @outputs       global_sourcing_projection, sourcing_mutation_result
- * @depends       db.js, services/pricing-engine.js, services/customs-dynamic-category-classifier.js, services/sourcing-analysis.js, services/sourcing-mutations.js, services/sourcing-candidate-actions.js, services/sourcing-import-dispatch.js, services/sourcing-source-autopilot.js, services/sourcing-source-registry.js, services/sourcing-provider-control-policy.js, services/suppliers/catalog-import-orchestrator.js, services/partner-admin-service.js
+ * @depends       db.js, services/pricing-engine.js, services/customs-dynamic-category-classifier.js, services/sourcing-analysis.js, services/sourcing-mutations.js, services/sourcing-candidate-actions.js, services/sourcing-import-dispatch.js, services/sourcing-source-autopilot.js, services/sourcing-source-registry.js, services/sourcing-provider-control-policy.js, services/suppliers/catalog-import-orchestrator.js, services/partner-admin-service.js, utils/recipe-data.js
  * @used-by       routes/admin-sourcing-workspace.js
  * @db-read       products, sourcing_candidates, supplier_catalog_imports, suppliers, partners, suppliers_stats, sourcing_sources, sourcing_captures, boutique_categories, boutique_subcategories
  * @db-write-via:sourcing-mutations products
@@ -29,6 +29,7 @@ const sourcingMutations = require('./sourcing-mutations');
 const candidateActions = require('./sourcing-candidate-actions');
 const importDispatch = require('./sourcing-import-dispatch');
 const credentialService = require('./provider-credential-service');
+const { isRecipeSourceRef, isRecipeSupplierName } = require('../utils/recipe-data');
 const sourceAutopilot = require('./sourcing-source-autopilot');
 const sourceRegistry = require('./sourcing-source-registry');
 const providerPolicy = require('./sourcing-provider-control-policy');
@@ -279,7 +280,7 @@ async function listCatalogSuppliers() {
       WHERE is_active = TRUE AND deleted_at IS NULL
       ORDER BY CASE WHEN system_key = 'central_hub' THEN 0 ELSE 1 END, lower(name), id`
   );
-  return rows;
+  return rows.map(row => ({ ...row, recipe: isRecipeSupplierName(row.name) }));
 }
 
 function projectSourceControl(source) {
@@ -326,6 +327,7 @@ function projectSourceControl(source) {
   return {
     source_ref: source.source_ref,
     label: source.label || source.adapter_type || source.source_ref,
+    recipe: isRecipeSourceRef(source.source_ref),
     display_name: source.display_name ?? null,
     supplier_name: source.supplier_name || null,
     autopilot_enabled: Boolean(source.autopilot_enabled),
@@ -698,18 +700,18 @@ async function prepareSourceForCertification(sourceRef, actor) {
   return { ...prepared, autopilot_enabled: false };
 }
 
-async function activateSourceAutopilot(sourceRef, actor) {
-  const prepared = await prepareSource(sourceRef, actor);
-  const state = await sourceAutopilot.setSourceActive(sourceRef, true, {
-    runNow: prepared.certification_run == null,
-  });
-
-  return {
-    ...state,
-    prepared: prepared.prepared,
-    enabled_capabilities: prepared.enabled_capabilities,
-    certification_run: prepared.certification_run,
-  };
+// Décision propriétaire (27/12/2026) : ON n'est jamais une certification déguisée. « Préparer et
+// certifier » reste un geste distinct ; ici, aucune capacité n'est ouverte à la place de l'opérateur.
+async function activateSourceAutopilot(sourceRef) {
+  const source = await sourceAutopilot.requireSource(sourceRef);
+  if (!providerPolicy.hasRuntimeCertification(source)) {
+    throw new SourcingWorkspaceError(
+      409,
+      'Source non certifiée : lancez d’abord « Préparer et certifier »',
+      'sourcing_source_not_certified'
+    );
+  }
+  return sourceAutopilot.setSourceActive(sourceRef, true, { runNow: true });
 }
 
 async function sourceControlFor(sourceRef) {

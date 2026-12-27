@@ -510,3 +510,10 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Clients de recette KM, CM et CG :** recréés. **Partenaires CM et CG :** comptes personnels créés par le propriétaire ; la recette guidée se joue avec les comptes de recette « responsable » de leur pays.
 - **Liste d'ouverture :** brancher un service d'e-mail (Brevo) et vérifier un envoi réel.
 - **Fiche utilisateur refaite (demande propriétaire) :** « ← Retour aux utilisateurs » remplace la croix, activation en tête, « Supprimer l'utilisateur » remplace « Anonymiser le compte » (même traitement serveur, historique conservé), comptes supprimés absents de la liste, droits par domaine repliés et masqués quand une fiche est ouverte.
+
+### 27/12 — Sourcing et cockpit fournisseurs (Opus) · branche `claude/sourcing-lot1`
+
+- **Décisions propriétaire :** registre fournisseur unique `suppliers` ; circuit Hub ou local porté par l'offre ; achat local sans PO, facture obligatoire ; le responsable approuve seul ses offres locales, la Direction garde le paiement et l'approbation des fiches produit ; retour au fournisseur local après l'ouverture.
+- **Lot 1 :** gestes de l'écran Sources rétablis (perdus par #5581), ON refusé par le serveur si la source n'est pas certifiée, confirmation avant tout passage réel, sources et fournisseurs de recette masqués sans suppression.
+- **Constats à traiter :** stock local compté par produit et non par variante (lot 5) ; fournisseur perdu à la promotion (lot 4) ; Portefeuille branché sur `partners` et non `suppliers` (lot 2).
+- **Suite :** lots 2 à 6, un par un. Aucun fournisseur réel appelé pendant les tests.

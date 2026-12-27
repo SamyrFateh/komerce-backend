@@ -609,7 +609,6 @@
       }).catch(() => { if (root.isConnected) root.textContent = 'Garde indisponible ou accès refusé.'; });
     }
 
-    let sourcingReference;
     function mountCandidateRegistry(root) {
       const labels = Object.freeze({
         all:'Tous les états',raw_imported:'Reçu brut',normalized:'Normalisé',scanned:'Contrôlé',
@@ -735,7 +734,7 @@
           await loadScript('/dashboards/v44/bridge/offer-approval.js');
           await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
           const user=await window.V44QualifiedOfferApproval.authority(window.fetch.bind(window),window.KomerceSourcingOperationTools).catch(()=>null);
-          if(host.isConnected)return window.V44HumanSupplierQualification.mount(host,{actor:user?.actor});
+          if(host.isConnected)return window.V44HumanSupplierQualification.mount(host,{actor:user?.actor,isAdmin:caps.role==='admin'});
         };
         const failure=host=>{if(host.isConnected)host.textContent='Lecture Sourcing indisponible ou accès refusé.';};
         if(sl.tab==='exceptions'){
@@ -808,7 +807,7 @@
               await loadScript('/dashboards/v44/bridge/offer-continuity.js');
               if(root.isConnected)await window.V44QualifiedOfferContinuity.mount(root);
               await loadScript('/dashboards/v44/bridge/human-supplier-qualification.js');
-              if(root.isConnected)await window.V44HumanSupplierQualification.mount(root,{actor:user.actor});
+              if(root.isConnected)await window.V44HumanSupplierQualification.mount(root,{actor:user.actor,isAdmin:caps.role==='admin'});
             }
           })().catch(()=>{
             if(!root.isConnected)return;
@@ -843,7 +842,7 @@
               const tools = window.KomerceSourcingOperationTools;
               const authority = tools && window.V44QualifiedOfferApproval
                 ? window.V44QualifiedOfferApproval.authority(window.fetch.bind(window), tools).catch(() => null) : Promise.resolve(null);
-              return authority.then(user => window.V44HumanSupplierQualification.mount(root, { actor: user && user.actor }));
+              return authority.then(user => window.V44HumanSupplierQualification.mount(root, { actor: user && user.actor, isAdmin: caps.role === 'admin' }));
             }).catch(() => {
               if (root.isConnected) { const note=document.createElement('p'); note.textContent='Surveillance des offres indisponible.'; root.append(note); }
             });
@@ -858,45 +857,38 @@
         return;
       }
 
+      // PR #5581 avait raccordé une consultation seule : les gestes reviennent par le même
+      // transport vérifié (acteur, verrou, relecture) que le reste du poste Sourcing.
       status.textContent = 'Chargement des sources…';
-      sourcingReference ||= loadScript('/dashboards/v43/sourcing/sourcing-reference.js')
-        .catch(error => { sourcingReference = null; throw error; });
-      const cockpit = fetch('/api/admin/workspaces/sourcing/import-cockpit', {
-        credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
-      }).then(response => {
-        if (!response.ok) throw new Error('Lecture des sources indisponible.');
-        return response.json();
-      });
-      Promise.all([sourcingReference, cockpit]).then(([, payload]) => {
-        if (!root.isConnected) return;
-        const sources = payload?.source_controls;
-        if (!Array.isArray(sources) || sources.some(source => typeof source?.source_ref !== 'string' || !source.source_ref.trim())) {
-          throw new Error('Projection des sources invalide.');
+      const warning=document.createElement('p'),recheck=document.createElement('button'),sourcesHost=document.createElement('div');
+      warning.setAttribute('role','status');warning.hidden=true;
+      recheck.type='button';recheck.textContent='Relire la preuve serveur';recheck.hidden=true;
+      root.append(warning,recheck,sourcesHost);
+      void (async()=>{
+        if(!window.KomerceSourcingOperationTools)await loadScript('/dashboards/v43/sourcing/sourcing-tools.js');
+        await loadScript('/dashboards/v44/bridge/offer-approval.js');
+        await loadScript('/dashboards/v44/bridge/sourcing-sources.js');
+        const tools=window.KomerceSourcingOperationTools,fetcher=window.fetch.bind(window);
+        const canWrite=['admin','sourcing'].includes(caps.role)&&caps.sourcingWrite===true&&destinations.includes('sourcing')&&Boolean(window.navigator?.locks);
+        const user=canWrite?await window.V44QualifiedOfferApproval.authority(fetcher,tools).catch(()=>null):null;
+        if(!root.isConnected)return;
+        let request=(url,options)=>fetcher(url,{...options,credentials:'same-origin',cache:'no-store'});
+        if(user){
+          const journal=tools.mutationJournal(window.localStorage);
+          const notify=entry=>{
+            warning.hidden=!entry;
+            warning.textContent=entry?'Une opération Sourcing reste à vérifier'+(entry.target?' · '+entry.target:'')+'. Aucun nouvel envoi automatique.':'';
+            recheck.hidden=!entry||entry.actor!==user.actor||entry.state!=='acknowledged';
+            recheck.dataset.operationId=entry?.id||'';
+          };
+          request=tools.scopedFetch(fetcher,location.origin,user,journal,window.navigator.locks,notify);
+          recheck.addEventListener('click',async()=>{if(!await request.recheck(recheck.dataset.operationId))warning.textContent='La preuve exacte reste indisponible.';});
+          notify(journal.get());
         }
-        if (!sources.length) {
-          status.textContent = 'Aucune source configurée.';
-          return;
-        }
-        const view = window.V43SourcingReference({
-          esc, NP: 'Non disponible', sl: { requests: [] }, attrs: () => 'disabled',
-          slSources: sources.map(source => ({
-            ref: source.source_ref, name: source.label || source.source_ref, state: source.state,
-            on: source.autopilot_enabled, ready: source.autopilot_ready === true,
-            verified: source.connection?.verified, auth: source.auth?.mode,
-          })),
-        });
-        root.innerHTML = view.sources();
-        root.querySelectorAll('button').forEach(button => {
-          if (button.closest('.sl-source-switch')) {
-            const state = document.createElement('span');
-            state.textContent = button.textContent.split(' · ')[0];
-            button.replaceWith(state);
-          } else {
-            button.remove();
-          }
-        });
-      }).catch(() => {
-        if (root.isConnected) status.textContent = 'Sources indisponibles ou accès refusé.';
+        status.remove();
+        await window.V44SourcingSources.mount(sourcesHost,{request,canWrite:Boolean(user),isAdmin:caps.role==='admin'});
+      })().catch(() => {
+        if (root.isConnected) { status.textContent = 'Sources indisponibles ou accès refusé.'; if(!status.isConnected)root.append(status); }
       });
     }
 

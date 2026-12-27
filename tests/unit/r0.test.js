@@ -31,11 +31,12 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
   expect(bridge).toContain('if (destinations.includes(key)) changePage(key);');
   expect(bridge).not.toMatch(/km-domains|km-destinations|kmOpenDomain/);
   const buttonSites = bridge.split('\n').filter(line => line.includes("createElement('button')"));
-  expect(buttonSites).toHaveLength(4);
+  expect(buttonSites).toHaveLength(5);
   expect(bridge.split(buttonSites[0])[0].trimEnd()).toMatch(/\[data-v44-logout\]'\)\) return;$/);
   expect(buttonSites[1]).toContain("recheck=document.createElement('button'),host=");
   expect(buttonSites[2]).toContain('const control=');
   expect(buttonSites[3]).toContain('recheck=');
+  expect(buttonSites[4]).toContain('sourcesHost=');
   expect(bridge).toContain("caps.sourcingWrite===true && destinations.includes('sourcing')");
   expect(bridge).toContain('/api/market-delegation/session/capabilities');
 });
@@ -98,9 +99,9 @@ test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur huma
   const qualification = src.slice(src.indexOf('const mountQualification=async host=>'),src.indexOf('const failure=host=>'));
   expect(qualification).toContain('V44QualifiedOfferApproval.authority');
   expect(qualification).toContain('if(host.isConnected)return');
-  expect(qualification).toContain('V44HumanSupplierQualification.mount(host,{actor:user?.actor})');
+  expect(qualification).toContain('V44HumanSupplierQualification.mount(host,{actor:user?.actor,isAdmin:caps.role===\'admin\'})');
   expect(qualification.indexOf('V44HumanSupplierQualification.mount')).toBeGreaterThan(qualification.indexOf('V44QualifiedOfferApproval.authority'));
- expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor })');
+ expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor, isAdmin: caps.role === \'admin\' })');
  expect(src).toContain('V44QualifiedOfferApproval.authority');
 });
 
@@ -197,4 +198,13 @@ describe('arrivée de l’agent Hub', () => {
     expect(await run('agent_hub', { stations: [], responsible: false })).toEqual([]);
     expect(await run('agent_hub', null)).toEqual([]); expect(await run('agent_hub', new Error('réseau'))).toEqual([]);
   });
+});
+
+test('Sources : les gestes passent par le transport vérifié, jamais en écriture sans autorité', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  const block = src.slice(src.indexOf('sourcesHost=document'), src.indexOf('const workspacesByPage'));
+  expect(block).toContain("caps.sourcingWrite===true&&destinations.includes('sourcing')");
+  expect(block).toContain('tools.scopedFetch(');
+  expect(block).toContain('canWrite:Boolean(user)');
+  expect(src).not.toContain('sourcingReference');
 });

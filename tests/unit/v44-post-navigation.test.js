@@ -59,9 +59,9 @@ describe('V44 functional workspaces', () => {
     expect(postContext('support','docs',['docs'])[1]).toContain('Aucun guichet de tickets');
     expect(postContext('support','shipping',['docs'])).toBeNull();
   });
-  test('sourcing register and source views do not imply write rights', () => {
+  test('sourcing register is not a queue ; sources is a workstation whose gestures stay under server authority', () => {
     expect(sourcingContext('candidates')[1]).toContain('n’est pas une file');
-    expect(sourcingContext('sources')[1]).toContain('état réel');
+    expect(sourcingContext('sources')[1]).toContain('certifier');
     expect(sourcingContext('unknown')).toBeNull();
     expect(postContext('market_operator','shipping',['shipping'])[1]).toContain('mainlevée');
   });
