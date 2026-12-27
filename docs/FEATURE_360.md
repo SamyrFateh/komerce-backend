@@ -602,9 +602,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 767 fichier(s) déclaré(s)
+**Implementation** : 768 fichier(s) déclaré(s)
   - ci : 14
-  - dash : 360
+  - dash : 361
   - middleware : 1
   - migrations : 3
   - routes : 29
@@ -2670,13 +2670,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 152 fichier(s) déclaré(s)
+**Implementation** : 153 fichier(s) déclaré(s)
   - ci : 6
   - middleware : 1
   - migrations : 16
   - routes : 2
   - scripts : 8
-  - services : 44
+  - services : 45
   - tests : 75
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="sourcing"]_

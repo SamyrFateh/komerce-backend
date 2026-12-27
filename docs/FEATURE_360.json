@@ -7488,7 +7488,7 @@
             ]
           },
           "dash": {
-            "count": 360,
+            "count": 361,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9223,6 +9223,11 @@
               {
                 "declared": "dashboards/v44/bridge/relay.js",
                 "resolvedPath": "public/dashboards/v44/bridge/relay.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/sourcing-sources.js",
+                "resolvedPath": "public/dashboards/v44/bridge/sourcing-sources.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11283,7 +11288,7 @@
             ]
           }
         },
-        "totalFiles": 767,
+        "totalFiles": 768,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -39657,7 +39662,7 @@
             ]
           },
           "services": {
-            "count": 44,
+            "count": 45,
             "files": [
               {
                 "declared": "migrations/476_global_authority_revocation_audit.sql",
@@ -39877,6 +39882,11 @@
               {
                 "declared": "services/suppliers/aliexpress-discovery.js",
                 "resolvedPath": "services/suppliers/aliexpress-discovery.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "utils/recipe-data.js",
+                "resolvedPath": "utils/recipe-data.js",
                 "status": "resolved-in-technical-graph"
               }
             ]
@@ -40262,7 +40272,7 @@
             ]
           }
         },
-        "totalFiles": 152,
+        "totalFiles": 153,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
