@@ -114,7 +114,7 @@
   if(caps.role==='admin')return caps.central===true;
   return AGENTS.includes(caps.role)||caps.role==='market_operator'&&(row.capabilities||[]).includes('operations.read');
  }
- const markets=caps=>[...new Set((caps?.markets||[]).map(m=>m.market_code))].filter(m=>/^[A-Z]{2}$/.test(m)&&eligible(caps,m));
+ const markets=caps=>caps?.guidedRecipe===false?[]:[...new Set((caps?.markets||[]).map(m=>m.market_code))].filter(m=>/^[A-Z]{2}$/.test(m)&&eligible(caps,m));
  // Contexte propre à la personne connectée ; un autre compte du même navigateur ne le lit pas.
  const KEY='km-v44-recette:';
  function clean(raw,caps){
