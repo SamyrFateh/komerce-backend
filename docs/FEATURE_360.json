@@ -53,15 +53,15 @@
   },
   "summary": {
     "features": 40,
-    "healthy": 40,
+    "healthy": 39,
     "attention": 0,
-    "blocked": 0,
+    "blocked": 1,
     "businessDependencies": 385,
-    "directCrossFeatureImports": 0,
+    "directCrossFeatureImports": 1,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
     "ontologyGaps": 0,
-    "debtItemsTotal": 0,
+    "debtItemsTotal": 1,
     "gateHealthy": 40,
     "gateBlocked": 0
   },
@@ -3828,7 +3828,7 @@
             ]
           },
           "services": {
-            "count": 95,
+            "count": 96,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -4123,6 +4123,11 @@
               {
                 "declared": "services/product-sellable-service.js",
                 "resolvedPath": "services/product-sellable-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/product-sheet-service.js",
+                "resolvedPath": "services/product-sheet-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5458,7 +5463,7 @@
             ]
           }
         },
-        "totalFiles": 552,
+        "totalFiles": 553,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 35,
@@ -6706,18 +6711,13 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 1,
+        "testOnlyRelations": 0,
         "compositionRootRelations": 0,
-        "details": [
-          {
-            "to": "market-delegation",
-            "family": "NON_RUNTIME_TEST"
-          }
-        ]
+        "details": []
       },
       "boundaryHealth": {
-        "status": "HEALTHY",
-        "directCrossFeatureImports": 0,
+        "status": "BLOCKED",
+        "directCrossFeatureImports": 1,
         "runtimeCycles": 0,
         "unclassifiedDependencies": 0,
         "declaredNotObserved": 0,
@@ -6741,8 +6741,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "DIRECT_CROSS_FEATURE_IMPORT",
+            "severity": "high",
+            "evidence": "1 paire(s) classées CROSS_FEATURE_DIRECT_IMPORT"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",
@@ -35379,7 +35385,7 @@
             ]
           },
           "services": {
-            "count": 64,
+            "count": 63,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -35409,11 +35415,6 @@
               {
                 "declared": "services/procurement-execution-context.js",
                 "resolvedPath": "services/procurement-execution-context.js",
-                "status": "resolved-in-technical-graph"
-              },
-              {
-                "declared": "services/product-sheet-service.js",
-                "resolvedPath": "services/product-sheet-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -36254,7 +36255,7 @@
             ]
           }
         },
-        "totalFiles": 216,
+        "totalFiles": 215,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

@@ -186,7 +186,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - ci: 87
 - utils: 1
 - scripts: 35
-- services: 95
+- services: 96
 - schemas: 5
 - migrations: 28
 - config: 2
@@ -603,7 +603,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 > Transformer un besoin d'approvisionnement issu d'une commande en engagement fournisseur traçable (bon de commande), puis constater sa réception.
 
 - ci: 6
-- services: 64
+- services: 63
 - routes: 2
 - migrations: 21
 - scripts: 14
@@ -2713,17 +2713,16 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (0)
+### DETTE / DRIFT ACTIONNABLE (1)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
-- none
+- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ catalog -> market-delegation — dépendance cross-feature observée (canal: static-code, 3 preuve(s)) sans contract.consumes déclaré chez "catalog" vers "market-delegation"
 
-### TOPOLOGIE ATTENDUE — hors dette (48)
+### TOPOLOGIE ATTENDUE — hors dette (47)
 
 - **[DASH-MANIFEST-DUPLICATE-COPY]** admin-dashboard — "public/features/admin-dashboard.feature.js" est une copie déclarée de "public/dashboards/features/admin-dashboard.feature.js" (APP_FEATURE_REGISTRY.md) — non chargée comme nœud séparé, résolue uniquement contre le canonique
 - **[DASH-MANIFEST-DUPLICATE-COPY]** legacy-control-tower — "public/features/legacy-control-tower.feature.js" est une copie déclarée de "public/dashboards/features/legacy-control-tower.feature.js" (APP_FEATURE_REGISTRY.md) — non chargée comme nœud séparé, résolue uniquement contre le canonique
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** catalog -> market-delegation — dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez "catalog" vers "market-delegation"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** dashboard -> loyalty — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "dashboard" vers "loyalty"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** dashboard -> platform — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "dashboard" vers "platform"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** dashboard -> settlement — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "dashboard" vers "settlement"
@@ -2843,17 +2842,17 @@ Meta Graph monté : oui.
 | catalog | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | economic-engine | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | catalog | external-provider-contracts | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| catalog | infrastructure | static-code | 120 | **DECLARED_AND_OBSERVED** |
+| catalog | infrastructure | static-code | 121 | **DECLARED_AND_OBSERVED** |
 | catalog | logistics | static-code, interface | 12 | **DECLARED_AND_OBSERVED** |
 | catalog | market | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | catalog | market-autonomy | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
-| catalog | market-delegation | static-code | 2 | **OBSERVED_UNDECLARED** |
+| catalog | market-delegation | static-code | 3 | **OBSERVED_UNDECLARED** |
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
 | catalog | platform-ops | static-code | 80 | **DECLARED_AND_OBSERVED** |
 | catalog | purchasing | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | catalog | shared-cart | static-code, interface | 15 | **DECLARED_AND_OBSERVED** |
-| catalog | sourcing | static-code, data-read | 41 | **DECLARED_AND_OBSERVED** |
+| catalog | sourcing | static-code, data-read | 43 | **DECLARED_AND_OBSERVED** |
 | catalog | supplier-connectivity | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | customs | auth | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | customs | catalog | data-read | 1 | **DECLARED_AND_OBSERVED** |
@@ -3044,7 +3043,7 @@ Meta Graph monté : oui.
 | market-control-plane | sourcing | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | market-delegation | auth | static-code | 20 | **DECLARED_AND_OBSERVED** |
 | market-delegation | auth-identity | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| market-delegation | catalog | static-code, data-read | 12 | **DECLARED_AND_OBSERVED** |
+| market-delegation | catalog | static-code, data-read | 13 | **DECLARED_AND_OBSERVED** |
 | market-delegation | dashboard | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | decision-signals | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | economic-engine | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
@@ -3059,7 +3058,7 @@ Meta Graph monté : oui.
 | market-delegation | orders | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | providers-services | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
-| market-delegation | purchasing | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
+| market-delegation | purchasing | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | market-delegation | settlement | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | sourcing | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-operator-dashboard | catalog | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -3144,21 +3143,21 @@ Meta Graph monté : oui.
 | providers-services | recommendations | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | auth | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | purchasing | business-rules | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| purchasing | catalog | static-code, data-read | 24 | **DECLARED_AND_OBSERVED** |
+| purchasing | catalog | static-code, data-read | 22 | **DECLARED_AND_OBSERVED** |
 | purchasing | dashboard | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | decision-signals | static-code | 1 | **OBSERVED_UNDECLARED** |
 | purchasing | documents | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | economic-engine | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | purchasing | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | incident-management | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| purchasing | infrastructure | static-code | 79 | **DECLARED_AND_OBSERVED** |
+| purchasing | infrastructure | static-code | 78 | **DECLARED_AND_OBSERVED** |
 | purchasing | logistics | static-code, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | purchasing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| purchasing | market-delegation | static-code | 3 | **DECLARED_AND_OBSERVED** |
+| purchasing | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | purchasing | notifications | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | purchasing | orders | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | purchasing | refunds | static-code | 1 | **OBSERVED_UNDECLARED** |
-| purchasing | sourcing | static-code | 10 | **DECLARED_AND_OBSERVED** |
+| purchasing | sourcing | static-code | 8 | **DECLARED_AND_OBSERVED** |
 | purchasing | supplier-connectivity | static-code | 26 | **DECLARED_AND_OBSERVED** |
 | recommendations | catalog | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | recommendations | infrastructure | static-code | 6 | **DECLARED_AND_OBSERVED** |
@@ -3306,10 +3305,10 @@ Composition-root owners (dérivés de l'ownership des fichiers wiring, pas du no
 |---|---|---|
 | PROJECTION | 0 | projection-dependency-policy |
 | COMPOSITION_ROOT_WIRING | 15 | application-wiring-not-consumption |
-| NON_RUNTIME_TEST | 22 | non-runtime-evidence |
+| NON_RUNTIME_TEST | 21 | non-runtime-evidence |
 | TECHNICAL_PRIMITIVE | 0 | technical-dependency-policy |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 | business-dependency-declare-candidate |
-| CROSS_FEATURE_DIRECT_IMPORT | 0 | boundary-remediation-required |
+| CROSS_FEATURE_DIRECT_IMPORT | 1 | boundary-remediation-required |
 | BUSINESS_FEATURE_INTERFACE | 0 | business-dependency-declare-candidate |
 | PILOTING_CAPABILITY | 0 | piloting-capability-dependency |
 | UNCLASSIFIED | 0 | _(bloquant si > 0)_ |
@@ -3345,7 +3344,6 @@ Bootstrap/cron/error-handler qui montent ou déclenchent une feature. Pas une co
 
 Preuves 100 % tests/. Visible mais hors dette de contrat runtime.
 
-- `catalog` → `market-delegation` — business-file-import, TEST_ONLY
 - `dashboard` → `loyalty` — business-file-import, TEST_ONLY
 - `dashboard` → `platform` — business-file-import, TEST_ONLY
 - `dashboard` → `settlement` — business-file-import, TEST_ONLY
@@ -3384,7 +3382,7 @@ Consommation réelle d'un service transversal métier — candidat `contract.con
 
 require() direct d'un fichier d'une autre business-feature — couture à casser AVANT déclaration.
 
-- _none_
+- `catalog` → `market-delegation` — business-file-import, RUNTIME_AND_TEST _(exception: direct-import)_
 
 ### Business feature interfaces
 
