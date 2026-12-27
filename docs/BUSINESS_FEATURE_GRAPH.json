@@ -20172,13 +20172,6 @@
       {
         "feature": "market-delegation",
         "category": "services",
-        "declared": "services/market-supplier-service.js",
-        "resolvedPath": "services/market-supplier-service.js",
-        "status": "resolved-in-technical-graph"
-      },
-      {
-        "feature": "market-delegation",
-        "category": "services",
         "declared": "services/market-delegation-catalog-service.js",
         "resolvedPath": "services/market-delegation-catalog-service.js",
         "status": "resolved-in-technical-graph"
@@ -23917,6 +23910,20 @@
       {
         "feature": "purchasing",
         "category": "services",
+        "declared": "services/supplier-registry-service.js",
+        "resolvedPath": "services/supplier-registry-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
+        "declared": "services/market-supplier-service.js",
+        "resolvedPath": "services/market-supplier-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
         "declared": "services/purchase-line-snapshot.js",
         "resolvedPath": "services/purchase-line-snapshot.js",
         "status": "resolved-in-technical-graph"
@@ -26418,13 +26425,6 @@
         "category": "services",
         "declared": "utils/recipe-data.js",
         "resolvedPath": "utils/recipe-data.js",
-        "status": "resolved-in-technical-graph"
-      },
-      {
-        "feature": "sourcing",
-        "category": "services",
-        "declared": "services/supplier-registry-service.js",
-        "resolvedPath": "services/supplier-registry-service.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -44869,6 +44869,15 @@
                 "targetFile": "services/suppliers/central-hub-supplier.js"
               }
             ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "suppliers",
+                "mode": "R"
+              }
+            ]
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
@@ -52654,6 +52663,10 @@
                 "mode": "R"
               },
               {
+                "table": "product_suppliers",
+                "mode": "R"
+              },
+              {
                 "table": "purchase_order_authorizations",
                 "mode": "R"
               },
@@ -54784,6 +54797,23 @@
               {
                 "sourceFileId": "scripts/recette/rm5712-local-seed.js",
                 "targetFile": "services/hub-authorization-service.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "services/market-supplier-service.js"
+              }
+            ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "suppliers",
+                "mode": "R"
+              },
+              {
+                "table": "supplier_local_offers",
+                "mode": "R"
               }
             ]
           }
@@ -54823,25 +54853,12 @@
             "channel": "static-code",
             "evidence": [
               {
-                "sourceFileId": "services/market-supplier-service.js",
-                "targetFile": "services/supplier-registry-service.js"
-              },
-              {
                 "sourceFileId": "services/session-capabilities-service.js",
                 "targetFile": "middleware/require-sourcing-global-authority.js"
               },
               {
                 "sourceFileId": "routes/market-delegation-supplier.js",
                 "targetFile": "services/sourcing-workspace.js"
-              }
-            ]
-          },
-          {
-            "channel": "data-read",
-            "evidence": [
-              {
-                "table": "supplier_market_scopes",
-                "mode": "R"
               }
             ]
           }
@@ -56800,6 +56817,15 @@
               {
                 "sourceFileId": "tests/unit/checkout-qualified-supplier-guard.test.js",
                 "targetFile": "services/supplier-source-resolution.js"
+              }
+            ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "suppliers",
+                "mode": "R"
               }
             ]
           }
@@ -59317,6 +59343,14 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
                 "sourceFileId": "services/purchase-line-snapshot.js",
                 "targetFile": "services/g6-local-recipe-scope-guard.js"
               },
@@ -59680,6 +59714,26 @@
       },
       {
         "from": "purchasing",
+        "to": "market-delegation",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/market-supplier-service.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
+              {
+                "sourceFileId": "services/market-supplier-service.js",
+                "targetFile": "services/market-delegation-team-service.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
+      },
+      {
+        "from": "purchasing",
         "to": "notifications",
         "channels": [
           {
@@ -59821,6 +59875,14 @@
               {
                 "sourceFileId": "services/suppliers/canonical-unit-purchasing-gate.js",
                 "targetFile": "services/sourcing-canonical-unit-product-sku-resolution.js"
+              },
+              {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "services/sourcing-qualified-continuity-worklist.js"
+              },
+              {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "utils/recipe-data.js"
               },
               {
                 "sourceFileId": "services/purchasing-engagement-service.js",
@@ -61763,14 +61825,6 @@
                 "targetFile": "db.js"
               },
               {
-                "sourceFileId": "services/supplier-registry-service.js",
-                "targetFile": "db.js"
-              },
-              {
-                "sourceFileId": "services/supplier-registry-service.js",
-                "targetFile": "utils/logger.js"
-              },
-              {
                 "sourceFileId": "services/sourcing-workspace.js",
                 "targetFile": "db.js"
               },
@@ -61991,12 +62045,20 @@
                 "targetFile": "services/supplier-source-resolution.js"
               },
               {
+                "sourceFileId": "services/sourcing-candidate-actions.js",
+                "targetFile": "services/supplier-registry-service.js"
+              },
+              {
                 "sourceFileId": "services/sourcing-human-supplier-qualification.js",
                 "targetFile": "services/supplier-source-resolution.js"
               },
               {
-                "sourceFileId": "services/supplier-registry-service.js",
-                "targetFile": "services/supplier-source-resolution.js"
+                "sourceFileId": "services/sourcing-workspace.js",
+                "targetFile": "services/supplier-registry-service.js"
+              },
+              {
+                "sourceFileId": "routes/admin-sourcing-workspace.js",
+                "targetFile": "services/supplier-registry-service.js"
               },
               {
                 "sourceFileId": "tests/unit/sourcing-golden-e2e-service.test.js",
@@ -62005,6 +62067,19 @@
               {
                 "sourceFileId": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "targetFile": "services/purchase-line-snapshot.js"
+              }
+            ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "suppliers",
+                "mode": "R"
+              },
+              {
+                "table": "supplier_local_offers",
+                "mode": "R"
               }
             ]
           }
@@ -62727,7 +62802,7 @@
       "NON_RUNTIME_TEST": 21,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
-      "CROSS_FEATURE_DIRECT_IMPORT": 1,
+      "CROSS_FEATURE_DIRECT_IMPORT": 2,
       "BUSINESS_FEATURE_INTERFACE": 0,
       "PILOTING_CAPABILITY": 0,
       "UNCLASSIFIED": 0
@@ -63170,6 +63245,23 @@
       },
       {
         "from": "purchasing",
+        "to": "market-delegation",
+        "family": "CROSS_FEATURE_DIRECT_IMPORT",
+        "evidenceRole": "RUNTIME_ONLY",
+        "consumerKind": "business-feature",
+        "providerKind": "business-feature",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "business-file-import",
+        "policy": "boundary-remediation-required",
+        "exceptionRequired": true,
+        "exceptionReasons": [
+          "direct-import"
+        ]
+      },
+      {
+        "from": "purchasing",
         "to": "refunds",
         "family": "NON_RUNTIME_TEST",
         "evidenceRole": "TEST_ONLY",
@@ -63307,9 +63399,9 @@
       "NON_RUNTIME_TEST|TEST_ONLY|technical-transversal|business-feature|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|business-file-import": 1,
+      "CROSS_FEATURE_DIRECT_IMPORT|RUNTIME_ONLY|business-feature|business-feature|business-file-import": 2,
       "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|technical-transversal|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|technical-primitive": 1,
-      "CROSS_FEATURE_DIRECT_IMPORT|RUNTIME_ONLY|business-feature|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|integration-adapter|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|technical-primitive": 1
     },
@@ -63319,6 +63411,7 @@
     "duplicateExceptionKeys": [],
     "illegitimateExceptions": [],
     "missingExceptions": [
+      "purchasing->market-delegation",
       "sourcing->market"
     ],
     "emptyRationaleExceptions": [],
@@ -63975,21 +64068,16 @@
           "mode": "RW",
           "declaredOwner": false,
           "technical": false
-        },
-        {
-          "feature": "sourcing",
-          "mode": "RW",
-          "declaredOwner": false,
-          "technical": false
         }
       ],
       "readers": [
         "catalog",
         "market-delegation",
-        "orders"
+        "orders",
+        "sourcing"
       ],
-      "lifecycleOwner": null,
-      "resolution": "ambiguous-multi-writer"
+      "lifecycleOwner": "purchasing",
+      "resolution": "single-writer"
     },
     "import_runtime_runs": {
       "writers": [
@@ -66082,19 +66170,13 @@
           "mode": "RW",
           "declaredOwner": false,
           "technical": false
-        },
-        {
-          "feature": "sourcing",
-          "mode": "RW",
-          "declaredOwner": false,
-          "technical": false
         }
       ],
       "readers": [
         "logistics"
       ],
-      "lifecycleOwner": null,
-      "resolution": "ambiguous-multi-writer"
+      "lifecycleOwner": "purchasing",
+      "resolution": "single-writer"
     },
     "product_sku_physical_codes": {
       "writers": [
@@ -66445,35 +66527,17 @@
     "supplier_local_offers": {
       "writers": [
         {
-          "feature": "market-delegation",
-          "mode": "RW",
-          "declaredOwner": false,
-          "technical": false
-        },
-        {
-          "feature": "sourcing",
-          "mode": "RW",
-          "declaredOwner": false,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": null,
-      "resolution": "ambiguous-multi-writer"
-    },
-    "supplier_market_scopes": {
-      "writers": [
-        {
-          "feature": "sourcing",
+          "feature": "purchasing",
           "mode": "RW",
           "declaredOwner": true,
           "technical": false
         }
       ],
       "readers": [
-        "market-delegation"
+        "market-delegation",
+        "sourcing"
       ],
-      "lifecycleOwner": "sourcing",
+      "lifecycleOwner": "purchasing",
       "resolution": "declared-table-owner"
     },
     "client_requests": {
@@ -66936,6 +67000,19 @@
       "readers": [],
       "lifecycleOwner": "providers-services",
       "resolution": "single-writer"
+    },
+    "supplier_market_scopes": {
+      "writers": [
+        {
+          "feature": "purchasing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "purchasing",
+      "resolution": "declared-table-owner"
     },
     "purchase_order_stage_notes": {
       "writers": [
@@ -67621,45 +67698,25 @@
     "warn": [
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "purchasing -> market-delegation",
+        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"purchasing\" vers \"market-delegation\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "sourcing -> market",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"market\""
-      },
-      {
-        "type": "WRITER-NOT-OWNER",
-        "ref": "product_suppliers",
-        "msg": "table \"product_suppliers\" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur"
-      },
-      {
-        "type": "WRITER-NOT-OWNER",
-        "ref": "supplier_local_offers",
-        "msg": "table \"supplier_local_offers\" a 2 écrivain(s) déclaré(s) (market-delegation, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur"
-      },
-      {
-        "type": "WRITER-NOT-OWNER",
-        "ref": "suppliers",
-        "msg": "table \"suppliers\" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur"
       }
     ],
     "debt": [
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "purchasing -> market-delegation",
+        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"purchasing\" vers \"market-delegation\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "sourcing -> market",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"market\""
-      },
-      {
-        "type": "WRITER-NOT-OWNER",
-        "ref": "product_suppliers",
-        "msg": "table \"product_suppliers\" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur"
-      },
-      {
-        "type": "WRITER-NOT-OWNER",
-        "ref": "supplier_local_offers",
-        "msg": "table \"supplier_local_offers\" a 2 écrivain(s) déclaré(s) (market-delegation, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur"
-      },
-      {
-        "type": "WRITER-NOT-OWNER",
-        "ref": "suppliers",
-        "msg": "table \"suppliers\" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur"
       }
     ],
     "expectedTopology": [
@@ -67947,11 +68004,11 @@
       }
     ],
     "summary": {
-      "signals": 4,
-      "debt": 4,
+      "signals": 2,
+      "debt": 2,
       "expectedTopology": 47,
       "generatorLimitations": 9,
-      "classifiedCandidates": 60
+      "classifiedCandidates": 58
     }
   }
 }
