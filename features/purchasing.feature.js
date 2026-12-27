@@ -142,7 +142,6 @@ module.exports = {
       'services/purchasing-admin-service.js',
       'services/supplier-registry-service.js',
       'services/market-supplier-service.js',
-      'services/product-sheet-service.js',
       'services/purchase-line-snapshot.js',
       'services/procurement-execution-context.js',
       'services/purchasing-grouped-service.js',

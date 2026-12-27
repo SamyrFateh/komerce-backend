@@ -260,6 +260,7 @@ module.exports = {
       'services/catalog-terminology-memory.js',
       'services/catalog-simple-sheet.js',
       'services/catalog-to-validate.js',
+      'services/product-sheet-service.js',
       'config/catalog-fact-icons.js',
       'middleware/product-sheet-upload.js',
       'services/product-admin-service.js',
