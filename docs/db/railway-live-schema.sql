@@ -9714,6 +9714,7 @@ CREATE TABLE public.local_stock_allocations (
     consumed_at timestamp with time zone,
     released_at timestamp with time zone,
     restored_at timestamp with time zone,
+    sku_id uuid,
     CONSTRAINT local_stock_allocation_restored_valid CHECK (((restored_at IS NULL) OR ((consumed_at IS NOT NULL) AND (released_at IS NULL) AND (restored_at >= consumed_at)))),
     CONSTRAINT local_stock_allocations_quantity_check CHECK ((quantity > 0))
 );
@@ -9738,6 +9739,13 @@ COMMENT ON COLUMN public.local_stock_allocations.quantity IS 'Quantité allouée
 --
 
 COMMENT ON COLUMN public.local_stock_allocations.restored_at IS 'Restitution distincte après consommation, sous annulation commerciale avant preuve physique; consumed_at conservé.';
+
+
+--
+-- Name: COLUMN local_stock_allocations.sku_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.local_stock_allocations.sku_id IS 'Variante réservée. NULL : allocation antérieure à la migration 515 ou produit sans SKU.';
 
 
 --
@@ -9775,6 +9783,26 @@ CREATE TABLE public.local_stock_economic_lots (
     CONSTRAINT local_stock_economic_lots_purchase_total_kmf_check CHECK ((purchase_total_kmf >= (0)::numeric)),
     CONSTRAINT local_stock_economic_lots_quantity_check CHECK ((quantity > 0))
 );
+
+
+--
+-- Name: local_stock_variants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.local_stock_variants (
+    local_stock_id uuid NOT NULL,
+    sku_id uuid NOT NULL,
+    qty_physical integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT local_stock_variants_qty_non_negatif CHECK ((qty_physical >= 0))
+);
+
+
+--
+-- Name: TABLE local_stock_variants; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.local_stock_variants IS 'Répartition du stock local par SKU. Écrit par local-stock-service uniquement, dans la transaction de réception, de consommation ou de restitution.';
 
 
 --
@@ -15195,6 +15223,62 @@ COMMENT ON COLUMN public.supplier_execution_payments.real_debit_verified IS 'Tru
 
 
 --
+-- Name: supplier_local_offers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.supplier_local_offers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    supplier_id uuid NOT NULL,
+    market_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    sku_id uuid NOT NULL,
+    supplier_sku text NOT NULL,
+    unit_price numeric(14,2),
+    currency text,
+    quantity_available integer,
+    proof_ref text,
+    status text DEFAULT 'TO_CONFIRM'::text NOT NULL,
+    created_by uuid NOT NULL,
+    confirmed_by uuid,
+    confirmed_at timestamp with time zone,
+    approved_by uuid,
+    approved_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT supplier_local_offers_approval_check CHECK (((status = 'APPROVED'::text) = ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))),
+    CONSTRAINT supplier_local_offers_facts_check CHECK (((status = 'TO_CONFIRM'::text) OR ((unit_price > (0)::numeric) AND (currency ~ '^[A-Z]{3}$'::text) AND (quantity_available >= 0) AND (btrim(proof_ref) <> ''::text) AND (confirmed_by IS NOT NULL) AND (confirmed_at IS NOT NULL)))),
+    CONSTRAINT supplier_local_offers_status_check CHECK ((status = ANY (ARRAY['TO_CONFIRM'::text, 'CONFIRMED'::text, 'APPROVED'::text]))),
+    CONSTRAINT supplier_local_offers_supplier_sku_check CHECK ((btrim(supplier_sku) <> ''::text))
+);
+
+
+--
+-- Name: TABLE supplier_local_offers; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.supplier_local_offers IS 'Offre d''achat locale : un fournisseur, une variante, un marché. Ni commande Hub, ni prix de vente. Historique dans market_delegation_audit.';
+
+
+--
+-- Name: supplier_market_scopes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.supplier_market_scopes (
+    supplier_id uuid NOT NULL,
+    market_id uuid NOT NULL,
+    granted_by uuid,
+    granted_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE supplier_market_scopes; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.supplier_market_scopes IS 'Marchés où un fournisseur central manuel peut aussi vendre en circuit local.';
+
+
+--
 -- Name: supplier_oauth_connections; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -15364,9 +15448,10 @@ CREATE TABLE public.suppliers (
     created_by uuid,
     system_key text,
     hub_transit_hours integer,
+    owner_market_id uuid,
     CONSTRAINT suppliers_central_hub_shape CHECK (((system_key IS DISTINCT FROM 'central_hub'::text) OR ((name = 'Fournisseur central Hub'::text) AND (platform = 'local'::text) AND (owner_scope = 'hub'::text) AND (auto_order = false) AND (is_active = true) AND (deleted_at IS NULL)))),
     CONSTRAINT suppliers_hub_transit_hours_check CHECK (((hub_transit_hours IS NULL) OR (hub_transit_hours >= 0))),
-    CONSTRAINT suppliers_owner_scope_check CHECK (((owner_scope IS NULL) OR ((owner_scope = 'hub'::text) AND (platform = ANY (ARRAY['local'::text, 'whatsapp'::text])) AND (auto_order = false)))),
+    CONSTRAINT suppliers_owner_scope_check CHECK ((((owner_scope IS NULL) AND (owner_market_id IS NULL)) OR ((owner_scope = 'hub'::text) AND (owner_market_id IS NULL) AND (platform = ANY (ARRAY['local'::text, 'whatsapp'::text])) AND (auto_order = false)) OR ((owner_scope = 'market'::text) AND (owner_market_id IS NOT NULL) AND (platform = ANY (ARRAY['local'::text, 'whatsapp'::text])) AND (auto_order = false)))),
     CONSTRAINT suppliers_platform_check CHECK ((platform = ANY (ARRAY['noon'::text, 'amazon_uae'::text, 'aliexpress'::text, 'local'::text, 'whatsapp'::text, 'allegro'::text, 'cj'::text])))
 );
 
@@ -15411,6 +15496,13 @@ COMMENT ON COLUMN public.suppliers.owner_scope IS 'NULL = catalogue global (admi
 --
 
 COMMENT ON COLUMN public.suppliers.system_key IS 'Stable key for protected system-owned supplier records; not a provider identity.';
+
+
+--
+-- Name: COLUMN suppliers.owner_market_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.suppliers.owner_market_id IS 'Marché du responsable qui gère ce fournisseur local ; exclu des achats du Hub par owner_scope.';
 
 
 --
@@ -17774,6 +17866,14 @@ ALTER TABLE ONLY public.local_stock
 
 
 --
+-- Name: local_stock_variants local_stock_variants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.local_stock_variants
+    ADD CONSTRAINT local_stock_variants_pkey PRIMARY KEY (local_stock_id, sku_id);
+
+
+--
 -- Name: loyalty_rewards loyalty_rewards_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -19278,6 +19378,30 @@ ALTER TABLE ONLY public.supplier_execution_payments
 
 
 --
+-- Name: supplier_local_offers supplier_local_offers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: supplier_local_offers supplier_local_offers_unit_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_unit_key UNIQUE (supplier_id, market_id, sku_id);
+
+
+--
+-- Name: supplier_market_scopes supplier_market_scopes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_market_scopes
+    ADD CONSTRAINT supplier_market_scopes_pkey PRIMARY KEY (supplier_id, market_id);
+
+
+--
 -- Name: supplier_oauth_connections supplier_oauth_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -20764,6 +20888,13 @@ CREATE INDEX idx_local_stock_allocations_active ON public.local_stock_allocation
 --
 
 CREATE INDEX idx_local_stock_allocations_order ON public.local_stock_allocations USING btree (order_id);
+
+
+--
+-- Name: idx_local_stock_allocations_sku_active; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_local_stock_allocations_sku_active ON public.local_stock_allocations USING btree (local_stock_id, sku_id) WHERE ((consumed_at IS NULL) AND (released_at IS NULL));
 
 
 --
@@ -22815,6 +22946,13 @@ CREATE INDEX idx_supplier_execution_payments_order ON public.supplier_execution_
 --
 
 CREATE INDEX idx_supplier_execution_payments_purchase_order ON public.supplier_execution_payments USING btree (purchase_order_id);
+
+
+--
+-- Name: idx_supplier_local_offers_market; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_supplier_local_offers_market ON public.supplier_local_offers USING btree (market_id, supplier_id);
 
 
 --
@@ -27936,6 +28074,14 @@ ALTER TABLE ONLY public.local_stock_allocations
 
 
 --
+-- Name: local_stock_allocations local_stock_allocations_sku_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.local_stock_allocations
+    ADD CONSTRAINT local_stock_allocations_sku_id_fkey FOREIGN KEY (sku_id) REFERENCES public.product_skus(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: local_stock_economic_lot_lines local_stock_economic_lot_lines_linked_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -28013,6 +28159,22 @@ ALTER TABLE ONLY public.local_stock
 
 ALTER TABLE ONLY public.local_stock
     ADD CONSTRAINT local_stock_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id);
+
+
+--
+-- Name: local_stock_variants local_stock_variants_local_stock_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.local_stock_variants
+    ADD CONSTRAINT local_stock_variants_local_stock_id_fkey FOREIGN KEY (local_stock_id) REFERENCES public.local_stock(id) ON DELETE CASCADE;
+
+
+--
+-- Name: local_stock_variants local_stock_variants_sku_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.local_stock_variants
+    ADD CONSTRAINT local_stock_variants_sku_id_fkey FOREIGN KEY (sku_id) REFERENCES public.product_skus(id) ON DELETE RESTRICT;
 
 
 --
@@ -30568,6 +30730,86 @@ ALTER TABLE ONLY public.supplier_execution_payments
 
 
 --
+-- Name: supplier_local_offers supplier_local_offers_approved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_local_offers supplier_local_offers_confirmed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_confirmed_by_fkey FOREIGN KEY (confirmed_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_local_offers supplier_local_offers_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_local_offers supplier_local_offers_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_local_offers supplier_local_offers_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_local_offers supplier_local_offers_sku_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_sku_id_fkey FOREIGN KEY (sku_id) REFERENCES public.product_skus(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_local_offers supplier_local_offers_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_local_offers
+    ADD CONSTRAINT supplier_local_offers_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: supplier_market_scopes supplier_market_scopes_granted_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_market_scopes
+    ADD CONSTRAINT supplier_market_scopes_granted_by_fkey FOREIGN KEY (granted_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: supplier_market_scopes supplier_market_scopes_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_market_scopes
+    ADD CONSTRAINT supplier_market_scopes_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE CASCADE;
+
+
+--
+-- Name: supplier_market_scopes supplier_market_scopes_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.supplier_market_scopes
+    ADD CONSTRAINT supplier_market_scopes_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id) ON DELETE CASCADE;
+
+
+--
 -- Name: supplier_offer_continuity_approvals supplier_offer_continuity_approvals_approved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -30637,6 +30879,14 @@ ALTER TABLE ONLY public.supplier_payment_settlements
 
 ALTER TABLE ONLY public.suppliers
     ADD CONSTRAINT suppliers_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: suppliers suppliers_owner_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.suppliers
+    ADD CONSTRAINT suppliers_owner_market_id_fkey FOREIGN KEY (owner_market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
 
 
 --
