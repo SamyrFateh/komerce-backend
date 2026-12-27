@@ -1,15 +1,64 @@
 {
-  "generatedAt": "2026-12-27T10:21:09.900Z",
+  "generatedAt": "2026-12-27T11:10:25.817Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1044,
-    "protected": 987,
+    "total": 1060,
+    "protected": 995,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
-    "unknown": 0
+    "unknown": 8
   },
-  "flagged": [],
+  "flagged": [
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/activate",
+      "level": "UNKNOWN",
+      "severity": "audit",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/deactivate",
+      "level": "UNKNOWN",
+      "severity": "audit",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/imports",
+      "level": "UNKNOWN",
+      "severity": "audit",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/products",
+      "level": "UNKNOWN",
+      "severity": "audit",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/update",
+      "level": "UNKNOWN",
+      "severity": "audit",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}",
+      "level": "UNKNOWN",
+      "severity": "audit",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/suppliers",
+      "level": "UNKNOWN",
+      "severity": "audit",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers",
+      "level": "UNKNOWN",
+      "severity": "audit",
+      "roles": []
+    }
+  ],
   "dispositions": [
     {
       "key": "POST /api/auth/activate-account",
@@ -4004,6 +4053,14 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/sourcing/supplier-products",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/activate",
       "level": "PROTECTED",
       "roles": [
@@ -4013,6 +4070,38 @@
     },
     {
       "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/deactivate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/imports",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/new-product",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/products",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5623,6 +5712,61 @@
     {
       "key": "POST /api/market-delegation/markets/{marketCode}/structure-events",
       "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/approve",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/confirm",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/supplier-products",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/activate",
+      "level": "UNKNOWN",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/deactivate",
+      "level": "UNKNOWN",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/imports",
+      "level": "UNKNOWN",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/products",
+      "level": "UNKNOWN",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/update",
+      "level": "UNKNOWN",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}",
+      "level": "UNKNOWN",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/suppliers",
+      "level": "UNKNOWN",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers",
+      "level": "UNKNOWN",
       "roles": []
     },
     {

@@ -53,15 +53,15 @@
   },
   "summary": {
     "features": 40,
-    "healthy": 38,
+    "healthy": 37,
     "attention": 2,
-    "blocked": 0,
+    "blocked": 1,
     "businessDependencies": 382,
-    "directCrossFeatureImports": 0,
+    "directCrossFeatureImports": 1,
     "runtimeCycles": 0,
-    "ambiguousOwnershipSignals": 2,
+    "ambiguousOwnershipSignals": 6,
     "ontologyGaps": 0,
-    "debtItemsTotal": 2,
+    "debtItemsTotal": 7,
     "gateHealthy": 40,
     "gateBlocked": 0
   },
@@ -21028,6 +21028,10 @@
           {
             "table": "local_stock_allocations",
             "resolution": "single-writer"
+          },
+          {
+            "table": "local_stock_variants",
+            "resolution": "single-writer"
           }
         ],
         "writesTables": [
@@ -21039,6 +21043,12 @@
           },
           {
             "table": "local_stock_allocations",
+            "mode": "RW",
+            "lifecycleOwner": "local-stock",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "local_stock_variants",
             "mode": "RW",
             "lifecycleOwner": "local-stock",
             "ownershipStatus": "owner"
@@ -21068,6 +21078,10 @@
           {
             "table": "local_stock_allocations",
             "resolution": "single-writer"
+          },
+          {
+            "table": "local_stock_variants",
+            "resolution": "single-writer"
           }
         ],
         "writesTables": [
@@ -21079,6 +21093,12 @@
           },
           {
             "table": "local_stock_allocations",
+            "mode": "RW",
+            "lifecycleOwner": "local-stock",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "local_stock_variants",
             "mode": "RW",
             "lifecycleOwner": "local-stock",
             "ownershipStatus": "owner"
@@ -23485,7 +23505,7 @@
           },
           {
             "table": "product_suppliers",
-            "lifecycleOwner": "purchasing"
+            "lifecycleOwner": null
           },
           {
             "table": "product_variants",
@@ -24001,7 +24021,7 @@
           },
           {
             "table": "product_suppliers",
-            "lifecycleOwner": "purchasing"
+            "lifecycleOwner": null
           },
           {
             "table": "product_variants",
@@ -27348,7 +27368,7 @@
             ]
           },
           "routes": {
-            "count": 18,
+            "count": 19,
             "files": [
               {
                 "declared": "routes/client-requests.js",
@@ -27431,6 +27451,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "routes/market-delegation-supplier.js",
+                "resolvedPath": "routes/market-delegation-supplier.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "routes/market-delegation-team.js",
                 "resolvedPath": "routes/market-delegation-team.js",
                 "status": "resolved-in-technical-graph"
@@ -27458,7 +27483,7 @@
             ]
           },
           "services": {
-            "count": 25,
+            "count": 26,
             "files": [
               {
                 "declared": "services/capability-registry.js",
@@ -27578,6 +27603,11 @@
               {
                 "declared": "services/market-scope-projector.js",
                 "resolvedPath": "services/market-scope-projector.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-supplier-service.js",
+                "resolvedPath": "services/market-supplier-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -27933,7 +27963,7 @@
             ]
           }
         },
-        "totalFiles": 146,
+        "totalFiles": 148,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -28053,6 +28083,12 @@
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "supplier_local_offers",
+            "mode": "RW",
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           }
         ],
         "readsTables": [
@@ -28107,6 +28143,14 @@
           {
             "table": "services",
             "lifecycleOwner": "providers-services"
+          },
+          {
+            "table": "supplier_market_scopes",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "suppliers",
+            "lifecycleOwner": null
           },
           {
             "table": "users",
@@ -28227,6 +28271,12 @@
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "supplier_local_offers",
+            "mode": "RW",
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           }
         ],
         "readsTables": [
@@ -28281,6 +28331,14 @@
           {
             "table": "services",
             "lifecycleOwner": "providers-services"
+          },
+          {
+            "table": "supplier_market_scopes",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "suppliers",
+            "lifecycleOwner": null
           },
           {
             "table": "users",
@@ -28610,7 +28668,8 @@
           "provider": "sourcing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code"
+            "static-code",
+            "data-read"
           ]
         }
       ],
@@ -28743,14 +28802,14 @@
         "declaredNotObservedEvidence": []
       },
       "governanceHealth": {
-        "status": "HEALTHY",
+        "status": "ATTENTION",
         "manifestPresent": true,
         "registryPresent": true,
         "orphanFiles": 0,
         "unresolvedInternalApis": 0,
         "declaredOnlyDependencyCount": 0,
         "ontologyGapsLinked": 0,
-        "ambiguousOwnershipCount": 0
+        "ambiguousOwnershipCount": 1
       },
       "gateHealth": {
         "status": "HEALTHY",
@@ -28760,8 +28819,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "AMBIGUOUS_TABLE_OWNERSHIP",
+            "severity": "medium",
+            "evidence": "table supplier_local_offers — écrite par market-delegation (RW), aucun lifecycle owner résolu (multi-writer non classifié)"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",
@@ -36121,10 +36186,6 @@
             "resolution": "declared-table-owner"
           },
           {
-            "table": "product_suppliers",
-            "resolution": "single-writer"
-          },
-          {
             "table": "provider_health_hourly",
             "resolution": "declared-table-owner"
           },
@@ -36207,8 +36268,8 @@
           {
             "table": "product_suppliers",
             "mode": "RW",
-            "lifecycleOwner": "purchasing",
-            "ownershipStatus": "owner"
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           },
           {
             "table": "provider_health_hourly",
@@ -36341,10 +36402,6 @@
             "resolution": "declared-table-owner"
           },
           {
-            "table": "product_suppliers",
-            "resolution": "single-writer"
-          },
-          {
             "table": "provider_health_hourly",
             "resolution": "declared-table-owner"
           },
@@ -36427,8 +36484,8 @@
           {
             "table": "product_suppliers",
             "mode": "RW",
-            "lifecycleOwner": "purchasing",
-            "ownershipStatus": "owner"
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           },
           {
             "table": "provider_health_hourly",
@@ -36854,7 +36911,7 @@
         "unresolvedInternalApis": 0,
         "declaredOnlyDependencyCount": 0,
         "ontologyGapsLinked": 0,
-        "ambiguousOwnershipCount": 1
+        "ambiguousOwnershipCount": 2
       },
       "gateHealth": {
         "status": "HEALTHY",
@@ -36864,8 +36921,13 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 1,
+        "debtCount": 2,
         "debtItems": [
+          {
+            "type": "AMBIGUOUS_TABLE_OWNERSHIP",
+            "severity": "medium",
+            "evidence": "table product_suppliers — écrite par purchasing (RW), aucun lifecycle owner résolu (multi-writer non classifié)"
+          },
           {
             "type": "AMBIGUOUS_TABLE_OWNERSHIP",
             "severity": "medium",
@@ -40377,6 +40439,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "supplier_market_scopes",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "supplier_offer_continuity_approvals",
             "resolution": "declared-table-owner"
           },
@@ -40421,6 +40487,12 @@
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_suppliers",
+            "mode": "RW",
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           },
           {
             "table": "provider_credentials",
@@ -40520,6 +40592,18 @@
           },
           {
             "table": "supplier_commercial_category_mappings",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "supplier_local_offers",
+            "mode": "RW",
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
+          },
+          {
+            "table": "supplier_market_scopes",
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
@@ -40665,6 +40749,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "supplier_market_scopes",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "supplier_offer_continuity_approvals",
             "resolution": "declared-table-owner"
           },
@@ -40709,6 +40797,12 @@
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_suppliers",
+            "mode": "RW",
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
           },
           {
             "table": "provider_credentials",
@@ -40808,6 +40902,18 @@
           },
           {
             "table": "supplier_commercial_category_mappings",
+            "mode": "RW",
+            "lifecycleOwner": "sourcing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "supplier_local_offers",
+            "mode": "RW",
+            "lifecycleOwner": null,
+            "ownershipStatus": "ambiguous"
+          },
+          {
+            "table": "supplier_market_scopes",
             "mode": "RW",
             "lifecycleOwner": "sourcing",
             "ownershipStatus": "owner"
@@ -41123,7 +41229,8 @@
           "consumer": "market-delegation",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code"
+            "static-code",
+            "data-read"
           ]
         },
         {
@@ -41164,8 +41271,8 @@
         ]
       },
       "boundaryHealth": {
-        "status": "HEALTHY",
-        "directCrossFeatureImports": 0,
+        "status": "BLOCKED",
+        "directCrossFeatureImports": 1,
         "runtimeCycles": 0,
         "unclassifiedDependencies": 0,
         "declaredNotObserved": 0,
@@ -41179,7 +41286,7 @@
         "unresolvedInternalApis": 0,
         "declaredOnlyDependencyCount": 0,
         "ontologyGapsLinked": 0,
-        "ambiguousOwnershipCount": 1
+        "ambiguousOwnershipCount": 3
       },
       "gateHealth": {
         "status": "HEALTHY",
@@ -41189,12 +41296,27 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 1,
+        "debtCount": 4,
         "debtItems": [
           {
             "type": "AMBIGUOUS_TABLE_OWNERSHIP",
             "severity": "medium",
+            "evidence": "table product_suppliers — écrite par sourcing (RW), aucun lifecycle owner résolu (multi-writer non classifié)"
+          },
+          {
+            "type": "AMBIGUOUS_TABLE_OWNERSHIP",
+            "severity": "medium",
+            "evidence": "table supplier_local_offers — écrite par sourcing (RW), aucun lifecycle owner résolu (multi-writer non classifié)"
+          },
+          {
+            "type": "AMBIGUOUS_TABLE_OWNERSHIP",
+            "severity": "medium",
             "evidence": "table suppliers — écrite par sourcing (RW), aucun lifecycle owner résolu (multi-writer non classifié)"
+          },
+          {
+            "type": "DIRECT_CROSS_FEATURE_IMPORT",
+            "severity": "high",
+            "evidence": "1 paire(s) classées CROSS_FEATURE_DIRECT_IMPORT"
           }
         ]
       },

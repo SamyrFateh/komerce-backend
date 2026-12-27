@@ -13,11 +13,11 @@
 | NON_RUNTIME_TEST | 21 |
 | TECHNICAL_PRIMITIVE | 0 |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 |
-| CROSS_FEATURE_DIRECT_IMPORT | 0 |
+| CROSS_FEATURE_DIRECT_IMPORT | 1 |
 | BUSINESS_FEATURE_INTERFACE | 0 |
 | PILOTING_CAPABILITY | 0 |
 | UNCLASSIFIED | 0 |
-| **TOTAL** | **36** |
+| **TOTAL** | **37** |
 
 ## The 94 pairs (from → to)
 
@@ -55,6 +55,7 @@
 | purchasing → refunds | NON_RUNTIME_TEST | TEST_ONLY | business-feature | business-transversal | static-code | business-file-import | non-runtime-evidence | — | `` |
 | refunds → auth | NON_RUNTIME_TEST | TEST_ONLY | business-transversal | technical-transversal | static-code | technical-primitive | non-runtime-evidence | — | `` |
 | sourcing → decision-signals | NON_RUNTIME_TEST | TEST_ONLY | business-feature | piloting-capability | static-code | technical-primitive | non-runtime-evidence | — | `` |
+| sourcing → market | CROSS_FEATURE_DIRECT_IMPORT | RUNTIME_ONLY | business-feature | business-feature | static-code | business-file-import | boundary-remediation-required | direct-import | `` |
 | sourcing → market-delegation | NON_RUNTIME_TEST | TEST_ONLY | business-feature | business-feature | static-code | business-file-import | non-runtime-evidence | — | `` |
 | sourcing → orders | NON_RUNTIME_TEST | TEST_ONLY | business-feature | business-feature | static-code | business-file-import | non-runtime-evidence | — | `` |
 | supplier-connectivity → purchasing | NON_RUNTIME_TEST | TEST_ONLY | integration-adapter | business-feature | static-code | business-file-import | non-runtime-evidence | — | `` |

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-27T10:21:08.698Z",
+  "generatedAt": "2026-12-27T11:10:24.876Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1047,
+  "count": 1055,
   "routes": [
     {
       "method": "GET",
@@ -5175,6 +5175,16 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/supplier-products",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/supplier-products",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/admin/workspaces/sourcing/suppliers",
       "mountPrefix": "/api/admin/workspaces/sourcing",
       "localPath": "/suppliers",
@@ -5218,6 +5228,46 @@
       "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/deactivate",
       "mountPrefix": "/api/admin/workspaces/sourcing",
       "localPath": "/suppliers/:supplierId/deactivate",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/imports",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/imports",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/markets",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/markets",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/new-product",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/new-product",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/suppliers/:supplierId/products",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/suppliers/:supplierId/products",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -7605,6 +7655,36 @@
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/structure-events",
       "routeFile": "routes/market-delegation-structure-event.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/supplier-offers/:offerId/approve",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/supplier-offers/:offerId/approve",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/supplier-offers/:offerId/confirm",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/supplier-offers/:offerId/confirm",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/supplier-products",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/supplier-products",
+      "routeFile": "routes/market-delegation-supplier.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 799 | 799 | 0 |
+| backend | 36 | 36 | 801 | 801 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 115 | 115 | 0 |
 
@@ -377,8 +377,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 3
 - routes: 1
 - tests: 5
-- tables owned (lifecycle): 2 — `local_stock`, `local_stock_allocations`
-- tables written: 2
+- tables owned (lifecycle): 3 — `local_stock`, `local_stock_allocations`, `local_stock_variants`
+- tables written: 3
 - interfaces exposed: 2
 - internal APIs: 6
 - dependencies (consumes): 4 — catalog, market, logistics, infrastructure
@@ -475,11 +475,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - scripts: 2
 - docs: 2
 - middleware: 5
-- services: 25
-- routes: 18
+- services: 26
+- routes: 19
 - tests: 68
 - tables owned (lifecycle): 11 — `market_operating_assignments`, `assignment_memberships`, `membership_capabilities`, `assignment_capability_ceiling`, `market_cash_control_policies`, `capability_registry`, `client_requests`, `ceiling_templates`, `ceiling_template_capabilities`, `market_delegation_audit`, `market_team_invitations`
-- tables written: 11
+- tables written: 12
 - interfaces exposed: 73
 - internal APIs: 35
 - dependencies (consumes): 19 — notifications, decision-signals, local-stock, market, auth, auth-identity, infrastructure, logistics, catalog, providers-services, orders, settlement, economic-engine, market-autonomy, dashboard, payments, sourcing, market-control-plane, purchasing
@@ -608,7 +608,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 21
 - scripts: 14
 - tests: 109
-- tables owned (lifecycle): 18 — `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `provider_health_hourly`, `provider_health_state`, `purchasing_retry_state`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
+- tables owned (lifecycle): 17 — `purchase_lines`, `purchase_orders`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `provider_health_hourly`, `provider_health_state`, `purchasing_retry_state`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
 - tables written: 20
 - interfaces exposed: 45
 - internal APIs: 14
@@ -688,8 +688,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 46
 - routes: 2
 - tests: 75
-- tables owned (lifecycle): 25 — `sourcing_candidates`, `import_runtime_runs`, `pricing_global_access_grants`, `dashboard_global_access_grants`, `catalog_global_access_grants`, `decision_signal_global_access_grants`, `sourcing_global_access_grants`, `supplier_offer_continuity_policies`, `supplier_offer_continuity_approvals`, `sourcing_candidate_events`, `sourcing_sources`, `sourcing_provider_control_events`, `sourcing_source_provides`, `sourcing_captures`, `sourcing_observations`, `sourcing_observation_evidence`, `sourcing_canonical_entities`, `sourcing_canonical_entity_refs`, `sourcing_match_proposals`, `sourcing_resolution_decisions`, `sourcing_resolution_bindings`, `import_runtime_item_events`, `provider_credentials`, `sourcing_source_requests`, `supplier_commercial_category_mappings`
-- tables written: 26
+- tables owned (lifecycle): 26 — `sourcing_candidates`, `import_runtime_runs`, `pricing_global_access_grants`, `dashboard_global_access_grants`, `catalog_global_access_grants`, `decision_signal_global_access_grants`, `sourcing_global_access_grants`, `supplier_market_scopes`, `supplier_offer_continuity_policies`, `supplier_offer_continuity_approvals`, `sourcing_candidate_events`, `sourcing_sources`, `sourcing_provider_control_events`, `sourcing_source_provides`, `sourcing_captures`, `sourcing_observations`, `sourcing_observation_evidence`, `sourcing_canonical_entities`, `sourcing_canonical_entity_refs`, `sourcing_match_proposals`, `sourcing_resolution_decisions`, `sourcing_resolution_bindings`, `import_runtime_item_events`, `provider_credentials`, `sourcing_source_requests`, `supplier_commercial_category_mappings`
+- tables written: 29
 - interfaces exposed: 66
 - internal APIs: 24
 - dependencies (consumes): 10 — logistics, notifications, supplier-connectivity, infrastructure, catalog, purchasing, economic-engine, customs, auth, dashboard
@@ -880,6 +880,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `local_stock_allocations` | `local-stock` | single-writer | local-stock | logistics |
 | `local_stock_economic_lot_lines` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `local_stock_economic_lots` | `economic-engine` | declared-table-owner | economic-engine | — |
+| `local_stock_variants` | `local-stock` | single-writer | local-stock | — |
 | `loyalty_rewards` | `loyalty` | single-writer | loyalty | — |
 | `loyalty_tiers` | `loyalty` | single-writer | loyalty | auth-identity |
 | `manual_purchase_executions` | `purchasing` | declared-table-owner | purchasing | — |
@@ -955,7 +956,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `product_sku_media` | `catalog` | declared-table-owner | catalog | sourcing |
 | `product_sku_physical_codes` | `logistics` | declared-table-owner | logistics | — |
 | `product_skus` | `catalog` | declared-table-owner | catalog | market-autonomy, market-delegation, purchasing, sourcing |
-| `product_suppliers` | `purchasing` | single-writer | purchasing | logistics |
+| `product_suppliers` | _ambiguë_ | ambiguous-multi-writer | purchasing, sourcing | logistics |
 | `product_variants` | `catalog` | declared-table-owner | catalog | economic-engine, logistics, market-autonomy, orders, sourcing |
 | `products` | `catalog` | declared-table-owner | catalog, dashboard | auth-identity, customs, decision-signals, documents, economic-engine, inventory, local-stock, logistics, market-autonomy, market-delegation, orders, platform-ops, purchasing, recommendations, refunds, shared-cart, sourcing, unsold-resolution |
 | `provider_credentials` | `sourcing` | declared-table-owner | sourcing | — |
@@ -1014,11 +1015,13 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `supplier_execution_orders` | `purchasing` | declared-table-owner | purchasing | — |
 | `supplier_execution_payment_proofs` | `purchasing` | declared-table-owner | purchasing | — |
 | `supplier_execution_payments` | `purchasing` | declared-table-owner | purchasing | decision-signals |
+| `supplier_local_offers` | _ambiguë_ | ambiguous-multi-writer | market-delegation, sourcing | — |
+| `supplier_market_scopes` | `sourcing` | declared-table-owner | sourcing | market-delegation |
 | `supplier_oauth_connections` | `catalog` | single-writer | catalog | — |
 | `supplier_offer_continuity_approvals` | `sourcing` | declared-table-owner | sourcing | — |
 | `supplier_offer_continuity_policies` | `sourcing` | declared-table-owner | sourcing | — |
 | `supplier_payment_settlements` | `purchasing` | single-writer | purchasing | — |
-| `suppliers` | _ambiguë_ | ambiguous-multi-writer | purchasing, sourcing | catalog, orders |
+| `suppliers` | _ambiguë_ | ambiguous-multi-writer | purchasing, sourcing | catalog, market-delegation, orders |
 | `suppliers_stats` | _ambiguë_ | no-declared-writer | — | dashboard |
 | `transaction_documents` | `documents` | single-writer | documents | dashboard |
 | `unsold_items` | `unsold-resolution` | single-writer | unsold-resolution | — |
@@ -2707,10 +2710,13 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (1)
+### DETTE / DRIFT ACTIONNABLE (4)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
+- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ sourcing -> market — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "sourcing" vers "market"
+- **[WRITER-NOT-OWNER]** _[KNOWN_DEBT]_ product_suppliers — table "product_suppliers" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur
+- **[WRITER-NOT-OWNER]** _[KNOWN_DEBT]_ supplier_local_offers — table "supplier_local_offers" a 2 écrivain(s) déclaré(s) (market-delegation, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur
 - **[WRITER-NOT-OWNER]** _[KNOWN_DEBT]_ suppliers — table "suppliers" a 2 écrivain(s) déclaré(s) (purchasing, sourcing) sans owner de lifecycle univoque (classification.signals.ownsTables) — WRITES != OWNS, à rendre visible, pas nécessairement une erreur
 
 ### TOPOLOGIE ATTENDUE — hors dette (47)
@@ -2787,7 +2793,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2879 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2881 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 229 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2953,7 +2959,7 @@ Meta Graph monté : oui.
 | infrastructure | loyalty | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | infrastructure | market-control-plane | static-code | 1 | **OBSERVED_UNDECLARED** |
-| infrastructure | market-delegation | static-code | 22 | **DECLARED_AND_OBSERVED** |
+| infrastructure | market-delegation | static-code | 23 | **DECLARED_AND_OBSERVED** |
 | infrastructure | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | infrastructure | orders | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | payments | static-code | 12 | **DECLARED_AND_OBSERVED** |
@@ -2993,7 +2999,7 @@ Meta Graph monté : oui.
 | logistics | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | logistics | orders | static-code, data-read | 64 | **DECLARED_AND_OBSERVED** |
 | logistics | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| logistics | purchasing | static-code, data-read | 19 | **DECLARED_AND_OBSERVED** |
+| logistics | purchasing | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | logistics | refunds | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | logistics | sourcing | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | supplier-connectivity | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -3033,13 +3039,13 @@ Meta Graph monté : oui.
 | market-control-plane | orders | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | payments | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | sourcing | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
-| market-delegation | auth | static-code | 19 | **DECLARED_AND_OBSERVED** |
+| market-delegation | auth | static-code | 20 | **DECLARED_AND_OBSERVED** |
 | market-delegation | auth-identity | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | catalog | static-code, data-read | 10 | **DECLARED_AND_OBSERVED** |
 | market-delegation | dashboard | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | decision-signals | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | economic-engine | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
-| market-delegation | infrastructure | static-code | 40 | **DECLARED_AND_OBSERVED** |
+| market-delegation | infrastructure | static-code | 41 | **DECLARED_AND_OBSERVED** |
 | market-delegation | local-stock | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | market-delegation | logistics | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
@@ -3052,7 +3058,7 @@ Meta Graph monté : oui.
 | market-delegation | providers-services | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | market-delegation | purchasing | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | market-delegation | settlement | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| market-delegation | sourcing | static-code | 1 | **DECLARED_AND_OBSERVED** |
+| market-delegation | sourcing | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | market-operator-dashboard | catalog | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-operator-dashboard | infrastructure | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | market-operator-dashboard | market | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -3195,6 +3201,7 @@ Meta Graph monté : oui.
 | sourcing | economic-engine | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | sourcing | infrastructure | static-code | 64 | **DECLARED_AND_OBSERVED** |
 | sourcing | logistics | static-code | 2 | **DECLARED_AND_OBSERVED** |
+| sourcing | market | static-code | 1 | **OBSERVED_UNDECLARED** |
 | sourcing | market-delegation | static-code | 1 | **OBSERVED_UNDECLARED** |
 | sourcing | notifications | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | sourcing | orders | static-code | 2 | **OBSERVED_UNDECLARED** |
@@ -3251,6 +3258,7 @@ Meta Graph monté : oui.
 - `purchasing` → `refunds` (canaux: static-code)
 - `refunds` → `auth` (canaux: static-code)
 - `sourcing` → `decision-signals` (canaux: static-code)
+- `sourcing` → `market` (canaux: static-code)
 - `sourcing` → `market-delegation` (canaux: static-code)
 - `sourcing` → `orders` (canaux: static-code)
 - `supplier-connectivity` → `purchasing` (canaux: static-code)
@@ -3297,11 +3305,11 @@ Composition-root owners (dérivés de l'ownership des fichiers wiring, pas du no
 | NON_RUNTIME_TEST | 21 | non-runtime-evidence |
 | TECHNICAL_PRIMITIVE | 0 | technical-dependency-policy |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 | business-dependency-declare-candidate |
-| CROSS_FEATURE_DIRECT_IMPORT | 0 | boundary-remediation-required |
+| CROSS_FEATURE_DIRECT_IMPORT | 1 | boundary-remediation-required |
 | BUSINESS_FEATURE_INTERFACE | 0 | business-dependency-declare-candidate |
 | PILOTING_CAPABILITY | 0 | piloting-capability-dependency |
 | UNCLASSIFIED | 0 | _(bloquant si > 0)_ |
-| **TOTAL** | **36** | |
+| **TOTAL** | **37** | |
 
 ### Projection dependencies
 
@@ -3371,7 +3379,7 @@ Consommation réelle d'un service transversal métier — candidat `contract.con
 
 require() direct d'un fichier d'une autre business-feature — couture à casser AVANT déclaration.
 
-- _none_
+- `sourcing` → `market` — business-file-import, RUNTIME_ONLY _(exception: direct-import)_
 
 ### Business feature interfaces
 

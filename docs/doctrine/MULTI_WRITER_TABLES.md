@@ -1,7 +1,7 @@
 # Dette architecturale — Tables multi-écrivains
 
 > Régénéré automatiquement le 2026-12-27 par `scripts/generate-multi-writer-report.js` — source de vérité : `features/*.feature.js` (db.tables) croisé avec `docs/komerce-arch-header-graph.json` (headers @db-write / @db-write-via réels).
-> 29 tables ont 2+ features déclarées en écriture directe (W/RW dans manifest).
+> 31 tables ont 2+ features déclarées en écriture directe (W/RW dans manifest).
 > Ce fichier remplace une version figée à la main (2026-07-07, 37 tables) devenue
 > stale après les corrections du §3 de `VERIFICATION_AUDIT_2026-07-07.md` (3 tables nouvellement multi-écrivains : `order_item_real_cost_allocations`, `sms_log`, `transaction_documents`).
 
@@ -11,8 +11,8 @@ Pour chaque `(feature, table)` déclaré `W`/`RW`, on vérifie si un fichier
 réellement possédé par la feature porte un `@db-write` direct sur cette
 table (pas seulement une délégation `@db-write-via`).
 
-- **300** couples (feature, table) en écriture au total
-- **285** confirmés par du vrai `@db-write` direct — ce ne sont PAS des erreurs de manifest, la multipropriété est réelle au niveau du code, vérifiée jusqu'au SQL brut (échantillon `orders` : 4 `UPDATE orders SET ...` retrouvés dans 4 features indépendantes).
+- **305** couples (feature, table) en écriture au total
+- **290** confirmés par du vrai `@db-write` direct — ce ne sont PAS des erreurs de manifest, la multipropriété est réelle au niveau du code, vérifiée jusqu'au SQL brut (échantillon `orders` : 4 `UPDATE orders SET ...` retrouvés dans 4 features indépendantes).
 - **0** délégation pure (déclaré W/RW mais seule preuve = `@db-write-via`) → candidats à correction de manifest.
 - **15** orphelin (W/RW déclaré, aucune preuve directe ni déléguée) → à examiner.
 
@@ -72,12 +72,14 @@ corriger côté déclaration, la dette est dans le code lui-même.
 | `orders` (2) | dashboard, orders | ✅ tous confirmés directs |
 | `pickup_print_tokens` (2) | infrastructure, logistics | ✅ tous confirmés directs |
 | `pickup_reveal_codes` (2) | infrastructure, logistics | ✅ tous confirmés directs |
+| `product_suppliers` (2) | purchasing, sourcing | ✅ tous confirmés directs |
 | `products` (2) | catalog, dashboard | ✅ tous confirmés directs |
 | `recipients` (2) | dashboard, orders | ✅ tous confirmés directs |
 | `relais` (2) | dashboard, logistics | ✅ tous confirmés directs |
 | `revoked_tokens` (2) | auth-identity, infrastructure | ✅ tous confirmés directs |
 | `scan_events` (2) | dashboard, logistics | ✅ tous confirmés directs |
 | `sms_log` (2) | dashboard, orders | ✅ tous confirmés directs |
+| `supplier_local_offers` (2) | market-delegation, sourcing | ✅ tous confirmés directs |
 | `suppliers` (2) | purchasing, sourcing | ✅ tous confirmés directs |
 | `users` (2) | auth-identity, infrastructure | ✅ tous confirmés directs |
 | `wallet_consumptions` (2) | dashboard, wallet | ✅ tous confirmés directs |
