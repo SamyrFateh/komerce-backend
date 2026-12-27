@@ -47632,6 +47632,10 @@
                 "targetFile": "services/repair-ordered-without-purchase-orders.js"
               },
               {
+                "sourceFileId": "routes/admin/system.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
                 "sourceFileId": "routes/admin-operations-workspace.js",
                 "targetFile": "services/purchasing-completion-service.js"
               },
@@ -59584,6 +59588,10 @@
               {
                 "sourceFileId": "services/supplier-registry-service.js",
                 "targetFile": "utils/logger.js"
+              },
+              {
+                "sourceFileId": "services/market-supplier-service.js",
+                "targetFile": "middleware/require-non-production.js"
               },
               {
                 "sourceFileId": "services/purchase-line-snapshot.js",

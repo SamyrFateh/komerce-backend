@@ -2886,7 +2886,7 @@ Meta Graph monté : oui.
 | dashboard | orders | static-code, interface, data-write, data-read | 26 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | platform | static-code | 1 | **OBSERVED_UNDECLARED** |
-| dashboard | purchasing | static-code, interface, data-read | 33 | **DECLARED_AND_OBSERVED** |
+| dashboard | purchasing | static-code, interface, data-read | 34 | **DECLARED_AND_OBSERVED** |
 | dashboard | refunds | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | settlement | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | shared-cart | static-code | 1 | **DECLARED_AND_OBSERVED** |
@@ -3151,7 +3151,7 @@ Meta Graph monté : oui.
 | purchasing | economic-engine | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | purchasing | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | incident-management | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| purchasing | infrastructure | static-code | 78 | **DECLARED_AND_OBSERVED** |
+| purchasing | infrastructure | static-code | 79 | **DECLARED_AND_OBSERVED** |
 | purchasing | logistics | static-code, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | purchasing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |

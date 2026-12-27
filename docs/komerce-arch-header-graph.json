@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2605,
-    "edges": 12638,
+    "edges": 12640,
     "dbTables": 294,
     "doctrines": 940,
     "impactAreas": 219,
@@ -9031,6 +9031,12 @@
           "via": "sourcing-qualified-continuity-write",
           "tables": [
             "supplier_offer_continuity_approvals"
+          ]
+        },
+        {
+          "via": "market-supplier-service",
+          "tables": [
+            "supplier_local_offers"
           ]
         }
       ],
@@ -28558,7 +28564,8 @@
       ],
       "usedBy": [
         "routes/market-delegation-supplier.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "routes/admin/system.js"
       ],
       "dbRead": [
         "supplier_local_offers",
@@ -46164,6 +46171,11 @@
       "table": "supplier_offer_continuity_approvals"
     },
     {
+      "id": "db:supplier_local_offers",
+      "type": "db-table",
+      "table": "supplier_local_offers"
+    },
+    {
       "id": "db:operator_market_scopes (revocations)",
       "type": "db-table",
       "table": "operator_market_scopes (revocations)"
@@ -46627,11 +46639,6 @@
       "id": "db:catalog_terminology_reference",
       "type": "db-table",
       "table": "catalog_terminology_reference"
-    },
-    {
-      "id": "db:supplier_local_offers",
-      "type": "db-table",
-      "table": "supplier_local_offers"
     },
     {
       "id": "db:cost_components",
@@ -68904,6 +68911,13 @@
       "type": "db-write-via",
       "label": "supplier_offer_continuity_approvals",
       "via": "sourcing-qualified-continuity-write"
+    },
+    {
+      "from": "routes/admin/system.js",
+      "to": "db:supplier_local_offers",
+      "type": "db-write-via",
+      "label": "supplier_local_offers",
+      "via": "market-supplier-service"
     },
     {
       "from": "routes/admin/system.js",
@@ -102687,6 +102701,12 @@
       "to": "services/market-supplier-service.js",
       "type": "uses",
       "label": "services/product-sheet-service.js"
+    },
+    {
+      "from": "routes/admin/system.js",
+      "to": "services/market-supplier-service.js",
+      "type": "uses",
+      "label": "routes/admin/system.js"
     },
     {
       "from": "services/market-supplier-service.js",
@@ -140106,6 +140126,12 @@
           "tables": [
             "supplier_offer_continuity_approvals"
           ]
+        },
+        {
+          "via": "market-supplier-service",
+          "tables": [
+            "supplier_local_offers"
+          ]
         }
       ],
       "doctrines": [
@@ -140132,6 +140158,7 @@
         "db:relais",
         "db:scan_events",
         "db:sms_log",
+        "db:supplier_local_offers",
         "db:supplier_offer_continuity_approvals",
         "db:users",
         "db:wallet_consumptions",
@@ -140146,6 +140173,7 @@
         "middleware/validate.js",
         "services/customs-classification.js",
         "services/incident-write-service.js",
+        "services/market-supplier-service.js",
         "services/order-status-machine.js",
         "services/pickup-secret-service.js",
         "services/repair-ordered-without-purchase-orders.js",
@@ -160814,7 +160842,8 @@
       ],
       "directUsedBy": [
         "routes/market-delegation-supplier.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "routes/admin/system.js"
       ],
       "ownedFiles": [],
       "dbRead": [
@@ -160868,6 +160897,7 @@
         "impact:local-stock",
         "impact:market-delegation",
         "impact:sourcing",
+        "routes/admin/system.js",
         "routes/market-delegation-supplier.js",
         "services/market-delegation-service.js",
         "services/market-delegation-team-service.js",
