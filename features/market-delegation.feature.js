@@ -193,6 +193,7 @@ module.exports = {
       'routes/market-delegation-cash-control.js',
       'routes/market-delegation-network.js',
       'routes/market-delegation-provider.js',
+      'routes/market-delegation-supplier.js',
       'routes/market-delegation-catalog.js',
       'routes/market-delegation-session.js',
       'routes/market-delegation-management-recovery.js',
@@ -283,6 +284,8 @@ module.exports = {
   db: {
     tables: [
       'capability_registry: RW!',
+      'supplier_local_offers: R',
+      'suppliers: R',
       'client_requests: RW!',
       'product_skus: R',
       'market_operating_assignments: RW!',

@@ -263,3 +263,41 @@ describe('stock local : decrement physique unique (PG reel)', () => {
     expect(await qty()).toBe(1);
   });
 });
+
+describe('stock local par variante (PG reel)', () => {
+  const V = {};
+  const allocate = (skuId, quantity) => tx(async (c) => stock.allocateForOrderItem(c, { productId: V.product, skuId, marketId: ids.market, orderId: await newOrder(), quantity }));
+  const left = async (sku) => Number((await one('SELECT qty_physical FROM local_stock_variants WHERE local_stock_id=$1 AND sku_id=$2', [V.stock, sku]))?.qty_physical ?? 0);
+  const total = async () => Number((await one('SELECT qty_physical FROM local_stock WHERE id=$1', [V.stock])).qty_physical);
+  beforeAll(async () => {
+    V.product = (await one('INSERT INTO products (name) VALUES ($1) RETURNING id', ['Robe ' + tag])).id;
+    for (const size of ['M', 'L']) V[size] = (await one('INSERT INTO product_skus (product_id, sku, variant_combo) VALUES ($1,$2,$3) RETURNING id', [V.product, size + tag, { taille: size }])).id;
+    V.stock = (await one("INSERT INTO local_stock (product_id, market_id, location, qty_physical, commercial_exposure) VALUES ($1,$2,'KM_MAIN',14,'ENABLED') RETURNING id", [V.product, ids.market])).id;
+    await tx((c) => stock.addVariantStock(c, { localStockId: V.stock, skuId: V.M, quantity: 14 }));
+  });
+
+  test('14 M recues : une L est refusee, une variante inconnue aussi, une M passe', async () => {
+    await expect(allocate(V.L, 1)).rejects.toMatchObject({ code: 'local_stock_insufficient', available: 0 });
+    await expect(allocate(null, 1)).rejects.toMatchObject({ code: 'local_stock_insufficient' });
+    await expect(allocate(V.M, 1)).resolves.toMatchObject({ sku_id: V.M, quantity: 1 });
+    await expect(allocate(V.M, 14)).rejects.toMatchObject({ code: 'local_stock_insufficient' });
+  });
+
+  test('payer decremente la variante et le total ; rejouer ne change rien ; annuler tot restitue les deux', async () => {
+    const order = await newOrder('confirmed');
+    await tx((c) => stock.allocateForOrderItem(c, { productId: V.product, skuId: V.M, marketId: ids.market, orderId: order, quantity: 2 }));
+    const before = [await total(), await left(V.M)];
+    await tx((c) => stock.consumeAllocationsForOrder(c, order));
+    await tx((c) => stock.consumeAllocationsForOrder(c, order));
+    expect([await total(), await left(V.M)]).toEqual([before[0] - 2, before[1] - 2]);
+    await q("UPDATE orders SET status='cancelled' WHERE id=$1", [order]);
+    await tx((c) => stock.releaseAllocationsForOrder(c, order, { restoreConsumed: true }));
+    expect([await total(), await left(V.M)]).toEqual(before);
+  });
+
+  test('deux acheteurs simultanes sur la derniere L : un seul l’obtient', async () => {
+    await tx(async (c) => { await stock.addVariantStock(c, { localStockId: V.stock, skuId: V.L, quantity: 1 }); await c.query('UPDATE local_stock SET qty_physical = qty_physical + 1 WHERE id=$1', [V.stock]); });
+    const results = await Promise.allSettled([allocate(V.L, 1), allocate(V.L, 1)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+  });
+});

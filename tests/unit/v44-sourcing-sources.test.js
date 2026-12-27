@@ -29,3 +29,10 @@ test('seuls les préfixes réservés des recettes sont reconnus', () => {
   for (const name of ['E2E-HUB-V1-1-SUP-A', 'RECETTE FICTIVE C04 KM', 'RM5712 Fournisseur WhatsApp']) expect(isRecipeSupplierName(name)).toBe(true);
   for (const name of ['Recettes du Monde', 'Fournisseur central Hub', 'CJdropshipping']) expect(isRecipeSupplierName(name)).toBe(false);
 });
+test('liste collée : lignes lisibles converties, une ligne incomplète bloque tout l’envoi', () => {
+  const { parseLines, categoryPairs } = require('../../public/dashboards/v44/bridge/suppliers-cockpit.js');
+  expect(parseLines('S1 ; Sac ; 4 000\nS2;Pagne;12,5;eur', 'XAF')).toEqual([{ reference: 'S1', name: 'Sac', price: 4000, currency: 'XAF' }, { reference: 'S2', name: 'Pagne', price: 12.5, currency: 'EUR' }]);
+  expect(() => parseLines('S1;Sac;4\nS2;Pagne', 'XAF')).toThrow('Ligne 2');
+  expect(() => parseLines(' ', 'XAF')).toThrow('au moins une ligne');
+  expect(categoryPairs([{ key: 'mode', label: 'Mode', subcategories: [{ key: 'robes', label: 'Robes' }] }, { key: 'promo', filter_type: 'promo', subcategories: [{ key: 'x' }] }])).toEqual([['mode|robes', 'Mode › Robes']]);
+});

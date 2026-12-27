@@ -31,12 +31,10 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
   expect(bridge).toContain('if (destinations.includes(key)) changePage(key);');
   expect(bridge).not.toMatch(/km-domains|km-destinations|kmOpenDomain/);
   const buttonSites = bridge.split('\n').filter(line => line.includes("createElement('button')"));
-  expect(buttonSites).toHaveLength(5);
+  expect(buttonSites).toHaveLength(3);
   expect(bridge.split(buttonSites[0])[0].trimEnd()).toMatch(/\[data-v44-logout\]'\)\) return;$/);
   expect(buttonSites[1]).toContain("recheck=document.createElement('button'),host=");
-  expect(buttonSites[2]).toContain('const control=');
-  expect(buttonSites[3]).toContain('recheck=');
-  expect(buttonSites[4]).toContain('sourcesHost=');
+  expect(buttonSites[2]).toContain('recheck=');
   expect(bridge).toContain("caps.sourcingWrite===true && destinations.includes('sourcing')");
   expect(bridge).toContain('/api/market-delegation/session/capabilities');
 });
@@ -90,19 +88,13 @@ test('page Utilisateurs : l’action « Accès global » n’est montée que pou
  expect(src).toContain('V44GlobalAccessAdmin.mount(accessHost)');
 });
 
-test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur humain » est monté après la surveillance, sous autorité d’opération', () => {
- const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
- const continuity = src.indexOf('V44QualifiedOfferContinuity.mount(root)');
- const human = src.indexOf('/dashboards/v44/bridge/human-supplier-qualification.js', continuity);
- expect(continuity).toBeGreaterThan(-1);
- expect(human).toBeGreaterThan(continuity);
-  const qualification = src.slice(src.indexOf('const mountQualification=async host=>'),src.indexOf('const failure=host=>'));
-  expect(qualification).toContain('V44QualifiedOfferApproval.authority');
-  expect(qualification).toContain('if(host.isConnected)return');
-  expect(qualification).toContain('V44HumanSupplierQualification.mount(host,{actor:user?.actor,isAdmin:caps.role===\'admin\'})');
-  expect(qualification.indexOf('V44HumanSupplierQualification.mount')).toBeGreaterThan(qualification.indexOf('V44QualifiedOfferApproval.authority'));
- expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor, isAdmin: caps.role === \'admin\' })');
- expect(src).toContain('V44QualifiedOfferApproval.authority');
+test('espace Fournisseurs : registre unique, confirmation contextuelle, surveillance ensuite ; aucun formulaire permanent', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  const cockpit = src.indexOf('V44SuppliersCockpit.mount(host,{request,actor:user?.actor');
+  expect(cockpit).toBeGreaterThan(-1);
+  expect(src.indexOf('V44QualifiedOfferContinuity.mount(watch)')).toBeGreaterThan(cockpit);
+  expect(src).not.toContain('V44HumanSupplierQualification.mount');
+  expect(src).not.toContain('mountSuppliers');
 });
 
 
@@ -202,9 +194,9 @@ describe('arrivée de l’agent Hub', () => {
 
 test('Sources : les gestes passent par le transport vérifié, jamais en écriture sans autorité', () => {
   const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
-  const block = src.slice(src.indexOf('sourcesHost=document'), src.indexOf('const workspacesByPage'));
-  expect(block).toContain("caps.sourcingWrite===true&&destinations.includes('sourcing')");
+  const block = src.slice(src.indexOf('async function sourcingTransport'), src.indexOf('const workspacesByPage'));
+  expect(block).toContain("caps.sourcingWrite===true && destinations.includes('sourcing')");
   expect(block).toContain('tools.scopedFetch(');
-  expect(block).toContain('canWrite:Boolean(user)');
+  expect(src).toContain('canWrite:Boolean(user)');
   expect(src).not.toContain('sourcingReference');
 });

@@ -114,12 +114,12 @@
   }
   function sourcingContext(tab) {
     return ({
-      work:['Mon poste','Qualifier les unités et examiner les observations des fournisseurs.'],
+      work:['Mon poste','Examiner les offres des fournisseurs locaux et WhatsApp. Pour confirmer une offre, ouvrez Fournisseurs.'],
       exceptions:['Mes exceptions','Consulter les offres suspendues ou à renouveler.'],
       overview:['Mes opérations','Suivre les passages et les indicateurs existants.'],
       passages:['Passages sourcing','Consulter le chemin de qualification et les opérations disponibles.'],
       candidates:['Registre des candidats','Rechercher les candidats par état ; le registre n’est pas une file de gestes à exécuter.'],
-      portfolio:['Portefeuille fournisseurs','Consulter les fournisseurs référencés, indépendamment des gestes de qualification.'],
+      portfolio:['Fournisseurs','Fiches, produits rattachés et offres d’achat. C’est le registre utilisé par les achats.'],
       sources:['Sources','Connecter, certifier et alimenter les fournisseurs connectés.'],
     })[tab] || null;
   }
@@ -172,7 +172,7 @@
   // order. Route only to a real existing reader; unavailable is NOT an empty queue.
   function mockMenu(role, destinations, caps = {}) {
     const allowed = new Set(destinations);
-    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['finance','Finance & caisse','cash'],['customs','Douane','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['suppliers','Fournisseurs & stock local','stock'],['finance','Finance & caisse','cash'],['customs','Douane','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Atelier économique',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='agent_relais')return [
       ['post','Comptoir client','relay-tracking'],

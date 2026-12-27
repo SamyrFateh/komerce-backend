@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-26T19:32:58.518Z",
+  "generatedAt": "2026-12-27T11:12:50.360Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1042,
-    "protected": 985,
+    "total": 1060,
+    "protected": 1003,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -4004,7 +4004,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/activate",
+      "key": "GET /api/admin/workspaces/sourcing/supplier-products",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4012,7 +4012,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/deactivate",
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/activate",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4020,7 +4020,63 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/update",
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/deactivate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/imports",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/new-product",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/products",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/update",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/suppliers/{supplierId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/suppliers",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5606,6 +5662,61 @@
     },
     {
       "key": "POST /api/market-delegation/markets/{marketCode}/structure-events",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/approve",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/confirm",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/supplier-products",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/activate",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/deactivate",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/imports",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/products",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/update",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/suppliers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/suppliers",
       "level": "PROTECTED",
       "roles": []
     },

@@ -7,7 +7,8 @@
     return API+'?'+p.toString();
   }
   function statusLabel(item){return !item.sellable?'Suspendue':item.alert?'À renouveler':'Valide';}
-  function reasonLabel(reason){return reason==='CONTINUITY_MANUAL_IDENTITY_REQUIRED'?'Identité à vérifier manuellement':reason||'—';}
+  const REASONS={CONTINUITY_MANUAL_IDENTITY_REQUIRED:'Identité à vérifier manuellement',CONTINUITY_SUPPLIER_NOT_QUALIFIED:'Offre à confirmer',CONTINUITY_CANONICAL_UNIT_INVALID:'Offre à confirmer',CONTINUITY_OBSERVATION_UNVERIFIED:'Offre à confirmer',CONTINUITY_SUPPLIER_INACTIVE:'Fournisseur inactif',MANUAL_OFFER_APPROVAL_REQUIRED:'À approuver',MANUAL_OFFER_APPROVAL_PRICE_MISMATCH:'Prix changé, à approuver',PRICE_REVIEW_REQUIRED:'Prix changé, à approuver',POLICY_MISSING_OR_INVALID:'Durée de validité à définir',OBSERVATION_EXPIRED:'Prix et stock à actualiser',RENEW_BEFORE_EXPIRY:'Échéance proche'};
+  function reasonLabel(reason){return REASONS[reason]||reason||'—';}
   function facts(item){return [item.supplier_name||'Non identifié',item.product_ref,item.sku,statusLabel(item),item.purchase_price==null?'Non renseigné':String(item.purchase_price)+' '+(item.currency||''),item.stock_available==null?'Non renseignée':String(item.stock_available),item.expires_at||'Non renseignée',item.reason||'—'];}
   async function fetchPage(fetcher,cursor){
     const res=await fetcher(pageUrl(cursor),{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});

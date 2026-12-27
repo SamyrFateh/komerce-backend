@@ -392,6 +392,7 @@ if (!process.env.DATABASE_URL) {
       rows.skuProduct = await insertRow(c, 'products', { inventory_model: 'SKU' });
       rows.sku = await insertRow(c, 'product_skus', { product_id: rows.skuProduct.id, stock: 4 });
       rows.local = await insertRow(c, 'local_stock', { product_id: rows.legacy.id, qty_physical: 5 });
+      await c.query('INSERT INTO local_stock_variants (local_stock_id, sku_id, qty_physical) VALUES ($1, $2, 5)', [rows.local.id, rows.sku.id]);
       // Ligne de catalogue signee par une fixture : le compte est conserve (jamais de NULL/DELETE sur une ligne preservee).
       rows.price = await insertRow(c, 'price_history', { product_id: rows.legacy.id, applied_by: rows.fix.id });
       await insertRow(c, 'sourcing_captures');
@@ -406,8 +407,8 @@ if (!process.env.DATABASE_URL) {
       await insertRow(c, 'order_items', { order_id: rows.oPending.id, product_id: rows.legacy.id, quantity: 9 });
       await insertRow(c, 'order_items', { order_id: rows.oCancelled.id, product_id: rows.legacy.id, quantity: 8 });
       await c.query(
-        `INSERT INTO local_stock_allocations (local_stock_id, order_id, quantity, consumed_at) VALUES ($1, $2, 2, now())`,
-        [rows.local.id, rows.oConfirmed.id]);
+        `INSERT INTO local_stock_allocations (local_stock_id, order_id, quantity, consumed_at, sku_id) VALUES ($1, $2, 2, now(), $3)`,
+        [rows.local.id, rows.oConfirmed.id, rows.sku.id]);
       for (const t of ['purchase_orders', 'parcels', 'shipments', 'cash_collections', 'wallets', 'alerts', 'client_notifications', 'financial_movements']) await insertRow(c, t);
       baseline = await fingerprintAll(c);
     });
@@ -445,11 +446,12 @@ if (!process.env.DATABASE_URL) {
       expect(await stockOf('products', rows.legacy.id)).toBe(10);
       expect(await stockOf('product_skus', rows.sku.id)).toBe(6);
       expect(Number((await c.query('SELECT qty_physical FROM local_stock')).rows[0].qty_physical)).toBe(7);
+      expect(Number((await c.query('SELECT qty_physical FROM local_stock_variants')).rows[0].qty_physical)).toBe(7);
       const after = await fingerprintAll(c);
       const activityTables = [...classification.namesOf('purge_root'), ...classification.namesOf('purge_via_fk')].filter((t) => !classification.ACTIVITY_PRESERVED.has(t));
       for (const t of activityTables) expect({ t, n: after[t].split(':')[0] }).toEqual({ t, n: '0' });
       // preserves : lignes inchangees, hors les 3 tables dont un compteur de stock est remis en etat
-      const skip = new Set([...activityTables, ...classification.namesOf('fixture_scoped'), 'products', 'product_skus', 'local_stock']);
+      const skip = new Set([...activityTables, ...classification.namesOf('fixture_scoped'), 'products', 'product_skus', 'local_stock', 'local_stock_variants']);
       expect(sameExcept(baseline, after, skip)).toEqual([]);
       for (const t of ['products', 'product_skus', 'local_stock', 'price_history', 'sourcing_captures', 'supplier_catalog_imports']) {
         expect({ t, same: after[t].split(':')[0] === baseline[t].split(':')[0] }).toEqual({ t, same: true });

@@ -29,6 +29,13 @@ jest.mock('../../middleware/require-sourcing-global-authority', () => ({
 }));
 
 const mockOptions = jest.fn();
+const SUPPLIER = '7f0f2c1e-0d58-4c55-9f0b-0a6c1f3f1a11';
+const mockRegistry = {
+  listSuppliers: jest.fn(async () => [{ supplier_id: SUPPLIER }]), getSupplier: jest.fn(async () => ({ scope: 'supplier_registry' })),
+  createSupplier: jest.fn(async () => ({ supplier_id: SUPPLIER })), updateSupplier: jest.fn(async () => ({ supplier_id: SUPPLIER })),
+  setSupplierActive: jest.fn(async () => ({ supplier_id: SUPPLIER })),
+};
+jest.mock('../../services/supplier-registry-service', () => mockRegistry);
 jest.mock('../../services/sourcing-human-supplier-qualification-read', () => ({
   readQualificationOptions: (...a) => mockOptions(...a),
 }));
@@ -141,7 +148,6 @@ beforeEach(() => {
   mockCalls.runSourceImportNow.mockResolvedValue({ source_ref: 'api:cj', run_ref: 'KIR-000001', pipeline_status: 'CANONICAL_RESOLVED' });
   mockCalls.activateSourceAutopilot.mockResolvedValue({ source_ref: 'api:cj', autopilot_enabled: true, prepared: true });
   mockCalls.setSourceAutopilot.mockResolvedValue({ source_ref: 'api:cj', autopilot_enabled: false });
-  mockCalls.createSupplier.mockResolvedValue({ partner_ref: 'KPT-000001', name: 'Supplier' });
   mockCalls.recordUnitStockChange.mockResolvedValue({ status: 'recorded', capture_id: 'capture-1', observations: 1, application_status: 'NOT_EVALUATED' });
 });
 
@@ -315,12 +321,18 @@ test('interrupteur source OFF coupe directement l’autopilot sans relancer', as
   expect(res.body.action).toBe('deactivate_source_autopilot');
 });
 
-test('création fournisseur reste dans la frontière sourcing', async () => {
-  const res = await request(app())
-    .post('/api/admin/workspaces/sourcing/suppliers')
-    .send({ name: 'Supplier', partner_type: 'sourcing' });
-  expect(res.status).toBe(201);
-  expect(mockCalls.createSupplier).toHaveBeenCalledWith({ name: 'Supplier', partner_type: 'sourcing' });
+test('fournisseurs : lecture, création, modification et activité passent par le registre unique', async () => {
+  const base = '/api/admin/workspaces/sourcing/suppliers';
+  expect((await request(app()).get(base)).body).toEqual({ scope: 'supplier_registry', suppliers: [{ supplier_id: SUPPLIER }] });
+  expect((await request(app()).get(base + '/' + SUPPLIER)).status).toBe(200);
+  const created = await request(app()).post(base).send({ name: 'Maison Test', platform: 'local' });
+  expect(created.status).toBe(201);
+  expect(created.body.action).toBe('create_supplier');
+  expect(mockRegistry.createSupplier).toHaveBeenCalledWith({ name: 'Maison Test', platform: 'local' }, expect.any(Object));
+  await request(app()).post(base + '/' + SUPPLIER + '/update').send({ contact_name: 'Ali' });
+  expect(mockRegistry.updateSupplier).toHaveBeenCalledWith(SUPPLIER, { contact_name: 'Ali' }, expect.any(Object));
+  await request(app()).post(base + '/' + SUPPLIER + '/deactivate').send({});
+  expect(mockRegistry.setSupplierActive).toHaveBeenCalledWith(SUPPLIER, false, expect.any(Object));
 });
 
 

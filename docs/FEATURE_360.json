@@ -56,7 +56,7 @@
     "healthy": 40,
     "attention": 0,
     "blocked": 0,
-    "businessDependencies": 382,
+    "businessDependencies": 384,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -7488,7 +7488,7 @@
             ]
           },
           "dash": {
-            "count": 361,
+            "count": 362,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9228,6 +9228,11 @@
               {
                 "declared": "dashboards/v44/bridge/sourcing-sources.js",
                 "resolvedPath": "public/dashboards/v44/bridge/sourcing-sources.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/suppliers-cockpit.js",
+                "resolvedPath": "public/dashboards/v44/bridge/suppliers-cockpit.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11288,7 +11293,7 @@
             ]
           }
         },
-        "totalFiles": 768,
+        "totalFiles": 769,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -21024,6 +21029,10 @@
           {
             "table": "local_stock_allocations",
             "resolution": "single-writer"
+          },
+          {
+            "table": "local_stock_variants",
+            "resolution": "single-writer"
           }
         ],
         "writesTables": [
@@ -21035,6 +21044,12 @@
           },
           {
             "table": "local_stock_allocations",
+            "mode": "RW",
+            "lifecycleOwner": "local-stock",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "local_stock_variants",
             "mode": "RW",
             "lifecycleOwner": "local-stock",
             "ownershipStatus": "owner"
@@ -21064,6 +21079,10 @@
           {
             "table": "local_stock_allocations",
             "resolution": "single-writer"
+          },
+          {
+            "table": "local_stock_variants",
+            "resolution": "single-writer"
           }
         ],
         "writesTables": [
@@ -21075,6 +21094,12 @@
           },
           {
             "table": "local_stock_allocations",
+            "mode": "RW",
+            "lifecycleOwner": "local-stock",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "local_stock_variants",
             "mode": "RW",
             "lifecycleOwner": "local-stock",
             "ownershipStatus": "owner"
@@ -25632,6 +25657,13 @@
           ]
         },
         {
+          "consumer": "sourcing",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "consumer": "wallet",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -27344,7 +27376,7 @@
             ]
           },
           "routes": {
-            "count": 18,
+            "count": 19,
             "files": [
               {
                 "declared": "routes/client-requests.js",
@@ -27424,6 +27456,11 @@
               {
                 "declared": "routes/market-delegation-structure-event.js",
                 "resolvedPath": "routes/market-delegation-structure-event.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "routes/market-delegation-supplier.js",
+                "resolvedPath": "routes/market-delegation-supplier.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -27929,7 +27966,7 @@
             ]
           }
         },
-        "totalFiles": 146,
+        "totalFiles": 147,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -28105,6 +28142,14 @@
             "lifecycleOwner": "providers-services"
           },
           {
+            "table": "supplier_local_offers",
+            "lifecycleOwner": "purchasing"
+          },
+          {
+            "table": "suppliers",
+            "lifecycleOwner": "purchasing"
+          },
+          {
             "table": "users",
             "lifecycleOwner": "auth-identity"
           }
@@ -28277,6 +28322,14 @@
           {
             "table": "services",
             "lifecycleOwner": "providers-services"
+          },
+          {
+            "table": "supplier_local_offers",
+            "lifecycleOwner": "purchasing"
+          },
+          {
+            "table": "suppliers",
+            "lifecycleOwner": "purchasing"
           },
           {
             "table": "users",
@@ -28591,7 +28644,8 @@
           "provider": "purchasing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code"
+            "static-code",
+            "data-read"
           ]
         },
         {
@@ -28698,6 +28752,13 @@
           "channels": [
             "static-code",
             "data-read"
+          ]
+        },
+        {
+          "consumer": "purchasing",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
           ]
         },
         {
@@ -35240,7 +35301,7 @@
             ]
           },
           "services": {
-            "count": 61,
+            "count": 63,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -35260,6 +35321,11 @@
               {
                 "declared": "services/hub-authorization-service.js",
                 "resolvedPath": "services/hub-authorization-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-supplier-service.js",
+                "resolvedPath": "services/market-supplier-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -35395,6 +35461,11 @@
               {
                 "declared": "services/supplier-real-debit-verification.js",
                 "resolvedPath": "services/supplier-real-debit-verification.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/supplier-registry-service.js",
+                "resolvedPath": "services/supplier-registry-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -36100,7 +36171,7 @@
             ]
           }
         },
-        "totalFiles": 213,
+        "totalFiles": 215,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -36175,6 +36246,14 @@
           },
           {
             "table": "supplier_execution_payments",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "supplier_local_offers",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "supplier_market_scopes",
             "resolution": "declared-table-owner"
           },
           {
@@ -36291,6 +36370,18 @@
           },
           {
             "table": "supplier_execution_payments",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "supplier_local_offers",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "supplier_market_scopes",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
             "ownershipStatus": "owner"
@@ -36402,6 +36493,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "supplier_local_offers",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "supplier_market_scopes",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "supplier_payment_settlements",
             "resolution": "single-writer"
           },
@@ -36515,6 +36614,18 @@
           },
           {
             "table": "supplier_execution_payments",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "supplier_local_offers",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "supplier_market_scopes",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
             "ownershipStatus": "owner"
@@ -36713,6 +36824,13 @@
           ]
         },
         {
+          "provider": "market-delegation",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "provider": "notifications",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -36787,7 +36905,8 @@
           "consumer": "market-delegation",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code"
+            "static-code",
+            "data-read"
           ]
         },
         {
@@ -40560,6 +40679,10 @@
             "lifecycleOwner": "catalog"
           },
           {
+            "table": "supplier_local_offers",
+            "lifecycleOwner": "purchasing"
+          },
+          {
             "table": "suppliers",
             "lifecycleOwner": "purchasing"
           }
@@ -40846,6 +40969,10 @@
             "lifecycleOwner": "catalog"
           },
           {
+            "table": "supplier_local_offers",
+            "lifecycleOwner": "purchasing"
+          },
+          {
             "table": "suppliers",
             "lifecycleOwner": "purchasing"
           }
@@ -41024,6 +41151,13 @@
         },
         {
           "provider": "logistics",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "provider": "market",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"

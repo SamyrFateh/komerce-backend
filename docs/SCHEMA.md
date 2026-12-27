@@ -1216,3 +1216,19 @@ Additif, #5427 D1–D7. Allocations, placements, custody et réceptions restent 
 - `product_content_profile.demonstration_confirmed_by` : personne qui a ouvert et confirmé ce lien.
 - `product_content_profile.demonstration_confirmed_at` : date de cette confirmation.
 <!-- /schema-pending -->
+
+<!-- schema-pending: local_stock_variants, local_stock_allocations.sku_id (migration 515) ; supplier_market_scopes, supplier_local_offers, suppliers.owner_market_id (migration 516) -->
+### `local_stock_variants`
+
+Migration 515. Répartition du stock local par SKU (`local_stock_id`, `sku_id`, `qty_physical`) ; `local_stock` reste le total du produit. Un produit à plusieurs variantes ne réserve que des pièces reçues dans la variante commandée. `local_stock_allocations.sku_id` : variante réservée.
+
+### `supplier_market_scopes`
+
+Migration 516. Marchés (`supplier_id`, `market_id`) où un fournisseur central manuel peut aussi vendre en circuit local.
+
+### `supplier_local_offers`
+
+Migration 516. Offre d'achat locale : un fournisseur, une variante, un marché, avec prix, devise, quantité, preuve et approbation. Distincte de `product_suppliers`, qui porte l'achat via le Hub.
+
+`suppliers.owner_market_id` (migration 516) : marché du responsable qui gère ce fournisseur local, avec `owner_scope = 'market'`.
+<!-- /schema-pending -->

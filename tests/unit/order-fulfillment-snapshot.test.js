@@ -93,6 +93,7 @@ test('LOCAL_STOCK est figé puis alloué sous le même client transactionnel', a
   expect(params.at(-1)).toBe(false); // stock local: jamais procure_on_order
   expect(mockAllocateForOrderItem).toHaveBeenCalledWith(client, {
     productId: PRODUCT_ID,
+    skuId: null,
     marketId: MARKET_ID,
     orderId: ORDER_ID,
     quantity: 2,

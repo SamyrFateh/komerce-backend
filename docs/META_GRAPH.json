@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-27T09:49:05.985Z",
+  "generatedAt": "2026-12-27T11:10:27.427Z",
   "sources": {
     "backend": {
-      "nodes": 2581
+      "nodes": 2591
     },
     "boutique": {
       "modules": 114,
@@ -11,7 +11,7 @@
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 401
+      "canonicalEdges": 397
     },
     "contract": {
       "endpoints": 952
@@ -1764,6 +1764,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2098,6 +2099,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2117,6 +2119,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2137,6 +2140,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -2157,6 +2161,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -4428,6 +4433,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",
@@ -4447,6 +4453,7 @@
       "status": "UNKNOWN",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "services": [
+        "services/supplier-registry-service.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-human-supplier-qualification-read.js",
         "services/import-runtime-runs.js",

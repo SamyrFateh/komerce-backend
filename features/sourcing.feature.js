@@ -263,6 +263,7 @@ module.exports = {
   db: {
     tables: [
       'supplier_offer_continuity_policies: RW!',
+      'supplier_local_offers: R',
       'supplier_offer_continuity_approvals: RW!',
       'sourcing_candidates: RW!',
       'sourcing_candidate_events: RW!',
@@ -367,9 +368,9 @@ module.exports = {
       'POST /api/admin/workspaces/sourcing/candidates/:candidateRef/watchlist',
       'POST /api/admin/workspaces/sourcing/candidates/:candidateRef/reject',
       'POST /api/admin/workspaces/sourcing/suppliers',
-      'POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/update',
-      'POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/deactivate',
-      'POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/activate',
+      'POST /api/admin/workspaces/sourcing/suppliers/:supplierId/update',
+      'POST /api/admin/workspaces/sourcing/suppliers/:supplierId/deactivate',
+      'POST /api/admin/workspaces/sourcing/suppliers/:supplierId/activate',
       'POST /api/admin/workspaces/sourcing/sources/:sourceRef/activate',
       'POST /api/admin/workspaces/sourcing/sources/:sourceRef/deactivate',
     ],
@@ -400,6 +401,7 @@ module.exports = {
       { fn: 'collectCatalogProductReadCutoverTrial', file: 'services/catalog-product-read-cutover-trial.js' },
     ],
     consumes: [
+      'market (services/fx-authority.js : parité fixe XAF/EUR du prix indicatif importé, aucune conversion locale)',
       'logistics (réservation de travail fournisseur : global-task-leases, coordination transactionnelle sans transfert de l’autorité Sourcing)',
       'notifications (émission et synchronisation des alertes de continuité qualifiée via utils/alerts.js)',
       'supplier-connectivity (validation de l’identité fournisseur canonique lors des lectures et approbations de continuité)',

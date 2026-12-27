@@ -87,6 +87,8 @@ function skuSourceResolvedSql(skuAlias) {
       providerSql: `${skuAlias}.supplier_order_identity->>'provider'`,
       identitySql: `${skuAlias}.supplier_order_identity`,
     })}
+    OR EXISTS (SELECT 1 FROM supplier_local_offers slo JOIN suppliers ls ON ls.id = slo.supplier_id
+                WHERE slo.sku_id = ${skuAlias}.id AND slo.status = 'APPROVED' AND ls.is_active = TRUE AND ls.deleted_at IS NULL)
   )`;
 }
 

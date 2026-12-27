@@ -142,16 +142,21 @@
       };
       if (own(actions, verb)) return { kind: 'candidate', target: id, action: actions[verb][0], proof: actions[verb][1] };
     }
+    if (isPost && family === 'suppliers' && ref(id) && !leaf && ['products', 'markets', 'imports'].includes(verb)) {
+      const action = { products: 'attach_supplier_product', markets: 'set_supplier_markets', imports: 'import_supplier_products' }[verb];
+      return { kind: 'supplier', target: id, action, proof: (r, body) => verb === 'products'
+        ? row('/suppliers/' + encodeURIComponent(id), 'offers', 'product_ref', body.product_ref)
+        : verb === 'imports' ? row(WORKSPACE, 'imports', 'import_ref', r.import_ref) : row('/suppliers', 'suppliers', 'supplier_id', id) };
+    }
     if (isPost && family === 'suppliers' && !leaf) {
-      const action = id ? { update: 'update_sourcing_supplier', activate: 'activate_sourcing_supplier', deactivate: 'deactivate_sourcing_supplier' }[verb] : 'create_sourcing_supplier';
+      const action = id ? { update: 'update_supplier', activate: 'activate_supplier', deactivate: 'deactivate_supplier' }[verb] : 'create_supplier';
+      const normalize = { name: squash, platform: value => squash(value).toLowerCase(), contact_name: value => squash(value) || null,
+        contact_phone: value => squash(value) || null, contact_email: value => squash(value) || null,
+        notes: value => String(value ?? '').trim() || null, lead_time_days: value => Number(value) };
       if (action && (!id || ref(id))) return { kind: 'supplier', target: id, action, proof: (r, body) => {
-        const proof = row(WORKSPACE, 'suppliers', 'partner_ref', id || r.partner_ref, { partner_type: 'sourcing' });
-        if (verb === 'activate' || verb === 'deactivate') proof.checks.is_active = verb === 'activate';
-        else {
-          const { partner_type: _, ...submitted } = body;
-          return withFields(proof, submitted);
-        }
-        return proof;
+        const proof = row('/suppliers', 'suppliers', 'supplier_id', id || r.supplier_id);
+        if (verb === 'activate' || verb === 'deactivate') return { ...proof, checks: { is_active: verb === 'activate' } };
+        return withFields(proof, selectedFields(body, normalize));
       } };
     }
     if (isPost && family === 'products' && ref(id) && verb === 'update' && !leaf) {
@@ -204,7 +209,11 @@
     'HUB_TASK_INVALID', 'sourcing_source_not_certified', 'sourcing_source_connection_untested', 'sourcing_source_activation_blocked',
     'sourcing_source_lifecycle_disabled', 'sourcing_autopilot_runtime_disabled', 'provider_capability_policy_off',
     'provider_preproduction_capability_policy_off', 'sourcing_autopull_unavailable', 'sourcing_connector_not_ready',
-    'sourcing_credentials_not_valid', 'sourcing_source_already_exists']);
+    'sourcing_credentials_not_valid', 'sourcing_source_already_exists',
+    'supplier_id_invalid', 'supplier_not_found', 'supplier_system_immutable', 'supplier_field_too_long', 'supplier_email_invalid',
+    'supplier_lead_time_invalid', 'supplier_name_required', 'supplier_name_exists', 'supplier_name_locked', 'supplier_update_empty',
+    'supplier_platform_manual_only', 'supplier_not_managed_here', 'supplier_inactive', 'supplier_product_required', 'supplier_product_not_found', 'supplier_product_linked',
+    'supplier_markets_invalid', 'supplier_local_manual_only', 'supplier_import_size', 'SUPPLIER_HAS_OPEN_ENGAGEMENTS', 'SUPPLIER_SOLE_SOURCE_OF_SELLABLE_PRODUCTS']);
   const refusal = (error, status) => Response.json({ error }, { status });
 
   function scopedFetch(fetch, origin, user, journal, locks, notify = () => {}) {
@@ -268,7 +277,7 @@
             if (receipt?.ok !== true || receipt.action !== operation.action || !receipt.result) throw Error();
             const result = receipt.result;
             const key = { source: 'source_ref', credential: 'source_ref', request: 'request_ref',
-              supplier: 'partner_ref', candidate: 'candidate_ref' }[operation.kind];
+              supplier: 'supplier_id', candidate: 'candidate_ref' }[operation.kind];
             if (operation.target && key && own(result, key) && result[key] !== operation.target) throw Error();
             const proofs = [operation.proof(result, body)].flat();
             if (proofs.some(proof => !proof || !ref(proof.id))) throw Error();
@@ -313,6 +322,20 @@
             || (displayedId !== undefined && displayedId !== entry.id)
             || await loadActor(fetch, user.role) !== user.actor) return false;
           return reconcile(entry, entry.proofs || transientProof?.proofs);
+        }));
+      } catch { return false; }
+    };
+    // Le serveur a répondu par un refus (4xx) à un geste sur une source : le résultat est connu, pas perdu.
+    // L'opérateur relit l'état puis libère le poste ; rien n'est réémis. Une réponse perdue reste bloquée.
+    request.canRelease = entry => Boolean(entry && entry.actor === user.actor && entry.kind === 'source' && entry.target
+      && entry.state === 'uncertain' && entry.status >= 400 && entry.status < 500);
+    request.release = async displayedId => {
+      if (!locks || !journal) return false;
+      try {
+        return Boolean(await exclusive(async () => {
+          const entry = journal.get();
+          if (!request.canRelease(entry) || entry.id !== displayedId || await loadActor(fetch, user.role) !== user.actor) return false;
+          return reconcile(entry, [sourceRow(entry.target)]);
         }));
       } catch { return false; }
     };

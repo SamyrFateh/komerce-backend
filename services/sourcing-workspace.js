@@ -6,18 +6,17 @@
  * @criticality   high
  * @inputs        business_references, sourcing_action_payloads, authenticated_actor
  * @outputs       global_sourcing_projection, sourcing_mutation_result
- * @depends       db.js, services/pricing-engine.js, services/customs-dynamic-category-classifier.js, services/sourcing-analysis.js, services/sourcing-mutations.js, services/sourcing-candidate-actions.js, services/sourcing-import-dispatch.js, services/sourcing-source-autopilot.js, services/sourcing-source-registry.js, services/sourcing-provider-control-policy.js, services/suppliers/catalog-import-orchestrator.js, services/partner-admin-service.js, utils/recipe-data.js
+ * @depends       db.js, services/pricing-engine.js, services/customs-dynamic-category-classifier.js, services/sourcing-analysis.js, services/sourcing-mutations.js, services/sourcing-candidate-actions.js, services/sourcing-import-dispatch.js, services/sourcing-source-autopilot.js, services/sourcing-source-registry.js, services/sourcing-provider-control-policy.js, services/suppliers/catalog-import-orchestrator.js, services/supplier-registry-service.js, utils/recipe-data.js
  * @used-by       routes/admin-sourcing-workspace.js
- * @db-read       products, sourcing_candidates, supplier_catalog_imports, suppliers, partners, suppliers_stats, sourcing_sources, sourcing_captures, boutique_categories, boutique_subcategories
+ * @db-read       products, sourcing_candidates, supplier_catalog_imports, suppliers, sourcing_sources, sourcing_captures, boutique_categories, boutique_subcategories
  * @db-write-via:sourcing-mutations products
  * @db-write-via:sourcing-candidate-actions sourcing_candidates, sourcing_candidate_events, products, catalog_media, product_variants, product_skus, product_sku_media
  * @db-write-via:catalog-import-orchestrator supplier_catalog_imports, sourcing_candidates
  * @db-write-via:sourcing-source-autopilot sourcing_sources, sourcing_captures
  * @db-write-via:sourcing-provider-control-policy sourcing_sources, sourcing_provider_control_events
- * @db-write-via:partner-admin-service partners
  * @db-txn        delegated_to_domain_authorities
- * @doctrine      global_sourcing_authority, browser_business_refs_only, sourcing_partners_only, source_autopilot_authority_delegated, workspace_orchestrates_not_reimplements
- * @impact-areas  sourcing, catalog, partners, admin-dashboard
+ * @doctrine      global_sourcing_authority, browser_business_refs_only, source_autopilot_authority_delegated, workspace_orchestrates_not_reimplements
+ * @impact-areas  sourcing, catalog, admin-dashboard
  * @version       2026-09
  */
 
@@ -34,7 +33,8 @@ const sourceAutopilot = require('./sourcing-source-autopilot');
 const sourceRegistry = require('./sourcing-source-registry');
 const providerPolicy = require('./sourcing-provider-control-policy');
 const catalogImport = require('./suppliers/catalog-import-orchestrator');
-const partnerAdmin = require('./partner-admin-service');
+const supplierRegistry = require('./supplier-registry-service');
+const fxAuthority = require('./fx-authority');
 const pricingEngine = require('./pricing-engine');
 const categoryClassifier = require('./customs-dynamic-category-classifier');
 const commercialMapping = require('./supplier-commercial-category-mapping');
@@ -78,18 +78,6 @@ async function resolveCandidateRef(candidateRef, q = db) {
     [candidateRef]
   );
   if (!row) throw new SourcingWorkspaceError(404, 'Candidat introuvable', 'candidate_not_found');
-  return row;
-}
-
-async function resolvePartnerRef(partnerRef, q = db) {
-  const { rows: [row] } = await q.query(
-    `SELECT id, partner_ref
-       FROM partners
-      WHERE partner_ref = $1
-        AND partner_type = 'sourcing'`,
-    [partnerRef]
-  );
-  if (!row) throw new SourcingWorkspaceError(404, 'Fournisseur sourcing introuvable', 'sourcing_partner_not_found');
   return row;
 }
 
@@ -205,29 +193,6 @@ async function listCandidateRegistry({ state = 'all', offset = '0' } = {}) {
     has_more: rows.length > limit, candidates: rows.slice(0, limit) };
 }
 
-function sanitizePartner(row) {
-  if (!row) return row;
-  const { id, partner_type, ...rest } = row;
-  return { ...rest, partner_type: 'sourcing' };
-}
-
-async function listSourcingSuppliers() {
-  const [partners, stats] = await Promise.all([
-    partnerAdmin.listPartners({ type: 'sourcing' }),
-    partnerAdmin.getStats(),
-  ]);
-  const refById = new Map(partners.map(row => [String(row.id), row.partner_ref]));
-  const statsByRef = new Map();
-  for (const stat of stats) {
-    const partnerRef = refById.get(String(stat.partner_id));
-    if (partnerRef) statsByRef.set(partnerRef, stripInternalIds(stat));
-  }
-  return partners.map(row => ({
-    ...sanitizePartner(row),
-    stats: statsByRef.get(row.partner_ref) || null,
-  }));
-}
-
 function buildSummary({ portfolio, candidates, imports, suppliers, sources }) {
   const states = {};
   candidates.forEach(candidate => { states[candidate.state] = (states[candidate.state] || 0) + 1; });
@@ -258,7 +223,7 @@ async function buildWorkspace({ timings = null, candidateRef = null } = {}) {
     timed(timings, 'portfolio', listPortfolio()),
     timed(timings, 'imports', listImports()),
     timed(timings, 'candidates', listCandidates(candidateRef)),
-    timed(timings, 'suppliers', listSourcingSuppliers()),
+    timed(timings, 'suppliers', supplierRegistry.listSuppliers()),
     timed(timings, 'sources', sourceAutopilot.listSources()),
   ]);
   return {
@@ -396,6 +361,77 @@ async function importCatalog(body, actor) {
     ...stripInternalIds(result.body || {}),
     import_ref: importRef,
   };
+}
+
+const productText = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+
+async function requireManualSupplier(supplierId, marketId) {
+  const supplier = await supplierRegistry.requireSupplier(supplierId);
+  if (!supplier.is_active) throw new SourcingWorkspaceError(409, 'Ce fournisseur est inactif', 'supplier_inactive');
+  if (!['local', 'whatsapp'].includes(supplier.platform)) throw new SourcingWorkspaceError(409, 'Un fournisseur API s’importe depuis Sources', 'supplier_platform_manual_only');
+  if (!marketId && supplier.owner_scope === 'market') throw new SourcingWorkspaceError(403, 'Cette fiche est gérée par le responsable de son marché', 'supplier_not_managed_here');
+  return supplier;
+}
+
+/** Données brutes : les lignes partent en Raffinerie en gardant leur fournisseur. */
+async function importSupplierProducts(supplierId, body, actor, { marketId = null } = {}) {
+  const supplier = await requireManualSupplier(supplierId, marketId);
+  const items = Array.isArray(body?.items) ? body.items : [];
+  if (!items.length || items.length > 200) throw new SourcingWorkspaceError(400, 'Ajoutez entre 1 et 200 produits', 'supplier_import_size');
+  // Le contrat d'import ne connaît pas le franc CFA : prix indicatif converti à la parité fixe, original gardé dans la donnée brute.
+  // Le prix d'achat réel se confirme ensuite sur l'offre, dans sa devise.
+  const rows = [];
+  for (const item of items) {
+    const row = { supplier_product_id: productText(item?.reference), product_name: productText(item?.name), purchase_price: Number(item?.price), currency: productText(item?.currency).toUpperCase() };
+    if (row.currency === 'XAF' && row.purchase_price > 0) {
+      Object.assign(row, { source_price: row.purchase_price, source_currency: 'XAF',
+        purchase_price: Number((await fxAuthority.convert({ amount: row.purchase_price, from: 'XAF', to: 'EUR' })).amount), currency: 'EUR' });
+    }
+    rows.push(row);
+  }
+  const result = await importCatalog({ source_type: 'manual', supplier_id: supplier.id, items: rows }, actor);
+  return { supplier_id: supplier.id, import_ref: result.import_ref, accepted: Number(result.accepted || 0) };
+}
+
+/**
+ * Fiche complète saisie à la main : même contrat source, mêmes contrôles et même brouillon inactif qu'un import,
+ * sans étape manuelle de Raffinerie. Si un contrôle refuse, le candidat y reste avec son fournisseur.
+ */
+async function createSupplierProduct(supplierId, body, photoUrls, actor) {
+  const supplier = await requireManualSupplier(supplierId, null);
+  const name = productText(body?.name); const reference = productText(body?.reference); const description = String(body?.description || '').trim();
+  const category = productText(body?.category); const subcategory = productText(body?.subcategory);
+  const weight = Number(body?.weight_g); const price = Number(body?.price); const stock = Number(body?.stock); const currency = productText(body?.currency).toUpperCase();
+  const variants = [...new Set(String(body?.variants || '').split(',').map(productText).filter(Boolean))];
+  const missing = [[name.length >= 2, 'nom'], [reference, 'référence fournisseur'], [description.length >= 20, 'description (20 caractères au moins)'], [category && subcategory, 'catégorie'],
+    [weight > 0, 'poids'], [price > 0 && /^[A-Z]{3}$/.test(currency), 'prix et devise'], [Number.isInteger(stock) && stock >= 0 && body?.stock !== '', 'quantité disponible'], [photoUrls.length > 0, 'photo']].filter(([ok]) => !ok).map(([, label]) => label);
+  if (missing.length) throw new SourcingWorkspaceError(422, `À compléter : ${missing.join(', ')}`, 'supplier_product_incomplete');
+  const { rows: [twin] } = await db.query('SELECT product_ref FROM products WHERE lower(btrim(name)) = lower($1) LIMIT 1', [name]);
+  if (twin) throw new SourcingWorkspaceError(409, `Ce produit existe déjà (${twin.product_ref}) : utilisez « Rattacher »`, 'supplier_product_exists');
+  const unit = (label, index) => {
+    const ref = variants.length ? `${reference}-${index + 1}` : reference;
+    return { supplier_sku: ref, supplier_unit_ref: ref, option_values: label ? { variante: label } : {}, stock_available: stock, purchase_price: price, currency, is_active: true,
+      supplier_order_identity: { provider: supplier.platform, version: 1, payload: { supplier_id: supplier.id, supplier_unit_ref: ref } } };
+  };
+  const imported = await importCatalog({ source_type: 'manual', supplier_id: supplier.id, notes: 'supplier_cockpit:complete', items: [{
+    schema_version: '2', supplier_product_id: reference, product_name: name, description, supplier_category: `${category} > ${subcategory}`,
+    purchase_price: price, currency, stock_available: stock, weight_kg: weight / 1000, image_url: photoUrls[0],
+    media: photoUrls.map((url, i) => ({ url, role: 'PRODUCT', supplier_media_id: `${reference}-photo-${i + 1}` })),
+    option_axes: variants.length ? [{ key: 'variante', values: variants }] : [], sellable_units: variants.length ? variants.map(unit) : [unit(null, 0)],
+  }] }, actor);
+  const find = async () => (await db.query(
+    `SELECT c.candidate_ref, p.product_ref FROM sourcing_candidates c JOIN supplier_catalog_imports i ON i.id = c.import_id LEFT JOIN products p ON p.id = c.product_id
+      WHERE i.import_ref = $1 AND c.supplier_product_id = $2 LIMIT 1`, [imported.import_ref, reference])).rows[0];
+  let candidate = await find();
+  if (!candidate) throw new SourcingWorkspaceError(422, 'Produit refusé par les contrôles d’import', 'supplier_product_refused');
+  try {
+    if (!candidate.product_ref) { await confirmCandidateBoutiqueCategory(candidate.candidate_ref, { category, subcategory }, actor); candidate = await find(); }
+    if (!candidate.product_ref) { await promoteCandidate(candidate.candidate_ref, {}, actor); candidate = await find(); }
+  } catch (error) {
+    if (!error?.status || error.status >= 500) throw error;
+    return { supplier_id: supplier.id, status: 'TO_REFINE', candidate_ref: candidate.candidate_ref, reason: error.message };
+  }
+  return { supplier_id: supplier.id, status: 'TO_APPROVE', candidate_ref: candidate.candidate_ref, product_ref: candidate.product_ref };
 }
 
 async function replayImport(body, actor) {
@@ -815,27 +851,6 @@ async function setSourceAutopilot(sourceRef, enabled) {
   return sourceAutopilot.setSourceActive(sourceRef, Boolean(enabled), { runNow: Boolean(enabled) });
 }
 
-async function createSupplier(body) {
-  if (!body?.name) throw new SourcingWorkspaceError(400, 'name obligatoire', 'sourcing_partner_name_required');
-  if (body.partner_type && body.partner_type !== 'sourcing') {
-    throw new SourcingWorkspaceError(400, 'Le Workspace Sourcing ne gère que les fournisseurs sourcing', 'sourcing_partner_type_forbidden');
-  }
-  return sanitizePartner(await partnerAdmin.createPartner({ ...body, partner_type: 'sourcing' }));
-}
-
-async function updateSupplier(partnerRef, body) {
-  if (body?.partner_type && body.partner_type !== 'sourcing') {
-    throw new SourcingWorkspaceError(400, 'Le type partenaire ne peut pas sortir de sourcing', 'sourcing_partner_type_forbidden');
-  }
-  const partner = await resolvePartnerRef(partnerRef);
-  return sanitizePartner(await partnerAdmin.updatePartner(partner.id, { ...body, partner_type: 'sourcing' }));
-}
-
-async function setSupplierActive(partnerRef, isActive) {
-  const partner = await resolvePartnerRef(partnerRef);
-  return sanitizePartner(await partnerAdmin.updatePartner(partner.id, { is_active: Boolean(isActive), partner_type: 'sourcing' }));
-}
-
 module.exports = {
   timed,
   credentialStatus,
@@ -846,7 +861,6 @@ module.exports = {
   stripInternalIds,
   resolveProductRef,
   resolveCandidateRef,
-  resolvePartnerRef,
   buildWorkspace,
   listCandidateRegistry,
   listCatalogSuppliers,
@@ -854,6 +868,8 @@ module.exports = {
   listSourceControls,
   updatePortfolioProduct,
   importCatalog,
+  importSupplierProducts,
+  createSupplierProduct,
   replayImport,
   updateCandidate,
   getCandidateCategoryOptions,
@@ -878,7 +894,4 @@ module.exports = {
   deleteSourceRequest,
   listSourceRequests,
   testSourceConnection,
-  createSupplier,
-  updateSupplier,
-  setSupplierActive,
 };
