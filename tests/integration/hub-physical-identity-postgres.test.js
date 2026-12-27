@@ -819,6 +819,17 @@ describe('HUB-001 — réception par ligne d\'achat (PO regroupée)', () => {
     expect((await query('SELECT COUNT(*)::integer AS n FROM hub_purchase_allocations')).rows[0].n).toBe(0);
   });
 
+  test('un achat jamais confié au fournisseur (pending) part en quarantaine, sans allocation', async () => {
+    const g = await seedGroupedPurchase();
+    await query("UPDATE purchase_orders SET status = 'pending' WHERE id = $1", [g.po]);
+    const result = await transact((client) => receiveSupplierPackage(client, {
+      reference: 'SUP-GROUP-CANCELLED',
+      contents: [{ purchase_order_id: g.po, product_sku_id: g.sku, quantity: 1 }],
+    }));
+    expect(result).toMatchObject({ quarantined: true, reason_code: 'HUB_PURCHASE_ORDER_NOT_SUBMITTED' });
+    expect((await query('SELECT COUNT(*)::integer AS n FROM hub_purchase_allocations')).rows[0].n).toBe(0);
+  });
+
   test('la base refuse une allocation au niveau PO pour une PO regroupée', async () => {
     const g = await seedGroupedPurchase({ quantities: [1] });
     await expect(query(

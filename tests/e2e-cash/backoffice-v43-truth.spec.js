@@ -27,7 +27,10 @@ let page; let context; let market; let tag; let lost;
 async function screen(path) {
   await page.goto(path);
   const select = page.locator('select#market');
-  await expect(select).toBeVisible({ timeout: 20000 });
+  // Un seul pays confié sur une base neuve : l'écran affiche son nom au lieu du sélecteur. Ce doit être les Comores.
+  const fixed = page.locator('main').getByText(/^\s*Comores\b/).first();
+  await expect(select.or(fixed).first()).toBeVisible({ timeout: 20000 });
+  if (!await select.count()) return;
   if (await select.inputValue({ timeout: 5000 }) !== MARKET) await select.selectOption(MARKET);
 }
 const body = () => page.locator('body').innerText();

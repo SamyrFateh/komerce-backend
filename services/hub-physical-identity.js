@@ -107,6 +107,10 @@ function snapshotFromRow(row) {
   if (row.po_status === 'cancelled') {
     fail('HUB_PURCHASE_ORDER_CANCELLED', 'Purchase Order annulée');
   }
+  // Même règle que la PO regroupée en brouillon et que le poste Tri : pas de réception sans achat confié au fournisseur.
+  if (['draft', 'pending'].includes(row.po_status)) {
+    fail('HUB_PURCHASE_ORDER_NOT_SUBMITTED', 'Purchase Order non soumise au fournisseur');
+  }
   if (!row.order_item_id || !row.product_sku_id || !row.supplier_id) {
     fail('HUB_PURCHASE_IDENTITY_INCOMPLETE', 'PO sans identité exacte order_item/SKU/supplier');
   }

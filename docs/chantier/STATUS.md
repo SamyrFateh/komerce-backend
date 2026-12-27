@@ -10,6 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+
+## Revue GitHub, corrections retenues et robot de jeux de données — 27/12/2026 (Claude)
+
+- **Corrigé :** achat jamais confié au fournisseur refusé à la réception Hub (#3022) ; colis partagé compté pour chaque commande dans la maturité des coûts (#3028) ; contrôle d'achat par variante exacte (#3025) ; écran Alertes du test de nuit quand un seul pays est confié.
+- **Ménage GitHub :** 90 PR et 148 tickets de lancement fermés, aucune branche supprimée, scanner métier intact. **En pause sur décision du propriétaire.**
+- **Jeux de données :** le robot canonique est `g13-catalogue-seed` (workflow « G13 catalogue seed »). Ne pas en créer un second.
+- **Prochaine action :** produits de recette en vente, puis commande complète sur le staging.
+
 ## Multimédia, étape 4 : lien de démonstration — 26/12/2026 (Opus)
 
 - **Étape 3 (#5946) :** fusionnée, rejouée sur staging avec une vidéo d'essai. Reste une vraie vidéo AliExpress, après validation par le propriétaire.
