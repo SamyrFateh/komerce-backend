@@ -74,7 +74,7 @@
       "hub_supplier_receipt_check_lines",
       "hub_supplier_receipt_checks",
       "hub_supplier_return_attestations",
-      "local_stock",
+      "local_stock", "local_stock_variants",
       "local_stock_economic_lot_lines",
       "local_stock_economic_lots",
       "loyalty_tiers",
@@ -165,7 +165,7 @@
       "supplier_oauth_connections",
       "supplier_offer_continuity_approvals",
       "supplier_offer_continuity_policies",
-      "suppliers",
+      "suppliers", "supplier_market_scopes", "supplier_local_offers",
       "hub_task_leases",
       "hub_task_lease_events",
       "market_eco_step_validations"

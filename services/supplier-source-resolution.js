@@ -8,7 +8,7 @@
  * @outputs       resolved_supplier_source, eligibility_sql, removal_blockers
  * @depends       none
  * @used-by       services/purchasing-trigger-service.js, services/catalog-public-view.js, services/hub-procurement-dossier.js, services/purchasing-admin-service.js, scripts/recette/audit-sku-supplier-link.js
- * @db-read       product_suppliers, suppliers, product_skus, products, purchase_orders, purchase_lines
+ * @db-read       product_suppliers, suppliers, product_skus, products, purchase_orders, purchase_lines, supplier_local_offers
  * @db-write      none
  * @db-txn        caller_owned
  * @doctrine      docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md
