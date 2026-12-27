@@ -35828,7 +35828,7 @@
       },
       {
         "feature": "sourcing",
-        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/update",
+        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:supplierId/update",
         "method": "POST",
         "path": "/api/admin/workspaces/sourcing/suppliers/{id}/update",
         "routeFile": "routes/admin-sourcing-workspace.js",
@@ -35836,7 +35836,7 @@
       },
       {
         "feature": "sourcing",
-        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/deactivate",
+        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:supplierId/deactivate",
         "method": "POST",
         "path": "/api/admin/workspaces/sourcing/suppliers/{id}/deactivate",
         "routeFile": "routes/admin-sourcing-workspace.js",
@@ -35844,7 +35844,7 @@
       },
       {
         "feature": "sourcing",
-        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:partnerRef/activate",
+        "entry": "POST /api/admin/workspaces/sourcing/suppliers/:supplierId/activate",
         "method": "POST",
         "path": "/api/admin/workspaces/sourcing/suppliers/{id}/activate",
         "routeFile": "routes/admin-sourcing-workspace.js",
