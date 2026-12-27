@@ -232,7 +232,7 @@ const FIXTURE_ROOT_TABLES = Object.freeze(['users', 'relais', 'partners']);
 const ACTIVITY_PRESERVED_GROUPS = Object.freeze({
   catalogue: `products product_skus product_variants product_attributes product_suppliers product_content_profile product_content_sections
     product_sku_physical_codes catalog_field_overrides catalog_field_sync_state catalog_enrichment_runs catalog_publication_decision_audit
-    catalog_stock_sync_state catalog_product_sale_holds local_stock local_stock_economic_lots`,
+    catalog_stock_sync_state catalog_product_sale_holds local_stock local_stock_variants supplier_local_offers local_stock_economic_lots`,
   medias: 'catalog_media catalog_media_recovery_audit catalog_media_visual_fr_reviews product_sku_media',
   prix: `product_market_exposure product_market_price_drafts product_market_price_draft_events economic_sku_rail_selection_events pricing_strategies pricing_strategy_history
     price_history competitor_prices market_price_observations market_price_observation_events`,
