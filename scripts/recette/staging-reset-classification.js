@@ -113,7 +113,7 @@ const ENTRIES = [
   ...`basket_items cash_confirmation_controls cash_custody_provenance_edges catalog_enrichment_runs catalog_field_overrides catalog_media
 catalog_media_recovery_audit catalog_media_visual_fr_reviews catalog_publication_decision_audit catalog_stock_sync_state competitor_prices
 customs_shipment_parcels disputes economic_risk_cost_events import_runtime_item_events import_runtime_runs
-hub_box_bags hub_scan_labels hub_scan_label_box_scans international_shipment_hub_units international_shipment_relay_receipts local_stock local_stock_allocations local_stock_economic_lots local_stock_economic_lot_lines loyalty_rewards
+hub_box_bags hub_scan_labels hub_scan_label_box_scans international_shipment_hub_units international_shipment_relay_receipts local_stock local_stock_allocations local_stock_variants supplier_local_offers local_stock_economic_lots local_stock_economic_lot_lines loyalty_rewards
 market_price_observation_events market_price_observations mobile_money_transactions order_checkout_idempotency order_delivery_waves order_comments order_incidents
 order_item_cost_imputations order_item_real_cost_allocations order_items order_status_history parcel_events parcel_items
 pickup_client_session_items pickup_code_generations pickup_print_tokens pickup_reveal_codes price_history pricing_maturity_disposition_events pricing_strategies pricing_strategy_history
@@ -163,7 +163,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('economic_cost_budget_revisions', 'historique budgetaire versionne protege; fixtures identifiees hors purge globale'),
   F('economic_cost_commitments', 'engagements economiques et preuves proteges'),
   F('economic_cost_commitment_movements', 'historique de consommation et liberation protege'),
-  F('customs_categories', 'categories douane'), F('carriers', 'transporteurs'), F('suppliers', 'fournisseurs (achats)', true),
+  F('customs_categories', 'categories douane'), F('carriers', 'transporteurs'), F('suppliers', 'fournisseurs (achats)', true), F('supplier_market_scopes', 'marches locaux autorises des fournisseurs', true),
   F('boutique_categories', 'taxonomie boutique'), F('boutique_subcategories', 'taxonomie boutique'),
   F('catalog_exclusions', 'exclusions catalogue'), F('catalog_glossary', 'glossaire catalogue'),
   F('catalog_terminology_reference', 'terminologie de reference', true), F('catalog_taxonomy_audit', 'audit taxonomie'),

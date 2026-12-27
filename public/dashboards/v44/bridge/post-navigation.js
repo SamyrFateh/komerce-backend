@@ -172,7 +172,7 @@
   // order. Route only to a real existing reader; unavailable is NOT an empty queue.
   function mockMenu(role, destinations, caps = {}) {
     const allowed = new Set(destinations);
-    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['finance','Finance & caisse','cash'],['customs','Douane','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['suppliers','Fournisseurs & stock local','stock'],['finance','Finance & caisse','cash'],['customs','Douane','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Atelier économique',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='agent_relais')return [
       ['post','Comptoir client','relay-tracking'],

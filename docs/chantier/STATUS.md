@@ -518,3 +518,5 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Constats à traiter :** stock local compté par produit et non par variante (lot 5) ; fournisseur perdu à la promotion (lot 4) ; Portefeuille branché sur `partners` et non `suppliers` (lot 2).
 - **Suite :** lots 2 à 6, un par un. Aucun fournisseur réel appelé pendant les tests.
 - **Lot 2 (`claude/fournisseurs-lot2`) :** Portefeuille devient Fournisseurs, sur `suppliers` ; plus d'écriture Sourcing dans `partners` ; offre confirmée depuis sa variante ; un refus connu sur une source se libère après relecture.
+- **Lots 3 à 6 (`claude/fournisseurs-lots3-6`) :** offre locale (`supplier_local_offers`, migration 516) distincte de l'achat Hub ; stock local réservé par variante (`local_stock_variants`, migration 515) ; Rattacher, Créer, Importer depuis la fiche ; fournisseur conservé à la promotion ; espace Fournisseurs du responsable, borné à son pays par `local_offer.manage`.
+- **Reste :** retour au fournisseur local, après l'ouverture (décision propriétaire). La disponibilité affichée en boutique reste au niveau du produit ; le refus par variante se fait à la commande.

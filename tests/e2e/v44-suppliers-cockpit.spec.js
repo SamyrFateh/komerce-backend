@@ -82,3 +82,59 @@ test('sans autorité : lecture seule ; téléphone sans débordement', async ({ 
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('responsable : ajouter, confirmer, approuver puis réceptionner une offre locale, sans PO', async ({ page }) => {
+  await page.setContent('<main><div id="host"></div></main>');
+  await page.addStyleTag({ path: join(base, 'v43/v43.css') });
+  await page.addStyleTag({ path: join(base, 'v44/bridge/transaction-forms.css') });
+  await page.addScriptTag({ path: join(base, 'v44/bridge/suppliers-cockpit.js') });
+  page.on('dialog', d => d.accept());
+  await page.evaluate(async () => {
+    const supplier = { supplier_id: 's1', name: 'Maison Poto-Poto', platform: 'local', acquisition: 'MANUAL', managed_by_market: 'CG', local_markets: [], is_active: true, editable: true, recipe: false, products_count: 0 };
+    let offer = null; window.writes = [];
+    if (!window.crypto.randomUUID) window.crypto.randomUUID = () => 'k';
+    const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => structuredClone(body) });
+    const call = async (url, o = {}) => {
+      if (o.method === 'POST') {
+        const body = JSON.parse(o.body); window.writes.push([url.replace('/api/market-delegation/markets/CG', ''), body]);
+        if (url.endsWith('/products')) offer = { circuit: 'LOCAL', market: 'CG', local_offer_id: 'o1', product_id: 'p1', sku_id: body.sku_id, product_name: 'Robe wax', option_label: 'M', sku: 'R-M', supplier_sku: body.supplier_sku, state: 'TO_CONFIRM', product_active: true };
+        if (url.endsWith('/confirm')) Object.assign(offer, { price: body.unit_price, currency: body.currency, stock_available: body.quantity_available, proof_ref: body.proof_ref, state: 'TO_APPROVE' });
+        if (url.endsWith('/approve')) offer.state = 'ORDERABLE';
+        return json({ ok: true, result: {} }, 201);
+      }
+      if (url.includes('supplier-products')) return json({ scope: 'supplier_registry', products: [{ product_ref: 'KPR-1', product_name: 'Robe wax', sku_id: 'sku-m', sku: 'R-M', option_label: 'M' }] });
+      return json({ scope: 'supplier_registry', currency: 'XAF', suppliers: [supplier], supplier, offers: offer ? [offer] : [], relais: [{ id: 'r1', name: 'Brazzaville Centre' }] });
+    };
+    window.fetch = call;
+    await window.V44SuppliersCockpit.mount(document.getElementById('host'), { market: 'CG', actor: 'market', request: call });
+  });
+  await expect(page.getByRole('heading', { name: 'Fournisseurs locaux · Congo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Maison Poto-Poto' }).click();
+  await page.getByRole('button', { name: '+ Ajouter un produit' }).click();
+  await expect(page.getByRole('button', { name: /^Créer/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Rattacher/ }).click();
+  await page.getByLabel('Nom, référence ou SKU').fill('robe');
+  await page.getByRole('button', { name: 'Choisir' }).click();
+  await page.getByLabel('Référence chez le fournisseur').fill('PP-M');
+  await page.getByRole('button', { name: 'Rattacher', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirmer l’offre' }).click();
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await expect(page.getByText('Indiquez un prix supérieur à 0.')).toBeVisible();
+  await page.getByLabel('Prix d’achat par pièce').fill('9500');
+  await page.getByLabel('Quantité disponible').fill('14');
+  await page.getByLabel('Facture, bon ou devis').fill('Facture 1');
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await page.getByRole('button', { name: 'Approuver' }).click();
+  await expect(page.getByText('Commandable')).toBeVisible();
+  await page.getByRole('button', { name: 'Déclarer une réception' }).click();
+  await page.getByLabel('Pièces reçues').fill('14');
+  await page.locator('select[name=relais_id]').selectOption('r1');
+  await page.getByRole('button', { name: 'Enregistrer la réception' }).click();
+  await expect(page.getByText('14 pièce(s) ajoutée(s) au stock local')).toBeVisible();
+  const writes = await page.evaluate(() => window.writes);
+  expect(writes.map(([url]) => url)).toEqual(['/suppliers/s1/products', '/supplier-offers/o1/confirm', '/supplier-offers/o1/approve', '/api/markets/CG/local-stock/receipts']);
+  expect(writes[1][1]).toMatchObject({ unit_price: 9500, currency: 'XAF', quantity_available: 14 });
+  expect(writes[3][1]).toMatchObject({ sku_id: 'sku-m', local_offer_id: 'o1', qty_received: 14, relais_id: 'r1' });
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

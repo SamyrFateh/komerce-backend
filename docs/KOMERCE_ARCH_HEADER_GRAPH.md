@@ -6,20 +6,20 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 914
-- Files with full headers: 828
+- Scanned code files: 916
+- Files with full headers: 830
 - Files with lite headers: 86
-- Files with any headers: 914
+- Files with any headers: 916
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2584
-- Edges: 12490
-- DB tables: 291
-- Doctrines: 931
+- Graph nodes: 2591
+- Edges: 12532
+- DB tables: 294
+- Doctrines: 932
 - Impact areas: 219
 - Unresolved code edges: 0
-- Tables multi-écrivains directs (>=2): 112
+- Tables multi-écrivains directs (>=2): 113
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
@@ -52,7 +52,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - market: 10
 - market-autonomy: 4
 - market-control-plane: 6
-- market-delegation: 49
+- market-delegation: 51
 - markets: 1
 - notification: 22
 - notifications: 2
@@ -95,10 +95,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 29
 - presenter: 1
-- route: 146
+- route: 147
 - route-manifest: 1
 - schema: 1
-- service: 568
+- service: 569
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -392,6 +392,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - routes/market-delegation-provider.js — market-delegation-provider-api (market-delegation, high, full)
 - routes/market-delegation-session.js — market-delegation-session-api (market-delegation, high, full)
 - routes/market-delegation-settlement.js — market-delegation-settlement-api (market-delegation, high, full)
+- routes/market-delegation-supplier.js — market-delegation-supplier-routes (market-delegation, high, full)
 - routes/market-delegation-team.js — market-delegation-team-api (market-delegation, high, full)
 - routes/market-local-stock.js — market-local-stock-api (market-delegation, high, full)
 - routes/otp.js — client-otp-session (auth-identity, high, full)
@@ -576,6 +577,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/market-scope-admin-service.js — market-operator-scope-admin-boundary (market, high, full)
 - services/market-scope-projector.js — market-delegation-scope-projector (market-delegation, high, full)
 - services/market-settlement-service.js — market-settlement-lifecycle-owner (settlement, high, full)
+- services/market-supplier-service.js — market-supplier-service (market-delegation, high, full)
 - services/mobile-money-reconciliation.js — mobile-money-reconciliation (payment, high, full)
 - services/mobile-money/registry.js — mobile-money-provider-registry (payment, high, full)
 - services/notification-service.js — customer-notification-orchestrator (notification, high, full)
@@ -1165,6 +1167,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - otp_codes: 3 écrivains directs — routes/auth-step-up-otp.js, routes/otp.js, services/g6-staging-buyer-identity-guard.js
 - price_history: 3 écrivains directs — services/economic-price-audit-service.js, services/pricing-apply.js, services/pricing-strategy-service.js
 - product_content_profile: 3 écrivains directs — services/catalog-demonstration.js, services/catalog-product-mutation-service.js, services/catalog-promotion.js
+- product_suppliers: 3 écrivains directs — routes/purchasing.js, services/purchasing-admin-service.js, services/supplier-registry-service.js
 - relais: 3 écrivains directs — routes/admin/system.js, services/relais-mutation-service.js, services/routing.js
 - revoked_tokens: 3 écrivains directs — bootstrap/crons.js, routes/auth.js, services/scanner-token-revocation-service.js
 - sms_log: 3 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/admin/users.js
@@ -1172,7 +1175,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - sourcing_captures: 3 écrivains directs — services/sourcing-catalog-change-observation.js, services/sourcing-observation-shadow-service.js, services/sourcing-source-autopilot.js
 - sourcing_provider_control_events: 3 écrivains directs — services/provider-credential-service.js, services/sourcing-provider-control-policy.js, services/sourcing-source-registry.js
 - supplier_execution_payment_proofs: 3 écrivains directs — services/supplier-payment-proof-persistence.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-supplier-payment-runtime.js
-- wallet_consumptions: 3 écrivains directs — routes/admin/system.js, routes/wallet.js, services/wallet-service.js
 
 ## DB Write / Write-Via Overlap Warnings
 

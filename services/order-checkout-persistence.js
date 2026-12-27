@@ -261,7 +261,7 @@ async function insertOrderItemsWithStock(client, { items, productMap, order, rel
     // allouée sous la même transaction avant COMMIT.
     if (fulfillmentSource === FULFILLMENT_SOURCE.LOCAL_STOCK) {
       await requireOrderLocalStockAllocation(client, {
-        productId: item.product_id, marketId: relais?.market_id || null, orderId: order.id, quantity: qty,
+        productId: item.product_id, skuId: item._resolved_sku_id || null, marketId: relais?.market_id || null, orderId: order.id, quantity: qty,
       });
     }
   }

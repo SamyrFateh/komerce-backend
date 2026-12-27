@@ -997,6 +997,17 @@
       // demonstration payload and retain the V44 heading and role navigation.
       host.append(frame);
       main.replaceChildren(...(heading ? [heading] : []), host);
+      // Fournisseurs locaux du responsable : même registre que la Direction, borné par le serveur à son pays.
+      const supplierMarket = page === 'stock' && caps.role === 'market_operator'
+        ? caps.markets?.find(row => (market === 'ALL' || row.market_code === market) && row.capabilities?.includes('local_offer.manage'))?.market_code : null;
+      if (supplierMarket) {
+        const suppliersHost = document.createElement('div');
+        suppliersHost.dataset.v44MarketSuppliers = supplierMarket;
+        host.before(suppliersHost);
+        loadScript('/dashboards/v44/bridge/suppliers-cockpit.js')
+          .then(() => { if (suppliersHost.isConnected) return window.V44SuppliersCockpit.mount(suppliersHost, { market: supplierMarket, actor: 'market', request: (url, options) => window.fetch(url, { ...options, credentials: 'same-origin', cache: 'no-store' }) }); })
+          .catch(() => { suppliersHost.textContent = 'Fournisseurs indisponibles ou accès refusé.'; });
+      }
       if (page === 'users' && caps.role === 'admin') {
         // Accès global (5 domaines) : action admin sous la liste des identités (liste de choix, motif, relecture serveur).
         const accessHost = document.createElement('div');

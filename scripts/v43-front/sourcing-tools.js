@@ -142,6 +142,12 @@
       };
       if (own(actions, verb)) return { kind: 'candidate', target: id, action: actions[verb][0], proof: actions[verb][1] };
     }
+    if (isPost && family === 'suppliers' && ref(id) && !leaf && ['products', 'markets', 'imports'].includes(verb)) {
+      const action = { products: 'attach_supplier_product', markets: 'set_supplier_markets', imports: 'import_supplier_products' }[verb];
+      return { kind: 'supplier', target: id, action, proof: (r, body) => verb === 'products'
+        ? row('/suppliers/' + encodeURIComponent(id), 'offers', 'product_ref', body.product_ref)
+        : verb === 'imports' ? row(WORKSPACE, 'imports', 'import_ref', r.import_ref) : row('/suppliers', 'suppliers', 'supplier_id', id) };
+    }
     if (isPost && family === 'suppliers' && !leaf) {
       const action = id ? { update: 'update_supplier', activate: 'activate_supplier', deactivate: 'deactivate_supplier' }[verb] : 'create_supplier';
       const normalize = { name: squash, platform: value => squash(value).toLowerCase(), contact_name: value => squash(value) || null,
@@ -206,7 +212,8 @@
     'sourcing_credentials_not_valid', 'sourcing_source_already_exists',
     'supplier_id_invalid', 'supplier_not_found', 'supplier_system_immutable', 'supplier_field_too_long', 'supplier_email_invalid',
     'supplier_lead_time_invalid', 'supplier_name_required', 'supplier_name_exists', 'supplier_name_locked', 'supplier_update_empty',
-    'supplier_platform_manual_only', 'SUPPLIER_HAS_OPEN_ENGAGEMENTS', 'SUPPLIER_SOLE_SOURCE_OF_SELLABLE_PRODUCTS']);
+    'supplier_platform_manual_only', 'supplier_not_managed_here', 'supplier_inactive', 'supplier_product_required', 'supplier_product_not_found', 'supplier_product_linked',
+    'supplier_markets_invalid', 'supplier_local_manual_only', 'supplier_import_size', 'SUPPLIER_HAS_OPEN_ENGAGEMENTS', 'SUPPLIER_SOLE_SOURCE_OF_SELLABLE_PRODUCTS']);
   const refusal = (error, status) => Response.json({ error }, { status });
 
   function scopedFetch(fetch, origin, user, journal, locks, notify = () => {}) {

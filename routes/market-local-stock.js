@@ -90,7 +90,7 @@ router.post('/:marketCode/local-stock/receipts', authenticate, async (req, res, 
     const out = await withClient(c => svc.declareReceipt(c, {
       actorUserId: req.user.id, actorRole: req.user.role, marketCode: req.params.marketCode,
       productId: b.product_id, skuId: b.sku_id ?? null, relaisId: b.relais_id, qtyReceived: b.qty_received,
-      proofRef: b.proof_ref, note: b.note, idempotencyKey: req.get('Idempotency-Key'),
+      proofRef: b.proof_ref, note: b.note, localOfferId: b.local_offer_id ?? null, idempotencyKey: req.get('Idempotency-Key'),
     }));
     res.status(out.replayed ? 200 : 201).json(out);
   } catch (e) { if (!sendError(res, e)) next(e); }

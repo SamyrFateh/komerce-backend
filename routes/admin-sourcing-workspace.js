@@ -474,6 +474,40 @@ router.post('/suppliers/:supplierId/update', async (req, res, next) => {
   catch (err) { handleError(err, res, next); }
 });
 
+router.get('/supplier-products', async (req, res, next) => {
+  try { noStore(res); res.json({ scope: 'supplier_registry', products: await supplierRegistry.searchProducts(req.query.search) }); }
+  catch (err) { handleError(err, res, next); }
+});
+
+router.post('/suppliers/:supplierId/products', async (req, res, next) => {
+  try { sendAction(res, 'attach_supplier_product', await supplierRegistry.attachProduct(req.params.supplierId, req.body, req.user), 201); }
+  catch (err) { handleError(err, res, next); }
+});
+
+router.post('/suppliers/:supplierId/imports', async (req, res, next) => {
+  try { sendAction(res, 'import_supplier_products', await workspace.importSupplierProducts(req.params.supplierId, req.body, req.user), 201); }
+  catch (err) { handleError(err, res, next); }
+});
+
+// Les photos sont téléversées par le serveur ; le navigateur ne fournit jamais d'adresse d'image.
+const productPhotos = require('../middleware/upload');
+const photoStorage = require('../services/product-media-storage');
+router.post('/suppliers/:supplierId/new-product', productPhotos.array('photos', 5), productPhotos.validateMagicBytes, async (req, res, next) => {
+  const stored = [];
+  try {
+    for (const file of req.files || []) stored.push(await photoStorage.uploadProductImage(file, req.params.supplierId));
+    sendAction(res, 'create_supplier_product', await workspace.createSupplierProduct(req.params.supplierId, req.body, stored.map(photo => photo.url), req.user), 201);
+  } catch (err) {
+    for (const photo of stored) if (photo.fileId) await photoStorage.deleteProductImage(photo.fileId).catch(() => {});
+    handleError(err, res, next);
+  }
+});
+
+router.post('/suppliers/:supplierId/markets', async (req, res, next) => {
+  try { sendAction(res, 'set_supplier_markets', await supplierRegistry.setLocalMarkets(req.params.supplierId, req.body?.markets, req.user)); }
+  catch (err) { handleError(err, res, next); }
+});
+
 router.post('/suppliers/:supplierId/deactivate', async (req, res, next) => {
   try { sendAction(res, 'deactivate_supplier', await supplierRegistry.setSupplierActive(req.params.supplierId, false, req.user)); }
   catch (err) { handleError(err, res, next); }

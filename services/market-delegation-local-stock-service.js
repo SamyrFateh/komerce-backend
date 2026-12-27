@@ -7,7 +7,7 @@
  * @inputs        actor user, market code, product_id, relais_id, qty_received, proof_ref, Idempotency-Key
  * @outputs       local_stock_row, receipt_audit, exposure_row
  * @depends       services/local-stock-service.js, services/market-delegation-service.js, services/market-delegation-team-service.js
- * @db-read       products, product_skus, relais, local_stock, market_delegation_audit, catalog_global_access_grants, markets
+ * @db-read       supplier_local_offers, suppliers, products, product_skus, relais, local_stock, market_delegation_audit, catalog_global_access_grants, markets
  * @db-write      none
  * @db-write-via:local-stock-service local_stock
  * @db-write-via:market-delegation-service market_delegation_audit
@@ -101,7 +101,7 @@ async function searchReceivableProducts(db, { actorUserId, actorRole, marketCode
 }
 
 async function declareReceipt(db, {
-  actorUserId, actorRole, marketCode, productId, skuId = null, relaisId, qtyReceived, proofRef, note = null, idempotencyKey,
+  actorUserId, actorRole, marketCode, productId, skuId = null, relaisId, qtyReceived, proofRef, note = null, idempotencyKey, localOfferId = null,
 }) {
   const authz = await authorize(db, { actorUserId, actorRole, marketCode });
   if (!idempotencyKey || String(idempotencyKey).length > 200) {
@@ -131,6 +131,21 @@ async function declareReceipt(db, {
     const { rows: [sku] } = await db.query('SELECT id FROM product_skus WHERE id=$1 AND product_id=$2', [skuId, productId]);
     if (!sku) throw err('LOCAL_STOCK_SKU_MISMATCH', 'SKU étranger au produit.', 422);
   }
+  // Réception depuis une offre locale : même marché, même variante, offre approuvée. Le fournisseur reste sur la réception.
+  let supplier = null;
+  if (localOfferId != null) {
+    const { rows: [offer] } = await db.query(
+      `SELECT o.id, o.supplier_id, s.name FROM supplier_local_offers o JOIN suppliers s ON s.id = o.supplier_id
+        WHERE o.id::text = $1 AND o.market_id = $2::uuid AND o.product_id = $3 AND o.sku_id = $4 AND o.status = 'APPROVED'`,
+      [String(localOfferId), authz.market_id, productId, skuId]);
+    if (!offer) throw err('LOCAL_STOCK_OFFER_INVALID', 'Offre locale introuvable, non approuvée ou d’une autre variante.', 422);
+    supplier = { local_offer_id: offer.id, supplier_id: offer.supplier_id, supplier_name: offer.name };
+  }
+  // Plusieurs tailles ou couleurs : la réception dit laquelle, sinon le stock vendable serait faux.
+  if (skuId == null) {
+    const { rows: [count] } = await db.query('SELECT COUNT(*)::int AS n FROM product_skus WHERE product_id = $1 AND is_active = TRUE', [productId]);
+    if (Number(count?.n) > 1) throw err('LOCAL_STOCK_SKU_REQUIRED', 'Choisissez la variante reçue (taille, couleur…).', 422);
+  }
   // Serialize the idempotency key and lock the physical pool in the SAME transaction as its audit.
   const lockKey = `local_stock_receipt:${authz.market_id}:${productId}`;
   await db.query('BEGIN');
@@ -144,7 +159,7 @@ async function declareReceipt(db, {
     );
     if (prior) {
       const expected = { product_id: productId, sku_id: skuId ?? null, relais_id: relaisId,
-        qty_received: qtyReceived, proof_ref: proof, note: cleanNote };
+        qty_received: qtyReceived, proof_ref: proof, note: cleanNote, local_offer_id: supplier?.local_offer_id ?? null };
       if (String(prior.actor_user_id) !== String(actorUserId) ||
           Object.entries(expected).some(([key,value]) => (prior.payload_after?.[key] ?? null) !== value)) {
         throw err('LOCAL_STOCK_RECEIPT_REPLAY_MISMATCH', 'Cette clé désigne une autre réception.', 409);
@@ -159,8 +174,9 @@ async function declareReceipt(db, {
       productId, marketId: authz.market_id, location: POOL_LOCATION,
       qtyPhysical: previousQty + qtyReceived, actorUserId, executor: db,
     });
+    if (skuId != null) await localStock.addVariantStock(db, { localStockId: row.id, skuId, quantity: qtyReceived });
     const result = {
-      product_id: productId, ...(skuId ? { sku_id: skuId } : {}), relais_id: relaisId, qty_received: qtyReceived, proof_ref: proof, note: cleanNote,
+      product_id: productId, ...(skuId ? { sku_id: skuId } : {}), relais_id: relaisId, qty_received: qtyReceived, proof_ref: proof, note: cleanNote, ...(supplier || {}),
       location: POOL_LOCATION, qty_before: previousQty, qty_after: Number(row.qty_physical),
     };
     await audit(db, {

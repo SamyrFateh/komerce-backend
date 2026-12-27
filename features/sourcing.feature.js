@@ -264,6 +264,9 @@ module.exports = {
   db: {
     tables: [
       'supplier_offer_continuity_policies: RW!',
+      'supplier_market_scopes: RW!',
+      'supplier_local_offers: RW',
+      'product_suppliers: RW',
       'supplier_offer_continuity_approvals: RW!',
       'sourcing_candidates: RW!',
       'sourcing_candidate_events: RW!',
