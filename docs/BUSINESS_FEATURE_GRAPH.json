@@ -39312,6 +39312,12 @@
       },
       {
         "from": "purchasing",
+        "to": "market-delegation",
+        "raw": "market-delegation (local_offer.manage et audit délégué : market-supplier-service borne les fournisseurs et offres locales au pays du responsable)",
+        "resolved": true
+      },
+      {
+        "from": "purchasing",
         "to": "documents",
         "raw": "documents (rendu PDF interne du bon de commande validé)",
         "resolved": true
@@ -39620,6 +39626,12 @@
         "from": "shared-cart",
         "to": "auth-identity",
         "raw": "auth-identity (projection boutique : b-share-cart.js consomme identité et téléphone)",
+        "resolved": true
+      },
+      {
+        "from": "sourcing",
+        "to": "market",
+        "raw": "market (services/fx-authority.js : parité fixe XAF/EUR du prix indicatif importé, aucune conversion locale)",
         "resolved": true
       },
       {
@@ -59730,7 +59742,7 @@
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "purchasing",
@@ -61979,7 +61991,7 @@
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "sourcing",
@@ -62802,7 +62814,7 @@
       "NON_RUNTIME_TEST": 21,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
-      "CROSS_FEATURE_DIRECT_IMPORT": 2,
+      "CROSS_FEATURE_DIRECT_IMPORT": 0,
       "BUSINESS_FEATURE_INTERFACE": 0,
       "PILOTING_CAPABILITY": 0,
       "UNCLASSIFIED": 0
@@ -63245,23 +63257,6 @@
       },
       {
         "from": "purchasing",
-        "to": "market-delegation",
-        "family": "CROSS_FEATURE_DIRECT_IMPORT",
-        "evidenceRole": "RUNTIME_ONLY",
-        "consumerKind": "business-feature",
-        "providerKind": "business-feature",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "business-file-import",
-        "policy": "boundary-remediation-required",
-        "exceptionRequired": true,
-        "exceptionReasons": [
-          "direct-import"
-        ]
-      },
-      {
-        "from": "purchasing",
         "to": "refunds",
         "family": "NON_RUNTIME_TEST",
         "evidenceRole": "TEST_ONLY",
@@ -63304,23 +63299,6 @@
         "policy": "non-runtime-evidence",
         "exceptionRequired": false,
         "exceptionReasons": []
-      },
-      {
-        "from": "sourcing",
-        "to": "market",
-        "family": "CROSS_FEATURE_DIRECT_IMPORT",
-        "evidenceRole": "RUNTIME_ONLY",
-        "consumerKind": "business-feature",
-        "providerKind": "business-feature",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "business-file-import",
-        "policy": "boundary-remediation-required",
-        "exceptionRequired": true,
-        "exceptionReasons": [
-          "direct-import"
-        ]
       },
       {
         "from": "sourcing",
@@ -63399,7 +63377,6 @@
       "NON_RUNTIME_TEST|TEST_ONLY|technical-transversal|business-feature|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|business-file-import": 1,
-      "CROSS_FEATURE_DIRECT_IMPORT|RUNTIME_ONLY|business-feature|business-feature|business-file-import": 2,
       "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|technical-transversal|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|integration-adapter|business-feature|business-file-import": 1,
@@ -63410,10 +63387,7 @@
     "staleExceptions": [],
     "duplicateExceptionKeys": [],
     "illegitimateExceptions": [],
-    "missingExceptions": [
-      "purchasing->market-delegation",
-      "sourcing->market"
-    ],
+    "missingExceptions": [],
     "emptyRationaleExceptions": [],
     "unexplainedRuntimeCycles": [],
     "ontologyGapCoverage": {
@@ -67695,30 +67669,8 @@
   },
   "drifts": {
     "error": [],
-    "warn": [
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "purchasing -> market-delegation",
-        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"purchasing\" vers \"market-delegation\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "sourcing -> market",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"market\""
-      }
-    ],
-    "debt": [
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "purchasing -> market-delegation",
-        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"purchasing\" vers \"market-delegation\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "sourcing -> market",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"market\""
-      }
-    ],
+    "warn": [],
+    "debt": [],
     "expectedTopology": [
       {
         "type": "DASH-MANIFEST-DUPLICATE-COPY",
@@ -68004,11 +67956,11 @@
       }
     ],
     "summary": {
-      "signals": 2,
-      "debt": 2,
+      "signals": 0,
+      "debt": 0,
       "expectedTopology": 47,
       "generatorLimitations": 9,
-      "classifiedCandidates": 58
+      "classifiedCandidates": 56
     }
   }
 }

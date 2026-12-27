@@ -433,7 +433,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - interfaces exposed: 0
 - internal APIs: 0
 - dependencies (consumes): 2 — infrastructure, notifications
-- consumers: 21 — catalog, customs, dashboard, documents, economic-engine, infrastructure, local-stock, logistics, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, orders, payments, providers-services, purchasing, recommendations, refunds, settlement, wallet, decision-signals
+- consumers: 22 — catalog, customs, dashboard, documents, economic-engine, infrastructure, local-stock, logistics, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, orders, payments, providers-services, purchasing, recommendations, refunds, settlement, sourcing, wallet, decision-signals
 
 ### market-autonomy _(business-feature)_
 
@@ -483,7 +483,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - interfaces exposed: 73
 - internal APIs: 35
 - dependencies (consumes): 19 — notifications, decision-signals, local-stock, market, auth, auth-identity, infrastructure, logistics, catalog, providers-services, orders, settlement, economic-engine, market-autonomy, dashboard, payments, sourcing, market-control-plane, purchasing
-- consumers: 15 — dashboard, dashboard, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, settlement, unsold-resolution, decision-signals
+- consumers: 16 — dashboard, dashboard, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, purchasing, settlement, unsold-resolution, decision-signals
 
 ### market-operator-dashboard _(business-transversal)_
 
@@ -612,7 +612,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 22
 - interfaces exposed: 45
 - internal APIs: 14
-- dependencies (consumes): 15 — documents, supplier-connectivity, external-provider-contracts, sourcing, catalog, infrastructure, orders, business-rules, auth, dashboard, market, economic-engine, notifications, incident-management, logistics
+- dependencies (consumes): 16 — market-delegation, documents, supplier-connectivity, external-provider-contracts, sourcing, catalog, infrastructure, orders, business-rules, auth, dashboard, market, economic-engine, notifications, incident-management, logistics
 - consumers: 11 — catalog, dashboard, infrastructure, logistics, market-delegation, orders, payments, platform-ops, refunds, sourcing, decision-signals
 
 ### recommendations _(business-feature)_
@@ -692,7 +692,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 25
 - interfaces exposed: 66
 - internal APIs: 24
-- dependencies (consumes): 10 — logistics, notifications, supplier-connectivity, infrastructure, catalog, purchasing, economic-engine, customs, auth, dashboard
+- dependencies (consumes): 11 — market, logistics, notifications, supplier-connectivity, infrastructure, catalog, purchasing, economic-engine, customs, auth, dashboard
 - consumers: 12 — catalog, catalog, dashboard, economic-engine, infrastructure, logistics, market-control-plane, market-delegation, orders, purchasing, admin-dashboard, decision-signals
 
 ### supplier-connectivity _(integration-adapter)_
@@ -2599,6 +2599,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | providers-services | local-stock (`local-stock — déclaration et exposition du stock local Product Komerce du seed Discovery staging via les primitives owner`) | ✔ |
 | providers-services | recommendations (`recommendations — réutilise le tooling Discovery CJ pour construire les candidats staging ; recommendations reste propriétaire de la sélection et de l ordre éditorial`) | ✔ |
 | providers-services | infrastructure (`infrastructure — dépendance technique db.js et résolution KOMERCE_ENV`) | ✔ |
+| purchasing | market-delegation (`market-delegation (local_offer.manage et audit délégué : market-supplier-service borne les fournisseurs et offres locales au pays du responsable)`) | ✔ |
 | purchasing | documents (`documents (rendu PDF interne du bon de commande validé)`) | ✔ |
 | purchasing | supplier-connectivity (`supplier-connectivity (autorité provider, Supplier Order Identity opaque et contrats adapter fail-closed)`) | ✔ |
 | purchasing | external-provider-contracts (`external-provider-contracts (contrat transverse de preuve provider : Conversation + KNOWN/DERIVED/UNKNOWN + P0..P4 consommé par les proofs Purchasing)`) | ✔ |
@@ -2651,6 +2652,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | shared-cart | notifications (`notifications (émission uniquement — WhatsApp création de liste)`) | ✔ |
 | shared-cart | auth (`auth`) | ✔ |
 | shared-cart | auth-identity (`auth-identity (projection boutique : b-share-cart.js consomme identité et téléphone)`) | ✔ |
+| sourcing | market (`market (services/fx-authority.js : parité fixe XAF/EUR du prix indicatif importé, aucune conversion locale)`) | ✔ |
 | sourcing | logistics (`logistics (réservation de travail fournisseur : global-task-leases, coordination transactionnelle sans transfert de l’autorité Sourcing)`) | ✔ |
 | sourcing | notifications (`notifications (émission et synchronisation des alertes de continuité qualifiée via utils/alerts.js)`) | ✔ |
 | sourcing | supplier-connectivity (`supplier-connectivity (validation de l’identité fournisseur canonique lors des lectures et approbations de continuité)`) | ✔ |
@@ -2710,12 +2712,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (2)
+### DETTE / DRIFT ACTIONNABLE (0)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ purchasing -> market-delegation — dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez "purchasing" vers "market-delegation"
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ sourcing -> market — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "sourcing" vers "market"
+- none
 
 ### TOPOLOGIE ATTENDUE — hors dette (47)
 
@@ -3149,7 +3150,7 @@ Meta Graph monté : oui.
 | purchasing | infrastructure | static-code | 78 | **DECLARED_AND_OBSERVED** |
 | purchasing | logistics | static-code, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | purchasing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| purchasing | market-delegation | static-code | 2 | **OBSERVED_UNDECLARED** |
+| purchasing | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | purchasing | notifications | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | purchasing | orders | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | purchasing | refunds | static-code | 1 | **OBSERVED_UNDECLARED** |
@@ -3200,7 +3201,7 @@ Meta Graph monté : oui.
 | sourcing | economic-engine | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | sourcing | infrastructure | static-code | 62 | **DECLARED_AND_OBSERVED** |
 | sourcing | logistics | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| sourcing | market | static-code | 1 | **OBSERVED_UNDECLARED** |
+| sourcing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | sourcing | market-delegation | static-code | 1 | **OBSERVED_UNDECLARED** |
 | sourcing | notifications | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | sourcing | orders | static-code | 2 | **OBSERVED_UNDECLARED** |
@@ -3254,11 +3255,9 @@ Meta Graph monté : oui.
 - `platform-ops` → `recommendations` (canaux: static-code)
 - `platform-ops` → `shared-cart` (canaux: static-code)
 - `purchasing` → `decision-signals` (canaux: static-code)
-- `purchasing` → `market-delegation` (canaux: static-code)
 - `purchasing` → `refunds` (canaux: static-code)
 - `refunds` → `auth` (canaux: static-code)
 - `sourcing` → `decision-signals` (canaux: static-code)
-- `sourcing` → `market` (canaux: static-code)
 - `sourcing` → `market-delegation` (canaux: static-code)
 - `sourcing` → `orders` (canaux: static-code)
 - `supplier-connectivity` → `purchasing` (canaux: static-code)
@@ -3305,11 +3304,11 @@ Composition-root owners (dérivés de l'ownership des fichiers wiring, pas du no
 | NON_RUNTIME_TEST | 21 | non-runtime-evidence |
 | TECHNICAL_PRIMITIVE | 0 | technical-dependency-policy |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 | business-dependency-declare-candidate |
-| CROSS_FEATURE_DIRECT_IMPORT | 2 | boundary-remediation-required |
+| CROSS_FEATURE_DIRECT_IMPORT | 0 | boundary-remediation-required |
 | BUSINESS_FEATURE_INTERFACE | 0 | business-dependency-declare-candidate |
 | PILOTING_CAPABILITY | 0 | piloting-capability-dependency |
 | UNCLASSIFIED | 0 | _(bloquant si > 0)_ |
-| **TOTAL** | **38** | |
+| **TOTAL** | **36** | |
 
 ### Projection dependencies
 
@@ -3379,8 +3378,7 @@ Consommation réelle d'un service transversal métier — candidat `contract.con
 
 require() direct d'un fichier d'une autre business-feature — couture à casser AVANT déclaration.
 
-- `purchasing` → `market-delegation` — business-file-import, RUNTIME_ONLY _(exception: direct-import)_
-- `sourcing` → `market` — business-file-import, RUNTIME_ONLY _(exception: direct-import)_
+- _none_
 
 ### Business feature interfaces
 
