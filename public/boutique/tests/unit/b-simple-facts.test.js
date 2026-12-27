@@ -1,6 +1,7 @@
 /**
  * @test-kind unit
  * @test-runner jest
+ * @test-requires none
  * @brief Fiche simple : trois dessins au plus, écoute au doigt, fiche habituelle inchangée sans dessin.
  */
 import { renderSimpleFacts, drawnFacts } from '../../js/b-simple-facts.js';
