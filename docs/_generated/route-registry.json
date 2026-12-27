@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-27T11:10:24.876Z",
+  "generatedAt": "2026-12-27T11:12:49.519Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1055,
+  "count": 1063,
   "routes": [
     {
       "method": "GET",
@@ -7684,6 +7684,86 @@
       "fullPath": "/api/market-delegation/markets/:marketCode/supplier-products",
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/supplier-products",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/activate",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/activate",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/deactivate",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/deactivate",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/imports",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/imports",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/products",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/products",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/suppliers/:supplierId/update",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/suppliers/:supplierId/update",
       "routeFile": "routes/market-delegation-supplier.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
