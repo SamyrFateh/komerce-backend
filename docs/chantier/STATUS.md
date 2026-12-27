@@ -503,3 +503,10 @@ Lors de chaque clôture, ajouter un enregistrement daté avec le numéro de PR, 
 - **Comptes recréés (11, vérifiés) :** admin, responsables (multi-pays, KM, CM, CG), finance, sourcing, agent Hub, responsable Hub, agent relais, transitaire. Le relais n'a que réception, remise et encaissement ; l'agent Hub n'a aucun droit finance (audit n° 8).
 - **Audit n° 38 :** « Recette guidée » réservée à la direction et aux comptes de recette (`guidedRecipe` dans `/api/market-delegation/session/capabilities`), branche `claude/recette-guidee-acces`.
 - **Reste :** comptes client, accès des partenaires, import des vrais produits avec toutes leurs photos, puis une commande complète de contrôle. Les preuves de recette antérieures portent sur des données effacées.
+
+### 27/12 — Lien d'activation remis par la direction (Opus) · branche `claude/lien-activation`
+
+- **Décision propriétaire :** aucun service d'e-mail n'est branché. Sur le staging seulement, la direction peut copier un lien d'activation neuf depuis la fiche d'un compte à activer et l'envoyer elle-même. Le lien précédent est annulé, valable 24 h, une seule fois ; refusé en production.
+- **Clients de recette KM, CM et CG :** recréés. **Partenaires CM et CG :** comptes personnels créés par le propriétaire ; la recette guidée se joue avec les comptes de recette « responsable » de leur pays.
+- **Liste d'ouverture :** brancher un service d'e-mail (Brevo) et vérifier un envoi réel.
+- **Fiche utilisateur refaite (demande propriétaire) :** « ← Retour aux utilisateurs » remplace la croix, activation en tête, « Supprimer l'utilisateur » remplace « Anonymiser le compte » (même traitement serveur, historique conservé), comptes supprimés absents de la liste, droits par domaine repliés et masqués quand une fiche est ouverte.

@@ -897,7 +897,7 @@ const KNOWN_RESPONSES = {
     post: { fields: ['success'], source: 'test' }
   },
   '/api/admin/users/{id}/resend-invitation': {
-    post: { fields: ['success','invitation_sent'], source: 'route-read' }
+    post: { fields: ['success','invitation_sent','activation_link'], source: 'route-read' }
   },
   '/api/auth/step-up/otp/request': {
     post: { fields: ['ok','message','expiresIn','retryAfter'], source: 'route-read' }
