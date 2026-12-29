@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-27T17:17:07.733Z",
+  "generatedAt": "2026-12-29T02:15:29.573Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1074,
+  "count": 1105,
   "routes": [
     {
       "method": "GET",
@@ -3454,6 +3454,86 @@
       ]
     },
     {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/purchase",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/purchase",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/purchase",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/purchase",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/revision",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/revision",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/revision",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/revision",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/revision/photos",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/revision/photos",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/revision/photos/:photoId",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/revision/photos/:photoId",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/revision/validate",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/revision/validate",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/save",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/save",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/validate",
       "mountPrefix": "/api/admin/workspaces/catalog",
@@ -3995,6 +4075,36 @@
     },
     {
       "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/cost-centers/posts/:postId/reference",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/cost-centers/posts/:postId/reference",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/cost-centers/reference-labels",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/cost-centers/reference-labels",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/cost-centers/reference-lifecycle",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/cost-centers/reference-lifecycle",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
       "fullPath": "/api/admin/workspaces/pricing/cost-centers/references",
       "mountPrefix": "/api/admin/workspaces/pricing",
       "localPath": "/cost-centers/references",
@@ -4148,6 +4258,36 @@
       "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/cost-centers/posts/:postId/commitments",
       "mountPrefix": "/api/admin/workspaces/pricing",
       "localPath": "/market/:marketCode/cost-centers/posts/:postId/commitments",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/cost-centers/posts/:postId/reference",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/cost-centers/posts/:postId/reference",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/cost-centers/reference-labels",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/cost-centers/reference-labels",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/cost-centers/reference-lifecycle",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/cost-centers/reference-lifecycle",
       "routeFile": "routes/admin-pricing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -6510,6 +6650,66 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/hub-station/product-sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/product-sheet",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/product-sheet/:productRef/purchase",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/product-sheet/:productRef/purchase",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/hub-station/product-sheet/:productRef/purchase",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/product-sheet/:productRef/purchase",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/product-sheet/form",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/product-sheet/form",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/product-sheet/purchases",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/product-sheet/purchases",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/product-sheet/suggest",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/product-sheet/suggest",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/hub-station/purchase-orders/:id/sheet",
       "mountPrefix": "/api/hub-station",
@@ -7534,6 +7734,116 @@
       "fullPath": "/api/market-delegation/markets/:marketCode/local-products/form",
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/local-products/form",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/purchase",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/purchase",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/purchase",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/purchase",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/revision",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/revision",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/revision",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/revision",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/revision/photos",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/revision/photos",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/revision/photos/:photoId",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/revision/photos/:photoId",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/revision/validate",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/revision/validate",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/save",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/save",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/validate",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/validate",
       "routeFile": "routes/market-delegation-supplier.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
