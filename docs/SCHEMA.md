@@ -1242,3 +1242,29 @@ Colonnes ajoutées au glossaire Catalogue (migration 517, intended_migration_sch
 - `catalog_glossary.is_generic` : nom utilisé seulement si aucune expression plus précise ne correspond.
 
 <!-- /schema-pending -->
+
+### Migration 518 - Previsions budgetaires (intended_migration_schema)
+
+- `economic_cost_budget_revisions.forecast` : JSONB nullable, hypotheses de prevision et montant natif dans la devise du budget. Aucun cout reel modifie.
+
+### Migration 519 - Cycle de vie des references economiques (intended_migration_schema)
+
+- `economic_cost_centers.archived_at` : archivage du centre inactif.
+- `economic_cost_centers.successor_center_id` : centre successeur du meme perimetre marche.
+- `economic_cost_posts.archived_at` : archivage sans suppression historique.
+
+<!-- schema-pending: catalog_sheet_revisions (migration 520) -->
+### Revisions privees des fiches catalogue (intended_migration_schema)
+
+`catalog_sheet_revisions` conserve les propositions de revision, leur version, snapshot initial, contenu propose, auteur et dates. Aucun changement implicite de publication ou de stock.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: catalog_sheet_revision_media (migration 521) -->
+### Medias prives des revisions catalogue (intended_migration_schema)
+
+`catalog_sheet_revision_media` conserve les images privees des revisions, leur empreinte SHA-256 et leur auteur. Publication canonique uniquement lors de la requalification.
+
+<!-- /schema-pending -->
+
+Migrations 518 a 521 : verification PostgreSQL en CI puis staging. Appliquer avant activation du code dependant. Rollback applicatif sans suppression automatique des donnees.
