@@ -1232,6 +1232,85 @@ $$;
 
 
 --
+-- Name: economic_cost_guard_live_center_child(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.economic_cost_guard_live_center_child() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE c_archived timestamptz;
+BEGIN
+ SELECT archived_at INTO STRICT c_archived FROM public.economic_cost_centers WHERE id=NEW.center_id FOR SHARE;
+ IF c_archived IS NOT NULL THEN
+  RAISE EXCEPTION 'economic_cost_center_archived' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: economic_cost_guard_live_post(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.economic_cost_guard_live_post() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE p_archived timestamptz; c_archived timestamptz;
+BEGIN
+ SELECT p.archived_at,c.archived_at INTO STRICT p_archived,c_archived
+ FROM public.economic_cost_posts p JOIN public.economic_cost_centers c ON c.id=p.center_id
+ WHERE p.id=NEW.post_id FOR SHARE OF p,c;
+ IF p_archived IS NOT NULL OR c_archived IS NOT NULL THEN
+  RAISE EXCEPTION 'economic_cost_reference_archived' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+
+
+--
+-- Name: economic_cost_guard_reference_lifecycle(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.economic_cost_guard_reference_lifecycle() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE c_archived timestamptz; source_market uuid; target_market uuid; target_archived timestamptz;
+BEGIN
+ IF TG_OP='UPDATE' AND OLD.archived_at IS NOT NULL THEN
+  RAISE EXCEPTION 'economic_cost_reference_archived' USING ERRCODE='23514';
+ END IF;
+ IF TG_TABLE_NAME='economic_cost_posts' THEN
+  SELECT archived_at INTO STRICT c_archived FROM public.economic_cost_centers WHERE id=NEW.center_id FOR SHARE;
+  IF c_archived IS NOT NULL THEN RAISE EXCEPTION 'economic_cost_center_archived' USING ERRCODE='23514'; END IF;
+  IF NEW.archived_at IS NOT NULL AND NEW.structure_charge_id IS NOT NULL THEN
+   RAISE EXCEPTION 'economic_cost_source_linked' USING ERRCODE='23514';
+  END IF;
+  IF TG_OP='UPDATE' AND NEW.center_id<>OLD.center_id THEN
+   SELECT market_id INTO STRICT source_market FROM public.economic_cost_centers WHERE id=OLD.center_id FOR SHARE;
+   SELECT market_id INTO STRICT target_market FROM public.economic_cost_centers WHERE id=NEW.center_id FOR SHARE;
+   IF source_market IS DISTINCT FROM target_market OR OLD.structure_charge_id IS NOT NULL
+      OR EXISTS(SELECT 1 FROM public.economic_cost_budget_revisions WHERE post_id=OLD.id)
+      OR EXISTS(SELECT 1 FROM public.economic_cost_commitments WHERE post_id=OLD.id) THEN
+    RAISE EXCEPTION 'economic_cost_transfer_forbidden' USING ERRCODE='23514';
+   END IF;
+  END IF;
+ ELSE
+  IF NEW.archived_at IS NOT NULL AND EXISTS(SELECT 1 FROM public.economic_cost_posts WHERE center_id=NEW.id AND archived_at IS NULL) THEN
+   RAISE EXCEPTION 'economic_cost_center_has_live_posts' USING ERRCODE='23514';
+  END IF;
+  IF NEW.successor_center_id IS NOT NULL THEN
+   SELECT market_id,archived_at INTO STRICT target_market,target_archived
+      FROM public.economic_cost_centers WHERE id=NEW.successor_center_id FOR SHARE;
+   IF target_market IS DISTINCT FROM NEW.market_id OR target_archived IS NOT NULL THEN
+    RAISE EXCEPTION 'economic_cost_transfer_scope' USING ERRCODE='23514';
+   END IF;
+  END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+
+
+--
 -- Name: economic_cost_post_guard_scope(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6402,6 +6481,68 @@ CREATE TABLE public.catalog_publication_decision_audit (
 
 
 --
+-- Name: catalog_sheet_revision_media; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.catalog_sheet_revision_media (
+    id uuid NOT NULL,
+    revision_id bigint NOT NULL,
+    sku_id uuid,
+    option_values jsonb DEFAULT '{}'::jsonb NOT NULL,
+    mime_type text NOT NULL,
+    file_name text NOT NULL,
+    sha256 text NOT NULL,
+    content bytea,
+    uploaded_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    published_media_id uuid,
+    CONSTRAINT catalog_sheet_revision_media_content_check CHECK (((content IS NULL) OR ((octet_length(content) >= 1) AND (octet_length(content) <= 5242880)))),
+    CONSTRAINT catalog_sheet_revision_media_mime_type_check CHECK ((mime_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text, 'image/gif'::text]))),
+    CONSTRAINT catalog_sheet_revision_media_sha256_check CHECK ((length(sha256) = 64))
+);
+
+
+--
+-- Name: catalog_sheet_revisions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.catalog_sheet_revisions (
+    id bigint NOT NULL,
+    product_id uuid NOT NULL,
+    version integer NOT NULL,
+    base_token text NOT NULL,
+    before_snapshot jsonb NOT NULL,
+    payload jsonb NOT NULL,
+    saved_by uuid NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    applied_at timestamp with time zone,
+    applied_by uuid,
+    CONSTRAINT catalog_sheet_revisions_base_token_check CHECK ((length(base_token) = 64)),
+    CONSTRAINT catalog_sheet_revisions_check CHECK (((applied_at IS NULL) = (applied_by IS NULL))),
+    CONSTRAINT catalog_sheet_revisions_version_check CHECK ((version > 0))
+);
+
+
+--
+-- Name: catalog_sheet_revisions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.catalog_sheet_revisions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: catalog_sheet_revisions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.catalog_sheet_revisions_id_seq OWNED BY public.catalog_sheet_revisions.id;
+
+
+--
 -- Name: catalog_stock_sync_state; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -7560,9 +7701,11 @@ CREATE TABLE public.economic_cost_budget_revisions (
     idempotency_key text NOT NULL,
     recorded_by uuid NOT NULL,
     recorded_at timestamp with time zone DEFAULT now() NOT NULL,
+    forecast jsonb,
     CONSTRAINT economic_budget_fx_shape CHECK ((((currency = 'EUR'::text) AND (fx_legs = '[]'::jsonb) AND (amount_native = amount_eur)) OR ((currency <> 'EUR'::text) AND (jsonb_array_length(fx_legs) > 0)))),
     CONSTRAINT economic_budget_revision_chain CHECK ((((revision = 1) AND (previous_revision IS NULL)) OR ((revision > 1) AND (previous_revision IS NOT NULL) AND (previous_revision = (revision - 1))))),
     CONSTRAINT economic_budget_zero_identity CHECK (((amount_native <> (0)::numeric) OR (amount_eur = (0)::numeric))),
+    CONSTRAINT economic_cost_budget_forecast_shape CHECK (((forecast IS NULL) OR ((jsonb_typeof(forecast) = 'object'::text) AND (forecast ?& ARRAY['assumptions'::text, 'amountNative'::text, 'currency'::text]) AND (jsonb_typeof((forecast -> 'assumptions'::text)) = 'object'::text) AND (jsonb_typeof((forecast -> 'amountNative'::text)) = 'string'::text) AND ((forecast ->> 'amountNative'::text) ~ '^[0-9]{1,14}(\.[0-9]{1,4})?$'::text) AND ((forecast ->> 'currency'::text) = currency)))),
     CONSTRAINT economic_cost_budget_revisions_amount_eur_check CHECK (((amount_eur >= (0)::numeric) AND (amount_eur <> 'NaN'::numeric))),
     CONSTRAINT economic_cost_budget_revisions_amount_native_check CHECK (((amount_native >= (0)::numeric) AND (amount_native <> 'NaN'::numeric))),
     CONSTRAINT economic_cost_budget_revisions_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
@@ -7593,6 +7736,10 @@ CREATE TABLE public.economic_cost_centers (
     responsible_user_id uuid,
     is_active boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    archived_at timestamp with time zone,
+    successor_center_id uuid,
+    CONSTRAINT economic_center_archived_inactive CHECK (((archived_at IS NULL) OR (NOT is_active))),
+    CONSTRAINT economic_center_successor_shape CHECK (((successor_center_id IS NULL) OR ((archived_at IS NOT NULL) AND (successor_center_id <> id)))),
     CONSTRAINT economic_cost_center_active_owner CHECK (((NOT is_active) OR (responsible_user_id IS NOT NULL))),
     CONSTRAINT economic_cost_centers_code_check CHECK ((code ~ '^[A-Z][A-Z0-9_]{1,63}$'::text)),
     CONSTRAINT economic_cost_centers_label_check CHECK (((char_length(btrim(label)) >= 1) AND (char_length(btrim(label)) <= 200)))
@@ -7699,6 +7846,7 @@ CREATE TABLE public.economic_cost_posts (
     allocation_perimeter text NOT NULL,
     allocation_basis text NOT NULL,
     structure_charge_id uuid,
+    archived_at timestamp with time zone,
     CONSTRAINT economic_cost_post_structure_fixed CHECK (((structure_charge_id IS NULL) OR (economic_nature = 'FIXED'::text))),
     CONSTRAINT economic_cost_posts_allocation_basis_check CHECK (((char_length(btrim(allocation_basis)) >= 1) AND (char_length(btrim(allocation_basis)) <= 200))),
     CONSTRAINT economic_cost_posts_allocation_perimeter_check CHECK ((allocation_perimeter = ANY (ARRAY['DIRECT'::text, 'MUTUALIZED'::text]))),
@@ -16334,6 +16482,13 @@ ALTER TABLE ONLY public.boutique_subcategories ALTER COLUMN id SET DEFAULT nextv
 
 
 --
+-- Name: catalog_sheet_revisions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revisions ALTER COLUMN id SET DEFAULT nextval('public.catalog_sheet_revisions_id_seq'::regclass);
+
+
+--
 -- Name: cost_benchmarks id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -16729,6 +16884,30 @@ ALTER TABLE ONLY public.catalog_product_sale_holds
 
 ALTER TABLE ONLY public.catalog_publication_decision_audit
     ADD CONSTRAINT catalog_publication_decision_audit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: catalog_sheet_revision_media catalog_sheet_revision_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revision_media
+    ADD CONSTRAINT catalog_sheet_revision_media_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: catalog_sheet_revision_media catalog_sheet_revision_media_revision_id_sha256_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revision_media
+    ADD CONSTRAINT catalog_sheet_revision_media_revision_id_sha256_key UNIQUE (revision_id, sha256);
+
+
+--
+-- Name: catalog_sheet_revisions catalog_sheet_revisions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revisions
+    ADD CONSTRAINT catalog_sheet_revisions_pkey PRIMARY KEY (id);
 
 
 --
@@ -19744,6 +19923,27 @@ ALTER TABLE ONLY public.webauthn_credentials
 --
 
 CREATE INDEX catalog_media_visual_fr_reviews_reviewed_at_idx ON public.catalog_media_visual_fr_reviews USING btree (reviewed_at);
+
+
+--
+-- Name: catalog_sheet_revision_media_revision; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX catalog_sheet_revision_media_revision ON public.catalog_sheet_revision_media USING btree (revision_id, created_at);
+
+
+--
+-- Name: catalog_sheet_revisions_history; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX catalog_sheet_revisions_history ON public.catalog_sheet_revisions USING btree (product_id, applied_at DESC) WHERE (applied_at IS NOT NULL);
+
+
+--
+-- Name: catalog_sheet_revisions_one_draft; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX catalog_sheet_revisions_one_draft ON public.catalog_sheet_revisions USING btree (product_id) WHERE (applied_at IS NULL);
 
 
 --
@@ -24843,6 +25043,27 @@ CREATE TRIGGER trg_disputes_updated BEFORE UPDATE ON public.disputes FOR EACH RO
 
 
 --
+-- Name: economic_cost_budget_revisions trg_economic_budget_live_post; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_economic_budget_live_post BEFORE INSERT ON public.economic_cost_budget_revisions FOR EACH ROW EXECUTE FUNCTION public.economic_cost_guard_live_post();
+
+
+--
+-- Name: economic_cost_centers trg_economic_center_lifecycle; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_economic_center_lifecycle BEFORE INSERT OR UPDATE ON public.economic_cost_centers FOR EACH ROW EXECUTE FUNCTION public.economic_cost_guard_reference_lifecycle();
+
+
+--
+-- Name: economic_cost_commitments trg_economic_commitment_live_post; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_economic_commitment_live_post BEFORE INSERT ON public.economic_cost_commitments FOR EACH ROW EXECUTE FUNCTION public.economic_cost_guard_live_post();
+
+
+--
 -- Name: economic_cost_budget_revisions trg_economic_cost_budget_guard_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -24892,10 +25113,31 @@ CREATE TRIGGER trg_economic_cost_reference_guard_charge_scope BEFORE UPDATE OF m
 
 
 --
+-- Name: economic_cost_families trg_economic_family_live_center; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_economic_family_live_center BEFORE INSERT OR UPDATE ON public.economic_cost_families FOR EACH ROW EXECUTE FUNCTION public.economic_cost_guard_live_center_child();
+
+
+--
 -- Name: economic_group_period_closures trg_economic_group_period_closure_append_only; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trg_economic_group_period_closure_append_only BEFORE DELETE OR UPDATE ON public.economic_group_period_closures FOR EACH ROW EXECUTE FUNCTION public.reject_economic_group_period_closure_mutation();
+
+
+--
+-- Name: economic_cost_posts trg_economic_post_lifecycle; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_economic_post_lifecycle BEFORE INSERT OR UPDATE ON public.economic_cost_posts FOR EACH ROW EXECUTE FUNCTION public.economic_cost_guard_reference_lifecycle();
+
+
+--
+-- Name: economic_cost_resources trg_economic_resource_live_center; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_economic_resource_live_center BEFORE INSERT OR UPDATE ON public.economic_cost_resources FOR EACH ROW EXECUTE FUNCTION public.economic_cost_guard_live_center_child();
 
 
 --
@@ -26228,6 +26470,62 @@ ALTER TABLE ONLY public.catalog_publication_decision_audit
 
 
 --
+-- Name: catalog_sheet_revision_media catalog_sheet_revision_media_published_media_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revision_media
+    ADD CONSTRAINT catalog_sheet_revision_media_published_media_id_fkey FOREIGN KEY (published_media_id) REFERENCES public.catalog_media(id);
+
+
+--
+-- Name: catalog_sheet_revision_media catalog_sheet_revision_media_revision_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revision_media
+    ADD CONSTRAINT catalog_sheet_revision_media_revision_id_fkey FOREIGN KEY (revision_id) REFERENCES public.catalog_sheet_revisions(id);
+
+
+--
+-- Name: catalog_sheet_revision_media catalog_sheet_revision_media_sku_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revision_media
+    ADD CONSTRAINT catalog_sheet_revision_media_sku_id_fkey FOREIGN KEY (sku_id) REFERENCES public.product_skus(id);
+
+
+--
+-- Name: catalog_sheet_revision_media catalog_sheet_revision_media_uploaded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revision_media
+    ADD CONSTRAINT catalog_sheet_revision_media_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id);
+
+
+--
+-- Name: catalog_sheet_revisions catalog_sheet_revisions_applied_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revisions
+    ADD CONSTRAINT catalog_sheet_revisions_applied_by_fkey FOREIGN KEY (applied_by) REFERENCES public.users(id);
+
+
+--
+-- Name: catalog_sheet_revisions catalog_sheet_revisions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revisions
+    ADD CONSTRAINT catalog_sheet_revisions_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+
+--
+-- Name: catalog_sheet_revisions catalog_sheet_revisions_saved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.catalog_sheet_revisions
+    ADD CONSTRAINT catalog_sheet_revisions_saved_by_fkey FOREIGN KEY (saved_by) REFERENCES public.users(id);
+
+
+--
 -- Name: catalog_stock_sync_state catalog_stock_sync_state_product_sku_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -26689,6 +26987,14 @@ ALTER TABLE ONLY public.economic_cost_centers
 
 ALTER TABLE ONLY public.economic_cost_centers
     ADD CONSTRAINT economic_cost_centers_responsible_user_id_fkey FOREIGN KEY (responsible_user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: economic_cost_centers economic_cost_centers_successor_center_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.economic_cost_centers
+    ADD CONSTRAINT economic_cost_centers_successor_center_id_fkey FOREIGN KEY (successor_center_id) REFERENCES public.economic_cost_centers(id) ON DELETE RESTRICT;
 
 
 --
