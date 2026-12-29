@@ -30,7 +30,7 @@ if (!fs.existsSync(GRAPH_PATH)) {
   process.exit(2);
 }
 const graph = JSON.parse(fs.readFileSync(GRAPH_PATH, 'utf8'));
-const nodesByFile = new Map(graph.nodes.filter(n => n.type === 'file').map(n => [n.file, n]));
+const nodesByFile = new Map(graph.nodes.filter(n => (n.type === 'file' || n.type === 'file-lite')).map(n => [n.file, n]));
 
 // Parseur canonique (scripts/lib/table-ownership.js) : modes R/W/RW et suffixes
 // ! (owner) / ~ (ecrivain technique) reconnus — jamais de parseur divergent.
