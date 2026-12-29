@@ -255,6 +255,28 @@ router.post('/product-sheet', requireSourcingGlobalAuthority, ...sheetUpload.acc
 router.get('/to-validate/:productRef', async (req, res, next) => {
   try { res.set('Cache-Control', 'private, no-store'); res.json(await toValidate.readProduct(req.params.productRef)); } catch (err) { sendError(err, res, next); }
 });
+router.get('/to-validate/:productRef/revision', async (req,res,next)=>{
+  try {res.set('Cache-Control','private, no-store');res.json(await toValidate.readProduct(req.params.productRef,null,true));}catch(err){sendError(err,res,next);}
+});
+router.post('/to-validate/:productRef/revision', async (req,res,next)=>{
+  try {res.json(await toValidate.writeSheetRevision(req.params.productRef,req.body||{},req.user));}catch(err){sendError(err,res,next);}
+});
+router.post('/to-validate/:productRef/revision/validate', async (req,res,next)=>{
+  try {res.json(await toValidate.writeSheetRevision(req.params.productRef,req.body||{},req.user,null,true));}catch(err){sendError(err,res,next);}
+});
+router.post('/to-validate/:productRef/revision/photos',
+  async (req,res,next)=>{try {await toValidate.assertRevisionPhotoAccess(req.params.productRef);next();}catch(err){sendError(err,res,next);}},
+  upload.single('image'),upload.validateMagicBytes,async(req,res,next)=>{
+    try {res.json(await toValidate.stageRevisionPhoto(req.params.productRef,req.body||{},req.file,req.user));}catch(err){sendError(err,res,next);}
+  });
+router.get('/to-validate/:productRef/revision/photos/:photoId',async(req,res,next)=>{
+  try {const image=await toValidate.readRevisionPhoto(req.params.productRef,req.params.photoId);res.set({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Type':image.mime_type}).send(image.content);}catch(err){sendError(err,res,next);}
+});
+router.get('/to-validate/:productRef/purchase', requireSourcingGlobalAuthority, async (req,res,next)=>{try {res.set('Cache-Control','private, no-store');res.json(await productSheet.readHubDraftPurchase({actorUserId:req.user.id,actorRole:req.user.role},req.params.productRef));}catch(err){sendError(err,res,next);}});
+router.post('/to-validate/:productRef/purchase', requireSourcingGlobalAuthority, async (req,res,next)=>{try {res.json(await productSheet.completeHubDraftPurchase({actorUserId:req.user.id,actorRole:req.user.role},req.params.productRef,req.body||{}));}catch(err){sendError(err,res,next);}});
+router.post('/to-validate/:productRef/save', async (req,res,next)=>{
+  try { res.json({ok:true,action:'save_simple_sheet_draft',result:await toValidate.saveDraftProduct(req.params.productRef,req.body||{},req.user)}); } catch(err){sendError(err,res,next);}
+});
 router.post('/to-validate/:productRef/validate', async (req, res, next) => {
   try { res.json({ ok: true, action: 'validate_simple_sheet', result: await toValidate.validateProduct(req.params.productRef, req.body || {}, req.user) }); } catch (err) { sendError(err, res, next); }
 });

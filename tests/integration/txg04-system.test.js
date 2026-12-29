@@ -211,6 +211,12 @@ describe('TXG-04 — factory reset partners SAVEPOINT', () => {
   test('GREEN: products/relais vidés malgré partners indisponible', async () => {
     await seedFactoryFixtures();
     const proof = await seedContinuityApproval();
+    const { rows: [revision] } = await pool.query(
+      "INSERT INTO catalog_sheet_revisions(product_id,version,base_token,before_snapshot,payload,saved_by) VALUES($1,1,$2,'{}','{}',$3) RETURNING id",
+      ['00000000-0000-0000-0000-0000000000b1','a'.repeat(64),ADMIN_ID]);
+    const photoId = require('node:crypto').randomUUID();
+    await pool.query("INSERT INTO catalog_sheet_revision_media(id,revision_id,sku_id,mime_type,file_name,sha256,content,uploaded_by) VALUES($1,$2,$3,'image/png','test.png',$4,$5,$6)",
+      [photoId,revision.id,proof.sku,'b'.repeat(64),Buffer.from('fixture'),ADMIN_ID]);
     const app = buildApp();
     await hidePartners();
     try {
@@ -225,6 +231,10 @@ describe('TXG-04 — factory reset partners SAVEPOINT', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+      expect(res.body.deleted.catalog_sheet_revision_media).toBeGreaterThanOrEqual(1);
+      expect(res.body.deleted.catalog_sheet_revisions).toBeGreaterThanOrEqual(1);
+      expect((await pool.query('SELECT id FROM catalog_sheet_revision_media WHERE id=$1',[photoId])).rowCount).toBe(0);
+      expect((await pool.query('SELECT id FROM catalog_sheet_revisions WHERE id=$1',[revision.id])).rowCount).toBe(0);
       expect(res.body.deleted.supplier_offer_continuity_approvals).toBeGreaterThanOrEqual(1);
       expect((await pool.query('SELECT id FROM supplier_offer_continuity_approvals WHERE id=$1',[proof.id])).rowCount).toBe(0);
       expect((await pool.query('SELECT id FROM product_skus WHERE id=$1',[proof.sku])).rowCount).toBe(0);

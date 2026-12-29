@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-27T17:17:08.557Z",
+  "generatedAt": "2026-12-29T02:27:39.964Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1071,
-    "protected": 1014,
+    "total": 1102,
+    "protected": 1045,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -2747,6 +2747,62 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/catalog/to-validate/{productRef}/purchase",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/purchase",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/catalog/to-validate/{productRef}/revision/photos/{photoId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/revision/photos",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/revision/validate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/catalog/to-validate/{productRef}/revision",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/revision",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/save",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/validate",
       "level": "PROTECTED",
       "roles": [
@@ -3142,6 +3198,21 @@
       "roles": []
     },
     {
+      "key": "POST /api/admin/workspaces/pricing/cost-centers/posts/{postId}/reference",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/cost-centers/reference-labels",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/cost-centers/reference-lifecycle",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/cost-centers/references",
       "level": "PROTECTED",
       "roles": []
@@ -3217,6 +3288,21 @@
     },
     {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/posts/{postId}/commitments",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/posts/{postId}/reference",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/reference-labels",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/reference-lifecycle",
       "level": "PROTECTED",
       "roles": []
     },
@@ -4891,6 +4977,54 @@
       ]
     },
     {
+      "key": "GET /api/hub-station/product-sheet/{productRef}/purchase",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/product-sheet/{productRef}/purchase",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/product-sheet/form",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/product-sheet/purchases",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/product-sheet/suggest",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub-station/product-sheet",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "GET /api/hub-station/purchase-orders/{id}/sheet",
       "level": "PROTECTED",
       "roles": [
@@ -5609,6 +5743,61 @@
     },
     {
       "key": "GET /api/market-delegation/markets/{marketCode}/local-products/form",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/purchase",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/purchase",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/photos/{photoId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/photos",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/validate",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/save",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/validate",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/local-products/review",
       "level": "PROTECTED",
       "roles": []
     },

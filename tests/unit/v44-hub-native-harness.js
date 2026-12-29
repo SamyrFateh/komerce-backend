@@ -6,6 +6,8 @@ function mountHub(source, context) {
   context.window.KomerceV44HubPost = hubPost;
   context.window.crypto = require('node:crypto').webcrypto;
   context.markets = {};
+  if (!context.document.body) context.document.body = { querySelector: () => null };
+  else if (!context.document.body.querySelector) context.document.body.querySelector = () => null;
   if (typeof context.scannerEnabled === 'undefined') context.scannerEnabled = false;
   context.v43SyncUpstream = jest.fn();
   if (context.window.frameElement && typeof context.window.frameElement.getClientRects !== 'function') {

@@ -70,6 +70,20 @@ const handle = (work) => async (req, res, next) => {
     return next(err);
   }
 };
+const sheetService = require('../services/product-sheet-service');
+const sheetUpload = require('../middleware/product-sheet-upload');
+const sheetHandler = fn => async (req, res, next) => {
+  try { res.json(await fn(req)); } catch (e) { if (e.status) return res.status(e.status).json({error:e.message,code:e.code}); next(e); }
+};
+const sheetActor = req => ({actorUserId:req.user.id, actorRole:req.user.role});
+router.get('/product-sheet/form', responsible, sheetHandler(req => sheetService.readForm(sheetActor(req))));
+router.get('/product-sheet/suggest', responsible, sheetHandler(req => sheetService.suggest(req.query.name)));
+router.get('/product-sheet/purchases', responsible, sheetHandler(req=>sheetService.listHubDraftPurchases(sheetActor(req))));
+router.get('/product-sheet/:productRef/purchase', responsible, sheetHandler(req=>sheetService.readHubDraftPurchase(sheetActor(req),req.params.productRef)));
+router.post('/product-sheet/:productRef/purchase', responsible, sheetHandler(req=>sheetService.completeHubDraftPurchase(sheetActor(req),req.params.productRef,req.body||{})));
+router.post('/product-sheet', responsible, ...sheetUpload.accept, sheetHandler(async req => ({
+  result: await sheetUpload.withStoredFiles(req, req.user.id, files => sheetService.create(sheetActor(req),req.body,files))
+})));
 const scope = (req) => ({ marketIds: req.hubMarketIds, actorId: req.user.id });
 const dropFile = (req) => { if (req.file?.path) try { fs.unlinkSync(req.file.path); } catch (_) { /* déjà supprimé */ } };
 

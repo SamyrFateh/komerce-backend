@@ -8,7 +8,7 @@
  * @outputs       product exposure read model, auditable exposure mutations
  * @depends       services/market-delegation-team-service.js, services/market-delegation-service.js, services/catalog-market-exposure-service.js, services/catalog-approval.js, services/market-ready-to-sell-projection.js
  * @used-by       routes/market-delegation-catalog.js
- * @db-read       products, users
+ * @db-read       products, users, sourcing_candidates
  * @db-write      none
  * @db-write-via:catalog-market-exposure-service product_market_exposure
  * @db-write-via:catalog-approval products
@@ -183,8 +183,11 @@ async function validateForMarket(executor, {
     throw delegationError('CATALOG_PRODUCT_NOT_FOUND', 'Produit introuvable.', 404);
   }
 
+  await exposureService.assertMarketProduct(db, productId, authz.market_id);
   let globalPublicationTriggered = false;
   if (product.is_active !== true) {
+    const {rows:[source]}=await db.query("SELECT EXISTS (SELECT 1 FROM sourcing_candidates WHERE product_id=$1 AND state='imported_to_catalog') AS sourced",[productId]);
+    if(source?.sourced)throw delegationError('CATALOG_PRODUCT_NOT_READY','Validez d’abord la fiche dans sa file dédiée.',409);
     if (
       product.lifecycle_status !== 'candidate'
       || product.content_source !== 'manual'
@@ -203,7 +206,8 @@ async function validateForMarket(executor, {
     const published = await catalogApproval.approveProduct(
       db,
       productId,
-      { id: actorUserId }
+      { id: actorUserId, role: actorRole },
+      { marketActor: { actorUserId, actorRole, marketCode } }
     );
 
     if (published.status !== 200) {

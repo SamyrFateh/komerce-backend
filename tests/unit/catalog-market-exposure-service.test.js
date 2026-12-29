@@ -34,7 +34,7 @@ describe('catalog-market-exposure-service (catalog write boundary)', () => {
     const db = executor();
     db.query.mockResolvedValueOnce({ rows: [] }); // productExists -> false
     await expect(exposureService.setExposure('ghost', 'mkt-cm', 'ENABLED', 'u1', db))
-      .rejects.toThrow(/produit introuvable/);
+      .rejects.toThrow(/produit introuvable/i);
     expect(db.query).toHaveBeenCalledTimes(1); // uniquement le SELECT d'existence
   });
 

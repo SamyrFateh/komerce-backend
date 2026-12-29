@@ -32,6 +32,15 @@
       : path;
   }
 
+  function orderReturnTarget(reference, anchor = '', loc = globalThis.location) {
+    const fallback = '/admin/orders/' + encodeURIComponent(reference);
+    const nav = globalThis.KomerceCanonicalNavigation;
+    const sameOrder = loc && referenceFromPath(loc.pathname) === reference;
+    const target = sameOrder && nav?.currentReturnTarget
+      ? nav.currentReturnTarget(fallback, loc) || fallback : fallback;
+    return anchor ? target.split('#')[0] + '#' + encodeURIComponent(anchor) : target;
+  }
+
   function referenceFromPath(pathname) {
     const match = String(pathname || '').match(/^\/admin\/orders\/([^/]+)$/);
     if (!match) return null;
@@ -119,7 +128,7 @@
       const link = text(doc, 'a', 'kmc-entity-nav-link', 'Client 360');
       link.setAttribute('href', contextualHref(
         `/admin/clients/${encodeURIComponent(clientPhone)}`,
-        `/admin/orders/${encodeURIComponent(order.reference)}`,
+        orderReturnTarget(order.reference),
         'Retour à la commande'
       ));
       nav.appendChild(link);
@@ -197,7 +206,7 @@
       level: 'info',
       title: row.product_name || row.product_ref,
       message: row.product_ref,
-      href: contextualHref(`/admin/products/${encodeURIComponent(row.product_ref)}`, `/admin/orders/${encodeURIComponent(orderReference)}`, 'Retour à la commande'),
+      href: contextualHref(`/admin/products/${encodeURIComponent(row.product_ref)}`, orderReturnTarget(orderReference), 'Retour à la commande'),
       actionLabel: 'Product 360',
     }));
   }
@@ -221,7 +230,7 @@
       ...(purchasing.read_only ? {} : {
         href: contextualHref(
           `/admin/workspaces/purchasing?po=${encodeURIComponent(row.id)}`,
-          `/admin/orders/${encodeURIComponent(orderReference)}`,
+          orderReturnTarget(orderReference),
           'Retour à la commande'
         ),
         actionLabel: 'Ouvrir dans Achats',
@@ -344,7 +353,7 @@
     const seen = new Set();
     return components.filter(row => row.owner && row.owner.href && !seen.has(row.owner.href) && seen.add(row.owner.href)).map(row => ({
       label: row.owner.label || row.owner.href,
-      href: contextualHref(row.owner.href, `/admin/orders/${encodeURIComponent(orderReference)}#couts`, 'Retour à la commande'),
+      href: contextualHref(row.owner.href, orderReturnTarget(orderReference, 'couts'), 'Retour à la commande'),
     }));
   }
 
@@ -401,7 +410,7 @@
       links.appendChild(a);
     });
     const finance = doc.createElement('a');
-    finance.setAttribute('href', contextualHref('/admin/finance', `/admin/orders/${encodeURIComponent(payload.order.reference)}#couts`, 'Retour à la commande'));
+    finance.setAttribute('href', contextualHref('/admin/finance', orderReturnTarget(payload.order.reference, 'couts'), 'Retour à la commande'));
     finance.textContent = 'Vue Finance →';
     links.appendChild(finance);
     section.slot.appendChild(links);
@@ -741,6 +750,7 @@
   return Object.freeze({
     ENDPOINT_PREFIX,
     referenceFromPath,
+    orderReturnTarget,
     formatNumber,
     formatKmf,
     formatOrderMarketTotal,

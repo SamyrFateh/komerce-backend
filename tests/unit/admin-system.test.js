@@ -300,6 +300,8 @@ describe('admin/system — POST /reset', () => {
     const res = await request(app).post('/api/admin/reset').send({ mode: 'users', confirm: true });
     expect(res.status).toBe(200);
     expect(res.body.deleted.users_non_admin).toBe(12);
+    expect(client.calls).not.toContain('DELETE FROM catalog_sheet_revision_media');
+    expect(client.calls).not.toContain('DELETE FROM catalog_sheet_revisions');
     // toutes les 15 requêtes user-deps ont réussi (wallet_consumptions + wallet_credit_lots
     // ajoutées à l'ordre FK — cf. fix ordre de nettoyage wallets en factory reset)
     expect(res.body.deleted.user_deps_cleaned).toBe(15);
@@ -336,11 +338,31 @@ describe('admin/system — POST /reset', () => {
     expect(client.calls.indexOf('DELETE FROM supplier_offer_continuity_approvals')).toBeGreaterThan(client.calls.indexOf('BEGIN'));
     expect(client.calls.indexOf('DELETE FROM products')).toBeGreaterThan(client.calls.indexOf('DELETE FROM supplier_offer_continuity_approvals'));
     expect(res.body.deleted.supplier_offer_continuity_approvals).toBe(0);
+    expect(res.body.deleted.catalog_sheet_revisions).toBe(0);
+    const media = client.calls.indexOf('DELETE FROM catalog_sheet_revision_media');
+    const revisions = client.calls.indexOf('DELETE FROM catalog_sheet_revisions');
+    expect(media).toBeGreaterThan(client.calls.indexOf('BEGIN'));
+    expect(revisions).toBeGreaterThan(media);
+    expect(client.calls.indexOf('DELETE FROM products')).toBeGreaterThan(revisions);
     expect(client.calls).toContain('DELETE FROM relais');
     expect(client.calls).toContain('DELETE FROM partners');
     // mode === factory → pas de restock
     expect(client.calls.some(c => c.includes('SET stock = 15'))).toBe(false);
     expect(res.body.restocked).toBeUndefined();
+  });
+
+  it('mode=factory : une purge média refusée annule la transaction et préserve le catalogue', async () => {
+    const client = makeClient([
+      ['SELECT COUNT(*)::int AS count FROM orders', { rows: [{ count: '0' }] }],
+      [/^DELETE FROM catalog_sheet_revision_media$/, new Error('revision purge failed')],
+    ]);
+    mockGetClient.mockResolvedValueOnce(client);
+    const res = await request(app).post('/api/admin/reset').send({ mode: 'factory', confirm: true });
+    expect(res.status).toBe(500);
+    expect(client.calls).toContain('ROLLBACK');
+    expect(client.calls).not.toContain('COMMIT');
+    expect(client.calls).not.toContain('DELETE FROM catalog_sheet_revisions');
+    expect(client.calls).not.toContain('DELETE FROM products');
   });
 
   it('PDC-7 : le restock global ne cible que inventory_model = LEGACY_VARIANTS (jamais les produits SKU)', async () => {

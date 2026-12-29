@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db.js, middleware/auth.js, services/customs-classification.js, services/incident-write-service.js, services/order-status-machine.js, services/pickup-secret-service.js, services/repair-ordered-without-purchase-orders.js, services/sourcing-qualified-continuity-write.js, services/user-mutation-service.js
+ * @depends       db.js, middleware/auth.js, services/customs-classification.js, services/incident-write-service.js, services/order-status-machine.js, services/pickup-secret-service.js, services/repair-ordered-without-purchase-orders.js, services/sourcing-qualified-continuity-write.js, services/user-mutation-service.js, services/catalog-to-validate.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       order_items, orders, partners, products, relais, users
  * @db-write      basket_items, baskets, invoices, order_items, order_status_history, orders, parcel_items, parcels, partners, products, relais, scan_events, sms_log, wallet_consumptions, wallet_credit_lots, wallet_transactions, wallets
@@ -14,6 +14,7 @@
  * @db-write-via:incident-write-service incidents
  * @db-write-via:sourcing-qualified-continuity-write supplier_offer_continuity_approvals
  * @db-write-via:market-supplier-service supplier_local_offers
+ * @db-write-via:catalog-to-validate catalog_sheet_revisions, catalog_sheet_revision_media
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
  * @impact-areas  dashboard, admin-dashboard
@@ -173,6 +174,8 @@ router.post('/reset', ...guard, validate(admin.reset), requireLocalMaintenance, 
         // Passer par leur propriétaire, dans la même transaction, avant les FK utilisateurs/SKU.
         report.deleted.supplier_offer_continuity_approvals = await purgeLocalFactoryApprovals(client, { mode, actor: req.user });
         report.deleted.supplier_local_offers = await require('../../services/market-supplier-service').purgeLocalFactoryOffers(client, { mode, actor: req.user });
+        // Les révisions et médias privés ont des FK vers les produits, SKU et acteurs.
+        Object.assign(report.deleted, await require('../../services/catalog-to-validate').purgeLocalFactoryRevisions(client, { mode, actor: req.user }));
         // Faits Hub append-only (décisions de la directrice, immuables par trigger) : seule la remise à zéro d'usine les emporte.
         try {
           await client.query('SAVEPOINT sp_factory_hub_facts');

@@ -188,7 +188,7 @@ describe('capture OTP opt-in (recette locale)', () => {
     installWith({ LAB_CAPTURE_OTP_FILE: capture });
     await send();
     expect(fs.readFileSync(capture, 'utf8')).toBe('482913');
-    expect(fs.statSync(capture).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect(fs.statSync(capture).mode & 0o777).toBe(0o600);
     expect(fs.readFileSync(logFile, 'utf8')).not.toContain('482913');
     expect([...out.mock.calls, ...err.mock.calls].flat().join('')).not.toContain('482913');
     out.mockRestore(); err.mockRestore();

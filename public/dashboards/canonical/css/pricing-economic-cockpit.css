@@ -1476,3 +1476,18 @@ form.kmc-eco-form .kmc-eco-actions > button { min-height:var(--kmc-field-h); box
 .kmc-economic-cockpit details>summary::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
 .kmc-economic-cockpit details[open]>summary::after{transform:rotate(-135deg)}
 .kmc-eco-assist .is-guided{outline:3px solid #fb7a24;outline-offset:3px;border-radius:8px}
+
+/* Atelier V9 : centres en tableau et dossier du centre dans le même espace. */
+.kmc-eco-center-panel{background:#fff;border:1px solid #dfe5eb;border-radius:12px;padding:18px;margin:16px 0;min-width:0}
+.kmc-eco-center-panel h4{margin:0 0 12px;color:#172e42}
+.kmc-eco-center-scroll{overflow-x:auto;max-width:100%}
+.kmc-eco-center-table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+.kmc-eco-center-table th,.kmc-eco-center-table td{padding:12px 10px;border-bottom:1px solid #e1e7eb;vertical-align:middle}
+.kmc-eco-center-table th{color:#657788;font-weight:600;background:#f4f6f7}
+.kmc-eco-center-table tbody tr:last-child td{border-bottom:0}
+.kmc-eco-center-code{display:block;color:#657788;margin-top:3px}
+.kmc-eco-center-amount{font-variant-numeric:tabular-nums}
+.kmc-eco-center-table button{white-space:nowrap;min-height:36px}
+@media(max-width:700px){.kmc-eco-center-panel{padding:12px}.kmc-eco-center-table{min-width:620px}}
+
+form.kmc-eco-form label.kmc-filter-field[hidden]{display:none}

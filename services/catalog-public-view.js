@@ -291,6 +291,12 @@ function sourceVisualFrPublicReadySql(a) {
   )`;
 }
 
+// La provenance de la fiche, et non ses offres additionnelles, détermine son propriétaire.
+function localSourceSql(alias = 'p', marketSql = null) {
+  if (!/^[a-z_][a-z0-9_]*$/i.test(alias)) throw new TypeError('Alias catalogue invalide');
+  return `EXISTS (SELECT 1 FROM sourcing_candidates scope_sc JOIN suppliers scope_s ON scope_s.id=scope_sc.supplier_id
+    WHERE scope_sc.product_id=${alias}.id AND scope_sc.state='imported_to_catalog' AND scope_s.owner_scope='market'${marketSql ? ' AND scope_s.owner_market_id IS DISTINCT FROM '+marketSql : ''})`;
+}
 function publicCatalogVisibilitySql(alias = 'p', options = {}) {
   const a = assertSqlAlias(alias);
   const excludedRefs = PUBLIC_CATALOG_EXCLUDED_REF_PREFIXES
@@ -299,6 +305,7 @@ function publicCatalogVisibilitySql(alias = 'p', options = {}) {
 
   const conditions = [
     `${a}.is_active = TRUE`,
+    `NOT ${localSourceSql(a, options.marketCodeParamIndex != null ? '(SELECT id FROM markets WHERE code=$'+Number(options.marketCodeParamIndex)+')' : null)}`,
     `${a}.is_available = TRUE`,
     'NOT EXISTS (SELECT 1 FROM catalog_product_sale_holds h WHERE h.product_id=' + a + '.id AND h.released_at IS NULL)',
     excludedRefs,
@@ -376,6 +383,7 @@ module.exports = {
   isPublicCatalogProduct,
   canonicalProductImageSql,
   sellableCatalogUnitSql,
+  localSourceSql,
   publicCatalogVisibilitySql,
   publicProductColumns,
   toPublicProduct,

@@ -89,13 +89,14 @@ async function searchReceivableProducts(db, { actorUserId, actorRole, marketCode
                         FROM product_skus k WHERE k.product_id = p.id AND k.is_active AND k.sku IS NOT NULL), '[]'::json) AS skus
        FROM products p
       WHERE p.is_active
+        AND NOT ${require('./catalog-market-exposure-service').localSourceSql('p','$3::uuid')}
         AND (p.name ILIKE $1 OR p.product_ref ILIKE $1
              OR EXISTS (SELECT 1 FROM product_skus s WHERE s.product_id = p.id AND s.is_active AND s.sku ILIKE $1))
       ORDER BY (upper(p.product_ref) = upper($2)) DESC,
                EXISTS (SELECT 1 FROM product_skus x WHERE x.product_id = p.id AND x.is_active AND upper(x.sku) = upper($2)) DESC,
                p.name, p.product_ref
       LIMIT 21`,
-    [like, term]
+    [like, term, authz.market_id]
   );
   return { authz, products: rows.slice(0, 20), more: rows.length > 20 };
 }
@@ -113,6 +114,7 @@ async function declareReceipt(db, {
   const proof = String(proofRef || '').trim();
   if (!proof || proof.length > 200) throw err('LOCAL_STOCK_PROOF_REQUIRED', 'proof_ref obligatoire (200 caractères max).', 400);
   if (!productId || !relaisId) throw err('LOCAL_STOCK_FIELDS_REQUIRED', 'product_id et relais_id requis.', 400);
+  await require('./catalog-market-exposure-service').assertMarketProduct(db, productId, authz.market_id);
   const cleanNote = note == null ? null : String(note).slice(0, 500);
 
   const { rows: [relais] } = await db.query(
@@ -168,6 +170,16 @@ async function declareReceipt(db, {
       return { replayed: true, ...prior.payload_after };
     }
 
+    // Re-check the active structure under the same row locks as post-visa revisions.
+    // The historical idempotent replay above remains valid and never adds stock.
+    const {rows:[currentProduct]}=await db.query('SELECT id,is_active,has_variants FROM products WHERE id=$1 FOR SHARE',[productId]);
+    if(!currentProduct?.is_active)throw err('LOCAL_STOCK_PRODUCT_INACTIVE','Produit inactif : réception refusée.',422);
+    if(skuId!=null){
+      const {rows:[currentSku]}=await db.query('SELECT id,is_active FROM product_skus WHERE id=$1 AND product_id=$2 FOR KEY SHARE',[skuId,productId]);
+      if(currentSku?.is_active!==true)throw err('LOCAL_STOCK_SKU_INACTIVE','Variante retirée : réception refusée.',409);
+    }else if(currentProduct.has_variants){
+      throw err('LOCAL_STOCK_SKU_REQUIRED','Choisissez la variante reçue.',422);
+    }
     const before = await localStock.getLocalStock(productId, authz.market_id, POOL_LOCATION, { executor: db, forUpdate: true });
     const previousQty = before ? Number(before.qty_physical) : 0;
     const row = await localStock.setLocalStock({
@@ -209,6 +221,7 @@ async function getReceiptProof(db,{actorUserId,actorRole,marketCode,idempotencyK
 
 async function setExposure(db, { actorUserId, actorRole, marketCode, productId, exposure, correlationId = null }) {
   const authz = await authorize(db, { actorUserId, actorRole, marketCode });
+  await require('./catalog-market-exposure-service').assertMarketProduct(db, productId, authz.market_id);
   if (!['ENABLED', 'DISABLED'].includes(exposure)) {
     throw err('LOCAL_STOCK_EXPOSURE_INVALID', 'commercial_exposure doit valoir ENABLED ou DISABLED.', 400);
   }

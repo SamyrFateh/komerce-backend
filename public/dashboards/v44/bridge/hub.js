@@ -27,7 +27,19 @@
     const G = window.V43HubGestures;
     const W = window.V43HubWriter;
     const adapter = window.V43HubAdapter;
-    const load = () => adapter.load(fetchJson, window.V42Adapter);
+    let contextSession=null;
+    const load = async () => {
+      const dossiers=new Map();
+      const fresh=await adapter.load(async url=>{
+        const result=await fetchJson(url);
+        if(url==='/api/auth/me')contextSession=result;
+        const match=/^\/api\/hub\/dossier\?market=([A-Z]{2})$/.exec(url);
+        if(match)dossiers.set(match[1],result);
+        return result;
+      }, window.V42Adapter);
+      if(fresh._hub)fresh._hub.exceptionProjection=window.KomerceV44HubPost.projectExceptions(dossiers,fresh._hub);
+      return fresh;
+    };
     let blocked = true;
     let bannerText = '';
     let bannerObserver = null;
@@ -55,6 +67,7 @@
       for (const code of fresh._hub.markets || []) {
         if (/^[A-Z]{2}$/.test(code) && !Object.hasOwn(markets,code)) markets[code]=code;
       }
+      document.body.querySelector('[data-h03-context-dialog]')?.close();
       S = fresh;
       // Frozen mock sync runs before every render and deletes real orders that
       // are not in its demo cash rows. The connected Hub owns the upstream
@@ -733,13 +746,135 @@
     let hubPostMode = 'work', hubPostFilter = null;
     const hubReadingView = () => ['exceptions','archive'].includes(view) || view.startsWith('ex:') || (view==='board' && hubPostMode==='follow');
     // The global physical scanner belongs to an opened dossier, never the Kanban.
-    const hubScannerBlocked = () => view === 'board' || hubReadingView();
+    const hubScannerBlocked = () => view === 'board' || hubReadingView() || !!document.body.querySelector('[data-h03-context-dialog]');
     function syncHubScannerContext(){
       const reading=hubScannerBlocked();
       app.toggleAttribute?.('data-v44-hub-reading',reading);
       if(reading)scannerEnabled=false;
     }
     const dossierTasks = new Map();
+    // H03: consult projected references without changing native tabs, filters,
+    // draft forms or physical actions. Reuse the canonical 360 return policy.
+    const contextAllowed=()=>isDir()&&!operator()&&!hubConsultation;
+    const contextMarket=code=>contextAllowed()&&S._hub.markets.includes(code)&&marketOK(code);
+    const contextData=()=>contextAllowed()?{
+      order:S._hub.activeOrders||[],delivered:S._hub.deliveredOrders||[],
+      po:S._hub.pos||[],box:S._hub.boxes||[],shipment:S._hub.shipments||[],
+    }:{};
+    const contextAPI=window.KomerceV44HubPost;
+    const contextKey='komerce.hub.h03.return';
+    function contextOrderLink(key, save, prior=[]){
+      if(auxiliaryBusy||G.isBusy()||!['order','delivered'].includes(key.kind)||!contextAPI.contextObject(contextData(),key,contextMarket))return null;
+      try{
+        const parent=window.parent, nav=parent.KomerceCanonicalNavigation, loc=parent.location;
+        if(!['/admin','/admin/hub'].includes(loc.pathname)||!contextSession?.id)return null;
+        // The frozen V44 shell need not mount canonical navigation. Only an
+        // authenticated admin may use that fallback; no Hub role is upgraded.
+        if(nav?.canAccessSurface){
+          if(!nav.canAccessSurface(parent.KOMERCE_CANONICAL_AUTH_USER||contextSession,'order-360',parent.KOMERCE_CANONICAL_ADMIN_CONTEXT,key.market))return null;
+        }else if(contextSession.role!=='admin')return null;
+        const origin=new URL(loc.href);
+        origin.searchParams.delete('hub_resume');
+        if(filter==='ALL')origin.searchParams.delete('market');else origin.searchParams.set('market',filter);
+        // R0 reads its entry from the hash, not the canonical market query.
+        const entry=new URLSearchParams(origin.hash.slice(1));entry.set('page','hub');entry.set('market',filter);origin.hash=entry.toString();
+        // Keep the search and exact object in same-tab session storage, never in the URL.
+        if(save){
+          const token=parent.crypto.randomUUID();
+          parent.sessionStorage.setItem(contextKey,JSON.stringify({token,actor:contextSession.id,filter,mode:hubPostMode,lane:hubPostFilter,search,view,key,prior,at:Date.now()}));
+          origin.searchParams.set('hub_resume',token);
+        }
+        const target='/admin/orders/'+encodeURIComponent(key.reference)+'?market_code='+encodeURIComponent(key.market)+'&market='+encodeURIComponent(key.market);
+        const back=origin.pathname+origin.search+origin.hash;
+        return nav?.withReturnTo ? nav.withReturnTo(target,back,'Retour au Hub') :
+          target+'&'+new URLSearchParams({return_to:back,return_label:'Retour au Hub'}).toString();
+      }catch{return null;}
+    }
+    const hubContext={
+      data:contextData,marketOK:contextMarket,
+      open:(key,trigger,prior=[])=>{if(contextAllowed()&&!auxiliaryBusy&&!G.isBusy())contextAPI.openContextDossier(app,key,trigger,hubContext,prior);},
+      orderLink:contextOrderLink,navigate:url=>window.parent.location.assign(url),
+    };
+    function resumeHubContext(){
+      if(!contextAllowed())return;
+      try{
+        const parent=window.parent, loc=parent.location;
+        if(!['/admin','/admin/hub'].includes(loc.pathname)||!contextSession?.id)return;
+        const url=new URL(loc.href), token=url.searchParams.get('hub_resume');
+        if(!token)return;
+        const saved=JSON.parse(parent.sessionStorage.getItem(contextKey)||'null');
+        url.searchParams.delete('hub_resume');
+        parent.history.replaceState(parent.history.state,'',url.pathname+url.search+url.hash);
+        if(!saved||saved.token!==token)return;
+        parent.sessionStorage.removeItem(contextKey);
+        if(saved.actor!==contextSession.id||saved.filter!==filter||Date.now()-saved.at>3600000||
+          !contextAPI.contextObject(contextData(),saved.key,contextMarket))return;
+        hubPostMode=['work','follow','operations'].includes(saved.mode)?saved.mode:'work';
+        hubPostFilter=typeof saved.lane==='string'?saved.lane:null;
+        search=typeof saved.search==='string'?saved.search:'';
+        view='board';
+        if(typeof saved.view==='string'&&findPo(saved.view)&&hubTabAllowed(saved.view)){open(saved.view);}
+        else render();
+        hubContext.open(saved.key,app.querySelector('#search'),Array.isArray(saved.prior)?saved.prior:[]);
+      }catch{ /* no restore if storage or scope unavailable */ }
+    }
+
+    // H04: real operational blockers use existing PO/packing gestures only.
+    let exceptionReturn=null;
+    const exceptionAllowed=()=> (isAgent()||isDir())&&!operator()&&!hubConsultation;
+    const exceptionMarket=code=>exceptionAllowed()&&S._hub.markets.includes(code)&&marketOK(code);
+    function exceptionRoute(ref){
+      if(!ref||!exceptionMarket(ref.market))return null;
+      if(ref.kind==='po'){
+        const matches=S._hub.pos.filter(p=>p.market===ref.market&&p.reference===ref.reference);
+        if(matches.length===1&&hubTabAllowed(ref.reference))return ref.reference;
+      }
+      if(ref.kind==='box'){
+        const projected=S._hub.boxes.filter(b=>b.market===ref.market&&b.reference===ref.reference);
+        const physical=S.boxes.filter(b=>b.id===ref.reference&&b.group?.split('|')[0]===ref.market&&!b.ship);
+        if(projected.length===1&&physical.length===1){
+          const route='pack:'+physical[0].group;
+          if(hubTabAllowed(route))return route;
+        }
+      }
+      return null;
+    }
+    function mountExceptionPost(){
+      if(!exceptionAllowed())return;
+      if(view==='exceptions'){
+        exceptionReturn=null;
+        const host=app.querySelector('.exception-board');
+        if(!host)return;
+        contextAPI.mountExceptions(host,S._hub.exceptionProjection,exceptionMarket,search,{
+          label:ref=>exceptionRoute(ref)?(ref.kind==='po'?'Ouvrir PO · '+ref.reference:'Atelier KomBox · '+ref.reference)
+            :contextAllowed()&&contextAPI.contextObject(contextData(),ref,contextMarket)?'Consulter · '+ref.reference:null,
+          open:(row,ref,trigger)=>{
+            if(view!=='exceptions'||!exceptionAllowed()||auxiliaryBusy||G.isBusy())return;
+            const live=contextAPI.filterExceptions(S._hub.exceptionProjection,exceptionMarket,search).rows;
+            if(!live.some(r=>r.key===row.key&&r.market===row.market&&r.refs.some(k=>k.kind===ref.kind&&k.reference===ref.reference&&k.market===ref.market)))return;
+            const route=exceptionRoute(ref);
+            if(route){
+              exceptionReturn={scope:filter,route,search};
+              open(route);
+            } else if(contextAllowed())hubContext.open(ref,trigger);
+          }
+        });
+      }else if(exceptionReturn&&exceptionReturn.scope===filter&&(view===exceptionReturn.route||view==='pack:all'&&exceptionReturn.route.startsWith('pack:'))){
+        const header=app.querySelector('.v22nav .top');
+        if(header&&!header.querySelector('[data-h04-return]')){
+          const button=app.ownerDocument.createElement('button');button.type='button';button.className='pill';
+          button.dataset.h04Return='';button.textContent='Retour aux exceptions';
+          button.addEventListener('click',()=>{
+            if(!exceptionReturn||exceptionReturn.scope!==filter||auxiliaryBusy||G.isBusy())return;
+            search=exceptionReturn.search;exceptionReturn=null;action('view','exceptions');
+          });
+          header.append(button);
+        }
+      }else{
+        exceptionReturn=null;
+        app.querySelector('[data-h04-return]')?.remove();
+      }
+    }
     function mountHubPost() {
       if (view !== 'board' || !(isAgent() || isDir()) || operator() || hubConsultation || !app.querySelector('.board')) return;
       app.dataset.v44MockView=hubPostMode==='operations'?'operations':hubPostMode==='follow'?'follow':'work';
@@ -752,7 +887,7 @@
       }, hubPostFilter, filter => {
         hubPostFilter = filter;
         mountHubPost();
-      });
+      }, isDir(), isDir() ? S.boxes.filter(b => b.id && b.group && marketOK(b.group.split('|')[0]) && ['open','sealed'].includes(b.state) && !b.ship).map(b => { const market=b.group.split('|')[0]; const matches=(S._hub?.boxes||[]).filter(x=>x.market===market&&x.reference===b.id); const row=matches.length===1?matches[0]:null; return {...b,market,destination:b.group.split('|').slice(1).join(' · '),weight:row?.gross_weight_kg??null,contents:row?.contents??null}; }) : [], isDir() ? (S._hub?.shipments || []).filter(s => s.reference && marketOK(s.market)).map(s => ({...s, boxes: window.KomerceV44HubPost.shipmentBoxes(S._hub?.boxes, s)})) : [], isDir() ? window.KomerceV44HubPost.filterDeliveredOrders(S._hub?.deliveredOrders, marketOK, search) : null, isDir() && Array.isArray(S._hub?.activeOrders) ? S._hub.activeOrders.filter(o => marketOK(o.market)) : null, isDir() ? S.pos.filter(p => marketOK(p.market) && ['commitment','buy','arrival'].includes(p.stage) && (p.stage !== 'arrival' || !settled(p)) && (!search || [p.id,p.supplier,...p.lines.map(l=>l.order)].join(' ').toLowerCase().includes(search.toLowerCase()))).map(p=>({id:p.id,supplier:p.supplier,market:p.market,stage:p.stage,remaining:rem(p)})) : null, contextAllowed()?hubContext:null);
     }
 
     // V44_COMPACT_PO_WORKSHOP_V1 — unified queue + native purchase form.
@@ -1221,6 +1356,7 @@
       if (!V || !S._hub) return;
       app.dataset.v44MockView=String(view);
       syncHubScannerContext();
+      mountExceptionPost();
       // Frozen V44 removes the exceptions/archive controls from the toolbar.
       // Restore real native view commands for operational Hub profiles only.
       // The shell clicks these controls; no endpoint or write is introduced.
@@ -1404,6 +1540,9 @@
           busy:()=>auxiliaryBusy||G.isBusy(),
         });
       }
+      const contextBar=app.querySelector('[data-v44-hub-dossier-tasks]');
+      if(target&&contextBar&&contextAllowed()&&!contextBar.querySelector('[data-h03-context-link]'))
+        contextAPI.contextButton(contextBar,{kind:'po',market:target.market,reference:target.reference},hubContext);
       mountCompactPurchase(target);
       mountAgentWorkshops(target);
       leasePaint();
@@ -1496,6 +1635,8 @@
     open = id => { if (hubTabAllowed(id)) return nativeOpen(id); };
     const nativeAction = action;
     action = (name, id, button) => {
+      if(/^ex-(working|supplier|reintegrate|resolve)$/.test(name))return report('Utilisez le dossier métier associé. Aucun état local d’exception.',true);
+      if (document.body.querySelector('[data-h03-context-dialog]') && !READ_ONLY.has(name)) return;
       if (hubScannerBlocked() && ['phone-toggle','phone-resume','phone-submit'].includes(name)) return;
       if (hubReadingView() && ['aux-write','aux-print'].includes(name)) return;
       if (name==='qr-open'&&openPhysicalQr(id))return;
@@ -1592,6 +1733,8 @@
       const previous = filter;
       applyScope(requested);
       if (previous !== filter) {
+        exceptionReturn=null;
+        document.body.querySelector('[data-h03-context-dialog]')?.close();
         hubPostMode='work'; hubPostFilter=null;
         integratedHubScope = 'server|' + S.actor + '|' + filter;
         hubTabRestore(integratedHubScope);
@@ -1808,6 +1951,7 @@
       });
       new MutationObserver(mountContracts).observe(app, { childList: true });
       mountContracts();
+      resumeHubContext();
       // Server projection refreshed every two seconds; TTL remains the ultimate release guarantee.
       const leaseTimer=window.setInterval(()=>{void leaseTick();},2000);
       window.addEventListener('pagehide',()=>{

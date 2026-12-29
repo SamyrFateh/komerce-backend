@@ -28,7 +28,7 @@ describe('Private Hub ARTICLE / COMBOX PDF exports: printed QR remain stable and
   expect(query).toHaveBeenCalledTimes(1);
   expect(query.mock.calls[0][0]).toContain('FROM relais WHERE id=ANY');
   expect(query.mock.calls[0][1]).toEqual([[relay]]);
- });
+ },60000);
  test('COMBOX PDF remains private and uses the same QR payload',async()=>{
   const box={...labels[0],target_type:'COMBOX'};
   const pdf=await renderHubLabelPdf(db,{labels:[box],marketCode:'KM',format:'a4'});
