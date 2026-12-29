@@ -8188,6 +8188,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/canonical/js/cockpit-pattern.js",
+        "resolvedPath": "public/dashboards/canonical/js/cockpit-pattern.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/canonical/js/v44-interaction.js",
         "resolvedPath": "public/dashboards/canonical/js/v44-interaction.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -63123,7 +63130,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2892
+        "filesObserved": 2893
       },
       "boutique": {
         "filesObserved": 230,

@@ -7621,7 +7621,7 @@
             ]
           },
           "dash": {
-            "count": 363,
+            "count": 364,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8271,6 +8271,11 @@
               {
                 "declared": "dashboards/canonical/js/client-requests.js",
                 "resolvedPath": "public/dashboards/canonical/js/client-requests.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/js/cockpit-pattern.js",
+                "resolvedPath": "public/dashboards/canonical/js/cockpit-pattern.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11431,7 +11436,7 @@
             ]
           }
         },
-        "totalFiles": 770,
+        "totalFiles": 771,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

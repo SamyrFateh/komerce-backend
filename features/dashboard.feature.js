@@ -921,6 +921,7 @@ module.exports = {
       'dashboards/canonical/css/live-ops-shell.css',
       'dashboards/canonical/js/pricing-workspace.js',
       'dashboards/canonical/js/pricing-economic-cockpit.js',
+      'dashboards/canonical/js/cockpit-pattern.js',
       'dashboards/canonical/js/v44-interaction.js',
       'dashboards/canonical/js/v44-postes.js',
       'dashboards/canonical/css/v44-ergo-postes.css',
