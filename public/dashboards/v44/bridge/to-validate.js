@@ -367,7 +367,7 @@
    }
    let videoAction=null,videoUrl=null,videoAttest=null;
    if(editing){
-    const l=el('label','Vidéo',right),action=el('select',null,l);videoAction=action;
+    const l=el('label','Vidéo',right),action=el('select',null,l);action.setAttribute('aria-label','Vidéo');videoAction=action;
     el('option','Conserver la vidéo actuelle',action).value='KEEP';
     el('option','Ajouter / remplacer / confirmer',action).value='REPLACE';
     if(p.video)el('option','Retirer la vidéo',action).value='REMOVE';
@@ -482,7 +482,7 @@
     await call(base,{amount:checked,reason});await call(base+'/activate',{reason});
     const text=item.product_name+' : en vente à '+money(checked,currency)+'.';await load();say(text);
    }),'is-primary');
-   if(!editing)btn('Plus tard',actions,()=>{skipped.push(item.product_id);say('Gardé pour plus tard.');void load();});
+   btn('Plus tard',actions,()=>{skipped.push(item.product_id);say('Gardé pour plus tard.');void load();});
    btn('Pas dans mon pays',actions,()=>run(async()=>{if(!win.confirm('Ne pas vendre « '+item.product_name+' » dans votre pays ?'))return;
     await call(MARKET+'/'+encodeURIComponent(item.product_id),{commercial_exposure:'DISABLED'},'PUT');await load();say(item.product_name+' ne sera pas vendu dans votre pays.');}),'is-danger');
    const check=async()=>{

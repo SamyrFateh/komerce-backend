@@ -484,9 +484,9 @@ async function writeSheetRevision(productRef,body={},actor,marketActor=null,appl
     const version=(draft?.version||0)+1;
     const values=[row.id,version,base.token,JSON.stringify(base.snapshot),JSON.stringify(payload),actor.id,apply];
     if(draft)await q.query(`UPDATE catalog_sheet_revisions SET version=$2,base_token=$3,before_snapshot=$4::jsonb,payload=$5::jsonb,saved_by=$6,updated_at=NOW(),
-       applied_at=CASE WHEN $7 THEN NOW() ELSE NULL END,applied_by=CASE WHEN $7 THEN $6 ELSE NULL END WHERE product_id=$1 AND applied_at IS NULL`,values);
+       applied_at=CASE WHEN $7 THEN NOW() ELSE NULL END,applied_by=CASE WHEN $7 THEN $6::uuid ELSE NULL::uuid END WHERE product_id=$1 AND applied_at IS NULL`,values);
     else await q.query(`INSERT INTO catalog_sheet_revisions (product_id,version,base_token,before_snapshot,payload,saved_by,applied_at,applied_by)
-       VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6,CASE WHEN $7 THEN NOW() ELSE NULL END,CASE WHEN $7 THEN $6 ELSE NULL END)`,values);
+       VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6,CASE WHEN $7 THEN NOW() ELSE NULL END,CASE WHEN $7 THEN $6::uuid ELSE NULL::uuid END)`,values);
     if(apply&&staged.length)await revisionMedia.finish(q,draft.id);
     return {product_ref:row.product_ref,version:apply?0:version,saved:true,requalified:apply,market_exposure_changed:false,stock_changed:false,variants_changed:apply&&Boolean(variantPlan)};
   });}catch(error){if(uploaded.length)await revisionMedia.cleanup(uploaded);throw error;}

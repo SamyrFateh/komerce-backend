@@ -344,7 +344,7 @@ async function keepSupplierOnPromotion(client, { candidate, productId, actorId =
 /** Complete the initial central supplier mapping without replacing its identity or claiming continuity. */
 async function completeHubDraftMapping(client,{productId,supplierId,supplierSku,price,currency}) {
   const {rows}=await client.query(`SELECT ps.id,ps.supplier_sku,ps.supplier_price_aed FROM product_suppliers ps JOIN suppliers s ON s.id=ps.supplier_id
-    WHERE ps.product_id=$1 AND ps.supplier_id=$2 AND ps.is_active=TRUE AND ps.deleted_at IS NULL AND s.is_active=TRUE AND s.deleted_at IS NULL AND s.owner_scope<>'market' FOR UPDATE OF ps,s`,[productId,supplierId]);
+    WHERE ps.product_id=$1 AND ps.supplier_id=$2 AND ps.is_active=TRUE AND ps.deleted_at IS NULL AND s.is_active=TRUE AND s.deleted_at IS NULL AND s.owner_scope IS DISTINCT FROM 'market' FOR UPDATE OF ps,s`,[productId,supplierId]);
   if(rows.length!==1||rows[0].supplier_sku!==supplierSku||rows[0].supplier_price_aed!=null)throw fail(409,'Rattachement fournisseur déjà modifié.','hub_draft_mapping_drift');
   // Same convention as linkProduct: only actual AED amounts populate the AED field.
   if(currency==='AED'){const {rowCount}=await client.query('UPDATE product_suppliers SET supplier_price_aed=$2 WHERE id=$1 AND supplier_price_aed IS NULL',[rows[0].id,price]);if(rowCount!==1)throw fail(409,'Rattachement fournisseur modifié.','hub_draft_mapping_drift');}

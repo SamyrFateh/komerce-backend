@@ -44350,6 +44350,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "utils/rates.js"
+              },
+              {
                 "sourceFileId": "tests/unit/catalog-fr-quality-campaign-audit.test.js",
                 "targetFile": "db.js"
               },

@@ -187,7 +187,7 @@ const HUB_DRAFT_SCOPE=`FROM products p
     JOIN sourcing_candidates sc ON sc.product_id=p.id AND sc.state='imported_to_catalog'
     JOIN suppliers s ON s.id=sc.supplier_id AND s.is_active=TRUE AND s.deleted_at IS NULL
     WHERE p.lifecycle_status='candidate' AND p.is_active=FALSE AND p.inventory_model='LEGACY_VARIANTS' AND p.stock=0
-      AND s.owner_scope<>'market' AND s.platform IN ('local','whatsapp') AND s.system_key IS NULL
+      AND s.owner_scope IS DISTINCT FROM 'market' AND s.platform IN ('local','whatsapp') AND s.system_key IS NULL
       AND sc.raw_payload->>'draft_only'='true' AND sc.purchase_price IS NULL AND UPPER(COALESCE(sc.scan_result->>'sourcing_decision',''))<>'EXCLUDED'`;
 async function listHubDraftPurchases(actor){
   assertHubDraftActor(actor);

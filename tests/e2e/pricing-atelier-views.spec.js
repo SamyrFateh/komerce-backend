@@ -136,19 +136,19 @@ function v7Fixture(overrides={}) {
 const nav=page=>page.getByRole('navigation',{name:'Atelier économique',exact:true});
 const tab=async(page,label)=>{await nav(page).getByRole('button',{name:label,exact:true}).click();};
 const openPost=async page=>{
-  await page.getByRole('button',{name:'Consulter',exact:true}).click();
+  await page.getByRole('button',{name:'Ouvrir',exact:true}).click();
   await page.getByRole('button',{name:'Loyer relais',exact:true}).click();
 };
 test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
   test.use({viewport:{width:1440,height:900}});
-  test('trois onglets exclusifs, centres par défaut et aucun ancien cockpit',async({page})=>{
+  test('six onglets exclusifs, centres sélectionnés et aucun ancien cockpit',async({page})=>{
     const posts=[];
     await mount(page,{search:'?market=KM',posts});
     expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
     await expect(nav(page).getByRole('button',{name:'Centres de coûts'})).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('[data-v7-centers]')).toBeVisible();
     await expect(page.locator('[data-atelier-nav], .kmc-economic-family-grid')).toHaveCount(0);
-    await expect(page.locator('.kmc-v7-center-card')).toContainText('Logistique locale');
+    await expect(page.locator('.kmc-eco-center-table tbody tr')).toContainText('Logistique locale');
     expect(posts).toHaveLength(0);
     await noOverflow(page);await shot(page,'v7-centres','1440');
   });
@@ -165,21 +165,21 @@ test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
     await detail.getByRole('button',{name:'Fermer le détail'}).click();
     await expect(detail).toHaveCount(0);
     await page.getByRole('button',{name:'Tous les centres'}).click();
-    await expect(page.locator('.kmc-v7-center-card')).toHaveCount(1);
+    await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(1);
     await noOverflow(page);
   });
   test('filtre des centres en écart et retour',async({page})=>{
     const model=v7Fixture();model.centers.push({...model.centers[0],id:'center2',label:'Centre conforme',recordedBalance:{status:'RECORDED',recordedAvailableEur:'100'}});
     await mount(page,{search:'?market=KM',costModel:model});
-    await expect(page.locator('.kmc-v7-center-card')).toHaveCount(2);
+    await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(2);
     await page.getByRole('button',{name:'Centres en écart'}).click();
-    await expect(page.locator('.kmc-v7-center-card')).toHaveCount(1);
+    await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(1);
     await page.getByRole('button',{name:'Tous les centres'}).click();
-    await expect(page.locator('.kmc-v7-center-card')).toHaveCount(2);
+    await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(2);
   });
   test('ajout d’un poste : aucune écriture avant validation, périmètre et nature transmis',async({page})=>{
     const posts=[];await mount(page,{search:'?market=KM',posts});
-    await page.getByRole('button',{name:'Consulter',exact:true}).click();
+    await page.getByRole('button',{name:'Ouvrir',exact:true}).click();
     await page.getByText('Ajouter un poste',{exact:true}).click();
     const form=page.locator('details').filter({has:page.getByText('Ajouter un poste',{exact:true})}).locator('form');
     await form.locator('[name=label]').fill('Entretien relais');
@@ -199,7 +199,7 @@ test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
     await expect(page.locator('.kmc-admin-topbar .kmc-admin-market-select')).toHaveCount(0);
     await expect(page.locator('.kmc-market-context-select')).toHaveCount(0);
     await expect(page.locator('#canonical-admin-topbar')).toHaveCount(1);
-    await expect(page.getByRole('button',{name:'Initialiser les centres et familles'})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Initialiser les centres, familles et postes'})).toHaveCount(0);
     await openPost(page);
     await expect(page.getByRole('button',{name:'Valider le budget'})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Enregistrer la charge'})).toHaveCount(0);
@@ -332,7 +332,7 @@ for(const width of [1280,1440,1920]){
   const analyticalCenters=[['PUR','Achats de marchandises'],['LOG','Logistique'],['MKT','Marketing et acquisition'],['SAL','Commercialisation et encaissement'],['SAV','Service après-vente'],['STR','Structure et fonctionnement']].map(([code,label])=>({code,label}));
   const model=v7Fixture({analyticalCenters,centers:[{...v7Fixture().centers[0],code:'LOG',label:'Logistique'}],allocationReference:{version:'V13',status:'REFERENCE_ONLY',rules:[{centerCode:'LOG',family:'Hub',post:'Personnel Hub',mode:'CAPACITY',target:'Hub / période',basis:'Capacité normale',source:'Données de capacité'}]}});
   await mount(page,{search:'?market=KM',costModel:model});
-  await expect(page.locator('.kmc-v7-center-card')).toHaveCount(6);
+  await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(6);
   await noOverflow(page);
   await testInfo.attach('centres-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
   await tab(page,'Vue d’ensemble');
@@ -341,6 +341,9 @@ for(const width of [1280,1440,1920]){
   // de la file ECO et de l'atelier (et non dans l'ancienne colonne de 235 px).
   const assistant=page.locator('.kmc-eco-assist');
   const navigation=assistant.locator(':scope > .kmc-v13-nav');
+  await expect(assistant).toHaveAttribute('data-eco-assist-mode','off');
+  await expect(assistant.locator('[data-eco-queue]')).toBeHidden();
+  await assistant.locator('[data-eco-assist-toggle]').check();
   await expect(assistant).toHaveAttribute('data-eco-assist-mode','on');
   await expect(assistant.locator('[data-eco-queue]')).toBeVisible();
   await expect(navigation.getByRole('button')).toHaveCount(6);

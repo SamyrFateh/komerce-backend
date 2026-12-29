@@ -78,6 +78,17 @@ describe('ci-migrate — structural baseline reconciliation', () => {
     await expect(probe({ query: jest.fn().mockResolvedValue({ rows: [{ ok: true }] }) })).resolves.toBe(true);
   });
 
+  test('migration 517: schema alone cannot certify the seeded commercial glossary', async () => {
+    const baseline = new Set(['517_catalog_glossary_simple_sheet.sql']);
+    for (const [schema, data, expected] of [[false,false,false],[true,false,false],[true,true,true]]) {
+      const query = jest.fn().mockResolvedValueOnce({rows:[{ok:schema}]}).mockResolvedValueOnce({rows:[{ok:data}]});
+      const result = await reconcileStructuralBaseline({query}, baseline);
+      expect(result.has('517_catalog_glossary_simple_sheet.sql')).toBe(expected);
+      expect(query).toHaveBeenCalledTimes(schema ? 2 : 1);
+    }
+    expect(baseline.has('517_catalog_glossary_simple_sheet.sql')).toBe(true);
+  });
+
   test('migration 225 probe checks the exact supplier PO snapshot structure', () => {
     const probeSource = String(STRUCTURAL_PROBES['225_purchase_orders_exact_supplier_identity.sql']);
 

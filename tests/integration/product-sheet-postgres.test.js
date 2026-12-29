@@ -29,6 +29,10 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     await db.query("INSERT INTO customs_categories (key, label, default_weight_kg) VALUES ('t-vannerie','Vannerie',0.7) ON CONFLICT (key) DO NOTHING");
     await db.query("INSERT INTO boutique_categories (key, label) VALUES ('t-local','Artisanat') ON CONFLICT DO NOTHING");
     await db.query("INSERT INTO boutique_subcategories (category_key, key, label, customs_category_key) VALUES ('t-local','t-paniers','Paniers','t-vannerie') ON CONFLICT DO NOTHING");
+    // CI restores a schema-only database: provide a real approved FX observation for the AED draft.
+    id.fx = (await one("INSERT INTO fx_rate_observations (rate,source_label,as_of,entered_by) VALUES (1.1,$1,now()-interval '1 day','fixture-enter') RETURNING id", [`Product sheet fixture ${tag}`])).id;
+    await db.query("UPDATE fx_rate_observations SET approved_by='fixture-approve' WHERE id=$1", [id.fx]);
+    require('../../utils/rates').invalidateCache();
     shelf = (await local.readForm(actor('CG'))).shelves.find(s => s.subcategory === 't-paniers');
   });
   // Base partagée par la suite : ces produits ne doivent ni buter sur la limite du catalogue, ni la consommer.
@@ -38,6 +42,12 @@ suite('Fiche du produit local (PostgreSQL)', () => {
   });
   afterAll(async () => {
     await db.query('UPDATE products SET is_active = (id = ANY($1::uuid[]))', [already]);
+    if (id.fx) await db.withTransaction(async q => {
+      await q.query('ALTER TABLE fx_rate_observations DISABLE TRIGGER fx_rate_observations_append_only');
+      await q.query('DELETE FROM fx_rate_observations WHERE id=$1', [id.fx]);
+      await q.query('ALTER TABLE fx_rate_observations ENABLE TRIGGER fx_rate_observations_append_only');
+    });
+    require('../../utils/rates').invalidateCache();
     await db.pool?.end?.();
   });
 
@@ -283,7 +293,7 @@ suite('Fiche du produit local (PostgreSQL)', () => {
 
   test('rayon et dessins proposés depuis un nom français ; incohérences signalées, jamais décidées', async () => {
     const sheet = require('../../services/catalog-simple-sheet'); const rules = await sheet.loadRules(db);
-    expect((await local.suggest(`Panier ${tag}`)).shelf).toMatchObject({ category: 't-local', subcategory: 't-paniers', origin: 'même nom déjà au Catalogue' });
+    expect((await local.suggest((await one('SELECT name FROM products WHERE id=$1',[product.id])).name)).shelf).toMatchObject({ category: 't-local', subcategory: 't-paniers', origin: 'même nom déjà au Catalogue' });
     expect((await local.suggest('Sac en cuir pour femme')).facts.map(f => f.label)).toEqual(['En cuir', 'Pour femme']);
     expect(await local.suggest('zzz')).toEqual({ shelf: null, facts: [] });
     expect(sheet.checkCoherence({ name: 'Robe verte', title: 'Solar garden light', facts: [{ key: 'leather', label: 'En cuir' }], photos: [{}], variants: [{ combo: { Couleur: 'Bleu' } }, { combo: { Couleur: 'Vert' } }], sharedPhotos: 1, twin: 'KPR-1' }, rules)).toHaveLength(5);
@@ -293,13 +303,13 @@ suite('Fiche du produit local (PostgreSQL)', () => {
   test('pièces reçues une seule fois, stock ouvert dans le seul pays du fournisseur', async () => {
     const sheet = await local.read(actor('CG'), product.id);
     expect(sheet.offers).toEqual([expect.objectContaining({ quantity_available: 6, proof_ref: 'Reçu 12', status: 'APPROVED' })]);
-    expect((await local.read(actor('CM'), product.id)).offers).toEqual([]);
+    await expect(local.read(actor('CM'), product.id)).rejects.toMatchObject({status:404,code:'CATALOG_PRODUCT_NOT_FOUND'});
     const body = { relais_id: id.relaisCG, pieces: [{ offer_id: sheet.offers[0].id, quantity: 6 }] };
     body.pieces[0].quantity = 5;
     expect(await local.receive(actor('CG'), product.id, body, `k${tag}`)).toMatchObject({ quantity: 5, exposed: true, receipts: [{ announced: 6, counted: 5, replayed: false }] });
     expect(await local.receive(actor('CG'), product.id, body, `k${tag}`)).toMatchObject({ quantity: 5, receipts: [{ replayed: true }] });
     expect(await one("SELECT payload_after->>'supplier_name' AS supplier, payload_after->>'proof_ref' AS proof, payload_after->>'note' AS note FROM market_delegation_audit WHERE action = 'LOCAL_STOCK_RECEIPT' AND payload_after->>'product_id' = $1", [product.id])).toEqual({ supplier: `Marché ${tag}`, proof: 'Reçu 12', note: 'Annoncé 6, compté 5' });
-    await expect(local.receive(actor('CM'), product.id, { ...body, relais_id: id.relaisCM }, 'x')).rejects.toMatchObject({ code: 'product_sheet_pieces_invalid' });
+    await expect(local.receive(actor('CM'), product.id, { ...body, relais_id: id.relaisCM }, 'x')).rejects.toMatchObject({ status:404,code:'CATALOG_PRODUCT_NOT_FOUND' });
     // Le client du pays voit les pièces comptées, celui d'un autre pays ne voit rien.
     const prices = require('../../services/market-commercial-price-service'); const activation = require('../../services/market-local-price-activation-service');
     const sell = { market: await one('SELECT id, code, name, currency FROM markets WHERE id = $1', [id.CG]), productRef: created.product_ref, reason: 'Prix du responsable', source: 'test', actorId: id.user };
