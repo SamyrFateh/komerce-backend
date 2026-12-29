@@ -22,6 +22,7 @@ describe('otp-test-mode', () => {
 
   beforeEach(() => {
     jest.resetModules();
+    delete process.env.KOMERCE_ENV;
   });
 
   afterEach(() => {

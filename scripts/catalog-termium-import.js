@@ -131,7 +131,7 @@ function loadCorpus(corpusDir) {
 }
 
 function datasetDomainFromPath(file) {
-  const parts = file.split(path.sep);
+  const parts = file.split(/[\\/]/);
   const parent = parts.length >= 2 ? parts[parts.length - 2] : '';
   return String(parent || path.basename(file, path.extname(file))).replace(/[_-]+/g, ' ').trim();
 }

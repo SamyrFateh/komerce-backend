@@ -65,6 +65,7 @@ router.post('/markets/:marketCode/supplier-offers/:offerId/approve', authenticat
 // Fiche simple d'un produit local : cinq informations humaines, le reste est prérempli par le serveur.
 const localProducts = require('../services/product-sheet-service');
 const sheetUpload = require('../middleware/product-sheet-upload');
+const upload = require('../middleware/upload');
 const direct = (work, status = 200) => async (req, res, next) => {
   try {
     const actor = { actorUserId: req.user.id, actorRole: req.user.role, marketCode: req.params.marketCode };
@@ -77,6 +78,26 @@ const direct = (work, status = 200) => async (req, res, next) => {
 };
 router.get('/markets/:marketCode/local-products/form', authenticate, direct(actor => localProducts.readForm(actor)));
 router.get('/markets/:marketCode/local-products/suggest', authenticate, direct(async (actor, req) => { await localProducts.readForm(actor); return localProducts.suggest(req.query.name); }));
+const localReview = require('../services/catalog-to-validate');
+router.get('/markets/:marketCode/local-products/review', authenticate, direct((actor, req) => localReview.listQueue({ view: req.query.view, marketActor: actor })));
+router.get('/markets/:marketCode/local-products/review/:productRef', authenticate, direct((actor, req) => localReview.readProduct(req.params.productRef, actor)));
+router.get('/markets/:marketCode/local-products/review/:productRef/revision', authenticate, direct((actor,req)=>localReview.readProduct(req.params.productRef,actor,true)));
+router.post('/markets/:marketCode/local-products/review/:productRef/revision', authenticate, direct((actor,req)=>localReview.writeSheetRevision(req.params.productRef,req.body||{},{id:actor.actorUserId,role:actor.actorRole},actor)));
+router.post('/markets/:marketCode/local-products/review/:productRef/revision/validate', authenticate, direct((actor,req)=>localReview.writeSheetRevision(req.params.productRef,req.body||{},{id:actor.actorUserId,role:actor.actorRole},actor,true)));
+router.post('/markets/:marketCode/local-products/review/:productRef/revision/photos', authenticate,
+  async(req,res,next)=>{try{await localReview.assertRevisionPhotoAccess(req.params.productRef,{actorUserId:req.user.id,actorRole:req.user.role,marketCode:req.params.marketCode});next();}catch(e){if(e.status)return res.status(e.status).json({error:e.message,code:e.code});next(e);}},
+  upload.single('image'),upload.validateMagicBytes,direct((actor,req)=>localReview.stageRevisionPhoto(req.params.productRef,req.body||{},req.file,{id:actor.actorUserId,role:actor.actorRole},actor)));
+router.get('/markets/:marketCode/local-products/review/:productRef/revision/photos/:photoId',authenticate,async(req,res,next)=>{
+  try{const image=await localReview.readRevisionPhoto(req.params.productRef,req.params.photoId,{actorUserId:req.user.id,actorRole:req.user.role,marketCode:req.params.marketCode});
+    res.set({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Type':image.mime_type}).send(image.content);
+  }catch(e){if(e.status)return res.status(e.status).json({error:e.message,code:e.code});next(e);}
+});
+router.get('/markets/:marketCode/local-products/review/:productRef/purchase', authenticate, direct((actor,req)=>localProducts.readDraftPurchase(actor,req.params.productRef)));
+router.post('/markets/:marketCode/local-products/review/:productRef/purchase', authenticate, direct((actor,req)=>localProducts.completeDraftPurchase(actor,req.params.productRef,req.body||{})));
+router.post('/markets/:marketCode/local-products/review/:productRef/save', authenticate, direct((actor,req)=>
+  localReview.saveDraftProduct(req.params.productRef,req.body||{},{id:actor.actorUserId,role:actor.actorRole},actor)));
+router.post('/markets/:marketCode/local-products/review/:productRef/validate', authenticate, direct((actor, req) =>
+  localReview.validateProduct(req.params.productRef, req.body, { id: actor.actorUserId, role: actor.actorRole }, actor)));
 router.get('/markets/:marketCode/local-products/:productId', authenticate, direct((actor, req) => localProducts.read(actor, req.params.productId)));
 router.post('/markets/:marketCode/local-products', authenticate, ...sheetUpload.accept, direct(async (actor, req) => {
   // Le droit est vérifié avant tout envoi de fichier ; une création refusée n'en laisse aucun.

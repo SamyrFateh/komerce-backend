@@ -22,6 +22,11 @@ const { validatePublicationUpdate } = require('./product-publication-guard');
 
 const EXPOSURE = Object.freeze({ ENABLED: 'ENABLED', DISABLED: 'DISABLED' });
 
+const { localSourceSql } = require('./catalog-public-view');
+async function assertMarketProduct(executor, productId, marketId) {
+  const { rows } = await executor.query(`SELECT 1 FROM products p WHERE p.id=$1 AND NOT ${localSourceSql('p','$2::uuid')}`, [productId, marketId]);
+  if (!rows.length) throw Object.assign(Error('Produit introuvable dans ce marché'), { status: 404, code: 'CATALOG_PRODUCT_NOT_FOUND' });
+}
 function requireExecutor(executor) {
   if (!executor || typeof executor.query !== 'function') {
     throw new TypeError('catalog-market-exposure-service: executor.query requis');
@@ -71,16 +76,22 @@ async function listExposureForMarket(marketId, executor = db) {
             p.image_url,
             p.is_available,
             p.needs_review,
-            p.updated_at,
+            p.updated_at, p.boutique_category_key AS shelf,
+            CASE WHEN origin.owner_scope='market' THEN 'Full Local' WHEN origin.platform IN ('local','whatsapp') THEN 'Manuel Hub' WHEN origin.platform IS NOT NULL THEN 'Import API' ELSE 'Non renseigné' END AS origin,
+            CASE WHEN origin.owner_scope='market' THEN 'Local' ELSE 'Hub central' END AS circuit,
+            origin.name AS supplier, origin.market_code,
             EXISTS (SELECT 1 FROM catalog_product_sale_holds h WHERE h.product_id=p.id AND h.released_at IS NULL) AS quality_frozen,
             COALESCE(pme.commercial_exposure, 'DISABLED') AS commercial_exposure,
             pme.decided_at,
             (pme.product_id IS NOT NULL) AS decision_recorded
        FROM products p
+       LEFT JOIN LATERAL (SELECT s.name, s.platform, s.owner_scope, m.code AS market_code FROM sourcing_candidates sc
+          JOIN suppliers s ON s.id=sc.supplier_id LEFT JOIN markets m ON m.id=s.owner_market_id
+          WHERE sc.product_id=p.id AND sc.state='imported_to_catalog' ORDER BY sc.updated_at DESC NULLS LAST LIMIT 1) origin ON TRUE
        LEFT JOIN product_market_exposure pme
          ON pme.product_id = p.id
         AND pme.market_id = $1
-      WHERE p.is_active = TRUE
+      WHERE p.is_active = TRUE AND NOT ${localSourceSql('p','$1::uuid')}
       ORDER BY p.name, p.product_ref`,
     [marketId]
   );
@@ -127,6 +138,8 @@ async function listReviewCandidatesForMarket(marketId, executor = db, { limit = 
         AND p.content_source = 'manual'
         AND p.needs_review = FALSE
         AND pme.product_id IS NULL
+        AND NOT ${localSourceSql('p','$1::uuid')}
+        AND NOT EXISTS (SELECT 1 FROM sourcing_candidates central_sc WHERE central_sc.product_id=p.id AND central_sc.state='imported_to_catalog' AND NOT ${localSourceSql('p')})
       ORDER BY p.updated_at DESC NULLS LAST, p.created_at DESC, p.id ASC`,
     [marketId]
   );
@@ -205,8 +218,7 @@ async function setExposure(productId, marketId, exposure, decidedBy, executor = 
   if (!EXPOSURE[exposure]) {
     throw new Error(`setExposure: exposition invalide (${exposure})`);
   }
-  const exists = await productExists(productId, executor);
-  if (!exists) throw new Error(`setExposure: produit introuvable (${productId})`);
+  await assertMarketProduct(executor, productId, marketId);
 
   const { rows } = await executor.query(
     `INSERT INTO product_market_exposure (product_id, market_id, commercial_exposure, decided_by, decided_at, updated_at)
@@ -237,8 +249,10 @@ async function isProductExposedForMarketCode(productId, marketCode, executor = d
   const { rows } = await executor.query(
     `SELECT 1
        FROM product_market_exposure pme
+       JOIN products pme_product ON pme_product.id=pme.product_id
        JOIN markets m ON m.id = pme.market_id
       WHERE pme.product_id = $1
+        AND NOT ${localSourceSql('pme_product','m.id')}
         AND m.code = $2
         AND pme.commercial_exposure = 'ENABLED'
       LIMIT 1`,
@@ -247,7 +261,7 @@ async function isProductExposedForMarketCode(productId, marketCode, executor = d
   return rows.length > 0;
 }
 
-module.exports = {
+module.exports = { localSourceSql, assertMarketProduct,
   EXPOSURE,
   getExposure,
   listExposureForMarket,

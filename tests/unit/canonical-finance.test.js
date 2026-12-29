@@ -484,7 +484,7 @@ test('Finance overview : Hero + KPI + fiabilité + bandeaux + panneaux (mock FIN
   expect(renderSource).toContain("data-dashboard-role', 'primary");
   expect(renderSource).toContain("'Performance financière'");
   expect(renderSource).toContain("'Paiements fournisseurs à revoir'");
-  expect(renderSource).not.toContain('decorateDashboard');
+  expect(renderSource).toContain("decorateDashboard(dashboard, 'finance')");
   expect(renderSource).not.toContain("'Coûts incomplets'");
   expect(renderSource).not.toContain("'Variances observées'");
   expect(renderSource).not.toContain("'Trajectoire financière'");

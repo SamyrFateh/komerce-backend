@@ -44,7 +44,7 @@ const { readCostCenters, closeGroupPeriod } = require('../services/economic-cost
 const { reviseBudget } = require('../services/economic-cost-budget-service');
 const { openCommitment, moveCommitment } = require('../services/economic-cost-commitment-service');
 const { recordPostActual } = require('../services/economic-cost-post-actual-service');
-const { createPost, initializeCostReferences, configureReference } = require('../services/economic-cost-reference-service');
+const { createPost, initializeCostReferences, configureReference, renameCostReference, updateCostPost, changeCostReferenceLifecycle } = require('../services/economic-cost-reference-service');
 const { decorateMarketDecision, projectPeriodDecisionEvidence } = marketDecisionProjection;
 
 const MARKET_CODE = /^[A-Z]{2}$/;
@@ -83,7 +83,7 @@ function isPreparationReferenceEndpoint(req) {
   const path = req.path;
   // ECO.08 avant ECO.09 : le responsable marche qui detient deja pricing.policy.set approuve sa politique pendant la preparation.
   if(req.method==='GET')return path==='/cost-centers' || path==='/eco-journey' || path==='/decision' || path==='/decision-policy/history';
-  return req.method==='POST' && (path==='/decision-policy' || path==='/eco-validations' || path==='/decision-policy/preview' || /^\/cost-centers\/(?:initialize|references)$/.test(path) || /^\/cost-centers\/families\/[^/]+\/posts$/.test(path) || /^\/cost-centers\/posts\/[^/]+\/budget-revisions$/.test(path));
+  return req.method==='POST' && (/^\/cost-centers\/posts\/[^/]+\/reference$/.test(path) || path==='/decision-policy' || path==='/eco-validations' || path==='/decision-policy/preview' || /^\/cost-centers\/(?:initialize|references|reference-labels|reference-lifecycle)$/.test(path) || /^\/cost-centers\/families\/[^/]+\/posts$/.test(path) || /^\/cost-centers\/posts\/[^/]+\/budget-revisions$/.test(path));
 }
 
 async function resolveRequestedMarket(req, res, next) {
@@ -291,7 +291,7 @@ async function reviseCostCenterBudget(req,res,next) {
     const result=await reviseBudget(req.user,{
       marketCode:req.workspaceMarket?.code||null,postId:req.params.postId,
       periodStart:body.periodStart,expectedRevision:body.expectedRevision,
-      currency:body.currency,amountNative:body.amountNative,reason:body.reason,requestKey:body.requestKey
+      currency:body.currency,amountNative:body.amountNative,reason:body.reason,requestKey:body.requestKey,forecast:body.forecast
     },...(req.marketPreparationReference?[{preparationOnly:true}]:[]));
     res.set('Cache-Control','private, no-store');
     res.status(result.outcome==='created'?201:200).json(result);
@@ -346,6 +346,30 @@ async function configureCostReference(req,res,next){
   }catch(e){handleError(e,res,next);}
 }
 router.post('/market/:marketCode/cost-centers/references',requirePricingCapability('pricing.cost_component.update',{allowPreparationReference:true}),configureCostReference);
+async function renameCostReferenceLabel(req,res,next){
+  try{
+    const b=req.body||{};
+    const result=await renameCostReference(req.user,{marketCode:req.workspaceMarket?.code||null,kind:b.kind,id:b.id,expectedLabel:b.expectedLabel,label:b.label,reason:b.reason},...(req.marketPreparationReference?[{preparationOnly:true}]:[]));
+    res.set('Cache-Control','private, no-store');res.json(result);
+  }catch(e){handleError(e,res,next);}
+}
+router.post('/market/:marketCode/cost-centers/reference-labels',requirePricingCapability('pricing.cost_component.update',{allowPreparationReference:true}),renameCostReferenceLabel);
+async function updateCostReferencePost(req,res,next){
+  try{
+    const b=req.body||{};
+    const result=await updateCostPost(req.user,{...b,id:req.params.postId,marketCode:req.workspaceMarket?.code||null},...(req.marketPreparationReference?[{preparationOnly:true}]:[]));
+    res.set('Cache-Control','private, no-store');res.json(result);
+  }catch(e){handleError(e,res,next);}
+}
+router.post('/market/:marketCode/cost-centers/posts/:postId/reference',requirePricingCapability('pricing.cost_component.update',{allowPreparationReference:true}),updateCostReferencePost);
+async function changeCostLifecycle(req,res,next){
+  try{
+    const b=req.body||{};
+    const result=await changeCostReferenceLifecycle(req.user,{marketCode:req.workspaceMarket?.code||null,kind:b.kind,id:b.id,targetCenterId:b.targetCenterId,reason:b.reason},...(req.marketPreparationReference?[{preparationOnly:true}]:[]));
+    res.set('Cache-Control','private, no-store');res.json(result);
+  }catch(e){handleError(e,res,next);}
+}
+router.post('/market/:marketCode/cost-centers/reference-lifecycle',requirePricingCapability('pricing.cost_component.update',{allowPreparationReference:true}),changeCostLifecycle);
 
 router.get('/market/:marketCode', requirePricingReadCapability('pricing.read'), async (req, res, next) => {
   try {
@@ -843,6 +867,9 @@ router.post('/cost-centers/posts/:postId/actuals',recordCostPostActual);
 router.post('/cost-centers/families/:familyId/posts',createCostReferencePost);
 router.post('/cost-centers/initialize',initializeEconomicReferences);
 router.post('/cost-centers/references',configureCostReference);
+router.post('/cost-centers/reference-labels',renameCostReferenceLabel);
+router.post('/cost-centers/posts/:postId/reference',updateCostReferencePost);
+router.post('/cost-centers/reference-lifecycle',changeCostLifecycle);
 
 // Ajustements de charge structurelle mutualisée (N3, scope GROUP) — admin
 // only : un fait GROUP affecte la quote-part de tous les marchés à la fois,

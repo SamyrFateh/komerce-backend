@@ -352,7 +352,7 @@ test('Hub Kanban and historical views cannot retain an operational scanner; pack
  
  const start=source.indexOf('    const hubReadingView ='),end=source.indexOf('    const dossierTasks',start);
  expect(start).toBeGreaterThan(-1);
- const context={view:'board',hubPostMode:'follow',scannerEnabled:true,app:{toggleAttribute:jest.fn()}};
+ const context={view:'board',hubPostMode:'follow',scannerEnabled:true,app:{toggleAttribute:jest.fn()},document:{body:{querySelector:jest.fn(()=>null)}}};
  vm.createContext(context);
  vm.runInContext(source.slice(start,end)+'\nsyncHubScannerContext();',context);
  expect(context.scannerEnabled).toBe(false);
@@ -370,5 +370,10 @@ test('Hub Kanban and historical views cannot retain an operational scanner; pack
  vm.runInContext('syncHubScannerContext();',context);
  expect(context.scannerEnabled).toBe(true);
  expect(context.app.toggleAttribute).toHaveBeenLastCalledWith('data-v44-hub-reading',false);
+ context.document.body.querySelector.mockReturnValue({});
+ vm.runInContext('syncHubScannerContext();',context);
+ expect(context.document.body.querySelector).toHaveBeenCalledWith('[data-h03-context-dialog]');
+ expect(context.scannerEnabled).toBe(false);
+ expect(context.app.toggleAttribute).toHaveBeenLastCalledWith('data-v44-hub-reading',true);
  expect(source).toContain("if (hubScannerBlocked() && ['phone-toggle','phone-resume','phone-submit'].includes(name)) return;");
 });

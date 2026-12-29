@@ -90,6 +90,7 @@ async function uploadProductImage(file, productId, options = {}) {
   form.set('fileName', filename);
   form.set('folder', `/komerce/products/${String(productId)}`);
   form.set('useUniqueFileName', 'false');
+  if (options.privateFile === true) form.set('isPrivateFile', 'true');
 
   const response = await requestWithRetry(UPLOAD_URL, {
     method: 'POST',

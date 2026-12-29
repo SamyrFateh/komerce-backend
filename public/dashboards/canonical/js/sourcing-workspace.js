@@ -930,6 +930,7 @@
   function renderPayload(rootNode, ui, doc, payload, context) {
     rootNode.className = 'kmc-operations-workspace kmc-sourcing-workspace';
     rootNode.setAttribute('data-workspace-kind', 'sourcing');
+    globalThis.KomerceCanonicalCockpitPattern?.decorateDashboard(rootNode, 'sourcing');
     rootNode.replaceChildren();
     rootNode.appendChild(createHeader(doc));
     const metrics = doc.createElement('section');

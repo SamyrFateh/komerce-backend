@@ -1127,6 +1127,7 @@
     dashboard.className = 'kmc-dashboard kmc-decision-dashboard kmc-domain-cockpit kmc-fin3';
     // Pas de bandeau « À quoi sert cet écran » : le mock validé n'en comporte pas (l'aide vit dans « Comprendre les indicateurs »).
     dashboard.setAttribute('data-dashboard-id', 'finance');
+    globalThis.KomerceCanonicalCockpitPattern?.decorateDashboard(dashboard, 'finance');
     dashboard.setAttribute('data-dashboard-visual', 'finance-mock-v1');
 
     const period = options.period || payload.period || '30';

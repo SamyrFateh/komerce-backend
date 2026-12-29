@@ -59,8 +59,8 @@ function orderRules(exclusions) {
  * Une seule requête par import (comme pricingEngine.loadGlobalConfig()),
  * jamais une requête par produit.
  */
-async function loadActiveExclusions() {
-  const res = await db.query(
+async function loadActiveExclusions(q = db) {
+  const res = await q.query(
     `SELECT layer, label, keywords, categories, constraint_note, legal_note
        FROM catalog_exclusions
       WHERE is_active = TRUE`

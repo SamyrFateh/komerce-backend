@@ -33,6 +33,7 @@
  */
 
 const db = require('../db');
+const { localSourceSql } = require('./catalog-market-exposure-service');
 const { createAlert } = require('../utils/alerts');
 const { getRuleNumber } = require('../utils/rules');
 const { upsertOverrides, finalizeReviewedManualPreparation } = require('./catalog-overrides');
@@ -57,7 +58,7 @@ async function getApprovalQueue(q = db, { limit = 50, offset = 0 } = {}) {
        FROM products
       WHERE lifecycle_status = 'candidate'
         AND is_active = FALSE
-        AND content_source IN ('connector_raw', 'ai_enriched', 'manual')
+        AND content_source IN ('connector_raw', 'ai_enriched', 'manual') AND NOT ${localSourceSql('products')}
       ORDER BY needs_review DESC, enrichment_confidence ASC NULLS FIRST
       LIMIT $1 OFFSET $2`,
     [limit, offset]
@@ -67,14 +68,14 @@ async function getApprovalQueue(q = db, { limit = 50, offset = 0 } = {}) {
     `SELECT COUNT(*) FROM products
       WHERE lifecycle_status = 'candidate'
         AND is_active = FALSE
-        AND content_source IN ('connector_raw', 'ai_enriched', 'manual')`
+        AND content_source IN ('connector_raw', 'ai_enriched', 'manual') AND NOT ${localSourceSql('products')}`
   );
 
   return { items, total: Number(count), limit, offset };
 }
 
 async function loadCandidate(q, productId) {
-  const { rows: [product] } = await q.query('SELECT * FROM products WHERE id = $1', [productId]);
+  const { rows: [product] } = await q.query(`SELECT *, ${localSourceSql('products')} AS local_source, EXISTS (SELECT 1 FROM sourcing_candidates ca WHERE ca.product_id=products.id AND ca.state='imported_to_catalog') AS sourced FROM products WHERE id = $1`, [productId]);
   return product || null;
 }
 
@@ -227,7 +228,7 @@ async function publish(q, before) {
   return { status: 200, body: product };
 }
 
-async function approveProduct(q = db, productId, adminUser) {
+async function approveProduct(q = db, productId, adminUser, { marketActor = null } = {}) {
   return withPublicationDecision(q, async tx => {
     const before = await loadCandidate(tx, productId);
     if (!before) return { status: 404, body: { error: 'Produit introuvable' } };
@@ -235,6 +236,14 @@ async function approveProduct(q = db, productId, adminUser) {
       return { status: 409, body: { error: 'Candidat déjà décidé ou hors file de curation', code: 'not_pending' } };
     }
 
+    if (marketActor) {
+      if (!before.local_source && before.sourced) return { status: 403, body: { code: 'CENTRAL_APPROVAL_REQUIRED', error: 'Validation Direction requise' } };
+      if (before.local_source) {
+        const auth = await require('./market-supplier-service').authorize(tx, marketActor);
+        await require('./catalog-market-exposure-service').assertMarketProduct(tx, productId, auth.market_id);
+        if (String(adminUser?.id) !== String(marketActor.actorUserId)) return { status: 403, body: { code: 'LOCAL_ACTOR_MISMATCH', error: 'Acteur invalide' } };
+      }
+    } else if (before.local_source) return { status: 403, body: { code: 'LOCAL_APPROVAL_REQUIRED', error: 'Validation du responsable de marché requise' } };
     let reviewed = before;
     const reviewablePreparedContent = before.needs_review === true
       && (before.content_source === 'ai_enriched' || before.content_source === 'manual')
@@ -271,6 +280,7 @@ async function rejectProduct(q = db, productId, { reason } = {}, adminUser) {
       return { status: 409, body: { error: 'Candidat déjà décidé ou hors file de curation', code: 'not_pending' } };
     }
 
+    if (before.local_source) return { status: 403, body: { code: 'LOCAL_APPROVAL_REQUIRED', error: 'Validation du responsable de marché requise' } };
     const { rows: [product] } = await tx.query(
       `UPDATE products
           SET is_active = FALSE,
@@ -325,6 +335,7 @@ async function overrideAndApprove(q = db, productId, { fields, reason } = {}, ad
       return { status: 409, body: { error: 'Candidat déjà décidé ou hors file de curation', code: 'not_pending' } };
     }
 
+    if (before.local_source) return { status: 403, body: { code: 'LOCAL_APPROVAL_REQUIRED', error: 'Validation du responsable de marché requise' } };
     // Refuse avant d'écrire les overrides quand le catalogue est plein.
     const capacity = await assertCatalogCapacity(tx);
     if (!capacity.ok) return capacity.result;

@@ -95,8 +95,9 @@ async function attach(client, actor, supplierId, body) {
   if (!['local', 'whatsapp'].includes(supplier.platform)) throw fail(409, 'Un fournisseur API passe toujours par le Hub', 'supplier_local_manual_only');
   const supplierSku = String(body?.supplier_sku || '').trim();
   if (!UUID.test(String(body?.sku_id || '')) || !supplierSku || supplierSku.length > 160) throw fail(400, 'Produit et référence fournisseur obligatoires', 'supplier_product_required');
-  const { rows: [sku] } = await client.query('SELECT id, product_id FROM product_skus WHERE id = $1 AND is_active = TRUE', [body.sku_id]);
+  const { rows: [sku] } = await client.query('SELECT k.id, k.product_id FROM product_skus k JOIN products p ON p.id=k.product_id WHERE k.id = $1 AND k.is_active = TRUE AND p.is_active = TRUE FOR KEY SHARE OF k', [body.sku_id]);
   if (!sku) throw fail(404, 'Produit introuvable', 'supplier_product_not_found');
+  await require('./catalog-market-exposure-service').assertMarketProduct(client, sku.product_id, authz.market_id);
   const { rows: [offer] } = await client.query(
     `INSERT INTO supplier_local_offers (supplier_id, market_id, product_id, sku_id, supplier_sku, created_by) VALUES ($1,$2,$3,$4,$5,$6)
      ON CONFLICT (supplier_id, market_id, sku_id) DO NOTHING RETURNING id`, [supplier.id, authz.market_id, sku.product_id, sku.id, supplierSku, actor.actorUserId]);
@@ -108,9 +109,12 @@ async function attach(client, actor, supplierId, body) {
 async function lockOffer(client, authz, offerId) {
   if (!UUID.test(String(offerId || ''))) throw fail(400, 'Offre invalide', 'local_offer_invalid');
   const { rows: [offer] } = await client.query(
-    `SELECT o.*, s.is_active AS supplier_active FROM supplier_local_offers o JOIN suppliers s ON s.id = o.supplier_id AND s.deleted_at IS NULL
-      WHERE o.id = $1 AND o.market_id = $2 FOR UPDATE OF o`, [offerId, authz.market_id]);
+    `SELECT o.*, s.is_active AS supplier_active, k.is_active AS sku_active FROM supplier_local_offers o JOIN suppliers s ON s.id = o.supplier_id AND s.deleted_at IS NULL
+      JOIN product_skus k ON k.id=o.sku_id AND k.product_id=o.product_id
+      WHERE o.id = $1 AND o.market_id = $2 FOR UPDATE OF o FOR KEY SHARE OF k`, [offerId, authz.market_id]);
   if (!offer) throw fail(404, 'Offre introuvable', 'local_offer_not_found');
+  await require('./catalog-market-exposure-service').assertMarketProduct(client, offer.product_id, authz.market_id);
+  if (offer.sku_active !== true) throw fail(409, 'Cette variante est retirée', 'local_offer_sku_inactive');
   if (!offer.supplier_active) throw fail(409, 'Ce fournisseur est inactif', 'supplier_inactive');
   return offer;
 }
@@ -147,8 +151,8 @@ async function approve(client, actor, offerId) {
 }
 
 async function searchProducts(client, actor, search) {
-  await authorize(client, actor);
-  return registry.searchProducts(search, client);
+  const authz = await authorize(client, actor);
+  return registry.searchProducts(search, client, { marketId: authz.market_id });
 }
 
 /** Proposer des produits : réservé au fournisseur que le responsable gère lui-même. */

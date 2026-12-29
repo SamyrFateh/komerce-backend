@@ -1654,3 +1654,33 @@ body > header > [data-v44-logout]{
 [data-v44-to-validate] .tv-item img{width:100%;aspect-ratio:1;object-fit:contain}
 [data-v44-to-validate] .tv-item .is-warning{color:#6b4600}
 @media(max-width:560px){[data-v44-to-validate] .tv-card>section{padding:16px;flex-basis:100%}}
+
+
+/* KOMERCE catalogue V8 — enrichissement du brouillon canonique */
+[data-v44-to-validate] .tv-sheet-dialog .tv-editorial-description label{display:grid;gap:6px;padding:4px 0 7px;font-size:12px;color:#526477}
+[data-v44-to-validate] .tv-sheet-dialog .tv-editorial-description textarea{box-sizing:border-box;width:100%;min-height:72px;resize:vertical;padding:9px 11px;font:inherit;color:#182336;border:1px solid #cdd8df;border-radius:7px;background:white}
+[data-v44-to-validate] .tv-sheet-dialog .tv-cover-action{min-height:26px;padding:3px 8px;font-size:11px;color:#176451;border-color:#cddfd8}
+[data-v44-to-validate] .tv-sheet-dialog .tv-save-scope{font-size:11px;line-height:1.35;color:#526477}
+[data-v44-to-validate] .tv-sheet-footer .tv-save-draft{color:#176451;border-color:#8cb9aa}
+[data-v44-to-validate] .tv-sheet-footer .tv-actions button{flex:1 1 86px}
+[data-v44-to-validate] .tv-sheet-footer .tv-actions .is-primary{flex:1.6 1 132px}
+
+/* V8.1 : l'identité et la description partagent une ligne au repos.
+   La description ouverte reprend toute la largeur. On garde le défilement
+   fonctionnel des dossiers longs et des petits écrans. */
+[data-v44-to-validate] .tv-sheet-dialog .tv-editorial-identity{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:end;min-width:0}
+[data-v44-to-validate] .tv-sheet-dialog .tv-editorial-identity label{min-width:0}
+[data-v44-to-validate] .tv-sheet-dialog .tv-editorial-identity input{box-sizing:border-box;width:100%;min-width:0}
+@media(min-width:1100px){
+ [data-v44-to-validate] .tv-sheet-dialog .tv-editorial-identity:not(:has(details[open])){grid-template-columns:minmax(0,1fr) max-content;gap:12px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-editorial-identity .tv-editorial-description:not([open]){box-sizing:border-box;min-height:42px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card>section.tv-sheet{padding:12px 20px;gap:8px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card .tv-media-panel{padding:6px 0;gap:5px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card .tv-media-tile{padding:3px;gap:2px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card .tv-media-thumb{height:48px;min-height:48px!important}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card .tv-field-grid>div.tv-data-field{padding:7px 10px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card .tv-option-field{padding:7px 10px;gap:5px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card .tv-market-prices{gap:5px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card .tv-market-prices .tv-prices>div{padding:6px 10px}
+ [data-v44-to-validate] .tv-sheet-dialog .tv-review-card .tv-designed-details:not([open]){padding-block:3px}
+}

@@ -18,7 +18,6 @@ const { analyzeHubAuthority, parseSetClauseColumns, extractTableColumnTargets } 
 function buildFixtureRepo(src, { domain = 'logistics', file = 'services/fixture.js' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'komerce-hub-authority-'));
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
-  fs.mkdirSync(path.join(root, path.dirname(path.join(root, file))), { recursive: true });
 
   const absFile = path.join(root, file);
   fs.mkdirSync(path.dirname(absFile), { recursive: true });

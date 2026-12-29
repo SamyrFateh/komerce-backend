@@ -24,6 +24,7 @@ describe('market commercial price decision boundary', () => {
     const query = jest.fn()
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ rows: [{ id: 'product-id', product_ref: 'SKU', is_active: true }] })
+      .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] }) // market ownership guard
       .mockResolvedValueOnce({ rows: [{ amount: '15000.0000', currency: 'XAF', status: service.PRICE_STATUSES.DRAFT }] })
       .mockResolvedValueOnce({});
     const release = jest.fn();
@@ -40,8 +41,8 @@ describe('market commercial price decision boundary', () => {
           currency: 'XAF', activation_allowed: true, ...patch,
         },
       })).rejects.toMatchObject({ status: 409, code });
-      expect(query.mock.calls[2][0]).toMatch(/FOR UPDATE/);
-      expect(query.mock.calls.slice(3)).toEqual([['ROLLBACK']]);
+      expect(query.mock.calls[3][0]).toMatch(/FOR UPDATE/);
+      expect(query.mock.calls.slice(4)).toEqual([['ROLLBACK']]);
       expect(release).toHaveBeenCalledTimes(1);
     } finally {
       getClient.mockRestore();

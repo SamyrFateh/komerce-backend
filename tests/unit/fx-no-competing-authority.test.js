@@ -48,7 +48,7 @@ function walk(dir, out = []) {
 
 describe('autorité FX unique — aucune autorité concurrente dans le code applicatif', () => {
   const files = DIRS.flatMap((d) => fs.existsSync(path.join(ROOT, d)) ? walk(path.join(ROOT, d)) : [])
-    .map((p) => path.relative(ROOT, p));
+    .map((p) => path.relative(ROOT, p).split(path.sep).join('/'));
 
   test('aucun repli de taux, ratio figé ni lecture directe de finance_config.taux_*', () => {
     const offenders = [];

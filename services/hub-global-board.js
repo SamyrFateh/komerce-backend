@@ -8,7 +8,7 @@
  * @outputs       cross-market read-only board without identity details (PO amount central only, read-only)
  * @depends       db.js, services/hub-procurement-dossier.js
  * @used-by       routes/hub.js
- * @db-read       markets, orders, order_items, purchase_orders, purchase_lines, hub_physical_units, international_shipments
+ * @db-read       markets, orders, order_items, purchase_orders, purchase_lines, hub_physical_units, international_shipments, parcels, parcel_items, products, relais
  * @db-write      none
  * @db-txn        none
  * @doctrine      central_hub_global_read_only_no_client_market_scope, writers_remain_role_guarded
@@ -417,6 +417,59 @@ function summarizeRelayReception(market, payload) {
     .sort((a, b) => a.relay_code.localeCompare(b.relay_code) || a.shipment_ref.localeCompare(b.shipment_ref));
 }
 
+// H02e: historical read only, separate from the active procurement dossier.
+// Keep internal identifiers only while grouping; never project client identity.
+const deliveredDate = value => {
+  if (!value) return null;
+  const t = new Date(value);
+  return Number.isFinite(t.getTime()) ? t.toISOString() : null;
+};
+function projectDeliveredOrders(rows, market) {
+  const groups = new Map(), references = new Map();
+  for (const r of rows) {
+    if (!r.reference || !r.order_id || !r.item_id) continue;
+    if (!groups.has(r.order_id)) groups.set(r.order_id, []);
+    groups.get(r.order_id).push(r);
+    if (!references.has(r.reference)) references.set(r.reference, new Set());
+    references.get(r.reference).add(r.order_id);
+  }
+  const result = [];
+  for (const items of groups.values()) {
+    const first = items[0], reference = first.reference;
+    if (references.get(reference).size !== 1 || new Set(items.map(i => i.item_id)).size !== items.length) continue;
+    if (!items.some(i => i.fulfillment_source === 'IMPORT') || items.some(i => i.reference !== reference || !Number.isSafeInteger(i.ordered) || i.ordered <= 0 ||
+      i.collected !== i.ordered || !Array.isArray(i.parcels) || !i.parcels.length ||
+      i.parcels.some(p => !p || !Number.isSafeInteger(p.quantity) || p.quantity <= 0) ||
+      i.parcels.reduce((n,p) => n+p.quantity,0) !== i.ordered)) continue;
+    const quantity = items.reduce((n,i) => n+i.ordered,0);
+    if (!Number.isSafeInteger(quantity)) continue;
+    result.push({reference,market:market.code,collected_at:deliveredDate(first.order_collected_at),quantity,
+      items:items.map(i=>({product:i.product||null,quantity:i.ordered,fulfillment_source:i.fulfillment_source||null,
+        parcels:i.parcels.map(p=>({reference:p.reference||null,quantity:p.quantity,collected_at:deliveredDate(p.collected_at),relay:p.relay||null}))}))});
+  }
+  return result.sort((a,b)=>(b.collected_at||'').localeCompare(a.collected_at||'')||a.reference.localeCompare(b.reference));
+}
+async function readDeliveredOrders(query, market) {
+  const { rows } = await query.query(`
+    SELECT o.id AS order_id,o.reference,o.collected_at AS order_collected_at,
+      oi.id AS item_id, p.name AS product, oi.quantity::int AS ordered,oi.fulfillment_source,
+      COALESCE(proof.collected,0) AS collected,proof.parcels
+    FROM orders o JOIN order_items oi ON oi.order_id=o.id
+    LEFT JOIN products p ON p.id=oi.product_id
+    LEFT JOIN LATERAL (
+      SELECT SUM(pi.quantity)::int AS collected,
+        jsonb_agg(jsonb_build_object('reference',pa.reference,'quantity',pi.quantity,
+          'collected_at',pa.collected_at,'relay',r.name) ORDER BY pa.reference,pa.id) AS parcels
+      FROM parcel_items pi JOIN parcels pa ON pa.id=pi.parcel_id
+      LEFT JOIN relais r ON r.id=COALESCE(pa.relay_id,pa.relais_id,o.relais_id) AND r.market_id=o.market_id
+      WHERE pi.order_item_id=oi.id AND pa.order_id=o.id AND pa.status='collected'
+    ) proof ON TRUE
+    WHERE o.market_id=$1 AND o.status='collected'
+      AND EXISTS (SELECT 1 FROM order_items i WHERE i.order_id=o.id AND i.fulfillment_source='IMPORT')
+    ORDER BY o.reference,oi.id`, [market.id]);
+  return projectDeliveredOrders(rows,market);
+}
+
 // La vérité Hub reste centrale. Le responsable marché ne reçoit qu'une projection
 // filtrée par ses market_id résolus côté serveur, AVANT lecture des dossiers.
 // Aucun filtrage client ne peut servir de garde de sécurité.
@@ -434,7 +487,9 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
   const marketLogisticsWork = [];
   const logisticsWork = [];
   const customerNeeds = [];
+  const activeOrders = [];
   const relayReception = [];
+  const deliveredOrders = [];
   for (const market of markets) {
     const payload = await dossierReader(market.id);
     orders.push(...summarizeMarket(market, payload));
@@ -444,7 +499,17 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
       purchaseOrders.push(...summarizePurchaseOrders(market, payload));
       logisticsWork.push(...summarizeLogisticsWork(market,payload));
       customerNeeds.push(...summarizeCustomerNeeds(market, payload));
+      const summaries = summarizeMarket(market, payload);
+      for (const order of payload.orders || []) {
+        const summary = summaries.find(o => o.id === order.id);
+        if (!summary || !order.reference) continue;
+        activeOrders.push({ reference: order.reference, market: market.code,
+          status: summary.current_status, phase: summary.current_phase,
+          items: (order.items || []).map(i => ({ product: i.product || null, quantity: i.ordered })),
+          quantity: sum(order.items, i => i.ordered) });
+      }
       relayReception.push(...summarizeRelayReception(market, payload));
+      deliveredOrders.push(...await readDeliveredOrders(query, market));
     }
     if (scoped && includeMarketPurchaseOrders) {
       marketPurchaseOrders.push(...summarizeMarketPurchaseOrders(market, payload));
@@ -457,10 +522,10 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
     scope: 'HUB_GLOBAL',
     ...(scoped ? { audience: 'MARKET_SCOPED' } : {}),
     markets: markets.map(m => m.code),
-    ...(includePurchaseOrders && !scoped ? { purchase_orders: purchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work:logisticsWork, customer_orders_pending: customerNeeds, relay_reception: relayReception } : {}),
+    ...(includePurchaseOrders && !scoped ? { purchase_orders: purchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work:logisticsWork, customer_orders_pending: customerNeeds, customer_orders_active: activeOrders, relay_reception: relayReception, delivered_orders: deliveredOrders } : {}),
     ...(scoped && includeMarketPurchaseOrders ? { purchase_orders: marketPurchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work: marketLogisticsWork } : {}),
     orders: orders.sort((a, b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)),
   };
 }
 
-module.exports = { summarizeMarket, summarizePurchaseOrders, summarizeMarketPurchaseOrders, summarizeLogisticsWork, summarizeCustomerNeeds, summarizeRelayReception, getGlobalBoard };
+module.exports = { projectDeliveredOrders, readDeliveredOrders, summarizeMarket, summarizePurchaseOrders, summarizeMarketPurchaseOrders, summarizeLogisticsWork, summarizeCustomerNeeds, summarizeRelayReception, getGlobalBoard };

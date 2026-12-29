@@ -138,6 +138,7 @@ async function upsertCandidateFromCatalogImport(q, {
                                   THEN sourcing_candidates.rejected_reason
                                   ELSE EXCLUDED.rejected_reason END,
        updated_by          = EXCLUDED.updated_by
+     WHERE COALESCE(EXCLUDED.raw_payload->>'draft_only','false') <> 'true'
      RETURNING *, (xmax <> 0) AS was_updated`,
     [
       importId, supplierName, product.supplier_product_id || null,
@@ -156,6 +157,7 @@ async function upsertCandidateFromCatalogImport(q, {
   );
 
   const row = upsertRes.rows[0];
+  if (!row) throw Object.assign(new Error('Référence fournisseur déjà utilisée : reprenez la fiche existante.'), { status: 409, code: 'supplier_draft_reference_exists' });
   const wasUpdated = row.was_updated;
 
   if (wasUpdated) {

@@ -1010,6 +1010,10 @@
       }
       const sellingMarket = page === 'catalog' && caps.role === 'market_operator'
         ? caps.markets?.find(row => (market === 'ALL' || row.market_code === market) && row.capabilities?.includes('pricing.decide'))?.market_code : null;
+      if (page === 'hub' && caps.role === 'agent_hub') {
+        const hubSheetHost = document.createElement('div'); host.before(hubSheetHost);
+        loadScript('/dashboards/v44/bridge/to-validate.js').then(()=>window.V44ToValidate.mountHub(hubSheetHost)).then(ok=>{if(!ok)hubSheetHost.remove();}).catch(()=>hubSheetHost.remove());
+      }
       if (page === 'catalog' && (caps.role === 'admin' || sellingMarket)) {
         // « À valider » d'abord ; le Catalogue complet reste à un clic. Sans autorité Catalogue, l'écran historique s'affiche seul.
         const validateHost = document.createElement('div');

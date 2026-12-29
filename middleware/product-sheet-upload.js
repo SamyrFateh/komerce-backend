@@ -27,13 +27,13 @@ function flatten(req, res, next) {
 
 async function withStoredFiles(req, folder, work) {
   const stored = [];
-  const put = async (file, target) => { const saved = await storage.uploadProductImage(file, target); stored.push(saved); return saved; };
+  const put = async (file, target, privateFile = false) => { const saved = await storage.uploadProductImage(file, target, { privateFile }); stored.push(saved); return saved; };
   try {
     const photos = []; const proofs = [];
     for (const file of req.sheetFiles?.photos || []) photos.push((await put(file, folder)).url);
     for (const file of req.sheetFiles?.proofs || []) {
-      const saved = await put(file, `commercial-proofs/${folder}`);
-      proofs.push({ url: saved.url, file_id: saved.fileId || null, sha256: createHash('sha256').update(file.buffer).digest('hex'), name: String(file.originalname || '').slice(0, 120) });
+      const saved = await put(file, `commercial-proofs/${folder}`, true);
+      proofs.push({ url: saved.url, file_id: saved.fileId || null, sha256: createHash('sha256').update(file.buffer).digest('hex'), name: String(file.originalname || '').slice(0, 120), private: true });
     }
     return await work({ photos, proofs });
   } catch (error) {

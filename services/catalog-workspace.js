@@ -913,11 +913,11 @@ async function prepareCandidateFrench(productRef, body = {}, actor) {
   };
 }
 
-async function approveCandidate(productRef, actor) {
+async function approveCandidate(productRef, actor, options) {
   const product = await resolveProduct(productRef, { candidateOnly: true });
   let result;
   try {
-    result = await catalogApproval.approveProduct(db, product.id, actor);
+    result = await catalogApproval.approveProduct(db, product.id, actor, options);
   } catch (error) {
     // Migration 259 allowed NULL global price for drafts only, contradicting
     // the certified source-linked approval path. Fail intelligibly if an
