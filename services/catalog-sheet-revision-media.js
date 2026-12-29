@@ -68,4 +68,13 @@ async function finish(q,draftId){if(draftId)await q.query('UPDATE catalog_sheet_
 async function cleanup(uploaded){
   for(const item of uploaded)if(item.fileId)try{await storage.deleteProductImage(item.fileId);}catch(err){console.warn('Nettoyage média de révision impossible',item.fileId,err.message);}
 }
-module.exports={list,stage,read,publish,finish,cleanup};
+// Only the confirmed, local factory reset may remove private revision records.
+async function purgeLocalFactoryRevisionMedia(q,{mode,actor}={}){
+  const {env}=require('../middleware/require-non-production').resolveRuntimeEnvironment();
+  if(mode!=='factory'||actor?.role!=='admin'||!uuid.test(String(actor.id||''))||
+    actor.id==='00000000-0000-0000-0000-000000000000'||!['development','test'].includes(env)||
+    process.env.RAILWAY_ENVIRONMENT_ID||process.env.RAILWAY_ENVIRONMENT_NAME)
+    throw fail('LOCAL_FACTORY_RESET_REQUIRED','Remise à zéro locale uniquement',403);
+  return (await q.query('DELETE FROM catalog_sheet_revision_media')).rowCount;
+}
+module.exports={list,stage,read,publish,finish,cleanup,purgeLocalFactoryRevisionMedia};

@@ -44146,6 +44146,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/catalog-sheet-revision-media.js",
+                "targetFile": "middleware/require-non-production.js"
+              },
+              {
                 "sourceFileId": "middleware/product-sheet-upload.js",
                 "targetFile": "middleware/upload.js"
               },
@@ -45951,6 +45955,10 @@
               {
                 "sourceFileId": "services/import-lot-registry.js",
                 "targetFile": "services/catalog-run-progress.js"
+              },
+              {
+                "sourceFileId": "routes/admin/system.js",
+                "targetFile": "services/catalog-to-validate.js"
               },
               {
                 "sourceFileId": "routes/admin-product-360.js",

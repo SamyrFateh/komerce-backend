@@ -14,7 +14,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
 - Graph nodes: 2610
-- Edges: 12682
+- Edges: 12688
 - DB tables: 296
 - Doctrines: 940
 - Impact areas: 219
@@ -1021,6 +1021,9 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/sourcing-source-autopilot.js -> catalog_media (via sourcing-candidate-actions)
 - WRITE services/sourcing-workspace.js -> catalog_media (via sourcing-candidate-actions)
 - WRITE services/catalog-approval.js -> catalog_publication_decision_audit (via catalog-publication-decision-audit)
+- WRITE routes/admin/system.js -> catalog_sheet_revision_media (via catalog-to-validate)
+- WRITE services/catalog-to-validate.js -> catalog_sheet_revision_media (via catalog-sheet-revision-media)
+- WRITE routes/admin/system.js -> catalog_sheet_revisions (via catalog-to-validate)
 - WRITE services/economic-cost-reference-service.js -> charges (via market-structure-charge-reference)
 - WRITE routes/client-requests.js -> client_notifications (via client-notification-service)
 - WRITE routes/client-requests.js -> client_requests (via market-delegation-client-request-service)
@@ -1115,9 +1118,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-local-offer.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-management-recovery.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-network.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-provider.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-settlement.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-structure-event.js -> market_delegation_audit (via market-delegation-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 

@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2610,
-    "edges": 12682,
+    "edges": 12688,
     "dbTables": 296,
     "doctrines": 940,
     "impactAreas": 219,
@@ -8982,7 +8982,8 @@
         "services/pickup-secret-service.js",
         "services/repair-ordered-without-purchase-orders.js",
         "services/sourcing-qualified-continuity-write.js",
-        "services/user-mutation-service.js"
+        "services/user-mutation-service.js",
+        "services/catalog-to-validate.js"
       ],
       "usedBy": [
         "bootstrap/api-routes.js"
@@ -9037,6 +9038,13 @@
           "via": "market-supplier-service",
           "tables": [
             "supplier_local_offers"
+          ]
+        },
+        {
+          "via": "catalog-to-validate",
+          "tables": [
+            "catalog_sheet_revisions",
+            "catalog_sheet_revision_media"
           ]
         }
       ],
@@ -17558,10 +17566,12 @@
         "services/boutique-taxonomy-admin.js",
         "services/pricing-market-corridor.js",
         "utils/currency.js",
-        "services/catalog-supplier-video.js"
+        "services/catalog-supplier-video.js",
+        "services/catalog-sheet-revision-media.js"
       ],
       "usedBy": [
-        "routes/admin-catalog-workspace.js"
+        "routes/admin-catalog-workspace.js",
+        "routes/admin/system.js"
       ],
       "dbRead": [
         "boutique_subcategories",
@@ -17585,7 +17595,14 @@
       "dbWrite": [
         "catalog_sheet_revisions"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "catalog-sheet-revision-media",
+          "tables": [
+            "catalog_sheet_revision_media"
+          ]
+        }
+      ],
       "dbTxn": [
         "yes"
       ],
@@ -46294,6 +46311,16 @@
       "table": "supplier_local_offers"
     },
     {
+      "id": "db:catalog_sheet_revisions",
+      "type": "db-table",
+      "table": "catalog_sheet_revisions"
+    },
+    {
+      "id": "db:catalog_sheet_revision_media",
+      "type": "db-table",
+      "table": "catalog_sheet_revision_media"
+    },
+    {
       "id": "db:operator_market_scopes (revocations)",
       "type": "db-table",
       "table": "operator_market_scopes (revocations)"
@@ -46744,11 +46771,6 @@
       "table": "sourcing_resolution_bindings"
     },
     {
-      "id": "db:catalog_sheet_revision_media",
-      "type": "db-table",
-      "table": "catalog_sheet_revision_media"
-    },
-    {
       "id": "db:catalog_stock_sync_state",
       "type": "db-table",
       "table": "catalog_stock_sync_state"
@@ -46762,11 +46784,6 @@
       "id": "db:catalog_terminology_reference",
       "type": "db-table",
       "table": "catalog_terminology_reference"
-    },
-    {
-      "id": "db:catalog_sheet_revisions",
-      "type": "db-table",
-      "table": "catalog_sheet_revisions"
     },
     {
       "id": "db:cost_components",
@@ -68876,6 +68893,12 @@
       "label": "services/user-mutation-service.js"
     },
     {
+      "from": "routes/admin/system.js",
+      "to": "services/catalog-to-validate.js",
+      "type": "depends",
+      "label": "services/catalog-to-validate.js"
+    },
+    {
       "from": "bootstrap/api-routes.js",
       "to": "routes/admin/system.js",
       "type": "uses",
@@ -69046,6 +69069,20 @@
       "type": "db-write-via",
       "label": "supplier_local_offers",
       "via": "market-supplier-service"
+    },
+    {
+      "from": "routes/admin/system.js",
+      "to": "db:catalog_sheet_revisions",
+      "type": "db-write-via",
+      "label": "catalog_sheet_revisions",
+      "via": "catalog-to-validate"
+    },
+    {
+      "from": "routes/admin/system.js",
+      "to": "db:catalog_sheet_revision_media",
+      "type": "db-write-via",
+      "label": "catalog_sheet_revision_media",
+      "via": "catalog-to-validate"
     },
     {
       "from": "routes/admin/system.js",
@@ -82499,10 +82536,22 @@
       "label": "services/catalog-supplier-video.js"
     },
     {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-sheet-revision-media.js",
+      "type": "depends",
+      "label": "services/catalog-sheet-revision-media.js"
+    },
+    {
       "from": "routes/admin-catalog-workspace.js",
       "to": "services/catalog-to-validate.js",
       "type": "uses",
       "label": "routes/admin-catalog-workspace.js"
+    },
+    {
+      "from": "routes/admin/system.js",
+      "to": "services/catalog-to-validate.js",
+      "type": "uses",
+      "label": "routes/admin/system.js"
     },
     {
       "from": "services/catalog-to-validate.js",
@@ -82611,6 +82660,13 @@
       "to": "db:catalog_sheet_revisions",
       "type": "db-write",
       "label": "catalog_sheet_revisions"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:catalog_sheet_revision_media",
+      "type": "db-write-via",
+      "label": "catalog_sheet_revision_media",
+      "via": "catalog-sheet-revision-media"
     },
     {
       "from": "services/catalog-to-validate.js",
@@ -140455,7 +140511,8 @@
         "services/pickup-secret-service.js",
         "services/repair-ordered-without-purchase-orders.js",
         "services/sourcing-qualified-continuity-write.js",
-        "services/user-mutation-service.js"
+        "services/user-mutation-service.js",
+        "services/catalog-to-validate.js"
       ],
       "directUsedBy": [
         "bootstrap/api-routes.js"
@@ -140512,6 +140569,13 @@
           "tables": [
             "supplier_local_offers"
           ]
+        },
+        {
+          "via": "catalog-to-validate",
+          "tables": [
+            "catalog_sheet_revisions",
+            "catalog_sheet_revision_media"
+          ]
         }
       ],
       "doctrines": [
@@ -140526,6 +140590,8 @@
         "db.js",
         "db:basket_items",
         "db:baskets",
+        "db:catalog_sheet_revision_media",
+        "db:catalog_sheet_revisions",
         "db:incidents",
         "db:invoices",
         "db:order_items",
@@ -140551,6 +140617,7 @@
         "middleware/auth.js",
         "middleware/require-non-production.js",
         "middleware/validate.js",
+        "services/catalog-to-validate.js",
         "services/customs-classification.js",
         "services/incident-write-service.js",
         "services/market-supplier-service.js",
@@ -149010,7 +149077,8 @@
         "db:product_skus",
         "feature:catalog",
         "impact:catalog",
-        "impact:sourcing"
+        "impact:sourcing",
+        "services/catalog-to-validate.js"
       ]
     },
     "services/catalog-sheet-revision-variants.js": {
@@ -149341,10 +149409,12 @@
         "services/boutique-taxonomy-admin.js",
         "services/pricing-market-corridor.js",
         "utils/currency.js",
-        "services/catalog-supplier-video.js"
+        "services/catalog-supplier-video.js",
+        "services/catalog-sheet-revision-media.js"
       ],
       "directUsedBy": [
-        "routes/admin-catalog-workspace.js"
+        "routes/admin-catalog-workspace.js",
+        "routes/admin/system.js"
       ],
       "ownedFiles": [],
       "dbRead": [
@@ -149369,7 +149439,14 @@
       "dbWrite": [
         "catalog_sheet_revisions"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "catalog-sheet-revision-media",
+          "tables": [
+            "catalog_sheet_revision_media"
+          ]
+        }
+      ],
       "doctrines": [
         "docs/doctrine/DOCTRINE_CATALOGUE.md",
         "human_approval_required",
@@ -149387,6 +149464,7 @@
         "db:catalog_field_overrides",
         "db:catalog_media",
         "db:catalog_media_visual_fr_reviews",
+        "db:catalog_sheet_revision_media",
         "db:catalog_sheet_revisions",
         "db:customs_categories",
         "db:local_stock",
@@ -149407,11 +149485,13 @@
         "impact:catalog",
         "impact:sourcing",
         "routes/admin-catalog-workspace.js",
+        "routes/admin/system.js",
         "services/boutique-taxonomy-admin.js",
         "services/catalog-certification.js",
         "services/catalog-fr-quality.js",
         "services/catalog-overrides.js",
         "services/catalog-product-mutation-service.js",
+        "services/catalog-sheet-revision-media.js",
         "services/catalog-simple-sheet.js",
         "services/catalog-supplier-video.js",
         "services/catalog-visual-fr-human-review-write.js",

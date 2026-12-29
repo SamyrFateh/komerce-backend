@@ -2845,7 +2845,7 @@ Meta Graph monté : oui.
 | catalog | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | economic-engine | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | catalog | external-provider-contracts | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| catalog | infrastructure | static-code | 122 | **DECLARED_AND_OBSERVED** |
+| catalog | infrastructure | static-code | 123 | **DECLARED_AND_OBSERVED** |
 | catalog | logistics | static-code, interface | 12 | **DECLARED_AND_OBSERVED** |
 | catalog | market | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | catalog | market-autonomy | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
@@ -2868,7 +2868,7 @@ Meta Graph monté : oui.
 | dashboard | auth | static-code | 22 | **DECLARED_AND_OBSERVED** |
 | dashboard | auth-identity | static-code, interface, data-read | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | business-rules | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
-| dashboard | catalog | static-code, interface, data-read | 21 | **DECLARED_AND_OBSERVED** |
+| dashboard | catalog | static-code, interface, data-read | 22 | **DECLARED_AND_OBSERVED** |
 | dashboard | customs | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | dashboard | decision-signals | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | dashboard | documents | static-code, data-write, data-read | 3 | **DECLARED_AND_OBSERVED** |

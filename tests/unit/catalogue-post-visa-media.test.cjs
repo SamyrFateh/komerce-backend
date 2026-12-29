@@ -3,10 +3,10 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const root=path.resolve(__dirname,'../..'),skuId='bd9981e4-e584-47c9-82cc-d619bf9ce155',photoId='c4092559-abe9-4c0c-bd88-f45d1c5fbabc';
 const bytes=Buffer.from('test-validated-image'),hash=crypto.createHash('sha256').update(bytes).digest('hex');
 const photo={id:photoId,sku_id:skuId,option_values:{Couleur:'Rouge'},mime_type:'image/png',file_name:'photo.png',sha256:hash,content:bytes};
-function harness({foreign=false,duplicate=false,drift=false,reviewFail=false}={}){
+function harness({foreign=false,duplicate=false,drift=false,reviewFail=false,env="test",runtimeEnv={}}={}){
  const calls=[];const q={query:async(sql,params)=>{calls.push(['sql',sql,params]);if(sql.includes('SELECT id,sku_id'))return {rows:duplicate?[photo]:[]};if(sql.includes('SELECT variant_combo'))return {rows:foreign?[]:[{variant_combo:{Couleur:drift?'Bleu':'Rouge'}}]};if(sql.includes('SELECT mime_type,content'))return {rows:foreign?[]:[photo]};return {rowCount:1};}};
- const m={exports:{}},mods={'node:crypto':crypto,'./product-media-storage':{uploadProductImage:async(...a)=>{calls.push(['upload',...a]);return {url:'https://ik.imagekit.io/test/photo.png',fileId:'remote-id'};},deleteProductImage:async(id)=>calls.push(['delete',id])},'./catalog-visual-fr-human-review-write':{recordVisualFrReview:async(q,p)=>{calls.push(['review',p]);return {status:reviewFail?409:200,code:'visual_conflict'};}}};
- vm.runInNewContext(fs.readFileSync(path.join(root,'services/catalog-sheet-revision-media.js'),'utf8'),{module:m,exports:m.exports,require:n=>mods[n]||{},Buffer,console});
+ const m={exports:{}},mods={'../middleware/require-non-production':{resolveRuntimeEnvironment:()=>({env})},'node:crypto':crypto,'./product-media-storage':{uploadProductImage:async(...a)=>{calls.push(['upload',...a]);return {url:'https://ik.imagekit.io/test/photo.png',fileId:'remote-id'};},deleteProductImage:async(id)=>calls.push(['delete',id])},'./catalog-visual-fr-human-review-write':{recordVisualFrReview:async(q,p)=>{calls.push(['review',p]);return {status:reviewFail?409:200,code:'visual_conflict'};}}};
+ vm.runInNewContext(fs.readFileSync(path.join(root,'services/catalog-sheet-revision-media.js'),'utf8'),{module:m,exports:m.exports,require:n=>mods[n]||{},Buffer,console,process:{env:runtimeEnv}});
  return {q,svc:m.exports,calls};
 }
 const file={buffer:bytes,detectedMimeType:'image/png',originalname:'photo.png'};
@@ -26,3 +26,14 @@ test('média post-visa : nouveau média, lien SKU existant et preuve humaine exa
  assert(!h.calls.some(x=>x[0]==='sql'&&/UPDATE product_skus|DELETE FROM product_skus|INSERT INTO product_skus/.test(x[1])));
 });
 test('média post-visa : échec de preuve conserve le fichier dans la liste de compensation',async()=>{const h=harness({reviewFail:true}),uploaded=[];await assert.rejects(h.svc.publish(h.q,{draftId:1,productId:'p',photos:[photo],name:'Panier',actorId:'u',uploaded}),{code:'visual_conflict'});assert.equal(uploaded.length,1);await h.svc.cleanup(uploaded);assert(h.calls.some(x=>x[0]==='delete'&&x[1]==='remote-id'));});
+
+test('factory local uniquement : purge média autorisée avant les révisions, jamais hors périmètre',async()=>{
+ const actor={role:'admin',id:skuId},h=harness();
+ assert.equal(await h.svc.purgeLocalFactoryRevisionMedia(h.q,{mode:'factory',actor}),1);
+ assert.equal(h.calls[0][1],'DELETE FROM catalog_sheet_revision_media');
+ for(const [opts,mode,a] of [[{},'users',actor],[{},'factory',{...actor,role:'agent_hub'}],[{},'factory',{...actor,id:'bad'}],[{env:'production'},'factory',actor],[{env:'staging'},'factory',actor],[{runtimeEnv:{RAILWAY_ENVIRONMENT_ID:'remote'}},'factory',actor]]){
+  const blocked=harness(opts);
+  await assert.rejects(blocked.svc.purgeLocalFactoryRevisionMedia(blocked.q,{mode,actor:a}),{status:403,code:'LOCAL_FACTORY_RESET_REQUIRED'});
+  assert.equal(blocked.calls.length,0);
+ }
+});

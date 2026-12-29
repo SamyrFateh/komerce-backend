@@ -6,11 +6,12 @@
  * @criticality   high
  * @inputs        product_ref, décision humaine en un geste (nom, dessins, photos gardées, rayon)
  * @outputs       file « À valider », fiche proposée, produit approuvé ou motifs en clair
- * @depends       db.js, config/catalog-fact-icons.js, services/catalog-simple-sheet.js, services/catalog-workspace.js, services/catalog-certification.js, services/catalog-fr-quality.js, services/catalog-overrides.js, services/product-sku-service.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/sourcing-candidate-actions.js, services/supplier-registry-service.js, services/boutique-taxonomy-admin.js, services/pricing-market-corridor.js, utils/currency.js, services/catalog-supplier-video.js
- * @used-by       routes/admin-catalog-workspace.js
+ * @depends       db.js, config/catalog-fact-icons.js, services/catalog-simple-sheet.js, services/catalog-workspace.js, services/catalog-certification.js, services/catalog-fr-quality.js, services/catalog-overrides.js, services/product-sku-service.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/sourcing-candidate-actions.js, services/supplier-registry-service.js, services/boutique-taxonomy-admin.js, services/pricing-market-corridor.js, utils/currency.js, services/catalog-supplier-video.js, services/catalog-sheet-revision-media.js
+ * @used-by       routes/admin-catalog-workspace.js, routes/admin/system.js
  * @db-read       boutique_subcategories, catalog_media, catalog_media_visual_fr_reviews, customs_categories, local_stock, markets, product_market_exposure, product_skus, product_suppliers, products, sourcing_candidate_events, catalog_sheet_revisions, sourcing_candidates, supplier_local_offers, suppliers, catalog_field_overrides, product_attributes
  * @db-write      catalog_sheet_revisions
  * @db-write-via  services/catalog-workspace.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/supplier-registry-service.js, services/catalog-supplier-video.js
+ * @db-write-via:catalog-sheet-revision-media catalog_sheet_revision_media
  * @db-txn        yes
  * @doctrine      docs/doctrine/DOCTRINE_CATALOGUE.md, human_approval_required, no_paid_ai_api, price_authority_stays_in_pricing
  * @impact-areas  catalog, sourcing
@@ -509,4 +510,11 @@ async function readRevisionPhoto(productRef,photoId,marketActor=null){
   return revisionMedia.read(db,draft.id,photoId);
 }
 
-module.exports = { listQueue, readProduct, saveDraftProduct, validateProduct, writeSheetRevision, assertRevisionPhotoAccess, stageRevisionPhoto, readRevisionPhoto, explain };
+// The media owner validates local factory authorization before any deletion.
+async function purgeLocalFactoryRevisions(q, options) {
+  const media = await revisionMedia.purgeLocalFactoryRevisionMedia(q, options);
+  const revisions = (await q.query('DELETE FROM catalog_sheet_revisions')).rowCount;
+  return { catalog_sheet_revision_media: media, catalog_sheet_revisions: revisions };
+}
+
+module.exports = { purgeLocalFactoryRevisions, listQueue, readProduct, saveDraftProduct, validateProduct, writeSheetRevision, assertRevisionPhotoAccess, stageRevisionPhoto, readRevisionPhoto, explain };
