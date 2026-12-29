@@ -956,17 +956,17 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const marketId=await resolveScope(client,actor,input.marketCode,globalRead,{preparationOnly});
     const costCapabilities=await costAuthority.project(client,actor,input.marketCode,marketId,central,{preparationOnly});
     const {rows:centers}=await client.query(
-      'SELECT c.id,c.code,c.label,c.responsible_user_id,c.is_active,u.full_name AS responsible_label,EXISTS(SELECT 1 FROM market_delegation_audit a WHERE a.action=\'ECONOMIC_COST_REFERENCE_CONFIGURED\' AND a.market_id IS NOT DISTINCT FROM c.market_id AND a.payload_after->>\'kind\'=\'CENTER\' AND a.payload_after->>\'id\'=c.id::text AND a.payload_after->>\'code\'=c.code) AS "manuallyConfigured" FROM economic_cost_centers c LEFT JOIN users u ON u.id=c.responsible_user_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY c.code,c.id',[marketId]);
+      'SELECT c.id,c.code,c.label,c.responsible_user_id,c.is_active,to_jsonb(c)->>\'archived_at\' AS archived_at,to_jsonb(c)->>\'successor_center_id\' AS successor_center_id,(to_jsonb(c) ? \'archived_at\') AS "lifecycleAvailable",u.full_name AS responsible_label,EXISTS(SELECT 1 FROM market_delegation_audit a WHERE a.action=\'ECONOMIC_COST_REFERENCE_CONFIGURED\' AND a.market_id IS NOT DISTINCT FROM c.market_id AND a.payload_after->>\'kind\'=\'CENTER\' AND a.payload_after->>\'id\'=c.id::text AND a.payload_after->>\'code\'=c.code) AS "manuallyConfigured" FROM economic_cost_centers c LEFT JOIN users u ON u.id=c.responsible_user_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY c.code,c.id',[marketId]);
     const {rows:families}=await client.query(
       'SELECT f.id,f.center_id,f.code,f.label FROM economic_cost_families f JOIN economic_cost_centers c ON c.id=f.center_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY f.code,f.id',[marketId]);
     const {rows:resources}=await client.query(
       'SELECT r.id,r.center_id,r.code,r.label,r.resource_kind FROM economic_cost_resources r JOIN economic_cost_centers c ON c.id=r.center_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY r.code,r.id',[marketId]);
     const {rows:posts}=await client.query(
-      `SELECT p.id,p.center_id,p.family_id,p.resource_id,p.code,p.label,p.economic_nature,p.allocation_perimeter,p.allocation_basis,(p.structure_charge_id IS NOT NULL) AS "acceptsStructureActual",
-        b.revision AS budget_revision,b.currency AS budget_currency,b.amount_native::text AS budget_native,b.amount_eur::text AS budget_eur
+      `SELECT p.id,p.center_id,p.family_id,p.resource_id,p.code,p.label,p.economic_nature,p.allocation_perimeter,p.allocation_basis,to_jsonb(p)->>'archived_at' AS archived_at,(p.structure_charge_id IS NOT NULL) AS "acceptsStructureActual",
+        b.revision AS budget_revision,b.currency AS budget_currency,b.amount_native::text AS budget_native,b.amount_eur::text AS budget_eur,b.forecast AS budget_forecast
        FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id
        LEFT JOIN LATERAL (
-          SELECT revision,currency,amount_native,amount_eur FROM economic_cost_budget_revisions
+          SELECT revision,currency,amount_native,amount_eur,to_jsonb(br)->'forecast' AS forecast FROM economic_cost_budget_revisions br
           WHERE post_id=p.id AND period_start=$2::date ORDER BY revision DESC LIMIT 1
        ) b ON true
        WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY p.code,p.id`,[marketId,input.periodStart]);
@@ -979,8 +979,8 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       // Planning references and immutable budgets are not historical financial/activity facts.
       // No period calculation, FX conversion, or realized amount is inferred.
       const responsibleCandidates=costCapabilities.reference?await listResponsibleCandidates(client,marketId):[];
-      const references=posts.map(({budget_revision,budget_currency,budget_native,budget_eur,...p})=>({
-        ...p,budget:budget_revision===null?null:{revision:budget_revision,currency:budget_currency,native:budget_native,eur:budget_eur},commitments:[],eligibleStructureFacts:[],structureEvidence:null,actual:null,available:null,coverage:'NOT_RECONCILED'
+      const references=posts.map(({budget_revision,budget_currency,budget_native,budget_eur,budget_forecast,...p})=>({
+        ...p,budget:budget_revision===null?null:{revision:budget_revision,currency:budget_currency,native:budget_native,eur:budget_eur,...(budget_forecast?{forecast:budget_forecast}:{})},commitments:[],eligibleStructureFacts:[],structureEvidence:null,actual:null,available:null,coverage:'NOT_RECONCILED'
       }));
       return {scope:'MARKET',marketCode:input.marketCode,periodStart:input.periodStart,globalRead,central,
         costCapabilities,preparationOnly:true,readOnly:!costCapabilities.reference&&!costCapabilities.budget,
@@ -1020,7 +1020,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const byPost=new Map();
     for(const k of commitments){if(!byPost.has(k.post_id))byPost.set(k.post_id,[]);byPost.get(k.post_id).push({...k,remaining_eur:commitmentRemainingEur(k)});}
     const projectStructure=structureEurProjector(client);
-    const model=await Promise.all(posts.map(async p=>({...p,budget:p.budget_revision===null?null:{revision:p.budget_revision,currency:p.budget_currency,native:p.budget_native,eur:p.budget_eur},
+    const model=await Promise.all(posts.map(async p=>({...p,budget:p.budget_revision===null?null:{revision:p.budget_revision,currency:p.budget_currency,native:p.budget_native,eur:p.budget_eur,...(p.budget_forecast?{forecast:p.budget_forecast}:{})},
       commitments:byPost.get(p.id)||[],eligibleStructureFacts:structureEvents.filter(e=>e.post_id===p.id&&e.whole_period&&e.consumable_native!=null&&/^[0-9]+(?:\.[0-9]+)?$/.test(e.consumable_native)&&/[1-9]/.test(e.consumable_native)).map(e=>({id:e.id,currency:e.currency,evidenceRef:e.evidence_ref,remainingNative:e.consumable_native})),structureEvidence:await projectStructure(structureEvents.filter(e=>e.post_id===p.id)),actual:null,available:null,coverage:'NOT_RECONCILED'})));
     for(const p of model)p.recordedBalance=recordedPostBalance(p);
     const centerModels=await Promise.all(centers.map(async c=>({...c,budgetSummary:budgetSummary(model.filter(p=>p.center_id===c.id)),commitmentSummary:commitmentSummary(model.filter(p=>p.center_id===c.id)),structureEvidence:await projectStructure(structureEvents.filter(e=>e.center_id===c.id)),recordedBalance:recordedBalanceSummary(model.filter(p=>p.center_id===c.id))})));

@@ -25,6 +25,22 @@
   'use strict';
 
   const DOMAIN_DEFS = Object.freeze({
+    sourcing: Object.freeze({
+      label: 'Sourcing',
+      purpose: 'Suivre les fournisseurs, les sources et les décisions de certification.',
+    }),
+    economy: Object.freeze({
+      label: 'Économie',
+      purpose: 'Lire les coûts, les engagements et la rentabilité du périmètre.',
+    }),
+    hub: Object.freeze({
+      label: 'Hub',
+      purpose: 'Suivre les opérations physiques et les exceptions du Hub.',
+    }),
+    relay: Object.freeze({
+      label: 'Relais',
+      purpose: 'Suivre les réceptions, les remises et les exceptions du relais.',
+    }),
     pilotage: Object.freeze({
       label: 'Pilotage',
       purpose: 'Comprendre la situation globale et les décisions qui traversent plusieurs domaines.',

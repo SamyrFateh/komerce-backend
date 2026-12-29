@@ -19,7 +19,8 @@ async function open(page, answers, mount) {
       if (body && !url.endsWith('price-preview')) { window.writes.push([o.method, url.split('/api/')[1], body]); window.done = !url.endsWith('local-price'); }
       const key = Object.keys(answers).sort((a, b) => b.length - a.length).find(k => url.includes(k));
       if (o.body instanceof FormData) window.sent = Object.fromEntries([...new Set(o.body.keys())].map(k => [k, o.body.getAll(k).map(v => (v instanceof File ? v.name : v))]));
-      let out = window.done && answers.after ? answers.after : answers[key] || { ok: true };
+      let out = (body&&answers['POST '+key]) || (window.done && answers.after ? answers.after : answers[key] || { ok: true });
+      if (answers.stagedView && window.sent?.image && !o.body && url.endsWith('/revision')) out = answers.stagedView;
       if (url.endsWith('price-preview')) out = { currency: 'XAF', variable_cost_local: 3800, contribution_local: body.amount - 3800, minimum_safe_price_local: 5300, below_variable: body.amount <= 3800, requires_market_gate: body.amount < 5300, can_proceed: body.amount > 3800 };
       return { ok: true, status: 200, json: async () => structuredClone(out) };
     };
@@ -39,14 +40,16 @@ test('Direction : photo retirée, rayon et vérification exigés, prix seulement
     '/to-validate?view': { counts: { todo: 1, done: 0, rejected: 0 }, items: [{ product_ref: 'KPR-1' }] },
     after: { counts: { todo: 0, done: 1, rejected: 0 }, items: [] },
   }, 'mount');
-  await expect(page.getByText('1 gardée sur 2')).toBeVisible();
+  await expect(page.locator('.tv-card')).toHaveCount(0);
+  await page.getByRole('button', { name: /KPR-1/ }).click();
+  await expect(page.locator('.tv-media-panel').getByText(/1 \/ 2 sélectionnées/)).toBeVisible();
   await expect(page.locator('.tv-prices input')).toHaveCount(0);
-  await expect(page.getByText('Données techniques · inconnu : poids')).toBeVisible();
+  await expect(page.getByText('Données techniques · à compléter (1) / références fournisseur')).toBeVisible();
   await expect(page.getByText('Deux variantes portent le même nom.')).toBeVisible();
   await page.getByRole('button', { name: 'Valider la fiche' }).click();
-  await expect(page.locator('.tv-status')).toHaveText('Cochez la vérification des photos.');
+  await expect(page.locator('.tv-sheet-dialog .tv-status')).toHaveText('Cochez la vérification des photos.');
   await page.getByLabel('Rayon').selectOption('maison|deco');
-  await page.getByLabel(/photos gardées/).check();
+  await page.getByLabel(/photos sélectionnées/).check();
   await page.getByRole('button', { name: 'Valider la fiche' }).click();
   await expect(page.getByText('Tout est traité')).toBeVisible();
   const writes = await page.evaluate(() => window.writes);
@@ -59,6 +62,7 @@ test('Responsable : à perte interdit, prix risqué signalé, puis publié', asy
     'price_state=undecided': { ready_to_sell: { pagination: { total: 1 }, items: [{ product_id: 'p1', product_ref: 'KPR-1', product_name: 'Lampe solaire', image_url: null, can_approve: true, decision_state: { key: 'REVIEW' }, proposed_price: { amount: 6653.3, currency: 'XAF' } }] } },
     after: { ready_to_sell: { pagination: { total: 0 }, items: [] } },
   }, 'mountMarket');
+  await page.getByRole('button', { name: /KPR-1/ }).click();
   const publish = page.getByRole('button', { name: 'Publier', exact: true });
   await expect(page.locator('.tv-verdict')).toContainText('Il vous reste');
   await page.getByLabel(/Votre prix/).fill('3000');
@@ -83,6 +87,7 @@ test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, pl
     'local-products/form': FORM,
     'local-products/suggest': { shelf: { category: 'maison', subcategory: 'deco', origin: 'glossaire' }, facts: [pic] },
     'price_state=undecided': { ready_to_sell: { pagination: { total: 0 }, items: [] } },
+    'local-products/review': { counts:{todo:1},items:[{product_ref:'KPR-LOCAL',name:'Lampe solaire',origin:'Full Local',supplier:'Atelier Baba',market_code:'CM'}] },
     'local-products': { ok: true, result: { status: 'TO_APPROVE' } },
   }, 'mountMarket');
   await page.getByRole('button', { name: '+ Produit local' }).click();
@@ -91,7 +96,7 @@ test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, pl
   await page.getByRole('button', { name: 'Retirer b.png' }).click();
   await page.locator('[data-files=proofs]').setInputFiles([image('recu.png')]);
   await page.getByLabel('Nom pour le client').fill('Lampe solaire');
-  await expect(page.getByText('Rayon proposé par Komerce (glossaire).')).toBeVisible();
+  await expect(page.getByText(/Rayon proposé par Komerce \(glossaire\)/)).toBeVisible();
   await expect(page.locator('.tv-facts').getByText('Marche au soleil')).toBeVisible();
   await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
   await page.getByLabel(/Prix d’achat/).fill('4 000');
@@ -102,9 +107,38 @@ test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, pl
   await expect(page.getByLabel('Nom du vendeur')).toBeHidden();
   await page.getByLabel('Acheté à').selectOption('');
   await page.getByLabel('Nom du vendeur').fill('Marché central');
-  await page.getByRole('button', { name: 'Envoyer à la Direction' }).click();
-  await expect(page.getByText(/Envoyé à la Direction/)).toBeVisible();
-  expect(await page.evaluate(() => window.sent)).toEqual({ photos: ['a.png', 'c.png'], proofs: ['recu.png'], name: ['Lampe solaire'], price: ['4000'], supplier_name: ['Marché central'], category: ['maison'], subcategory: ['deco'], variants: ['[{"label":"Rouge","quantity":6}]'] });
+  await page.getByRole('button', { name: 'Créer le produit local' }).click();
+  await expect(page.getByText(/Fiche créée. Validez-la ici/)).toBeVisible();
+  expect(await page.evaluate(() => window.sent)).toEqual({ photos: ['a.png', 'c.png'], proofs: ['recu.png'], name: ['Lampe solaire'], price: ['4000'], supplier_name: ['Marché central'], category: ['maison'], subcategory: ['deco'], photo_variants: ['["",""]'], variants: ['[{"label":"Rouge","quantity":6,"price":null,"reference":""}]'] });
+});
+
+test('Brouillon local : même fiche, sans achat ni facture', async ({page})=>{
+  await open(page,{'local-products/form':FORM,'local-products/suggest':{shelf:{category:'maison',subcategory:'deco',origin:'glossaire'},facts:[pic]},'price_state=undecided':{ready_to_sell:{pagination:{total:0},items:[]}},'local-products/review':{counts:{todo:1},items:[{product_ref:'KPR-DRAFT',name:'Panier'}]},'local-products':{ok:true,result:{status:'TO_APPROVE',draft_only:true,product_ref:'KPR-DRAFT'}}},'mountMarket');
+  await page.getByRole('button',{name:'+ Produit local'}).click();
+  await page.locator('[data-files=photos]').setInputFiles([image('draft.png')]);
+  await page.getByLabel('Nom pour le client').fill('Panier');
+  await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
+  await page.getByRole('button',{name:'Enregistrer le brouillon'}).click();
+  await expect(page.getByText(/Brouillon enregistré/)).toBeVisible();
+  const sent=await page.evaluate(()=>window.sent);expect(sent.draft_only).toEqual(['true']);expect(sent.price).toBeUndefined();expect(sent.quantity).toBeUndefined();expect(sent.proof).toBeUndefined();expect(sent.proofs).toBeUndefined();
+});
+
+test('Compléter une offre dans le brouillon local sans valider le produit', async ({page})=>{
+  const draft={product_ref:'KPR-DRAFT',source_title:'Panier',name:'Panier',description:'Panier en fibres naturelles.',sure:true,facts:[],fact_options:[pic],photos:[{id:'a',url:'data:,',text:false}],category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[],blockers:[],only_market:'Cameroun',checks:[],proofs:null,shelf_origin:null,technical:[],prices:[],purchase_pending:true};
+  await open(page,{'local-products/form':FORM,'price_state=undecided':{ready_to_sell:{pagination:{total:0},items:[]}},'local-products/review?view':{counts:{todo:1},items:[{product_ref:'KPR-DRAFT',name:'Panier'}]},'local-products/review/KPR-DRAFT':draft,'local-products/review/KPR-DRAFT/purchase':{currency:'XAF',offers:[{id:'a',label:'Modèle unique'}]}},'mountMarket');
+  await page.getByRole('button',{name:'À valider localement'}).click();await page.getByRole('button',{name:/KPR-DRAFT/}).click();
+  await page.getByLabel('Prix d’achat de base').fill('4000');await page.getByLabel('Référence du devis, bon ou reçu').fill('Devis 15');await page.getByLabel('Quantité annoncée').fill('6');
+  await page.getByRole('button',{name:'Confirmer et approuver l’offre'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Offre approuvée, fiche non validée');
+  const writes=await page.evaluate(()=>window.writes);expect(writes).toHaveLength(1);expect(writes[0][1]).toMatch(/KPR-DRAFT\/purchase$/);expect(writes[0][2]).toEqual({price:4000,proof:'Devis 15',offers:[{id:'a',quantity:'6',price:null}]});
+});
+
+test('Compléter une offre dans le brouillon Hub sans valider le produit', async ({page})=>{
+  const draft={product_ref:'KPR-HUB',source_title:'Panier',name:'Panier',description:'Panier en fibres naturelles.',sure:true,facts:[],fact_options:[pic],photos:[{id:'a',url:'data:,',text:false}],category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[],blockers:[],only_market:null,checks:[],proofs:null,shelf_origin:null,technical:[],prices:[],purchase_pending:true};
+  await open(page,{'/product-sheet/form':FORM,'/to-validate?view':{counts:{todo:1},items:[{product_ref:'KPR-HUB',name:'Panier'}]},'/to-validate/KPR-HUB':draft,'/to-validate/KPR-HUB/purchase':{currency:'AED',currencies:['AED','EUR'],sourcing_decision:'WATCH',offers:[{id:'a',label:'Modèle unique'}]}},'mount');
+  await page.getByRole('button',{name:/KPR-HUB/}).click();
+  await page.getByLabel('Prix d’achat de base').fill('55');await page.getByLabel('Référence du devis, bon ou reçu').fill('Devis H');await page.getByLabel('Quantité annoncée').fill('7');await page.getByLabel('Devise d’achat').selectOption('EUR');
+  await page.getByRole('button',{name:'Enregistrer l’offre Hub'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('sourcing : WATCH. Fiche non validée');
+  const writes=await page.evaluate(()=>window.writes);expect(writes).toHaveLength(1);expect(writes[0][1]).toMatch(/KPR-HUB\/purchase$/);expect(writes[0][2]).toEqual({price:55,proof:'Devis H',currency:'EUR',offers:[{id:'a',quantity:'7',price:null}]});
 });
 
 test('Produit local : rien en stock avant le comptage, publication fermée jusque-là', async ({ page }) => {
@@ -113,8 +147,89 @@ test('Produit local : rien en stock avant le comptage, publication fermée jusqu
     'price_state=undecided': { ready_to_sell: { pagination: { total: 1 }, items: [{ product_id: 'p1', product_ref: 'KPR-1', product_name: 'Panier', can_approve: true, decision_state: { key: 'REVIEW' }, proposed_price: { amount: 6654, currency: 'XAF' } }] } },
     'local-products/p1': { stock: null, relais: [{ id: 'r1', name: 'Relais Akwa' }], offers: [{ id: 'o1', supplier: 'Atelier Baba', quantity_available: 6, label: null }] },
   }, 'mountMarket');
+  await page.getByRole('button', { name: /KPR-1/ }).click();
   await expect(page.getByText('Atelier Baba annonce 6 pièces. Rien n’est encore en stock : comptez-les au relais.')).toBeVisible();
   await expect(page.locator('.tv-verdict')).toContainText('Il vous reste');
   await expect(page.getByRole('button', { name: 'Publier', exact: true })).toBeDisabled();
   await expect(page.getByLabel('Où sont-elles ?')).toHaveValue('r1');
+});
+
+for (const width of [1440,390]) test('Liste compacte et retour sans écriture '+width, async ({page})=>{
+ await page.setViewportSize({width,height:900});
+ const items=Array.from({length:8},(_,i)=>({product_id:'p'+i,product_ref:'KPR-'+i,product_name:'Produit '+i,can_approve:true,decision_state:{key:'REVIEW'},proposed_price:{amount:6654,currency:'XAF'}}));
+ await open(page,{'price_state=undecided':{ready_to_sell:{pagination:{total:8},items}}},'mountMarket');
+ await expect(page.locator('.tv-compact-row')).toHaveCount(8);
+ await page.getByRole('searchbox').fill('KPR-3');
+ await expect(page.locator('.tv-compact-row')).toHaveCount(1);
+ await page.getByRole('button',{name:/KPR-3/}).click();
+ await expect(page.locator('.tv-name')).toHaveText('Produit 3');
+ await page.getByRole('button',{name:'Fermer la fiche'}).click();
+ await expect(page.getByRole('searchbox')).toHaveValue('KPR-3');
+ await expect(page.locator('.tv-compact-row')).toHaveCount(1);
+ expect(await page.evaluate(()=>window.writes)).toEqual([]);
+});
+
+test('Responsable Hub : reprise directe de l’offre, même référence, un seul geste sans visa', async ({page})=>{
+ const offers={currency:'AED',currencies:['AED','EUR'],sourcing_decision:'WATCH',offers:[{id:'k',label:'Rouge'}]};
+ await open(page,{'/product-sheet/form':{...FORM,currencies:['AED','EUR']},'/product-sheet/purchases':{items:[{product_ref:'KPR-HUB',name:'Panier',supplier:'Atelier Baba'}]},'/product-sheet/KPR-HUB/purchase':offers,after:{items:[],sourcing_decision:'WATCH'}},'mountHub');
+ await page.getByRole('button',{name:'Offres à compléter'}).click();await page.getByRole('searchbox').fill('KPR-HUB');
+ await page.getByRole('button',{name:/KPR-HUB/}).click();await expect(page.getByRole('button',{name:'Valider la fiche'})).toHaveCount(0);
+ await page.getByLabel('Prix d’achat de base').fill('55');await page.getByLabel('Référence du devis, bon ou reçu').fill('Devis H');await page.getByLabel('Quantité annoncée').fill('0');await page.getByLabel('Devise d’achat').selectOption('EUR');
+ await page.getByRole('button',{name:'Enregistrer l’offre Hub'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('sourcing : WATCH. Fiche non validée');
+ const writes=await page.evaluate(()=>window.writes);expect(writes).toEqual([['POST','hub-station/product-sheet/KPR-HUB/purchase',{price:55,proof:'Devis H',currency:'EUR',offers:[{id:'k',quantity:'0',price:null}]}]]);
+ await page.getByRole('button',{name:'Fermer la fiche'}).click();await expect(page.getByText('Aucun produit trouvé.')).toBeVisible();
+});
+test('Responsable Hub : création brouillon et accès direct à son offre, aucun achat forcé',async({page})=>{
+ await open(page,{'/product-sheet/form':{...FORM,currencies:['AED','EUR']},'/product-sheet/suggest':{shelf:{category:'maison',subcategory:'deco',origin:'glossaire'},facts:[pic]},'/product-sheet/KPR-NEW/purchase':{currency:'AED',currencies:['AED','EUR'],offers:[{id:'k',label:'Modèle unique'}]},'/product-sheet':{result:{status:'TO_APPROVE',draft_only:true,product_ref:'KPR-NEW'}}},'mountHub');
+ await page.getByRole('button',{name:'+ Produit Hub'}).click();await page.locator('[data-files=photos]').setInputFiles([image('draft.png')]);await page.getByLabel('Nom pour le client').fill('Panier');await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
+ await page.getByRole('button',{name:'Enregistrer le brouillon'}).click();await expect(page.getByRole('dialog')).toContainText('KPR-NEW');await expect(page.getByRole('button',{name:'Enregistrer l’offre Hub'})).toBeEnabled();
+ expect(await page.evaluate(()=>window.writes)).toEqual([]);const sent=await page.evaluate(()=>window.sent);expect(sent.draft_only).toEqual(['true']);expect(sent.price).toBeUndefined();
+});
+
+test('Fiche validée : édition privée puis revalidation dans le même gabarit',async({page})=>{
+ const d={product_ref:'KPR-ACTIF',source_title:'Panier',name:'Panier',description:'Panier en fibres naturelles.',already_french:true,sure:true,facts:[],fact_options:[pic],photos:[{id:'a',url:'data:,',text:false,review_state:'NO_RELEVANT_TEXT_REVIEWED'}],category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[],blockers:[],only_market:null,checks:[],proofs:null,shelf_origin:null,technical:[],prices:[],revision:{base_token:'base',version:0}};
+ await open(page,{'/to-validate?view=todo':{counts:{todo:0,done:1},items:[]},'/to-validate?view=done':{counts:{todo:0,done:1},items:[{product_ref:'KPR-ACTIF',name:'Panier',markets:['CM']}]},'/to-validate/KPR-ACTIF/revision':d,'POST /to-validate/KPR-ACTIF/revision':{version:1},'/to-validate/KPR-ACTIF/revision/validate':{requalified:true}},'mount');
+ await page.getByRole('button',{name:'Validés · 1'}).click();await page.getByRole('button',{name:/KPR-ACTIF/}).click();await expect(page.getByRole('dialog')).toContainText('Modifier la fiche');
+ await page.getByLabel('Nom pour le client').fill('Panier tressé');await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Fiche qualifiée inchangée');
+ await page.getByRole('button',{name:'Revalider la fiche'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Cochez');
+ await page.getByLabel(/J’ai vérifié les photos du produit/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();
+ const writes=await page.evaluate(()=>window.writes);expect(writes).toHaveLength(2);expect(writes[0][1]).toMatch(/KPR-ACTIF\/revision$/);expect(writes[0][2]).toMatchObject({name:'Panier tressé',version:0,base_token:'base'});expect(writes[1][1]).toMatch(/KPR-ACTIF\/revision\/validate$/);expect(writes[1][2]).toMatchObject({version:1,photos_without_text:true});await expect(page.getByText('Fiche requalifiée. Identité, prix, stock et exposition conservés.')).toBeVisible();
+});
+
+test('Post-visa : ajout photo dans le brouillon, aperçu privé et confirmation distincte',async({page})=>{
+ const d={product_ref:'KPR-ACTIF',source_title:'Panier',name:'Panier',description:'Panier en fibres naturelles.',already_french:true,sure:true,facts:[],fact_options:[pic],photos:[{id:'a',url:'data:,',text:false,review_state:'NO_RELEVANT_TEXT_REVIEWED'}],category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[],blockers:[],only_market:null,checks:[],proofs:null,shelf_origin:null,technical:[],prices:[],revision:{base_token:'base',version:0,media_options:[{id:'sku',label:'Rouge'}]}};
+ const stagedView={...d,photos:[...d.photos,{id:'b',url:'data:,',text:false,staged:true,review_state:'NOT_INSPECTED'}],revision:{...d.revision,version:2}};
+ await open(page,{'/to-validate?view=todo':{counts:{todo:0,done:1},items:[]},'/to-validate?view=done':{counts:{todo:0,done:1},items:[{product_ref:'KPR-ACTIF',name:'Panier'}]},'/to-validate/KPR-ACTIF/revision':d,'POST /to-validate/KPR-ACTIF/revision':{version:1},'/to-validate/KPR-ACTIF/revision/photos':{id:'b',version:2},'/to-validate/KPR-ACTIF/revision/validate':{} ,stagedView},'mount');
+ await page.getByRole('button',{name:'Validés · 1'}).click();await page.getByRole('button',{name:/KPR-ACTIF/}).click();
+ await page.getByLabel('Nouvelle photo').setInputFiles([image('new.png')]);await page.getByLabel('Photo pour').selectOption('sku');await page.getByRole('button',{name:'Ajouter au brouillon'}).click();
+ await expect(page.getByText('Nouvelle · privée')).toBeVisible();const sent=await page.evaluate(()=>window.sent);expect(sent.image).toEqual(['new.png']);expect(sent.version).toEqual(['1']);expect(sent.sku_id).toEqual(['sku']);
+ await page.getByLabel(/J’ai vérifié les photos du produit/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Confirmez les nouvelles photos');
+ await page.getByLabel(/Les nouvelles photos conservées/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();const writes=await page.evaluate(()=>window.writes);
+ expect(writes).toHaveLength(2);expect(writes[1][2]).toMatchObject({version:2,new_photos_without_text:true,photos_without_text:true});
+});
+
+test('Post-visa : la vidéo reste dans le brouillon et le visa demande une confirmation distincte',async({page})=>{
+ const d={product_ref:'KPR-ACTIF',source_title:'Panier',name:'Panier',description:'Panier en fibres naturelles.',already_french:true,sure:true,facts:[],fact_options:[pic],photos:[{id:'a',url:'data:,',text:false,review_state:'NO_RELEVANT_TEXT_REVIEWED'}],category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[],blockers:[],only_market:null,checks:[],proofs:null,shelf_origin:null,technical:[],prices:[],revision:{base_token:'base',version:0}};
+ await open(page,{'/to-validate?view=todo':{counts:{todo:0,done:1},items:[]},'/to-validate?view=done':{counts:{todo:0,done:1},items:[{product_ref:'KPR-ACTIF',name:'Panier'}]},'/to-validate/KPR-ACTIF/revision':d,'POST /to-validate/KPR-ACTIF/revision':{version:1},'/to-validate/KPR-ACTIF/revision/validate':{}},'mount');
+ await page.getByRole('button',{name:'Validés · 1'}).click();await page.getByRole('button',{name:/KPR-ACTIF/}).click();
+ await page.getByLabel('Vidéo',{exact:true}).selectOption('REPLACE');await page.getByLabel('Adresse HTTPS de la vidéo').fill('https://example.test/video.mp4');
+ await page.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Fiche qualifiée inchangée');
+ await page.getByLabel(/J’ai vérifié les photos du produit/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Regardez et confirmez la vidéo');
+ await page.getByLabel(/J’ai regardé cette vidéo/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();
+ const writes=await page.evaluate(()=>window.writes);expect(writes).toHaveLength(2);expect(writes[0][2]).toMatchObject({video_action:'REPLACE',video_url:'https://example.test/video.mp4',version:0});expect(writes[0][2].video_confirmed).toBeUndefined();expect(writes[1][2]).toMatchObject({video_confirmed:true,version:1});
+});
+
+test('Post-visa : variantes dans la même fiche, brouillon puis attestation séparée',async({page})=>{
+ const d={product_ref:'KPR-ACTIF',source_title:'Panier',name:'Panier',description:'Panier en fibres naturelles.',already_french:true,sure:true,facts:[],fact_options:[pic],photos:[{id:'a',url:'data:,',text:false,review_state:'NO_RELEVANT_TEXT_REVIEWED'}],category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[{axis:'Couleur',values:['Rouge','Vert']}],blockers:[],only_market:null,checks:[],proofs:null,shelf_origin:null,technical:[],prices:[],revision:{base_token:'base',version:0,variants:{token:'vt',axes:['Couleur'],items:[{id:'red',label:'Rouge',sku:'KPR-01',retirable:true},{id:'green',label:'Vert',sku:'KPR-02',retirable:false}],add_terms:{price:10,currency:'EUR'}}}};
+ await open(page,{'/to-validate?view=todo':{counts:{todo:0,done:1},items:[]},'/to-validate?view=done':{counts:{todo:0,done:1},items:[{product_ref:'KPR-ACTIF',name:'Panier'}]},'/to-validate/KPR-ACTIF/revision':d,'POST /to-validate/KPR-ACTIF/revision':{version:1},'/to-validate/KPR-ACTIF/revision/validate':{}},'mount');
+ await page.getByRole('button',{name:'Validés · 1'}).click();await page.getByRole('button',{name:/KPR-ACTIF/}).click();
+ await page.getByRole('button',{name:'Modifier les variantes'}).click();
+ await page.getByLabel('Couleur',{exact:true}).fill('Bleu');await page.getByLabel('Référence fournisseur distincte').fill('BLUE');await page.getByLabel('Justificatif fournisseur').fill('Devis B');
+ await page.getByRole('button',{name:'+ Ajouter une variante'}).click();
+ await page.getByRole('button',{name:'Retirer',exact:true}).first().click();
+ await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await page.getByLabel(/J’ai vérifié les photos du produit/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Confirmez les changements de variantes');
+ await page.getByLabel(/Je confirme les références/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();
+ const writes=await page.evaluate(()=>window.writes);expect(writes).toHaveLength(2);expect(writes[0][2]).toMatchObject({variant_token:'vt',variant_changes:[{action:'ADD',combo:{Couleur:'Bleu'},reference:'BLUE',proof:'Devis B'},{action:'RETIRE',sku_id:'red'}]});expect(writes[1][2]).toMatchObject({version:1,variants_confirmed:true});
 });

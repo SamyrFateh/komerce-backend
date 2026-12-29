@@ -1,6 +1,6 @@
 # Dette architecturale — Tables multi-écrivains
 
-> Régénéré automatiquement le 2026-12-27 par `scripts/generate-multi-writer-report.js` — source de vérité : `features/*.feature.js` (db.tables) croisé avec `docs/komerce-arch-header-graph.json` (headers @db-write / @db-write-via réels).
+> Régénéré automatiquement le 2026-12-29 par `scripts/generate-multi-writer-report.js` — source de vérité : `features/*.feature.js` (db.tables) croisé avec `docs/komerce-arch-header-graph.json` (headers @db-write / @db-write-via réels).
 > 28 tables ont 2+ features déclarées en écriture directe (W/RW dans manifest).
 > Ce fichier remplace une version figée à la main (2026-07-07, 37 tables) devenue
 > stale après les corrections du §3 de `VERIFICATION_AUDIT_2026-07-07.md` (3 tables nouvellement multi-écrivains : `order_item_real_cost_allocations`, `sms_log`, `transaction_documents`).
@@ -11,10 +11,10 @@ Pour chaque `(feature, table)` déclaré `W`/`RW`, on vérifie si un fichier
 réellement possédé par la feature porte un `@db-write` direct sur cette
 table (pas seulement une délégation `@db-write-via`).
 
-- **303** couples (feature, table) en écriture au total
-- **288** confirmés par du vrai `@db-write` direct — ce ne sont PAS des erreurs de manifest, la multipropriété est réelle au niveau du code, vérifiée jusqu'au SQL brut (échantillon `orders` : 4 `UPDATE orders SET ...` retrouvés dans 4 features indépendantes).
+- **305** couples (feature, table) en écriture au total
+- **293** confirmés par du vrai `@db-write` direct — ce ne sont PAS des erreurs de manifest, la multipropriété est réelle au niveau du code, vérifiée jusqu'au SQL brut (échantillon `orders` : 4 `UPDATE orders SET ...` retrouvés dans 4 features indépendantes).
 - **0** délégation pure (déclaré W/RW mais seule preuve = `@db-write-via`) → candidats à correction de manifest.
-- **15** orphelin (W/RW déclaré, aucune preuve directe ni déléguée) → à examiner.
+- **12** orphelin (W/RW déclaré, aucune preuve directe ni déléguée) → à examiner.
 
 **Conséquence pour le chantier CRUD** : contrairement à `§3` (dette de
 *documentation*, corrigée par simple édition de manifest) et aux `@unknown`
@@ -27,7 +27,6 @@ corriger côté déclaration, la dette est dans le code lui-même.
 ### Orphelins (W/RW déclaré sans preuve directe ni déléguée)
 
 - `catalog` / `catalog_terminology_reference` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
-- `catalog` / `catalog_media_visual_fr_reviews` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
 - `economic-engine` / `exchange_rates` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
 - `economic-engine` / `pricing_category_dims` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
 - `economic-engine` / `pricing_category_taxes` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
@@ -39,8 +38,6 @@ corriger côté déclaration, la dette est dans le code lui-même.
 - `market` / `currency_parities` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
 - `orders` / `order_comments` (W) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
 - `payments` / `cash_deposit_allocations` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
-- `sourcing` / `supplier_offer_continuity_policies` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
-- `sourcing` / `supplier_offer_continuity_approvals` (RW) — à examiner — aucune preuve trouvée dans les fichiers possédés par la feature.
 
 ---
 

@@ -418,7 +418,7 @@ test('approval résout la référence avant délégation au moteur de validation
     body: { product_ref: 'KPR-000002', name: 'Candidat', category: 'Maison', price_kmf: 4000, is_active: true, is_available: true },
   });
   await workspace.approveCandidate('KPR-000002', { id: 'central-admin' });
-  expect(mockApprove).toHaveBeenCalledWith(expect.anything(), 'candidate-internal-id', { id: 'central-admin' });
+  expect(mockApprove).toHaveBeenCalledWith(expect.anything(), 'candidate-internal-id', { id: 'central-admin' }, undefined);
 });
 
 test('file de curation accepte offset/limit bornés pour parcourir un gros vivier', async () => {

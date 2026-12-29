@@ -66,6 +66,8 @@ describe('market-delegation catalog service — capabilities et audit', () => {
     db.query.mockResolvedValueOnce({
       rows: [{ id: 'p1', product_ref: 'KPR-1', lifecycle_status: 'candidate', is_active: false, content_source: 'manual', needs_review: false }],
     });
+    db.query.mockResolvedValueOnce({ rows: [{ '?column?': 1 }] }); // market ownership
+    db.query.mockResolvedValueOnce({ rows: [{ sourced: false }] }); // manual candidate
     db.query.mockResolvedValueOnce({ rows: [] }); // advisory lock
     db.query.mockResolvedValueOnce({ rows: [] }); // getExposure before
     db.query.mockResolvedValueOnce({ rows: [{ id: 'p1' }] }); // productExists
@@ -89,7 +91,7 @@ describe('market-delegation catalog service — capabilities et audit', () => {
       productId: 'p1',
     });
 
-    expect(approveSpy).toHaveBeenCalledWith(db, 'p1', { id: 'u1' });
+    expect(approveSpy).toHaveBeenCalledWith(db, 'p1', { id: 'u1', role: null }, { marketActor: { actorUserId: 'u1', actorRole: null, marketCode: 'CM' } });
     expect(result).toMatchObject({
       product_ref: 'KPR-1',
       commercial_exposure: 'ENABLED',

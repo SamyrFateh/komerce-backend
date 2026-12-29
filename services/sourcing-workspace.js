@@ -369,7 +369,7 @@ async function requireManualSupplier(supplierId, marketId) {
   const supplier = await supplierRegistry.requireSupplier(supplierId);
   if (!supplier.is_active) throw new SourcingWorkspaceError(409, 'Ce fournisseur est inactif', 'supplier_inactive');
   if (!['local', 'whatsapp'].includes(supplier.platform)) throw new SourcingWorkspaceError(409, 'Un fournisseur API s’importe depuis Sources', 'supplier_platform_manual_only');
-  if (!marketId && supplier.owner_scope === 'market') throw new SourcingWorkspaceError(403, 'Cette fiche est gérée par le responsable de son marché', 'supplier_not_managed_here');
+  if (marketId ? String(supplier.owner_market_id) !== String(marketId) : supplier.owner_scope === 'market') throw new SourcingWorkspaceError(403, 'Cette fiche est gérée par le responsable de son marché', 'supplier_not_managed_here');
   return supplier;
 }
 
@@ -397,34 +397,41 @@ async function importSupplierProducts(supplierId, body, actor, { marketId = null
  * Fiche complète saisie à la main : même contrat source, mêmes contrôles et même brouillon inactif qu'un import,
  * sans étape manuelle de Raffinerie. Si un contrôle refuse, le candidat y reste avec son fournisseur.
  */
-async function createSupplierProduct(supplierId, body, photoUrls, actor, { marketId = null, prefilled = false } = {}) {
+async function createSupplierProduct(supplierId, body, photoUrls, actor, { marketId = null, prefilled = false, draftOnly = false } = {}) {
   const supplier = await requireManualSupplier(supplierId, marketId);
   const name = productText(body?.name); const reference = productText(body?.reference); const description = String(body?.description || '').trim();
   const category = productText(body?.category); const subcategory = productText(body?.subcategory);
-  const weight = Number(body?.weight_g); let price = Number(body?.price); const stock = Number(body?.stock); let currency = productText(body?.currency).toUpperCase();
+  const weight = Number(body?.weight_g); let price = draftOnly ? null : Number(body?.price); const stock = draftOnly ? null : Number(body?.stock); let currency = productText(body?.currency).toUpperCase();
+  if (draftOnly && (body?.price != null || body?.stock != null || (Array.isArray(body?.units) && body.units.some(u => u.price != null || u.quantity != null)))) throw new SourcingWorkspaceError(422, 'Un brouillon sans achat ne contient aucun prix ni quantité.', 'supplier_draft_purchase_fields');
   const variants = [...new Set(String(body?.variants || '').split(',').map(productText).filter(Boolean))];
   const missing = [[name.length >= 2, 'nom'], [reference, 'référence fournisseur'], [description.length >= 20, 'description (20 caractères au moins)'], [category && subcategory, 'catégorie'],
-    [weight > 0 || prefilled, 'poids'], [price > 0 && /^[A-Z]{3}$/.test(currency), 'prix et devise'], [Number.isInteger(stock) && stock >= 0 && body?.stock !== '', 'quantité disponible'], [photoUrls.length > 0, 'photo']].filter(([ok]) => !ok).map(([, label]) => label);
+    [weight > 0 || prefilled, 'poids'], [(draftOnly || price > 0) && /^[A-Z]{3}$/.test(currency), 'prix et devise'], [draftOnly || (Number.isInteger(stock) && stock >= 0 && body?.stock !== ''), 'quantité disponible'], [photoUrls.length > 0, 'photo']].filter(([ok]) => !ok).map(([, label]) => label);
   if (missing.length) throw new SourcingWorkspaceError(422, `À compléter : ${missing.join(', ')}`, 'supplier_product_incomplete');
   const { rows: [twin] } = await db.query('SELECT product_ref FROM products WHERE lower(btrim(name)) = lower($1) LIMIT 1', [name]);
   if (twin) throw new SourcingWorkspaceError(409, `Ce produit existe déjà (${twin.product_ref}) : utilisez « Rattacher »`, 'supplier_product_exists');
+  if (draftOnly) {
+    const { rows: [existing] } = await db.query('SELECT id FROM sourcing_candidates WHERE supplier_product_id=$1 AND (supplier_id=$2 OR supplier_name=$3) LIMIT 1', [reference,supplier.id,supplier.name]);
+    if (existing) throw new SourcingWorkspaceError(409, 'Cette référence existe déjà : reprenez sa fiche.', 'supplier_draft_reference_exists');
+  }
   // Même règle que l'import : le contrat ne connaît pas le franc CFA, l'offre locale garde le prix réel dans sa devise.
   const original = currency === 'XAF' ? { source_price: price, source_currency: 'XAF' } : {};
-  if (currency === 'XAF') { price = Number((await fxAuthority.convert({ amount: price, from: 'XAF', to: 'EUR' })).amount); currency = 'EUR'; }
+  if (currency === 'XAF') { if (!draftOnly) price = Number((await fxAuthority.convert({ amount: price, from: 'XAF', to: 'EUR' })).amount); currency = 'EUR'; }
   const units = Array.isArray(body?.units) && body.units.length ? body.units : variants.map(label => ({ label, quantity: stock }));
   // Achat local : la quantité annoncée vit sur l'offre. Seules les pièces comptées au relais deviennent du stock.
   const axis = productText(body?.axis) || 'variante';
-  const announced = quantity => (marketId ? 0 : quantity);
-  const unit = (label, index, quantity = stock) => {
-    const ref = units.length ? `${reference}-${index + 1}` : reference;
-    return { supplier_sku: ref, supplier_unit_ref: ref, option_values: label ? { [axis]: label } : {}, stock_available: announced(quantity), purchase_price: price, currency, is_active: true,
+  const announced = quantity => draftOnly ? null : (marketId ? 0 : quantity);
+  const unit = async (label, index, quantity = stock, variant = {}) => {
+    const ref = productText(variant.reference) || (units.length ? `${reference}-${index + 1}` : reference);
+    const variantPrice = variant.price == null ? price : original.source_currency === 'XAF' ? Number((await fxAuthority.convert({amount: variant.price, from:'XAF',to:'EUR'})).amount) : Number(variant.price);
+    return { supplier_sku: ref, supplier_unit_ref: ref, option_values: label ? { [axis]: label } : {}, stock_available: announced(quantity), purchase_price: variantPrice, currency, is_active: true,
+      media_refs: label ? photoUrls.flatMap((_,i)=>body.photoVariants?.[i]===label?[`${reference}-photo-${i+1}`]:[]) : [],
       supplier_order_identity: { provider: supplier.platform, version: 1, payload: { supplier_id: supplier.id, supplier_unit_ref: ref } } };
   };
-  const imported = await importCatalog({ source_type: 'manual', supplier_id: supplier.id, notes: 'supplier_cockpit:complete', items: [{
-    schema_version: '2', source_locale: 'fr', ...original, supplier_product_id: reference, product_name: name, description, supplier_category: `${category} > ${subcategory}`,
-    purchase_price: price, currency, stock_available: announced(stock), ...(weight > 0 ? { weight_kg: weight / 1000 } : {}), image_url: photoUrls[0],
-    media: photoUrls.map((url, i) => ({ url, role: 'PRODUCT', supplier_media_id: `${reference}-photo-${i + 1}` })),
-    option_axes: units.length ? [{ key: axis, values: units.map(u => u.label) }] : [], sellable_units: units.length ? units.map((u, i) => unit(u.label, i, u.quantity)) : [unit(null, 0)],
+  const imported = await importCatalog({ source_type: 'manual', supplier_id: supplier.id, notes: draftOnly ? 'supplier_cockpit:draft_no_purchase' : 'supplier_cockpit:complete', items: [{
+    schema_version: '2', source_locale: 'fr', ...original, ...(draftOnly ? {draft_only:true} : {}), supplier_product_id: reference, product_name: name, description, supplier_category: `${category} > ${subcategory}`,
+    purchase_price: price, currency, stock_available: announced(stock), ...(weight > 0 ? { weight_kg: weight / 1000 } : {}), image_url: photoUrls[0], dimensions: body.dimensions || null,
+    media: photoUrls.map((url, i) => ({ url, role: 'PRODUCT', supplier_media_id: `${reference}-photo-${i + 1}`, ...(body.photoVariants?.[i] ? { option_values: { [axis]:body.photoVariants[i] } } : {}) })),
+    option_axes: units.length ? [{ key: axis, values: units.map(u => u.label) }] : [], sellable_units: units.length ? await Promise.all(units.map((u, i) => unit(u.label, i, u.quantity, u))) : [await unit(null, 0)],
   }] }, actor);
   const find = async () => (await db.query(
     `SELECT c.id, c.candidate_ref, c.komerce_category, p.product_ref FROM sourcing_candidates c JOIN supplier_catalog_imports i ON i.id = c.import_id LEFT JOIN products p ON p.id = c.product_id

@@ -36,9 +36,7 @@
  */
 'use strict';
 
-const path = require('path');
-
-const BUILD_DIR = path.join('public', 'boutique', 'build', 'dist', path.sep);
+const BUILD_DIR = '/public/boutique/build/dist/';
 
 function markVersionedRequest(req, res, next) {
   res.locals.hasVersionParam = typeof req.query.v !== 'undefined';
@@ -54,7 +52,7 @@ function buildStaticCacheHeaders(res, filePath, hasVersionParam) {
     return;
   }
   // Fichiers de build de la boutique : l'empreinte du contenu est dans le nom.
-  if (hasVersionParam || (filePath.includes(BUILD_DIR) && !filePath.endsWith('.json'))) {
+  if (hasVersionParam || (filePath.replace(/\\/g, '/').includes(BUILD_DIR) && !filePath.endsWith('.json'))) {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   }
 }

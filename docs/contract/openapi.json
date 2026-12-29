@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 0,
-    "total_routes": 952,
+    "total_routes": 1008,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -1825,6 +1825,13 @@
                     "type": "integer",
                     "minimum": 0
                   },
+                  "expected_local_products": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
                   "stripe_payment_intent": {
                     "type": "any"
                   },
@@ -2898,6 +2905,13 @@
                     "type": "integer",
                     "minimum": 0
                   },
+                  "expected_local_products": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
                   "stripe_payment_intent": {
                     "type": "any"
                   },
@@ -3134,6 +3148,13 @@
                   "expected_total_kmf": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "expected_local_products": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
                   },
                   "stripe_payment_intent": {
                     "type": "any"
@@ -13670,6 +13691,964 @@
         }
       }
     },
+    "/api/admin/workspaces/catalog/to-validate": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/catalog/to-validate",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "view",
+                    "counts",
+                    "items"
+                  ],
+                  "properties": {
+                    "view": {
+                      "type": "string"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "product_ref",
+                          "name"
+                        ],
+                        "properties": {
+                          "product_ref": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/product-sheet/form": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/catalog/product-sheet/form",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "currencies",
+                    "suppliers",
+                    "shelves"
+                  ],
+                  "properties": {
+                    "currencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suppliers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "shelves": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "category",
+                          "category_label",
+                          "subcategory",
+                          "label"
+                        ],
+                        "properties": {
+                          "category": {
+                            "type": "string"
+                          },
+                          "category_label": {
+                            "type": "string"
+                          },
+                          "subcategory": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/product-sheet/suggest": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/catalog/product-sheet/suggest",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "shelf",
+                    "facts"
+                  ],
+                  "properties": {
+                    "shelf": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/product-sheet": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/catalog/product-sheet",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result",
+                    "action"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "status",
+                        "candidate_ref"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "enum": [
+                            "TO_REFINE",
+                            "TO_APPROVE"
+                          ]
+                        },
+                        "candidate_ref": {
+                          "type": "string"
+                        },
+                        "product_ref": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "draft_only": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "action": {
+                      "const": "create_product_sheet"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/to-validate/{productRef}": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/catalog/to-validate/{productRef}",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "name",
+                    "description",
+                    "facts",
+                    "photos",
+                    "categories",
+                    "choices",
+                    "purchase_pending",
+                    "technical",
+                    "prices",
+                    "blockers"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "photos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "purchase_pending": {
+                      "type": "boolean"
+                    },
+                    "technical": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "prices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "blockers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/to-validate/{productRef}/revision": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/catalog/to-validate/{productRef}/revision",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "name",
+                    "description",
+                    "facts",
+                    "photos",
+                    "categories",
+                    "choices",
+                    "purchase_pending",
+                    "technical",
+                    "prices",
+                    "blockers",
+                    "revision"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "photos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "purchase_pending": {
+                      "type": "boolean"
+                    },
+                    "technical": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "prices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "blockers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "revision": {
+                      "type": "object",
+                      "required": [
+                        "base_token",
+                        "version",
+                        "stale"
+                      ],
+                      "properties": {
+                        "base_token": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/revision",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "version",
+                    "saved",
+                    "requalified",
+                    "market_exposure_changed",
+                    "stock_changed",
+                    "variants_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "saved": {
+                      "const": true
+                    },
+                    "requalified": {
+                      "type": "boolean"
+                    },
+                    "market_exposure_changed": {
+                      "const": false
+                    },
+                    "stock_changed": {
+                      "const": false
+                    },
+                    "variants_changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/to-validate/{productRef}/revision/validate": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/revision/validate",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "version",
+                    "saved",
+                    "requalified",
+                    "market_exposure_changed",
+                    "stock_changed",
+                    "variants_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "saved": {
+                      "const": true
+                    },
+                    "requalified": {
+                      "type": "boolean"
+                    },
+                    "market_exposure_changed": {
+                      "const": false
+                    },
+                    "stock_changed": {
+                      "const": false
+                    },
+                    "variants_changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/to-validate/{productRef}/revision/photos": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/revision/photos",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "version"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/to-validate/{productRef}/revision/photos/{photoId}": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/catalog/to-validate/{productRef}/revision/photos/{photoId}",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image privée",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "service-read"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "service-read"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "service-read"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/to-validate/{productRef}/purchase": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/catalog/to-validate/{productRef}/purchase",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "currencies",
+                    "currency",
+                    "offers"
+                  ],
+                  "properties": {
+                    "currencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/purchase",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "supplier_available",
+                    "sourcing_decision",
+                    "physical_stock_changed",
+                    "publication_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "supplier_available": {
+                      "type": "integer"
+                    },
+                    "sourcing_decision": {
+                      "type": "string"
+                    },
+                    "physical_stock_changed": {
+                      "const": false
+                    },
+                    "publication_changed": {
+                      "const": false
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/to-validate/{productRef}/save": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/save",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result",
+                    "action"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "product_ref",
+                        "saved",
+                        "approved",
+                        "market_exposure_changed"
+                      ],
+                      "properties": {
+                        "product_ref": {
+                          "type": "string"
+                        },
+                        "saved": {
+                          "const": true
+                        },
+                        "approved": {
+                          "const": false
+                        },
+                        "market_exposure_changed": {
+                          "const": false
+                        }
+                      }
+                    },
+                    "action": {
+                      "const": "save_simple_sheet_draft"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/catalog/to-validate/{productRef}/validate": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/catalog/to-validate/{productRef}/validate",
+        "x-route-file": "routes/admin-catalog-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result",
+                    "action"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "product_ref",
+                        "name",
+                        "approved",
+                        "market_exposure_changed"
+                      ],
+                      "properties": {
+                        "product_ref": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "approved": {
+                          "const": true
+                        },
+                        "market_exposure_changed": {
+                          "const": false
+                        }
+                      }
+                    },
+                    "action": {
+                      "const": "validate_simple_sheet"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/workspaces/catalog/categories": {
       "post": {
         "summary": "POST /api/admin/workspaces/catalog/categories",
@@ -19142,6 +20121,81 @@
       }
     },
     "/api/admin/workspaces/sourcing/suppliers": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/suppliers",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "scope",
+                    "suppliers"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "const": "supplier_registry"
+                    },
+                    "suppliers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "supplier_id",
+                          "name",
+                          "platform",
+                          "acquisition",
+                          "is_active",
+                          "hub_scoped",
+                          "local_markets",
+                          "recipe"
+                        ],
+                        "properties": {
+                          "supplier_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "acquisition": {
+                            "type": "string"
+                          },
+                          "is_active": {
+                            "type": "boolean"
+                          },
+                          "hub_scoped": {
+                            "type": "boolean"
+                          },
+                          "local_markets": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "recipe": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
       "post": {
         "summary": "POST /api/admin/workspaces/sourcing/suppliers",
         "x-route-file": "routes/admin-sourcing-workspace.js",
@@ -19178,13 +20232,115 @@
         }
       }
     },
-    "/api/admin/workspaces/sourcing/suppliers/{partnerRef}/update": {
-      "post": {
-        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/update",
+    "/api/admin/workspaces/sourcing/suppliers/{supplierId}": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/suppliers/{supplierId}",
         "x-route-file": "routes/admin-sourcing-workspace.js",
         "parameters": [
           {
-            "name": "partnerRef",
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "scope",
+                    "supplier",
+                    "offers",
+                    "offers_truncated",
+                    "available_markets"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "const": "supplier_registry"
+                    },
+                    "supplier": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "name",
+                        "platform",
+                        "acquisition",
+                        "is_active",
+                        "hub_scoped",
+                        "local_markets",
+                        "recipe"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "acquisition": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "hub_scoped": {
+                          "type": "boolean"
+                        },
+                        "local_markets": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recipe": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "offers_truncated": {
+                      "type": "boolean"
+                    },
+                    "available_markets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/suppliers/{supplierId}/update": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/update",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "supplierId",
             "in": "path",
             "required": true,
             "schema": {
@@ -19225,13 +20381,345 @@
         }
       }
     },
-    "/api/admin/workspaces/sourcing/suppliers/{partnerRef}/deactivate": {
+    "/api/admin/workspaces/sourcing/supplier-products": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/supplier-products",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "scope",
+                    "products"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "const": "supplier_registry"
+                    },
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "product_ref",
+                          "product_name",
+                          "sku_id",
+                          "sku",
+                          "option_label"
+                        ],
+                        "properties": {
+                          "product_ref": {
+                            "type": "string"
+                          },
+                          "product_name": {
+                            "type": "string"
+                          },
+                          "sku_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "option_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/suppliers/{supplierId}/products": {
       "post": {
-        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/deactivate",
+        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/products",
         "x-route-file": "routes/admin-sourcing-workspace.js",
         "parameters": [
           {
-            "name": "partnerRef",
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result",
+                    "action"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "product_ref"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "product_ref": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "action": {
+                      "const": "attach_supplier_product"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/suppliers/{supplierId}/imports": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/imports",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result",
+                    "action"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "import_ref",
+                        "accepted"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "import_ref": {
+                          "type": "string"
+                        },
+                        "accepted": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "action": {
+                      "const": "import_supplier_products"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/suppliers/{supplierId}/new-product": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/new-product",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result",
+                    "action"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "status",
+                        "candidate_ref"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "enum": [
+                            "TO_REFINE",
+                            "TO_APPROVE"
+                          ]
+                        },
+                        "candidate_ref": {
+                          "type": "string"
+                        },
+                        "product_ref": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "draft_only": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "action": {
+                      "const": "create_supplier_product"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/suppliers/{supplierId}/markets": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/markets",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result",
+                    "action"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "local_markets"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "local_markets": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "action": {
+                      "const": "set_supplier_markets"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/suppliers/{supplierId}/deactivate": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/deactivate",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "supplierId",
             "in": "path",
             "required": true,
             "schema": {
@@ -19272,13 +20760,13 @@
         }
       }
     },
-    "/api/admin/workspaces/sourcing/suppliers/{partnerRef}/activate": {
+    "/api/admin/workspaces/sourcing/suppliers/{supplierId}/activate": {
       "post": {
-        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{partnerRef}/activate",
+        "summary": "POST /api/admin/workspaces/sourcing/suppliers/{supplierId}/activate",
         "x-route-file": "routes/admin-sourcing-workspace.js",
         "parameters": [
           {
-            "name": "partnerRef",
+            "name": "supplierId",
             "in": "path",
             "required": true,
             "schema": {
@@ -20431,6 +21919,194 @@
                       "x-observed": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/cost-centers/reference-labels": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/reference-labels",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "outcome",
+                    "reference"
+                  ],
+                  "properties": {
+                    "outcome": {
+                      "enum": [
+                        "replayed",
+                        "updated"
+                      ]
+                    },
+                    "reference": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/cost-centers/posts/{postId}/reference": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/posts/{postId}/reference",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "outcome",
+                    "post"
+                  ],
+                  "properties": {
+                    "outcome": {
+                      "const": "updated"
+                    },
+                    "post": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/cost-centers/reference-lifecycle": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/reference-lifecycle",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "outcome",
+                    "reference"
+                  ],
+                  "properties": {
+                    "outcome": {
+                      "enum": [
+                        "replayed",
+                        "updated"
+                      ]
+                    },
+                    "reference": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "moved": {
+                      "type": "integer"
+                    }
+                  },
+                  "x-contract-status": "service-read"
                 }
               }
             }
@@ -22947,6 +24623,166 @@
                       "x-observed": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/cost-centers/reference-labels": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/cost-centers/reference-labels",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "outcome",
+                    "reference"
+                  ],
+                  "properties": {
+                    "outcome": {
+                      "enum": [
+                        "replayed",
+                        "updated"
+                      ]
+                    },
+                    "reference": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/cost-centers/posts/{postId}/reference": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/cost-centers/posts/{postId}/reference",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "outcome",
+                    "post"
+                  ],
+                  "properties": {
+                    "outcome": {
+                      "const": "updated"
+                    },
+                    "post": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/cost-centers/reference-lifecycle": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/cost-centers/reference-lifecycle",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "outcome",
+                    "reference"
+                  ],
+                  "properties": {
+                    "outcome": {
+                      "enum": [
+                        "replayed",
+                        "updated"
+                      ]
+                    },
+                    "reference": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "moved": {
+                      "type": "integer"
+                    }
+                  },
+                  "x-contract-status": "service-read"
                 }
               }
             }
@@ -25853,6 +27689,124 @@
         }
       }
     },
+    "/api/admin/catalog/approval-queue/{id}/media/{mediaId}/video-review": {
+      "post": {
+        "summary": "POST /api/admin/catalog/approval-queue/{id}/media/{mediaId}/video-review",
+        "x-route-file": "routes/admin/catalog-approval.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "code",
+                    "media_id",
+                    "state"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 200
+                    },
+                    "code": {
+                      "const": "VIDEO_REVIEW_RECORDED"
+                    },
+                    "media_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "enum": [
+                        "APPROVED",
+                        "REJECTED"
+                      ]
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/catalog/approval-queue/{id}/demonstration": {
+      "post": {
+        "summary": "POST /api/admin/catalog/approval-queue/{id}/demonstration",
+        "x-route-file": "routes/admin/catalog-approval.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "code",
+                    "demonstration_url"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": 200
+                    },
+                    "code": {
+                      "enum": [
+                        "DEMONSTRATION_REMOVED",
+                        "DEMONSTRATION_RECORDED"
+                      ]
+                    },
+                    "demonstration_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/catalog/approval-queue/{id}/approve": {
       "post": {
         "summary": "POST /api/admin/catalog/approval-queue/{id}/approve",
@@ -27130,6 +29084,10 @@
                       "x-observed": true
                     },
                     "invitation_sent": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "activation_link": {
                       "type": "string",
                       "x-observed": true
                     }
@@ -33996,6 +35954,111 @@
                       "x-observed": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/relay/orders/details": {
+      "get": {
+        "summary": "GET /api/relay/orders/details",
+        "x-route-file": "routes/relay-dashboard.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "details"
+                  ],
+                  "properties": {
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "order",
+                          "client",
+                          "relais",
+                          "paiement",
+                          "items",
+                          "timeline",
+                          "incidents",
+                          "comments",
+                          "notifications_envoyees"
+                        ],
+                        "properties": {
+                          "order": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "reference",
+                              "status"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "reference": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "client": {
+                            "type": "object"
+                          },
+                          "relais": {
+                            "type": "object"
+                          },
+                          "paiement": {
+                            "type": "object"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "timeline": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "incidents": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "comments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "notifications_envoyees": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
                 }
               }
             }
@@ -42696,6 +44759,342 @@
                       "x-observed": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/product-sheet/form": {
+      "get": {
+        "summary": "GET /api/hub-station/product-sheet/form",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "currencies",
+                    "suppliers",
+                    "shelves"
+                  ],
+                  "properties": {
+                    "currencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suppliers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "shelves": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "category",
+                          "category_label",
+                          "subcategory",
+                          "label"
+                        ],
+                        "properties": {
+                          "category": {
+                            "type": "string"
+                          },
+                          "category_label": {
+                            "type": "string"
+                          },
+                          "subcategory": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/product-sheet/suggest": {
+      "get": {
+        "summary": "GET /api/hub-station/product-sheet/suggest",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "shelf",
+                    "facts"
+                  ],
+                  "properties": {
+                    "shelf": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/product-sheet/purchases": {
+      "get": {
+        "summary": "GET /api/hub-station/product-sheet/purchases",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/product-sheet/{productRef}/purchase": {
+      "get": {
+        "summary": "GET /api/hub-station/product-sheet/{productRef}/purchase",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "currencies",
+                    "currency",
+                    "offers"
+                  ],
+                  "properties": {
+                    "currencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/hub-station/product-sheet/{productRef}/purchase",
+        "x-route-file": "routes/hub-station.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "supplier_available",
+                    "sourcing_decision",
+                    "physical_stock_changed",
+                    "publication_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "supplier_available": {
+                      "type": "integer"
+                    },
+                    "sourcing_decision": {
+                      "type": "string"
+                    },
+                    "physical_stock_changed": {
+                      "const": false
+                    },
+                    "publication_changed": {
+                      "const": false
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/hub-station/product-sheet": {
+      "post": {
+        "summary": "POST /api/hub-station/product-sheet",
+        "x-route-file": "routes/hub-station.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ],
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "status",
+                        "candidate_ref"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "enum": [
+                            "TO_REFINE",
+                            "TO_APPROVE"
+                          ]
+                        },
+                        "candidate_ref": {
+                          "type": "string"
+                        },
+                        "product_ref": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "draft_only": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
                 }
               }
             }
@@ -51450,6 +53849,2173 @@
                       "x-observed": true
                     }
                   }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/suppliers": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/suppliers",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "scope",
+                    "suppliers"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "const": "supplier_registry"
+                    },
+                    "suppliers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "supplier_id",
+                          "name",
+                          "platform",
+                          "acquisition",
+                          "is_active",
+                          "hub_scoped",
+                          "local_markets",
+                          "recipe"
+                        ],
+                        "properties": {
+                          "supplier_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "acquisition": {
+                            "type": "string"
+                          },
+                          "is_active": {
+                            "type": "boolean"
+                          },
+                          "hub_scoped": {
+                            "type": "boolean"
+                          },
+                          "local_markets": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "recipe": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/suppliers",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "name",
+                        "platform",
+                        "acquisition",
+                        "is_active",
+                        "hub_scoped",
+                        "local_markets",
+                        "recipe"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "acquisition": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "hub_scoped": {
+                          "type": "boolean"
+                        },
+                        "local_markets": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recipe": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/supplier-products": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/supplier-products",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "scope",
+                    "products"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "const": "supplier_registry"
+                    },
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "product_ref",
+                          "product_name",
+                          "sku_id",
+                          "sku",
+                          "option_label"
+                        ],
+                        "properties": {
+                          "product_ref": {
+                            "type": "string"
+                          },
+                          "product_name": {
+                            "type": "string"
+                          },
+                          "sku_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "option_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/suppliers/{supplierId}": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "scope",
+                    "supplier",
+                    "offers",
+                    "offers_truncated",
+                    "relais",
+                    "currency"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "const": "supplier_registry"
+                    },
+                    "supplier": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "name",
+                        "platform",
+                        "acquisition",
+                        "is_active",
+                        "hub_scoped",
+                        "local_markets",
+                        "recipe"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "acquisition": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "hub_scoped": {
+                          "type": "boolean"
+                        },
+                        "local_markets": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recipe": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "offers_truncated": {
+                      "type": "boolean"
+                    },
+                    "relais": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/update": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/update",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "name",
+                        "platform",
+                        "acquisition",
+                        "is_active",
+                        "hub_scoped",
+                        "local_markets",
+                        "recipe"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "acquisition": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "hub_scoped": {
+                          "type": "boolean"
+                        },
+                        "local_markets": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recipe": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/activate": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/activate",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "name",
+                        "platform",
+                        "acquisition",
+                        "is_active",
+                        "hub_scoped",
+                        "local_markets",
+                        "recipe"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "acquisition": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "hub_scoped": {
+                          "type": "boolean"
+                        },
+                        "local_markets": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recipe": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/deactivate": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/deactivate",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "name",
+                        "platform",
+                        "acquisition",
+                        "is_active",
+                        "hub_scoped",
+                        "local_markets",
+                        "recipe"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "type": "string"
+                        },
+                        "acquisition": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "hub_scoped": {
+                          "type": "boolean"
+                        },
+                        "local_markets": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "recipe": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/products": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/products",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "local_offer_id"
+                      ],
+                      "properties": {
+                        "local_offer_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/imports": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/suppliers/{supplierId}/imports",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "import_ref",
+                        "accepted"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "import_ref": {
+                          "type": "string"
+                        },
+                        "accepted": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/confirm": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/confirm",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "local_offer_id",
+                        "unit_price",
+                        "currency",
+                        "quantity_available",
+                        "proof_ref",
+                        "status"
+                      ],
+                      "properties": {
+                        "local_offer_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "unit_price": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "currency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "quantity_available": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "proof_ref": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "const": "CONFIRMED"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/approve": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/supplier-offers/{offerId}/approve",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "local_offer_id",
+                        "unit_price",
+                        "currency",
+                        "quantity_available",
+                        "proof_ref",
+                        "status"
+                      ],
+                      "properties": {
+                        "local_offer_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "unit_price": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "currency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "quantity_available": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "proof_ref": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "const": "APPROVED"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/form": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/local-products/form",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "currencies",
+                    "suppliers",
+                    "shelves"
+                  ],
+                  "properties": {
+                    "currencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suppliers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "shelves": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "category",
+                          "category_label",
+                          "subcategory",
+                          "label"
+                        ],
+                        "properties": {
+                          "category": {
+                            "type": "string"
+                          },
+                          "category_label": {
+                            "type": "string"
+                          },
+                          "subcategory": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/suggest": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/local-products/suggest",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "shelf",
+                    "facts"
+                  ],
+                  "properties": {
+                    "shelf": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/local-products/review",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "view",
+                    "counts",
+                    "items"
+                  ],
+                  "properties": {
+                    "view": {
+                      "type": "string"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "product_ref",
+                          "name"
+                        ],
+                        "properties": {
+                          "product_ref": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review/{productRef}": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "name",
+                    "description",
+                    "facts",
+                    "photos",
+                    "categories",
+                    "choices",
+                    "purchase_pending",
+                    "technical",
+                    "prices",
+                    "blockers"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "photos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "purchase_pending": {
+                      "type": "boolean"
+                    },
+                    "technical": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "prices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "blockers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "name",
+                    "description",
+                    "facts",
+                    "photos",
+                    "categories",
+                    "choices",
+                    "purchase_pending",
+                    "technical",
+                    "prices",
+                    "blockers",
+                    "revision"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "photos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "purchase_pending": {
+                      "type": "boolean"
+                    },
+                    "technical": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "prices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "blockers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "revision": {
+                      "type": "object",
+                      "required": [
+                        "base_token",
+                        "version",
+                        "stale"
+                      ],
+                      "properties": {
+                        "base_token": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "version",
+                    "saved",
+                    "requalified",
+                    "market_exposure_changed",
+                    "stock_changed",
+                    "variants_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "saved": {
+                      "const": true
+                    },
+                    "requalified": {
+                      "type": "boolean"
+                    },
+                    "market_exposure_changed": {
+                      "const": false
+                    },
+                    "stock_changed": {
+                      "const": false
+                    },
+                    "variants_changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/validate": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/validate",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "version",
+                    "saved",
+                    "requalified",
+                    "market_exposure_changed",
+                    "stock_changed",
+                    "variants_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "saved": {
+                      "const": true
+                    },
+                    "requalified": {
+                      "type": "boolean"
+                    },
+                    "market_exposure_changed": {
+                      "const": false
+                    },
+                    "stock_changed": {
+                      "const": false
+                    },
+                    "variants_changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/photos": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/photos",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "version"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer"
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/photos/{photoId}": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/revision/photos/{photoId}",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image privée",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "service-read"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "service-read"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "service-read"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/purchase": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/purchase",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "currency",
+                    "offers"
+                  ],
+                  "properties": {
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/purchase",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "offers_approved",
+                    "stock_changed",
+                    "publication_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "offers_approved": {
+                      "type": "integer"
+                    },
+                    "stock_changed": {
+                      "const": false
+                    },
+                    "publication_changed": {
+                      "const": false
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/save": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/save",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "saved",
+                    "approved",
+                    "market_exposure_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "saved": {
+                      "const": true
+                    },
+                    "approved": {
+                      "const": false
+                    },
+                    "market_exposure_changed": {
+                      "const": false
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/validate": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-products/review/{productRef}/validate",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "product_ref",
+                    "name",
+                    "approved",
+                    "market_exposure_changed"
+                  ],
+                  "properties": {
+                    "product_ref": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "approved": {
+                      "const": true
+                    },
+                    "market_exposure_changed": {
+                      "const": false
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/{productId}": {
+      "get": {
+        "summary": "GET /api/market-delegation/markets/{marketCode}/local-products/{productId}",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "offers",
+                    "relais",
+                    "stock"
+                  ],
+                  "properties": {
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "relais": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "stock": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "quantity",
+                            "exposed"
+                          ],
+                          "properties": {
+                            "quantity": {
+                              "type": "number"
+                            },
+                            "exposed": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-products",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "supplier_id",
+                        "status",
+                        "candidate_ref"
+                      ],
+                      "properties": {
+                        "supplier_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "enum": [
+                            "TO_REFINE",
+                            "TO_APPROVE"
+                          ]
+                        },
+                        "candidate_ref": {
+                          "type": "string"
+                        },
+                        "product_ref": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "draft_only": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/market-delegation/markets/{marketCode}/local-products/{productId}/receive": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/local-products/{productId}/receive",
+        "x-route-file": "routes/market-delegation-supplier.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "required": [
+                        "product_id",
+                        "quantity",
+                        "exposed",
+                        "receipts"
+                      ],
+                      "properties": {
+                        "product_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "number"
+                        },
+                        "exposed": {
+                          "const": true
+                        },
+                        "receipts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-contract-status": "service-read"
                 }
               }
             }

@@ -8,8 +8,8 @@
  * @outputs       catalog_media_rows, product_variants_rows, product_skus_rows, product_sku_media_rows, product_content_profile_row, product_content_sections_rows, product_attributes_rows
  * @depends       services/catalog-promotion/axes.js, services/catalog-promotion/sku.js, services/catalog-promotion/sku-media.js, services/catalog-promotion/content.js, services/suppliers/normalized-product.js
  * @used-by       routes/sourcing-scanner.js (POST /candidates/:id/import-product)
- * @db-read       product_skus
- * @db-write      catalog_media, product_attributes, product_content_profile, product_content_sections, product_sku_media, product_skus, product_variants
+ * @db-read       product_skus, products
+ * @db-write      products, catalog_media, product_attributes, product_content_profile, product_content_sections, product_sku_media, product_skus, product_variants
  * @db-txn        caller_owned
  * @doctrine      PDC-8 (tous lots), DOCTRINE_INGESTION_CATALOGUE.md, docs/doctrine/DOCTRINE_CATALOGUE.md §5, docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md
  * @impact-areas  catalog,purchasing
@@ -655,7 +655,50 @@ async function applyHumanSupplierIdentityToSku(client, { productId, skuId, suppl
   return { sku_id: skuId, supplier_unit_ref: ref, supplier_order_identity: normalized };
 }
 
+/** Initial supplier availability on an inactive handed-off draft, not a physical receipt.
+ * Never run a full re-promotion: it could overwrite edited content or add/retire SKUs. */
+async function completeDraftSupplierAvailability(client, productId, units) {
+  const conflict=()=>Object.assign(new Error('Disponibilité du brouillon ou identité SKU modifiée.'),{status:409,code:'draft_supplier_availability_conflict'});
+  const {rows:[product]}=await client.query("SELECT id,stock,is_active,lifecycle_status,inventory_model FROM products WHERE id=$1 FOR UPDATE",[productId]);
+  if(!product||product.is_active!==false||product.lifecycle_status!=='candidate'||product.inventory_model!=='LEGACY_VARIANTS'||Number(product.stock)!==0)throw conflict();
+  const {rows:skus}=await client.query('SELECT id,supplier_sku,supplier_unit_ref,supplier_order_identity,stock,source,is_active FROM product_skus WHERE product_id=$1 ORDER BY id FOR UPDATE',[productId]);
+  if(!Array.isArray(units)||!units.length||skus.length!==units.length||new Set(units.map(u=>u.supplier_sku)).size!==units.length||skus.some(k=>k.source!=='SUPPLIER'||k.is_active!==true||Number(k.stock)!==0||units.filter(u=>u.supplier_sku===k.supplier_sku&&u.supplier_unit_ref===k.supplier_unit_ref).length!==1))throw conflict();
+  const total=units.reduce((sum,u)=>sum+u.stock_available,0);
+  if(units.some(u=>!Number.isSafeInteger(u.stock_available)||u.stock_available<0)||!Number.isSafeInteger(total)||total>2147483647)throw conflict();
+  for(const k of skus){const u=units.find(x=>x.supplier_sku===k.supplier_sku);const {rowCount}=await client.query('UPDATE product_skus SET stock=$2,updated_at=now() WHERE id=$1 AND stock=0 AND supplier_order_identity=$3::jsonb',[k.id,u.stock_available,JSON.stringify(u.supplier_order_identity)]);if(rowCount!==1)throw conflict();}
+  // Legacy aggregate mirrors the same supplier announcement, as at initial handoff.
+  const {rowCount}=await client.query("UPDATE products SET stock=$2,updated_at=now() WHERE id=$1 AND is_active=FALSE AND lifecycle_status='candidate' AND inventory_model='LEGACY_VARIANTS' AND stock=0",[productId,total]);if(rowCount!==1)throw conflict();
+  return {supplier_available:total};
+}
+
+/** Add a previously non-existent manual supplier identity. No reconciliation/upsert of an existing SKU. */
+async function appendRevisionSupplierSku(client,productId,unit,axes){
+  const {normalizeIdentity}=require('./suppliers/supplier-order-identity');
+  const identity=normalizeIdentity(unit.supplier_order_identity,unit.supplier_unit_ref);
+  if(!['local','whatsapp'].includes(identity.provider)||unit.stock_available!==0||!unit.supplier_sku||unit.supplier_sku!==unit.supplier_unit_ref)
+    throw Object.assign(new Error('Identité de variante manuelle invalide'),{status:422,code:'revision_variant_identity'});
+  for(const axis of mapOptionAxesToDescriptiveRows(axes)){
+    await client.query(`INSERT INTO product_variants (product_id,variant_type,variant_value,display_name,display_order)
+      VALUES ($1,$2,$3,$4,$5) ON CONFLICT (product_id,variant_type,variant_value) DO NOTHING`,
+      [productId,axis.variant_type,axis.variant_value,axis.display_name,axis.display_order]);
+  }
+  const {rows:[created]}=await client.query(`INSERT INTO product_skus (product_id,supplier_sku,source,supplier_unit_ref,supplier_order_identity,variant_combo,stock,is_active)
+    VALUES ($1,$2,'SUPPLIER',$3,$4::jsonb,$5::jsonb,0,TRUE) RETURNING id`,
+    [productId,unit.supplier_sku,unit.supplier_unit_ref,JSON.stringify(identity),JSON.stringify(unit.option_values)]);
+  if(!created)throw Object.assign(new Error('Nouvelle variante non créée'),{status:409,code:'revision_variant_conflict'});
+  return created.id;
+}
+
+async function setRevisionHasVariants(client,productId){
+  const {rowCount}=await client.query(`UPDATE products SET has_variants=TRUE,updated_at=NOW() WHERE id=$1 AND inventory_model='SKU' AND has_variants=FALSE
+    AND NOT EXISTS(SELECT 1 FROM product_skus WHERE product_id=$1 AND is_active=TRUE AND variant_combo IS NULL)`,[productId]);
+  if(rowCount!==1)throw Object.assign(new Error('Structure du produit modifiée'),{status:409,code:'revision_variants_conflict'});
+}
+
 module.exports = {
+  appendRevisionSupplierSku,
+  setRevisionHasVariants,
+  completeDraftSupplierAvailability,
   applyHumanSupplierIdentityToSku,
   restoreSourceMediaOnly,
   restoreMissingSourceSkusOnly,

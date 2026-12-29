@@ -156,7 +156,7 @@ async function readLocalOffers(q, { supplierId, marketId = null }) {
             o.product_id, o.sku_id, p.is_active AS product_active
        FROM supplier_local_offers o
        JOIN markets m ON m.id = o.market_id JOIN products p ON p.id = o.product_id JOIN product_skus k ON k.id = o.sku_id
-      WHERE o.supplier_id = $1 AND ($2::uuid IS NULL OR o.market_id = $2) ORDER BY m.code, p.name, k.sku LIMIT ${OFFER_LIMIT}`, [supplierId, marketId]);
+      WHERE o.supplier_id = $1 AND k.is_active=TRUE AND ($2::uuid IS NULL OR o.market_id = $2) ORDER BY m.code, p.name, k.sku LIMIT ${OFFER_LIMIT}`, [supplierId, marketId]);
   const states = { TO_CONFIRM: 'TO_CONFIRM', CONFIRMED: 'TO_APPROVE', APPROVED: 'ORDERABLE' };
   return rows.map(({ variant_combo: combo, status, confirmed_at: observedAt, ...row }) => ({
     ...row, circuit: 'LOCAL', option_label: optionLabel(combo), observed_at: observedAt, proof_url: null, state: states[status], reason: null,
@@ -164,7 +164,7 @@ async function readLocalOffers(q, { supplierId, marketId = null }) {
 }
 
 /** Produits rattachables : fiches existantes seulement, une ligne par variante. */
-async function searchProducts(search, q = db) {
+async function searchProducts(search, q = db, { marketId = null } = {}) {
   const term = squash(search);
   if (term.length < 2 || term.length > 80) throw fail(400, 'Saisissez entre 2 et 80 caractères', 'supplier_product_search_invalid');
   const { rows } = await q.query(
@@ -172,7 +172,8 @@ async function searchProducts(search, q = db) {
        FROM products p JOIN product_skus k ON k.product_id = p.id AND k.is_active = TRUE
       WHERE p.product_ref IS NOT NULL AND p.lifecycle_status IS DISTINCT FROM 'archived'
         AND (p.name ILIKE $1 OR p.product_ref ILIKE $1 OR k.sku ILIKE $1)
-      ORDER BY p.name, p.product_ref, k.sku LIMIT 40`, [`%${term.replace(/[\\%_]/g, '\\$&')}%`]);
+        ${marketId ? `AND p.is_active AND NOT ${require('./catalog-market-exposure-service').localSourceSql('p','$2::uuid')}` : ''}
+      ORDER BY p.name, p.product_ref, k.sku LIMIT 40`, [`%${term.replace(/[\\%_]/g, '\\$&')}%`, ...(marketId ? [marketId] : [])]);
   return rows.map(({ variant_combo: combo, ...row }) => ({ ...row, option_label: optionLabel(combo) }));
 }
 
@@ -340,5 +341,15 @@ async function keepSupplierOnPromotion(client, { candidate, productId, actorId =
   return { circuit: 'LOCAL', linked: true };
 }
 
-module.exports = { setLocalMarkets, attachProduct, keepSupplierOnPromotion, searchProducts, readLocalOffers, requireSupplier, fail,
+/** Complete the initial central supplier mapping without replacing its identity or claiming continuity. */
+async function completeHubDraftMapping(client,{productId,supplierId,supplierSku,price,currency}) {
+  const {rows}=await client.query(`SELECT ps.id,ps.supplier_sku,ps.supplier_price_aed FROM product_suppliers ps JOIN suppliers s ON s.id=ps.supplier_id
+    WHERE ps.product_id=$1 AND ps.supplier_id=$2 AND ps.is_active=TRUE AND ps.deleted_at IS NULL AND s.is_active=TRUE AND s.deleted_at IS NULL AND s.owner_scope IS DISTINCT FROM 'market' FOR UPDATE OF ps,s`,[productId,supplierId]);
+  if(rows.length!==1||rows[0].supplier_sku!==supplierSku||rows[0].supplier_price_aed!=null)throw fail(409,'Rattachement fournisseur déjà modifié.','hub_draft_mapping_drift');
+  // Same convention as linkProduct: only actual AED amounts populate the AED field.
+  if(currency==='AED'){const {rowCount}=await client.query('UPDATE product_suppliers SET supplier_price_aed=$2 WHERE id=$1 AND supplier_price_aed IS NULL',[rows[0].id,price]);if(rowCount!==1)throw fail(409,'Rattachement fournisseur modifié.','hub_draft_mapping_drift');}
+  return {supplier_id:supplierId};
+}
+
+module.exports = { completeHubDraftMapping, setLocalMarkets, attachProduct, keepSupplierOnPromotion, searchProducts, readLocalOffers, requireSupplier, fail,
   listSuppliers, getSupplier, createSupplier, updateSupplier, setSupplierActive, project };

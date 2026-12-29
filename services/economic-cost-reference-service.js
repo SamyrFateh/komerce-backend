@@ -8,7 +8,7 @@
  * @outputs       cost_post_reference, idempotent_replay, audit_record
  * @depends       db.js, services/economic-cost-write-authority.js, services/market-structure-charge-reference.js, services/market-delegation-service.js
  * @used-by       routes/admin-pricing-workspace.js, services/market-provisioning-service.js
- * @db-read       markets, users, pricing_global_access_grants, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts
+ * @db-read       markets, users, pricing_global_access_grants, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts, economic_cost_budget_revisions, economic_cost_commitment_movements, economic_cost_commitments
  * @db-write      economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts
  * @db-write-via:market-structure-charge-reference charges
  * @db-write-via:market-delegation-service market_delegation_audit
@@ -509,4 +509,138 @@ async function listResponsibleCandidates(client,marketId){
   if(marketId===null)return (await client.query("SELECT DISTINCT u.id,u.full_name AS label FROM users u JOIN pricing_global_access_grants g ON g.user_id=u.id WHERE u.role='admin' AND g.revoked_at IS NULL ORDER BY label,u.id")).rows;
   return (await client.query("SELECT DISTINCT u.id,u.full_name AS label FROM users u JOIN assignment_memberships am ON am.user_id=u.id AND am.status='ACTIVE' JOIN market_operating_assignments a ON a.id=am.assignment_id AND a.status='ACTIVE' WHERE a.market_id=$1 AND NOT EXISTS (SELECT 1 FROM unnest(ARRAY['pricing.read','pricing.cost_component.update']::text[]) AS required(capability) WHERE NOT EXISTS (SELECT 1 FROM membership_capabilities mc WHERE mc.membership_id=am.id AND mc.capability=required.capability AND mc.revoked_at IS NULL) OR NOT EXISTS (SELECT 1 FROM assignment_capability_ceiling acc WHERE acc.assignment_id=a.id AND acc.capability=required.capability AND acc.revoked_at IS NULL)) ORDER BY label,u.id",[marketId])).rows;
 }
-module.exports={postProvisioningDefinitions,createPost,parsePost,analyticalCenterDefinitions,allocationReference,getCostReferenceReadiness,provisionCostReferences,initializeCostReferences,configureReference,listResponsibleCandidates};
+// Reference labels may change without moving any budget, commitment or source fact.
+function parseReferenceLabel(raw){
+  if(!raw||(raw.marketCode!==null&&(typeof raw.marketCode!=='string'||!/^[A-Z]{2}$/.test(raw.marketCode))))throw invalid('Périmètre');
+  if(!['CENTER','POST'].includes(raw.kind))throw invalid('Type de référence');
+  return {marketCode:raw.marketCode,kind:raw.kind,id:ref(raw.id,'Référence'),
+    expectedLabel:str(raw.expectedLabel,1,200,'Libellé attendu'),label:str(raw.label,1,200,'Libellé'),reason:str(raw.reason,3,500,'Motif')};
+}
+async function renameCostReference(actor,raw,{preparationOnly=false}={}){
+  const x=parseReferenceLabel(raw),central=await costAuthority.classifyActor(actor,x.marketCode),client=await db.getClient();
+  try{
+    await client.query('BEGIN');
+    let marketId=null;
+    if(x.marketCode!==null){
+      const {rows}=await client.query(preparationOnly?"SELECT id FROM markets WHERE code=$1 AND lifecycle_status='PROVISIONING' FOR SHARE":'SELECT id FROM markets WHERE code=$1 AND is_active=TRUE FOR SHARE',[x.marketCode]);
+      if(!rows.length)throw fail('market_not_found',404,'Marché introuvable');
+      marketId=rows[0].id;
+    }
+    await costAuthority.check(client,actor,x.marketCode,marketId,central,'reference',{record:true,preparationOnly});
+    const select=x.kind==='CENTER'
+      ?'SELECT c.id,c.label FROM economic_cost_centers c WHERE c.id=$1 AND c.market_id IS NOT DISTINCT FROM $2::uuid FOR UPDATE OF c'
+      :'SELECT p.id,p.label FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id WHERE p.id=$1 AND c.market_id IS NOT DISTINCT FROM $2::uuid FOR UPDATE OF p';
+    const {rows}=await client.query(select,[x.id,marketId]);
+    if(!rows.length)throw fail('economic_reference_not_found',404,'Référence hors périmètre');
+    if(rows[0].label===x.label){await client.query('COMMIT');return {outcome:'replayed',reference:rows[0]};}
+    if(rows[0].label!==x.expectedLabel)throw fail('economic_reference_conflict',409,'Libellé modifié entre-temps. Actualisez le dossier.');
+    const update=x.kind==='CENTER'?'UPDATE economic_cost_centers SET label=$2 WHERE id=$1 RETURNING id,label':'UPDATE economic_cost_posts SET label=$2 WHERE id=$1 RETURNING id,label';
+    const result=(await client.query(update,[x.id,x.label])).rows[0];
+    await audit(client,{actorUserId:actor.id,marketId,action:'ECONOMIC_COST_REFERENCE_RENAMED',before:{kind:x.kind,id:x.id,label:rows[0].label},after:{kind:x.kind,id:x.id,label:x.label,reason:x.reason}});
+    await client.query('COMMIT');return {outcome:'updated',reference:result};
+  }catch(e){try{await client.query('ROLLBACK');}catch(_){}throw e;}finally{client.release();}
+}
+// Classification can change only before the first financial fact.
+async function updateCostPost(actor,raw,{preparationOnly=false}={}){
+  const id=ref(raw.id,'Poste'),x=parsePost(raw);
+  const central=await costAuthority.classifyActor(actor,x.marketCode),client=await db.getClient();
+  try{
+    await client.query('BEGIN');
+    let marketId=null;
+    if(x.marketCode!==null){
+      const {rows}=await client.query(preparationOnly?"SELECT id FROM markets WHERE code=$1 AND lifecycle_status='PROVISIONING' FOR SHARE":"SELECT id FROM markets WHERE code=$1 AND is_active=TRUE FOR SHARE",[x.marketCode]);
+      if(!rows.length)throw fail('market_not_found',404,'Marché introuvable');
+      marketId=rows[0].id;
+    }
+    await costAuthority.check(client,actor,x.marketCode,marketId,central,'reference',{record:true,preparationOnly});
+    const {rows}=await client.query('SELECT p.* FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id WHERE p.id=$1 AND c.market_id IS NOT DISTINCT FROM $2::uuid FOR UPDATE OF p',[id,marketId]);
+    if(!rows.length)throw fail('economic_reference_not_found',404,'Poste hors périmètre');
+    const p=rows[0];
+    if(p.family_id!==x.familyId||p.code!==x.code||Boolean(p.structure_charge_id)!==(x.source==='STRUCTURE'))
+      throw fail('economic_reference_post_conflict',409,'Code, famille et source ne peuvent pas être modifiés ici');
+    if(p.label!==raw.expectedLabel||p.economic_nature!==raw.expectedNature||p.allocation_perimeter!==raw.expectedPerimeter||p.allocation_basis!==raw.expectedBasis||(p.resource_id||null)!==(raw.expectedResourceId||null))
+      throw fail('economic_reference_post_conflict',409,'Poste modifié entre-temps. Actualisez le dossier.');
+    if(x.resourceId){
+      const r=await client.query('SELECT id FROM economic_cost_resources WHERE id=$1 AND center_id=$2 FOR SHARE',[x.resourceId,p.center_id]);
+      if(!r.rows.length)throw fail('economic_reference_resource_not_found',404,'Ressource hors centre');
+    }
+    const used=await client.query('SELECT EXISTS(SELECT 1 FROM economic_cost_budget_revisions WHERE post_id=$1) OR EXISTS(SELECT 1 FROM economic_cost_commitments WHERE post_id=$1) OR $2::uuid IS NOT NULL AS used',[id,p.structure_charge_id]);
+    if(used.rows[0].used)throw fail('economic_reference_post_used',409,'Poste déjà lié à une source ou une écriture. Sa classification est conservée.');
+    const result=(await client.query('UPDATE economic_cost_posts SET label=$2,resource_id=$3,economic_nature=$4,allocation_perimeter=$5,allocation_basis=$6 WHERE id=$1 RETURNING *',[id,x.label,x.resourceId,x.economicNature,x.allocationPerimeter,x.allocationBasis])).rows[0];
+    await audit(client,{actorUserId:actor.id,marketId,action:'ECONOMIC_COST_POST_UPDATED',before:p,after:{post_id:id,reason:x.reason,reference:result}});
+    await client.query('COMMIT');return {outcome:'updated',post:result};
+  }catch(e){try{await client.query('ROLLBACK');}catch(_){}throw e;}finally{client.release();}
+}
+// Lifecycle of custom references. No historical financial record is moved.
+async function changeCostReferenceLifecycle(actor,raw,{preparationOnly=false}={}){
+  if(!raw||(raw.marketCode!==null&&!/^[A-Z]{2}$/.test(String(raw.marketCode))))throw invalid('Périmètre');
+  const kind=raw.kind,id=ref(raw.id,'Référence'),reason=str(raw.reason,3,500,'Motif');
+  if(!['POST','CENTER'].includes(kind))throw invalid('Type de référence');
+  const target=raw.targetCenterId==null?null:ref(raw.targetCenterId,'Centre destinataire');
+  if(target&&(kind!=='CENTER'||target===id))throw invalid('Centre destinataire');
+  const central=await costAuthority.classifyActor(actor,raw.marketCode),client=await db.getClient();
+  const failUsed=()=>fail('economic_reference_in_use',409,'Une source ou écriture existante empêche le transfert. Conservez le dossier historique.');
+  try{
+    await client.query('BEGIN');
+    let marketId=null;
+    if(raw.marketCode!==null){
+      const {rows}=await client.query(preparationOnly?"SELECT id FROM markets WHERE code=$1 AND lifecycle_status='PROVISIONING' FOR SHARE":"SELECT id FROM markets WHERE code=$1 AND is_active=TRUE FOR SHARE",[raw.marketCode]);
+      if(!rows.length)throw fail('market_not_found',404,'Marché introuvable');
+      marketId=rows[0].id;
+    }
+    await costAuthority.check(client,actor,raw.marketCode,marketId,central,'reference',{record:true,preparationOnly});
+    const canonicalCenters=new Set(analyticalCenterDefinitions().map(c=>c.code));
+    const canonicalPosts=postProvisioningDefinitions(marketId);
+    let result, moved=0, previous;const movedPostIds=[];
+    if(kind==='POST'){
+      const {rows:[post]}=await client.query('SELECT p.*,c.code AS center_code,c.archived_at AS center_archived_at,f.code AS family_code FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id JOIN economic_cost_families f ON f.id=p.family_id WHERE p.id=$1 AND c.market_id IS NOT DISTINCT FROM $2::uuid FOR UPDATE OF p,c',[id,marketId]);
+      if(!post)throw fail('economic_reference_not_found',404,'Poste hors périmètre');
+      if(post.archived_at){await client.query('COMMIT');return {outcome:'replayed',reference:post};}
+      if(post.center_archived_at||post.structure_charge_id||canonicalPosts.some(p=>p.code===post.code&&p.centerCode===post.center_code&&p.familyCode===post.family_code))throw failUsed();
+      const {rows:[open]}=await client.query('SELECT EXISTS(SELECT 1 FROM economic_cost_commitments k WHERE k.post_id=$1 AND k.amount_native>(SELECT COALESCE(SUM(m.amount_native),0) FROM economic_cost_commitment_movements m WHERE m.commitment_id=k.id)) AS pending',[id]);
+      if(open.pending)throw fail('economic_reference_open_commitments',409,'Libérez ou rapprochez les engagements ouverts avant archivage');
+      previous={id,label:post.label};result=(await client.query('UPDATE economic_cost_posts SET archived_at=now() WHERE id=$1 RETURNING *',[id])).rows[0];
+    }else{
+      const {rows:centers}=await client.query('SELECT * FROM economic_cost_centers WHERE id=ANY($1::uuid[]) AND market_id IS NOT DISTINCT FROM $2::uuid ORDER BY id FOR UPDATE',[[id,...(target?[target]:[])],marketId]);
+      const center=centers.find(c=>c.id===id),destination=target?centers.find(c=>c.id===target):null;
+      if(!center||target&&!destination)throw fail('economic_reference_not_found',404,'Centre hors périmètre');
+      if(center.archived_at){
+        if((center.successor_center_id||null)!==target)throw fail('economic_reference_conflict',409,'Centre déjà archivé');
+        await client.query('COMMIT');return {outcome:'replayed',reference:center};
+      }
+      if(canonicalCenters.has(center.code)||target&&(canonicalCenters.has(destination.code)||destination.archived_at))throw fail('economic_reference_protected',409,'Référentiel canonique ou centre destinataire indisponible');
+      const {rows:posts}=await client.query('SELECT p.*,EXISTS(SELECT 1 FROM economic_cost_budget_revisions b WHERE b.post_id=p.id) OR EXISTS(SELECT 1 FROM economic_cost_commitments k WHERE k.post_id=p.id) AS has_financial,EXISTS(SELECT 1 FROM economic_cost_commitments k WHERE k.post_id=p.id AND k.amount_native>(SELECT COALESCE(SUM(m.amount_native),0) FROM economic_cost_commitment_movements m WHERE m.commitment_id=k.id)) AS pending FROM economic_cost_posts p WHERE p.center_id=$1 AND p.archived_at IS NULL ORDER BY p.id FOR UPDATE OF p',[id]);
+      if(posts.some(p=>p.structure_charge_id))throw failUsed();
+      if(posts.some(p=>p.pending))throw fail('economic_reference_open_commitments',409,'Engagements ouverts : archivage impossible');
+      if(target){
+        if(posts.some(p=>p.has_financial))throw failUsed();
+        // Copy reference categories/resources by exact code and compatible label;
+        // the unused posts keep their UUID and move within the same market.
+        const {rows:families}=await client.query('SELECT id,code,label FROM economic_cost_families WHERE center_id=$1 ORDER BY id',[id]);
+        const {rows:resources}=await client.query('SELECT id,code,label,resource_kind FROM economic_cost_resources WHERE center_id=$1 ORDER BY id',[id]);
+        const familyMap=new Map(),resourceMap=new Map();
+        for(const f of families){
+          await client.query('INSERT INTO economic_cost_families(center_id,code,label) VALUES($1,$2,$3) ON CONFLICT(center_id,code) DO NOTHING',[target,f.code,f.label]);
+          const {rows:[d]}=await client.query('SELECT id,label FROM economic_cost_families WHERE center_id=$1 AND code=$2',[target,f.code]);
+          if(d.label!==f.label)throw fail('economic_reference_conflict',409,'Catégorie incompatible dans le centre destinataire');
+          familyMap.set(f.id,d.id);
+        }
+        for(const r of resources){
+          await client.query('INSERT INTO economic_cost_resources(center_id,code,label,resource_kind) VALUES($1,$2,$3,$4) ON CONFLICT(center_id,code) DO NOTHING',[target,r.code,r.label,r.resource_kind]);
+          const {rows:[d]}=await client.query('SELECT id,label,resource_kind FROM economic_cost_resources WHERE center_id=$1 AND code=$2',[target,r.code]);
+          if(d.label!==r.label||d.resource_kind!==r.resource_kind)throw fail('economic_reference_conflict',409,'Ressource incompatible dans le centre destinataire');
+          resourceMap.set(r.id,d.id);
+        }
+        for(const post of posts){
+          await client.query('UPDATE economic_cost_posts SET center_id=$2,family_id=$3,resource_id=$4 WHERE id=$1',[post.id,target,familyMap.get(post.family_id),post.resource_id?resourceMap.get(post.resource_id):null]);
+          moved++;movedPostIds.push(post.id);
+        }
+      }else await client.query('UPDATE economic_cost_posts SET archived_at=now() WHERE center_id=$1 AND archived_at IS NULL',[id]);
+      previous={id,label:center.label};
+      result=(await client.query('UPDATE economic_cost_centers SET archived_at=now(),is_active=false,successor_center_id=$2 WHERE id=$1 RETURNING *',[id,target])).rows[0];
+    }
+    await audit(client,{actorUserId:actor.id,marketId,action:'ECONOMIC_COST_REFERENCE_ARCHIVED',before:previous,after:{kind,id,targetCenterId:target,moved,movedPostIds,reason}});
+    await client.query('COMMIT');return {outcome:'updated',reference:result,moved};
+  }catch(e){try{await client.query('ROLLBACK');}catch(_){}if(e.code==='23505')throw fail('economic_reference_conflict',409,'Code déjà utilisé dans le centre destinataire');throw e;}finally{client.release();}
+}
+module.exports={changeCostReferenceLifecycle,updateCostPost,renameCostReference,parseReferenceLabel,postProvisioningDefinitions,createPost,parsePost,analyticalCenterDefinitions,allocationReference,getCostReferenceReadiness,provisionCostReferences,initializeCostReferences,configureReference,listResponsibleCandidates};

@@ -6,20 +6,20 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 921
+- Scanned code files: 924
 - Files with full headers: 834
-- Files with lite headers: 87
-- Files with any headers: 921
+- Files with lite headers: 90
+- Files with any headers: 924
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2605
-- Edges: 12640
-- DB tables: 294
+- Graph nodes: 2610
+- Edges: 12688
+- DB tables: 296
 - Doctrines: 940
 - Impact areas: 219
 - Unresolved code edges: 0
-- Tables multi-écrivains directs (>=2): 114
+- Tables multi-écrivains directs (>=2): 115
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
@@ -33,13 +33,13 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 154
+- catalog: 156
 - checkout: 4
 - customs: 8
 - dashboard: 34
 - decision-signals: 14
 - documents: 17
-- economic-engine: 78
+- economic-engine: 79
 - external-provider-contracts: 1
 - finance: 3
 - incident-management: 5
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 147
 - route-manifest: 1
 - schema: 1
-- service: 572
+- service: 575
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -838,6 +838,8 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/catalog-media-visual-fr-proof.js -> owner catalog (catalog-media-visual-fr-proof)
 - services/catalog-qualified-supplier-offer.js -> owner backend-core (catalog-qualified-supplier-offer)
 - services/catalog-refinery-combined-proof.js -> owner catalog (catalog-refinery-combined-proof)
+- services/catalog-sheet-revision-media.js -> owner catalog (catalog-sheet-revision-media)
+- services/catalog-sheet-revision-variants.js -> owner catalog (catalog-sheet-revision-variants)
 - services/catalog-supplier-video.js -> owner catalog (catalog-supplier-video)
 - services/catalog-visual-fr-evidence-read.js -> owner catalog (catalog-visual-fr-evidence-read)
 - services/catalog-visual-fr-human-review-write.js -> owner catalog (catalog-visual-fr-human-review-write)
@@ -846,6 +848,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/commercial-category-agreement.js -> owner backend-core (frozen-commercial-object-supplier-category-agreement)
 - services/commercial-taxonomy-semantics.js -> owner backend-core (commercial-taxonomy-semantic-intent)
 - services/dashboard-rct1-orders.js -> owner backend-core (rct1-orders-readonly-projection)
+- services/economic-cost-forecast.js -> owner economic-engine (economic-cost-forecast)
 - services/g6-hub-recipe-closure.js -> owner backend-core (g6-hub-recipe-closure)
 - services/g6-local-recipe-scope-guard.js -> owner backend-core (g6-local-recipe-scope-guard)
 - services/g6-recipe-po-cancel-service.js -> owner backend-core (g6-recipe-po-cancel-service)
@@ -940,12 +943,15 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/catalog-visual-fr-human-review-write.js -> catalog_media_visual_fr_reviews
 - WRITE services/catalog-product-mutation-service.js -> catalog_media
 - WRITE services/catalog-promotion.js -> catalog_media
+- WRITE services/catalog-sheet-revision-media.js -> catalog_media
 - WRITE services/catalog-supplier-video.js -> catalog_media
 - WRITE services/catalog-visual-fr-human-review-write.js -> catalog_media
 - WRITE services/catalog-workspace.js -> catalog_media
 - WRITE services/catalog-product-quality-service.js -> catalog_product_quality_notes
 - WRITE services/catalog-product-quality-service.js -> catalog_product_sale_holds
 - WRITE services/catalog-publication-decision-audit.js -> catalog_publication_decision_audit
+- WRITE services/catalog-sheet-revision-media.js -> catalog_sheet_revision_media
+- WRITE services/catalog-to-validate.js -> catalog_sheet_revisions
 - WRITE services/catalog-stock-sync-application.js -> catalog_stock_sync_state
 - WRITE services/catalog-taxonomy-audit.js -> catalog_taxonomy_audit
 - WRITE bootstrap/startup-migrations.js -> charges
@@ -989,9 +995,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-cost-center-read-model.js -> economic_group_period_closures
 - WRITE services/pricing-risk-period.js -> economic_risk_cost_events
 - WRITE services/pricing-risk-period.js -> economic_risk_watermark_events
-- WRITE services/economic-sku-rail-selection.js -> economic_sku_rail_selection_events
-- WRITE bootstrap/crons.js -> economic_snapshots
-- WRITE services/economic-engine-queries.js -> economic_snapshots
 
 ## DB Write-Via Edges (délégation déclarée)
 
@@ -1018,6 +1021,9 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/sourcing-source-autopilot.js -> catalog_media (via sourcing-candidate-actions)
 - WRITE services/sourcing-workspace.js -> catalog_media (via sourcing-candidate-actions)
 - WRITE services/catalog-approval.js -> catalog_publication_decision_audit (via catalog-publication-decision-audit)
+- WRITE routes/admin/system.js -> catalog_sheet_revision_media (via catalog-to-validate)
+- WRITE services/catalog-to-validate.js -> catalog_sheet_revision_media (via catalog-sheet-revision-media)
+- WRITE routes/admin/system.js -> catalog_sheet_revisions (via catalog-to-validate)
 - WRITE services/economic-cost-reference-service.js -> charges (via market-structure-charge-reference)
 - WRITE routes/client-requests.js -> client_notifications (via client-notification-service)
 - WRITE routes/client-requests.js -> client_requests (via market-delegation-client-request-service)
@@ -1112,16 +1118,13 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-local-offer.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-management-recovery.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-network.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-provider.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-settlement.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-structure-event.js -> market_delegation_audit (via market-delegation-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 
 - orders: 33 écrivains directs — routes/admin-customs-shipments.js, routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/orders/cancel.js, routes/orders/qr.js, routes/orders/status.js, routes/parcels.js, routes/tracking.js, services/admin-order-refund.js, services/cash-reminder-service.js, services/customs-shipment-service.js, services/hub-v1-fixture-payment.js, services/inventory-service.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-cost-snapshot.js, services/order-mutation-service.js, services/order-status-machine.js, services/parcel-auto-create-service.js, services/payment-cash-confirm.js, services/payment-paypal.js, services/payment-service.js, services/payment-stripe.js, services/paypal-refund-authority.js, services/pickup-secret-access-service.js, services/pickup-secret-service.js, services/purchasing-admin-service.js, services/qr-collection-core.js, services/routing.js, services/sav-replacement-order.js, services/scan-operations.js, services/stripe-refund-authority.js, services/verify-qr-collection.js
 - alerts: 26 écrivains directs — services/admin-order-refund.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/g6-recipe-po-cancel-service.js, services/notification-service.js, services/notifications/notification-service.js, services/order-payment-confirmation.js, services/payment-cash-confirm.js, services/payment-mobile-money.js, services/payment-paypal.js, services/payment-stripe.js, services/pickup-authorization-service.js, services/pickup-collection-service.js, services/pickup-exceptional-collection-service.js, services/product-publication-guard.js, services/provider-health-service.js, services/purchasing-cancel-service.js, services/purchasing-completion-service.js, services/purchasing-engagement-service.js, services/purchasing-retry-service.js, services/purchasing-trigger-service.js, services/repair-ordered-without-purchase-orders.js, services/scan-operations.js, services/supplier-shortage-service.js, utils/alerts.js, utils/parcelSync.js
 - parcels: 16 écrivains directs — routes/admin-customs-shipments.js, routes/admin/system.js, routes/carriers.js, routes/parcels.js, routes/transitaire-api.js, services/auto-parcel.js, services/local-relay-receipt-service.js, services/parcel-auto-create-service.js, services/parcel-mutation-service.js, services/parcel-operations.js, services/parcel-security.js, services/purchasing-completion-service.js, services/scan-engine.js, services/simulator/cleanup.js, services/simulator/state-advancer.js, utils/parcelSync.js
-- products: 12 écrivains directs — routes/admin/system.js, services/catalog-approval.js, services/catalog-candidate-product-service.js, services/catalog-enrichment.js, services/catalog-field-sync-application.js, services/catalog-overrides.js, services/catalog-product-mutation-service.js, services/catalog-workspace.js, services/product-admin-service.js, services/product-sku-service.js, services/product-stock-service.js, services/refinery-fr-recheck.js
+- products: 13 écrivains directs — routes/admin/system.js, services/catalog-approval.js, services/catalog-candidate-product-service.js, services/catalog-enrichment.js, services/catalog-field-sync-application.js, services/catalog-overrides.js, services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-workspace.js, services/product-admin-service.js, services/product-sku-service.js, services/product-stock-service.js, services/refinery-fr-recheck.js
 - scans: 12 écrivains directs — routes/admin/delete-order-cascade.js, routes/transit-dashboard.js, services/local-relay-receipt-service.js, services/pickup-collection-recorder.js, services/pickup-collection-service.js, services/relay-parcel-item-reconciliation.js, services/scan-operations.js, services/scan-write-service.js, services/simulator/cleanup.js, services/simulator/state-advancer.js, services/verify-qr-collection.js, utils/parcelSync.js
 - order_status_history: 10 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/admin/users.js, routes/orders/cancel.js, services/hub-v1-fixture-payment.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-status-machine.js, services/paypal-refund-authority.js, services/stripe-refund-authority.js
 - parcel_items: 10 écrivains directs — routes/admin/system.js, routes/parcels.js, services/auto-parcel.js, services/local-relay-receipt-service.js, services/parcel-item-mutation-service.js, services/purchasing-completion-service.js, services/relay-parcel-item-reconciliation.js, services/scan-engine.js, services/simulator/cleanup.js, services/simulator/state-advancer.js
@@ -1134,13 +1137,13 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - purchase_lines: 7 écrivains directs — services/g6-recipe-po-cancel-service.js, services/purchase-line-snapshot.js, services/purchasing-admin-service.js, services/purchasing-cancel-service.js, services/purchasing-engagement-service.js, services/purchasing-grouped-service.js, services/purchasing-trigger-service.js
 - purchase_orders: 7 écrivains directs — services/g6-recipe-po-cancel-service.js, services/purchasing-admin-service.js, services/purchasing-cancel-service.js, services/purchasing-cj-grouped-execution.js, services/purchasing-completion-service.js, services/purchasing-engagement-service.js, services/purchasing-grouped-service.js
 - refund_execution_intents: 7 écrivains directs — services/item-refund-psp-orchestrator.js, services/item-refund-reservation-service.js, services/paypal-refund-authority.js, services/refund-intent-ledger.js, services/refund-intent-reconciliation.js, services/sav-ledger-refund.js, services/stripe-refund-authority.js
+- catalog_media: 6 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-sheet-revision-media.js, services/catalog-supplier-video.js, services/catalog-visual-fr-human-review-write.js, services/catalog-workspace.js
 - market_delegation_audit: 6 écrivains directs — middleware/market-operator-object-scope.js, middleware/require-market-delegated-capability.js, middleware/require-market-execution-capability.js, services/cash-deposit-service.js, services/market-delegation-service.js, services/market-transport-sale-rate-command.js
 - parcel_events: 6 écrivains directs — services/local-relay-receipt-service.js, services/parcel-item-mutation-service.js, services/parcel-security.js, services/parcel-shipment-handover.js, services/relay-parcel-item-reconciliation.js, utils/parcelSync.js
 - scan_events: 6 écrivains directs — routes/admin/system.js, routes/admin/users.js, routes/transitaire-api.js, services/hub-operations.js, services/parcel-auto-create-service.js, services/scan-engine.js
 - shared_cart_events: 6 écrivains directs — services/cart-share-service.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-internals.js, services/shared-cart-lifecycle.js, services/shared-cart-queries.js
 - supplier_execution_payments: 6 écrivains directs — services/supplier-payment-orchestrator.js, services/supplier-payment-proof-persistence.js, services/supplier-payment-state.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-payment-recovery.js, services/suppliers/cj-supplier-payment-runtime.js
 - transaction_documents: 6 écrivains directs — routes/documents.js, services/documents/customs-invoice.js, services/documents/document-service.js, services/documents/pickup-proof.js, services/documents/refund-receipt.js, services/documents/wallet-receipt.js
-- catalog_media: 5 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-supplier-video.js, services/catalog-visual-fr-human-review-write.js, services/catalog-workspace.js
 - finance_config: 5 écrivains directs — bootstrap/startup-migrations.js, routes/admin-costing.js, routes/admin-finance-config.js, services/economic-config.js, services/economic-engine-queries.js
 - invoices: 5 écrivains directs — routes/admin/system.js, routes/documents.js, routes/invoices.js, services/invoice-service.js, services/order-payment-confirmation.js
 - order_item_real_cost_allocations: 5 écrivains directs — services/cost-allocation/_helpers.js, services/cost-allocation/allocate.js, services/cost-allocation/index.js, services/cost-allocation/manual-cost-entry-service.js, services/transport-cost-allocation.js

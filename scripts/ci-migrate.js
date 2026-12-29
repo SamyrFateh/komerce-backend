@@ -88,6 +88,20 @@ const STRUCTURAL_PROBES = Object.freeze({
        WHERE key IN ('CANONICAL_MARGIN_WRITER_ENABLED', 'CANONICAL_MARGIN_WRITE_PROVISIONAL')`);
     return Boolean(row && row.ok);
   },
+  // 517 adds both schema and the canonical commercial glossary. Schema-only
+  // snapshots do not contain the OBJECT/FACT rows; replay the idempotent seed.
+  '517_catalog_glossary_simple_sheet.sql': async (client) => {
+    const { rows: [schema] } = await client.query(`
+      SELECT COUNT(*)::int = 3 AS ok FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='catalog_glossary'
+        AND column_name IN ('kind','icon','is_generic')`);
+    if (schema?.ok !== true) return false;
+    const { rows: [data] } = await client.query(`
+      SELECT COUNT(*) FILTER (WHERE kind='OBJECT') > 500
+        AND COUNT(*) FILTER (WHERE kind='FACT') > 90 AS ok
+      FROM public.catalog_glossary WHERE is_active=TRUE`);
+    return data?.ok === true;
+  },
   '276_market_delegation_operating_governance.sql': async (client) => {
     const { rows: [row] } = await client.query(`
       SELECT

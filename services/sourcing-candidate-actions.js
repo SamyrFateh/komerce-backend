@@ -122,7 +122,7 @@ async function updateCandidate(id, body = {}, actorId = null, q = db) {
 }
 
 /** `keepState` : refaire l'analyse d'un produit déjà remis au Catalogue (douane complétée) sans le sortir du Catalogue. */
-async function scanCandidate(id, actorId = null, q = db, { keepState = false } = {}) {
+async function scanCandidate(id, actorId = null, q = db, { keepState = false, eligibilityVerdict } = {}) {
   const candidate = await requireCandidate(id, q);
   const config = await pricingEngine.loadGlobalConfig();
   const scan = await scanner.scanCandidate(candidate, { config });
@@ -131,6 +131,7 @@ async function scanCandidate(id, actorId = null, q = db, { keepState = false } =
     sourcing_decision: scan.sourcing_decision,
     reason: scan.reason,
     recommended_action: scan.recommended_action,
+    ...(eligibilityVerdict===undefined?{}:{eligibility:eligibilityVerdict}),
   };
   const { rows } = await q.query(
     `UPDATE sourcing_candidates
@@ -152,7 +153,7 @@ async function recordCommercialProofs(candidateRef, { reference = null, files = 
   if (!candidate) throw new SourcingCandidateActionError(404, 'Candidat introuvable', 'candidate_not_found');
   await q.query(
     `INSERT INTO sourcing_candidate_events (candidate_id, event_type, changes, triggered_by) VALUES ($1, 'note_added', $2, $3)`,
-    [candidate.id, JSON.stringify({ commercial_proofs: { reference, files: files.map(f => ({ url: f.url, sha256: f.sha256, file_id: f.file_id || null, name: f.name || null })) } }), actorId || null]);
+    [candidate.id, JSON.stringify({ commercial_proofs: { reference, files: files.map(f => ({ url: f.url, sha256: f.sha256, file_id: f.file_id || null, name: f.name || null, ...(f.private === true ? { private: true } : {}) })) } }), actorId || null]);
 }
 
 async function watchlistCandidate(id, actorId = null, q = db) {
@@ -611,7 +612,62 @@ async function linkCandidateToExistingProduct(client, { importId, supplierName, 
   return { candidate_id: cand.id };
 }
 
+/** Complete only the purchase fields of a locked, already handed-off draft. Identity and raw payload are immutable. */
+async function completeLocalDraftPurchase(client, candidate, { price, currency, unitPrices, proof }, actorId) {
+  const contract=candidate.normalized_source_contract;
+  if(candidate.state!=='imported_to_catalog'||candidate.raw_payload?.draft_only!==true||candidate.purchase_price!=null||!contract||String(contract.schema_version)!=='2')
+    throw new SourcingCandidateActionError(409,'Brouillon d’achat non complétable','draft_purchase_not_eligible');
+  const units=contract.sellable_units||[];
+  if(!units.length||units.some(u=>u.is_active===false||u.purchase_price!=null||u.stock_available!=null||!Object.hasOwn(unitPrices,u.supplier_sku)))
+    throw new SourcingCandidateActionError(409,'Identités ou prix source non concordants','draft_purchase_source_mismatch');
+  const next={...contract,purchase_price:price,currency,stock_available:0,sellable_units:units.map(u=>({...u,purchase_price:unitPrices[u.supplier_sku],currency,stock_available:0}))};
+  const updated=await updateCandidate(candidate.id,{purchase_price:price,currency},actorId,client);
+  if(!(Number(updated.purchase_price_kmf)>0)) throw new SourcingCandidateActionError(409,'Conversion de coût indisponible','draft_purchase_cost_unavailable');
+  await client.query('UPDATE sourcing_candidates SET normalized_source_contract=$2::jsonb,stock_available=0 WHERE id=$1',[candidate.id,JSON.stringify(next)]);
+  await recordCommercialProofs(candidate.candidate_ref,{reference:proof,files:[]},actorId,client);
+  await client.query("INSERT INTO sourcing_candidate_events (candidate_id,event_type,changes,triggered_by) VALUES ($1,'data_correction',$2,$3)",[candidate.id,JSON.stringify({action:'COMPLETE_LOCAL_DRAFT_PURCHASE',price,currency,unitPrices}),actorId]);
+  // The initial eligibility decision is preserved: local circuit certification still enforces the existing gates.
+  await require('./catalog-product-mutation-service').updateSourcingFields(client,candidate.product_id,{cost_price_kmf:Number(updated.purchase_price_kmf)});
+  return {candidate_ref:candidate.candidate_ref};
+}
+
+/** Complete the already-imported central draft; no new product, PO, receipt or publication. */
+async function completeHubDraftPurchase(client,candidate,{price,currency,unitPrices,unitQuantities,proof},actorId){
+  const contract=candidate.normalized_source_contract,units=contract?.sellable_units;
+  if(candidate.state!=='imported_to_catalog'||candidate.raw_payload?.draft_only!==true||candidate.purchase_price!=null||String(contract?.schema_version)!=='2'||!Array.isArray(units)||!units.length||String(candidate.scan_result?.sourcing_decision||'').toUpperCase()==='EXCLUDED')throw new SourcingCandidateActionError(409,'Brouillon Hub non complétable','hub_draft_not_eligible');
+  if(units.some(u=>u.is_active===false||u.purchase_price!=null||u.stock_available!=null||!Object.hasOwn(unitPrices,u.supplier_sku)||!Object.hasOwn(unitQuantities,u.supplier_sku)))throw new SourcingCandidateActionError(409,'Conditions ou identités source modifiées','hub_draft_source_drift');
+  const eligibility=require('./catalog-eligibility'),verdict=eligibility.checkEligibility(candidate,await eligibility.loadActiveExclusions(client));
+  if(verdict?.layer==='absolute')throw new SourcingCandidateActionError(409,'Produit exclu par les règles catalogue','candidate_excluded');
+  const completed=units.map(u=>({...u,purchase_price:unitPrices[u.supplier_sku],currency,stock_available:unitQuantities[u.supplier_sku]})),total=completed.reduce((sum,u)=>sum+u.stock_available,0);
+  if(!Number.isFinite(price)||price<=0||completed.some(u=>!Number.isFinite(u.purchase_price)||u.purchase_price<=0||!Number.isSafeInteger(u.stock_available)||u.stock_available<0)||!Number.isSafeInteger(total)||total>2147483647)throw new SourcingCandidateActionError(422,'Prix ou disponibilité fournisseur invalide','hub_draft_purchase_invalid');
+  const next={...contract,purchase_price:price,currency,stock_available:total,sellable_units:completed};
+  const updated=await updateCandidate(candidate.id,{purchase_price:price,currency},actorId,client);
+  if(!(Number(updated.purchase_price_kmf)>0))throw new SourcingCandidateActionError(409,'Conversion de coût indisponible','draft_purchase_cost_unavailable');
+  await client.query('UPDATE sourcing_candidates SET normalized_source_contract=$2::jsonb,stock_available=$3 WHERE id=$1',[candidate.id,JSON.stringify(next),total]);
+  await require('./catalog-promotion').completeDraftSupplierAvailability(client,candidate.product_id,completed);
+  await require('./supplier-registry-service').completeHubDraftMapping(client,{productId:candidate.product_id,supplierId:candidate.supplier_id,supplierSku:candidate.supplier_product_id,price,currency});
+  await require('./catalog-product-mutation-service').updateSourcingFields(client,candidate.product_id,{cost_price_kmf:Number(updated.purchase_price_kmf)});
+  await recordCommercialProofs(candidate.candidate_ref,{reference:proof,files:[]},actorId,client);
+  const scanned=await scanCandidate(candidate.id,actorId,client,{keepState:true,eligibilityVerdict:verdict||null});
+  const decision=scanned?.scan_result?.sourcing_decision||'WATCH';
+  if(String(decision).toUpperCase()==='EXCLUDED')throw new SourcingCandidateActionError(409,'Produit exclu','candidate_excluded');
+  await client.query("INSERT INTO sourcing_candidate_events (candidate_id,event_type,changes,triggered_by) VALUES ($1,'data_correction',$2,$3)",[candidate.id,JSON.stringify({action:'COMPLETE_HUB_DRAFT_PURCHASE',price,currency,unitPrices,unitQuantities,decision}),actorId]);
+  return {product_ref:candidate.product_ref,supplier_available:total,sourcing_decision:decision,physical_stock_changed:false,publication_changed:false};
+}
+
+/** Append/retire zero-availability units in the locked manual source contract; raw import remains immutable. */
+async function applyVariantRevisionSource(client,source,next,changes,actorId){
+  const {rowCount}=await client.query(`UPDATE sourcing_candidates SET normalized_source_contract=$3::jsonb,updated_at=NOW()
+    WHERE id=$1 AND normalized_source_contract=$2::jsonb AND state='imported_to_catalog'`,[source.id,JSON.stringify(source.contract),JSON.stringify(next)]);
+  if(rowCount!==1)throw new SourcingCandidateActionError(409,'Contrat fournisseur modifié','revision_variants_conflict');
+  await client.query("INSERT INTO sourcing_candidate_events (candidate_id,event_type,changes,triggered_by) VALUES ($1,'data_correction',$2,$3)",
+    [source.id,JSON.stringify({action:'CATALOG_VARIANT_REVISION',...changes}),actorId]);
+}
+
 module.exports = {
+  applyVariantRevisionSource,
+  completeHubDraftPurchase,
+  completeLocalDraftPurchase,
   recordCommercialProofs,
   linkCandidateToExistingProduct,
   SourcingCandidateActionError,

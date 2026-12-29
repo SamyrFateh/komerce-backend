@@ -92,6 +92,7 @@ module.exports = {
     ],
     services: [
       'services/economic-cost-center-read-model.js',
+      'services/economic-cost-forecast.js',
       'services/economic-cost-budget-service.js',
       'services/economic-cost-commitment-service.js',
       'services/economic-cost-post-actual-service.js',
@@ -180,6 +181,8 @@ module.exports = {
       'migrations/453_local_stock_economic_receipt_lots.sql',
       'migrations/454_local_stock_economic_multi_lot.sql',
       'migrations/431_economic_cost_budget_revisions.sql',
+      'migrations/518_economic_cost_budget_forecast.sql',
+      'migrations/519_economic_cost_reference_lifecycle.sql',
       'migrations/430_economic_cost_center_reference.sql',
       'migrations/235_sourcing_pln_rate.sql',
       'migrations/019_finance_columns.sql',

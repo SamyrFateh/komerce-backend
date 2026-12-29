@@ -3433,7 +3433,7 @@
             ]
           },
           "migrations": {
-            "count": 28,
+            "count": 30,
             "files": [
               {
                 "declared": "migrations/098_catalog_refinery_foundation.sql",
@@ -3573,6 +3573,16 @@
               {
                 "declared": "migrations/517_catalog_glossary_simple_sheet.sql",
                 "resolvedPath": "migrations/517_catalog_glossary_simple_sheet.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/520_catalog_sheet_revisions.sql",
+                "resolvedPath": "migrations/520_catalog_sheet_revisions.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/521_catalog_sheet_revision_media.sql",
+                "resolvedPath": "migrations/521_catalog_sheet_revision_media.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -3828,7 +3838,7 @@
             ]
           },
           "services": {
-            "count": 96,
+            "count": 98,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -4013,6 +4023,16 @@
               {
                 "declared": "services/catalog-run-progress.js",
                 "resolvedPath": "services/catalog-run-progress.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/catalog-sheet-revision-media.js",
+                "resolvedPath": "services/catalog-sheet-revision-media.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/catalog-sheet-revision-variants.js",
+                "resolvedPath": "services/catalog-sheet-revision-variants.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5463,7 +5483,7 @@
             ]
           }
         },
-        "totalFiles": 553,
+        "totalFiles": 557,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 35,
@@ -5767,6 +5787,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "catalog_sheet_revision_media",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "catalog_sheet_revisions",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "catalog_stock_sync_state",
             "resolution": "declared-table-owner"
           },
@@ -5896,6 +5924,18 @@
           },
           {
             "table": "catalog_publication_decision_audit",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "catalog_sheet_revision_media",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "catalog_sheet_revisions",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -6081,6 +6121,14 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "catalog_sheet_revision_media",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "catalog_sheet_revisions",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "catalog_stock_sync_state",
             "resolution": "declared-table-owner"
           },
@@ -6210,6 +6258,18 @@
           },
           {
             "table": "catalog_publication_decision_audit",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "catalog_sheet_revision_media",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "catalog_sheet_revisions",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -7561,7 +7621,7 @@
             ]
           },
           "dash": {
-            "count": 363,
+            "count": 364,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8211,6 +8271,11 @@
               {
                 "declared": "dashboards/canonical/js/client-requests.js",
                 "resolvedPath": "public/dashboards/canonical/js/client-requests.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/js/cockpit-pattern.js",
+                "resolvedPath": "public/dashboards/canonical/js/cockpit-pattern.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11371,7 +11436,7 @@
             ]
           }
         },
-        "totalFiles": 770,
+        "totalFiles": 771,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -13817,7 +13882,7 @@
             ]
           },
           "migrations": {
-            "count": 42,
+            "count": 44,
             "files": [
               {
                 "declared": "migrations/019_finance_columns.sql",
@@ -14028,6 +14093,16 @@
                 "declared": "migrations/454_local_stock_economic_multi_lot.sql",
                 "resolvedPath": "migrations/454_local_stock_economic_multi_lot.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/518_economic_cost_budget_forecast.sql",
+                "resolvedPath": "migrations/518_economic_cost_budget_forecast.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/519_economic_cost_reference_lifecycle.sql",
+                "resolvedPath": "migrations/519_economic_cost_reference_lifecycle.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
@@ -14102,7 +14177,7 @@
             ]
           },
           "services": {
-            "count": 65,
+            "count": 66,
             "files": [
               {
                 "declared": "scripts/market-cost-attribution-conservation-check.js",
@@ -14202,6 +14277,11 @@
               {
                 "declared": "services/economic-cost-commitment-service.js",
                 "resolvedPath": "services/economic-cost-commitment-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/economic-cost-forecast.js",
+                "resolvedPath": "services/economic-cost-forecast.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -15077,7 +15157,7 @@
             ]
           }
         },
-        "totalFiles": 261,
+        "totalFiles": 264,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

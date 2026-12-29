@@ -39,6 +39,7 @@ describe('authkey-client — staging whitelist guard', () => {
 
   beforeEach(() => {
     jest.resetModules();
+    delete process.env.KOMERCE_ENV;
     global.fetch = jest.fn();
   });
 
@@ -246,6 +247,7 @@ describe('authkey-client — toBodyValues (via callAuthKey)', () => {
 
   beforeEach(() => {
     jest.resetModules();
+    delete process.env.KOMERCE_ENV;
     process.env.NODE_ENV = 'production';
     process.env.AUTHKEY_API_KEY = 'test-key';
   });
@@ -323,6 +325,7 @@ describe('authkey-client — callAuthKey', () => {
 
   beforeEach(() => {
     jest.resetModules();
+    delete process.env.KOMERCE_ENV;
     process.env.NODE_ENV = 'production';
   });
 
@@ -437,6 +440,7 @@ describe('authkey-client — callAuthKeyText', () => {
 
   beforeEach(() => {
     jest.resetModules();
+    delete process.env.KOMERCE_ENV;
     process.env.NODE_ENV = 'production';
     process.env.AUTHKEY_API_KEY = 'test-key';
   });
@@ -476,6 +480,7 @@ describe('authkey-client — callAuthKeyText', () => {
 
   it('bloque en staging si le numéro n\'est pas whitelisté', async () => {
     jest.resetModules();
+    delete process.env.KOMERCE_ENV;
     process.env.NODE_ENV = 'staging';
     process.env.AUTHKEY_ALLOWED_PHONES = '+33600000000';
     process.env.AUTHKEY_API_KEY = 'test-key';
@@ -529,6 +534,7 @@ describe('authkey-client — notify* wrappers', () => {
 
   beforeEach(() => {
     jest.resetModules();
+    delete process.env.KOMERCE_ENV;
     process.env.NODE_ENV = 'production';
     process.env.AUTHKEY_API_KEY = 'test-key';
     mockFetchOnce({ Status: 'success', MessageID: 'ok' });

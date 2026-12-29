@@ -94,8 +94,8 @@ test('la continuité Sourcing expose les quatre opérations et leurs champs obse
 });
 
 test('D2d: les 17 réponses explicites concordent avec le snapshot, sans faux HTTP 200', () => {
-  const marker = 'const RESPONSE_OVERRIDES = {\n  // D2d:';
-  const block = source.split(marker)[1].split('\n  // End D2d.')[0];
+  const marker = '\n  // D2d:';
+  const block = source.split('const RESPONSE_OVERRIDES = {')[1].split(marker)[1].split('\n  // End D2d.')[0];
   const entries = block.split('\n').slice(1).filter(line => /^  "/.test(line));
   expect(entries).toHaveLength(17);
   for (const line of entries) {

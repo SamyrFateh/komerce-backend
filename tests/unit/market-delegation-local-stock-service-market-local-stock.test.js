@@ -42,6 +42,7 @@ beforeEach(() => {
   auditRows = [];
   client = { release: jest.fn(), query: jest.fn(async (sql, p) => {
     if (/FROM relais WHERE id/.test(sql)) return { rows: p[0] === 'r1' ? [{ id: 'r1', market_id: MARKET }] : p[0] === 'r-other' ? [{ id: 'r-other', market_id: 'm-cg' }] : [] };
+    if (/SELECT 1 FROM products p WHERE p.id/.test(sql)) { expect(p[1]).toBe(MARKET); return { rows: p[0] === 'p-foreign' ? [] : [{ '?column?': 1 }] }; }
     if (/FROM products WHERE id/.test(sql)) return { rows: p[0] === 'p-off' ? [{ id: 'p-off', is_active: false }] : [{ id: p[0], is_active: true }] };
     if (/FROM market_delegation_audit/.test(sql)) return { rows: auditRows.filter(r => r.key === p[1] && (p.length<3 || r.actor===p[2])).map(r => ({ actor_user_id:r.actor, payload_after: r.after })) };
     return { rows: [] };
@@ -109,6 +110,11 @@ describe('POST receipts — effet', () => {
     expect((await post({ product_id: 'p-off' })).status).toBe(422);
     expect(local.setLocalStock).not.toHaveBeenCalled();
   });
+});
+
+test('foreign catalogue product is rejected before stock mutation', async () => {
+  expect((await post({ product_id: 'p-foreign' })).status).toBe(404);
+  expect(local.setLocalStock).not.toHaveBeenCalled();
 });
 
 describe('PUT exposure', () => {
@@ -218,6 +224,6 @@ describe('recherche produit pour la réception', () => {
     expect(res.body.products).toHaveLength(20);
     const [sql, params] = client.query.mock.calls.find(([q]) => /product_ref ILIKE/.test(q));
     expect(sql).toMatch(/p\.is_active/);
-    expect(params).toEqual(['%50\\%\\_a%', '50%_a']);
+    expect(params).toEqual(['%50\\%\\_a%', '50%_a', MARKET]);
   });
 });

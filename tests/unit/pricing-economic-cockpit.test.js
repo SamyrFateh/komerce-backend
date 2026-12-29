@@ -57,10 +57,10 @@ test('V7 scoped center -> family -> post drill-down uses server data; one family
   expect(texts(host)).toContain('10,00 EUR · partiel (1/2)');
   expect(texts(host)).toContain('7,00 EUR');
   expect(texts(host)).toContain('2,03 EUR · structure partielle');
-  find(host,'Consulter').click();
-  expect(find(host,'Salaires')).toBeTruthy();expect(find(host,'Équipement')).toBeUndefined();
+  find(host,'Ouvrir').click();
+  expect(find(host,'Salaires')).toBeTruthy();expect(find(host,'Équipement')).toBeTruthy();
   find(host,'Salaires').click();expect(texts(host)).toContain('Équipe');
-  find(host,'Matériel').click();expect(find(host,'Salaires')).toBeUndefined();expect(find(host,'Équipement')).toBeTruthy();
+  find(host,'Équipement').click();expect(find(host,'Salaires')).toBeTruthy();expect(find(host,'Équipement')).toBeTruthy();
   expect(texts(host)).not.toContain('Équipe');find(host,'Tous les centres').click();
   expect(texts(host)).toContain('Centres de coûts');
 });
@@ -196,7 +196,7 @@ test('budget form is contextual and hidden for non-central readers',()=>{
   const base={...activityModel,centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',budget:{native:'100.0000',currency:'EUR',revision:2}}]};
   for(const central of [false,true]){
     const view=createV7CostCenters(doc,{...base,central},{reviseBudget:jest.fn()});
-    find(view,'Consulter').click();find(view,'Poste').click();
+    find(view,'Ouvrir').click();find(view,'Poste').click();
     expect(Boolean(find(view,'Valider le budget'))).toBe(central);
   }
   const form=createV7BudgetForm(doc,base,base.posts[0],{reviseBudget:jest.fn()});
@@ -207,7 +207,7 @@ test('commitment forms expose only scoped canonical charge candidates and author
   const base={...activityModel,centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',commitments:[{id:'k',currency:'EUR',remaining_native:'10.0000',evidence_ref:'Contrat'}],eligibleStructureFacts:[{id:'fact',currency:'EUR',remainingNative:'5.00',evidenceRef:'Facture'},{id:'other',currency:'KMF',remainingNative:'10.00',evidenceRef:'Autre devise'}]}]};
   for(const central of [false,true]){
     const view=createV7CostCenters(doc,{...base,central},{openCommitment:jest.fn(),moveCommitment:jest.fn()});
-    find(view,'Consulter').click();find(view,'Poste').click();
+    find(view,'Ouvrir').click();find(view,'Poste').click();
     expect(Boolean(find(view,'Enregistrer l’engagement'))).toBe(central);
     expect(Boolean(find(view,'Libérer'))).toBe(central);
     expect(Boolean(find(view,'Consommer l’engagement'))).toBe(central);
@@ -219,7 +219,7 @@ test('actual entry is available only for linked structure posts and authorized a
   const base={...activityModel,centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',acceptsStructureActual:true},{id:'q',center_id:'a',family_id:'f',label:'Opération',acceptsStructureActual:false}]};
   for(const central of [false,true]){
     const view=createV7CostCenters(doc,{...base,central},{openCommitment:jest.fn(),moveCommitment:jest.fn(),recordActual:jest.fn()});
-    find(view,'Consulter').click();find(view,'Poste').click();
+    find(view,'Ouvrir').click();find(view,'Poste').click();
     expect(Boolean(find(view,'Enregistrer la charge'))).toBe(central);
     find(view,'Opération').click();
     expect(find(view,'Enregistrer la charge')).toBeUndefined();
@@ -230,7 +230,7 @@ test('post creation is inside the selected family and absent for read-only reade
   const base={...activityModel,centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],resources:[{id:'r',center_id:'a',label:'Ressource locale'},{id:'r2',center_id:'b',label:'Ressource étrangère'}],posts:[]};
   for(const central of [false,true]){
     const view=createV7CostCenters(doc,{...base,central},{createPost:jest.fn()});
-    find(view,'Consulter').click();
+    find(view,'Ouvrir').click();
     expect(Boolean(find(view,'Créer le poste'))).toBe(central);
     expect(all(view).some(x=>x.value==='r2')).toBe(false);
   }
@@ -282,7 +282,7 @@ test('preparation exposes budgets only by explicit server capability, not by cen
   const base={...activityModel,preparationOnly:true,central:true,centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',budget:null,commitments:[],acceptsStructureActual:true}]};
   for(const budget of [true,false]){
     const view=createV7CostCenters(doc,{...base,costCapabilities:{budget,reference:false,commitment:false,actual:false,consume:false}},{reviseBudget:jest.fn(),openCommitment:jest.fn(),moveCommitment:jest.fn(),recordActual:jest.fn()});
-    find(view,'Consulter').click();find(view,'Poste').click();
+    find(view,'Ouvrir').click();find(view,'Poste').click();
     expect(Boolean(find(view,'Valider le budget'))).toBe(budget);
     expect(find(view,'Enregistrer l’engagement')).toBeUndefined();
     expect(find(view,'Enregistrer la charge')).toBeUndefined();
@@ -293,9 +293,9 @@ test('reference configuration is secondary to the grid and uses shared canonical
   const model={scope:'GROUP',central:true,centers:[{id:'a',label:'Hub'},{id:'b',label:'Services'}],families:[],posts:[],resources:[]};
   const actions={initializeReferences:jest.fn(),configureReference:jest.fn()};
   const view=createV7CostCenters(doc,model,actions);
-  const grid=view.children.find(n=>n.className==='kmc-v7-center-grid');
+  const grid=view.children.find(n=>n.className==='kmc-eco-center-panel');
   const config=view.children.find(n=>n.tag==='details');
-  expect(grid.children).toHaveLength(2);
+  expect(all(grid).find(n=>n.tag==='tbody').children).toHaveLength(2);
   expect(view.children.indexOf(grid)).toBeLessThan(view.children.indexOf(config));
   expect(config.children[0].textContent).toBe('Configurer les centres');
   expect(config.open).toBeFalsy();
@@ -306,7 +306,7 @@ test('reference configuration is secondary to the grid and uses shared canonical
   expect(all(config).filter(n=>n.tag==='label').every(n=>n.className==='kmc-filter-field')).toBe(true);
   const readOnly=createV7CostCenters(doc,{...model,central:false},actions);
   expect(find(readOnly,'Initialiser les centres, familles et postes')).toBeUndefined();
-  find(view,'Consulter').click();
+  find(view,'Ouvrir').click();
   const detailConfig=view.children.find(n=>n.tag==='details');
   expect(detailConfig.children[0].textContent).toBe('Configurer ce centre');
   expect(detailConfig.open).toBeFalsy();
@@ -334,11 +334,11 @@ test('economic input layout is bounded and reuses canonical tokens without KPI s
  const analyticalCenters=[['PUR','Achats'],['LOG','Logistique'],['MKT','Marketing'],['SAL','Commercialisation'],['SAV','SAV'],['STR','Structure']].map(([code,label])=>({code,label}));
  const model={scope:'GROUP',referenceScope:'CENTRAL_ONLY',analyticalCenters,centers:[{id:'a',code:'LOG',label:'Logistique'},{id:'old',code:'HUB_CENTRAL',label:'Hub central'}]};
  const host=createV7CostCenters(doc,model);
- const grids=all(host).filter(n=>n.className==='kmc-v7-center-grid');
- expect(grids).toHaveLength(1);expect(grids[0].children).toHaveLength(6);
+ const grids=all(host).filter(n=>n.className==='kmc-eco-center-panel');
+ expect(grids).toHaveLength(1);expect(all(grids[0]).find(n=>n.tag==='tbody').children).toHaveLength(6);
  expect(texts(host)).not.toContain('À qualifier · anciennes références (1)');
  expect(texts(host)).not.toContain('Hub central');
- expect(texts(host).filter(t=>t==='Référence non initialisée')).toHaveLength(5);
+ expect(texts(host).filter(t=>t==='À configurer')).toHaveLength(5);
  expect(texts(host).some(t=>t.includes('consolidation des centres à rapprocher'))).toBe(true);
  expect(all(grids[0]).filter(n=>n.tag==='button')).toHaveLength(1);
 
@@ -349,12 +349,12 @@ test("V13 separates audited complementary centers from canonical and legacy refe
  for(const scope of ["GROUP","MARKET"]){
  const model={scope,marketCode:scope==="MARKET"?"KM":null,analyticalCenters,centers:[{id:"canonical",code:"LOG",label:"Logistique"},{id:"custom",code:"CUSTOM",label:"Centre complementaire",manuallyConfigured:true,is_active:false},{id:"legacy",code:"HUB_CENTRAL",label:"Ancien Hub",manuallyConfigured:false},{id:"unknown",code:"UNKNOWN",label:"Centre non audite"}],families:[{id:"f",center_id:"custom",label:"Famille complementaire"}],posts:[]};
  const host=createV7CostCenters(doc,model);
- const grids=all(host).filter(n=>n.className==="kmc-v7-center-grid");
- expect(grids.map(g=>g.children.length)).toEqual([6,1]);
+ const grids=all(host).filter(n=>n.className==="kmc-eco-center-panel");
+ expect(grids.map(g=>all(g).find(n=>n.tag==='tbody').children.length)).toEqual([6,1]);
  expect(texts(host)).toContain("Centre complementaire");
  expect(texts(host)).not.toContain("Ancien Hub");
  expect(texts(host)).not.toContain("Centre non audite");
- find(grids[1],"Consulter").click();
+ find(grids[1],"Ouvrir").click();
  expect(texts(host)).toContain("Famille complementaire");
  }
 });
@@ -437,10 +437,10 @@ test('group center cards display consolidated amounts, keep edits central and sh
  const customs={centerCode:'LOG',observedAmountKmf:null,coveredShipments:0,totalShipments:2,coverage:'NO_OBSERVATIONS'};
  const model={scope:'MARKET',marketCode:'CM',analyticalCenters:[{code:'LOG',label:'Logistique'}],centers:[{id:'a',code:'LOG',label:'Logistique'}],families:[{id:'f',center_id:'a',label:'Transport et douane'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Fret',sourceCostObservation:freight,acceptsStructureActual:false},{id:'q',center_id:'a',family_id:'f',label:'Douane',sourceCostObservation:customs,acceptsStructureActual:false}],sourceCostObservations:{FRET:freight,DOUANE:customs},activityCurrencyProjection:{currency:'XAF',fxStatus:'GOVERNED_KMF_PROJECTION',amounts:{'100.10':'133'}}};
  const host=createV7CostCenters(doc,model);
+ find(host,'Ouvrir').click();
  expect(texts(host)).toContain('133 XAF · 1/2 expéditions');
  expect(texts(host)).toContain('Aucune observation documentée');
  expect(texts(host)).not.toContain('100,1 KMF');
- find(host,'Consulter').click();
  find(host,'Fret').click();
  expect(texts(host)).toContain('Coût source observé · réception relais');
  expect(texts(host)).toContain('133 XAF · 1/2 expéditions');
@@ -478,7 +478,7 @@ test('ECO forms V3 : un seul kit, marqueur kmc-eco-form, valeur actuelle distinc
   const form=createV7BudgetForm(doc,base,base.posts[0],{reviseBudget:jest.fn()});
   expect(form.className).toBe('kmc-v7-budget-form kmc-eco-form');
   const labels=all(form).filter(n=>n.tag==='label').map(n=>n.textContent);
-  expect(labels).toEqual(['Montant proposé (montant natif)','Devise (code ISO 4217)','Motif']);
+  expect(labels).toEqual(['Montant proposé (montant natif)','Devise (code ISO 4217)','Prévision','Motif']);
   expect(texts(form)).toContain('Valeur actuelle : 100 XAF (révision 2)');
   expect(texts(form).some(t=>/Motif de la révision du poste « Salaires » pour 2026-12-01/.test(t))).toBe(true);
   expect(all(form).find(x=>x.name==='currency').maxLength).toBe(3);
@@ -567,14 +567,14 @@ test('mode assistant ECO : file ECO.01-12, zone de validation, préférence mém
   expect(actions.loadEcoJourney).toHaveBeenCalledTimes(1);
   const toggle=has('ecoAssistToggle')[0];toggle.checked=false;toggle.change();expect(store['kmc.eco.assistant']).toBe('off');
   expect(has('ecoAssist')[0].dataset.ecoAssistMode).toBe('off');
-  // V44 : assistant facultatif, COCHE par defaut ; la preference memorisee prime
+  // V44 : assistant facultatif, DECOCHE par defaut ; la preference memorisee prime
   const fresh={createElement:node,defaultView:{localStorage:{getItem:()=>null,setItem(){}}}};
-  const dflt=createV7V6Tabs(fresh,activityModel,'overview',null,actions);await new Promise(r=>setTimeout(r,0));expect(all(dflt).filter(x=>x.dataset&&'ecoAssist' in x.dataset)[0].dataset.ecoAssistMode).toBe('on');
+  const dflt=createV7V6Tabs(fresh,activityModel,'overview',null,actions);await new Promise(r=>setTimeout(r,0));expect(all(dflt).filter(x=>x.dataset&&'ecoAssist' in x.dataset)[0].dataset.ecoAssistMode).toBe('off');
   const plain=createV7V6Tabs(d,activityModel,'overview',null,{});expect(all(plain).filter(x=>x.dataset&&'ecoAssist' in x.dataset)).toHaveLength(0);
 });
 
 test('mode assistant ECO : un redessin entre le clic et le changement ne recoche pas la case',async()=>{
-  const store={};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}}}};
+  const store={'kmc.eco.assistant':'on'};const d={createElement:node,defaultView:{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}}}};
   const actions={assist:true,assistState:{selected:null,market:'CM'},loadEcoJourney:async()=>({steps:[{id:'ECO.02',label:'Centres',status:'TODO',tab:'centers'}],progress:{done:0,total:1},availability:{},cost_centers:{canonical_missing:['LOG'],awaiting_owner:['LOG']}})};
   const view=createV7V6Tabs(d,{...activityModel,costCapabilities:{reference:true},centers:[{id:'c1',code:'LOG',label:'Logistique'}]},'overview',null,actions);
   await new Promise(r=>setTimeout(r,0));

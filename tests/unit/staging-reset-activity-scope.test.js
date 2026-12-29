@@ -33,7 +33,7 @@ describe('staging reset : portee activity (catalogue et sourcing preserves)', ()
     for (const t of ['products', 'product_skus', 'product_variants', 'product_attributes', 'catalog_media', 'product_sku_media',
       'product_market_exposure', 'product_market_price_drafts', 'product_market_price_draft_events', 'product_suppliers',
       'product_content_profile', 'product_content_sections', 'catalog_field_overrides', 'catalog_publication_decision_audit',
-      'catalog_media_visual_fr_reviews', 'supplier_catalog_imports', 'sourcing_candidates', 'sourcing_captures', 'sourcing_observations',
+      'catalog_media_visual_fr_reviews', 'catalog_sheet_revisions', 'catalog_sheet_revision_media', 'supplier_catalog_imports', 'sourcing_candidates', 'sourcing_captures', 'sourcing_observations',
       'local_stock']) {
       expect({ t, purged: purged.includes(t), kept: c.protectedSet('activity').has(t) }).toEqual({ t, purged: false, kept: true });
     }

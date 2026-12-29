@@ -63,7 +63,7 @@ function normalizeSource(value) {
   return source || 'market_manager';
 }
 
-async function resolveProduct(executor, productRef) {
+async function resolveProduct(executor, productRef, market) {
   const ref = String(productRef || '').trim();
   if (!ref) {
     throw new MarketCommercialPriceError(400, 'market_price_product_ref_required', 'product_ref requis.');
@@ -78,6 +78,7 @@ async function resolveProduct(executor, productRef) {
   if (!rows[0] || !rows[0].is_active) {
     throw new MarketCommercialPriceError(404, 'market_price_product_not_found', 'Produit actif introuvable.');
   }
+  await require('./catalog-market-exposure-service').assertMarketProduct(executor, rows[0].id, market.id);
   return rows[0];
 }
 
@@ -141,7 +142,7 @@ async function listMarketPriceDrafts(market) {
        LEFT JOIN product_market_price_drafts d
          ON d.product_id = p.id
         AND d.market_id = $1::uuid
-      WHERE p.is_active = TRUE
+      WHERE p.is_active = TRUE AND NOT ${require('./catalog-market-exposure-service').localSourceSql('p','$1::uuid')}
       ORDER BY d.updated_at DESC NULLS LAST, p.updated_at DESC NULLS LAST, p.name ASC
       LIMIT 500`,
     [market.id]
@@ -160,7 +161,7 @@ async function listMarketPriceDrafts(market) {
 async function getMarketPriceDecision(market, productRef, options = {}) {
   requireMarket(market);
   const executor = options.executor || db;
-  const product = await resolveProduct(executor, productRef);
+  const product = await resolveProduct(executor, productRef, market);
   const { rows } = await executor.query(
     `SELECT d.amount AS local_amount,
             d.currency,
@@ -214,7 +215,7 @@ async function setMarketPriceDraft({ market, productRef, amount, reason, source,
   const decisionSource = normalizeSource(source);
 
   return withTransaction(async (client) => {
-    const product = await resolveProduct(client, productRef);
+    const product = await resolveProduct(client, productRef, market);
     const { rows: existingRows } = await client.query(
       `SELECT amount, currency, status
          FROM product_market_price_drafts
@@ -288,7 +289,7 @@ async function authorizeMarketPriceDraft({ market, productRef, authorizationSnap
   }
 
   return withTransaction(async (client) => {
-    const product = await resolveProduct(client, productRef);
+    const product = await resolveProduct(client, productRef, market);
     const { rows: lockedRows } = await client.query(
       `SELECT amount, currency, status
          FROM product_market_price_drafts
@@ -379,7 +380,7 @@ async function replaceActiveMarketPrice({ market, productRef, amount, expectedAm
     throw new MarketCommercialPriceError(409, 'market_price_reprice_snapshot_stale', 'Preuve économique différente du prix demandé.');
   }
   return withTransaction(async client => {
-    const product = await resolveProduct(client, productRef);
+    const product = await resolveProduct(client, productRef, market);
     const {rows} = await client.query(
       `SELECT amount, currency, status
          FROM product_market_price_drafts
@@ -429,7 +430,7 @@ async function resetMarketPriceDraft({ market, productRef, reason, source, actor
   const decisionSource = normalizeSource(source);
 
   return withTransaction(async (client) => {
-    const product = await resolveProduct(client, productRef);
+    const product = await resolveProduct(client, productRef, market);
     const { rows } = await client.query(
       `DELETE FROM product_market_price_drafts
         WHERE market_id = $1::uuid

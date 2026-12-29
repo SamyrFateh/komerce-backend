@@ -108,10 +108,14 @@ function evaluateCatalogProductCertification(row = {}, options = {}) {
     }
   }
 
-  if (row.lifecycle_status !== 'candidate' || row.is_active === true) {
-    reasons.push('not_inactive_candidate');
+  // A requalification is NOT a first publication; only the lifecycle and existing
+  // market exposure checks differ. All source, commercial, editorial and media guards persist.
+  if (options.requalification === true) {
+    if (row.lifecycle_status !== 'active' || row.is_active !== true) reasons.push('not_active_revision');
+  } else {
+    if (row.lifecycle_status !== 'candidate' || row.is_active === true) reasons.push('not_inactive_candidate');
+    if (Number(row.enabled_markets || 0) > 0) reasons.push('market_exposure_enabled');
   }
-  if (Number(row.enabled_markets || 0) > 0) reasons.push('market_exposure_enabled');
 
   const publication = publicationGuard({
     before: {

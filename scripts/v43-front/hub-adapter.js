@@ -120,7 +120,7 @@
     const _hub = writeTargets($board, $dossiers, $caps, $adm);
     // « Étiquette vérifiée » = KOMBOX sortie du Hub (DISPATCHED) ; fermée (PACKED) = encore à vérifier : le bouton « Vérifier QR » de la maquette reste actif (l'adaptateur V42 les marquait déjà vérifiées).
     for (const b of state.boxes || []) { const t = _hub.boxes.find(x => x.reference === b.id); if (t && t.state === 'PACKED') b.verified = false; }
-    return { ...state, _context: context($caps), _hub: { ..._hub, groupedReceipts: groupedReceipts($dossiers, $caps) }, _recipeOrders: ($board.orders || []).map(o => ({ market:o.market, reference:o.reference })) };
+    return { ...state, _context: context($caps), _hub: { ..._hub, groupedReceipts: groupedReceipts($dossiers, $caps), activeOrders: Array.isArray($board.customer_orders_active) ? $board.customer_orders_active.filter(o => _hub.markets.includes(o.market)) : null, deliveredOrders: Array.isArray($board.delivered_orders) ? $board.delivered_orders.filter(o => _hub.markets.includes(o.market)) : null }, _recipeOrders: ($board.orders || []).map(o => ({ market:o.market, reference:o.reference })) };
   }
   const api = { load, boardConsultation, context, writeTargets, ACTORS, CONSULT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubAdapter = api;
