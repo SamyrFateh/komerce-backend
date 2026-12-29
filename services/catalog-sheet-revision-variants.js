@@ -2,6 +2,7 @@
  * @role catalog-sheet-revision-variants
  * @domain catalog
  * @layer service
+ * @owner catalog
  * @purpose Planifier les variantes manuelles post-visa et appliquer via les writers existants.
  * @db-read products, sourcing_candidates, suppliers, product_skus, supplier_local_offers, order_items, purchase_lines, local_stock_variants, local_stock_allocations
  * @db-write none

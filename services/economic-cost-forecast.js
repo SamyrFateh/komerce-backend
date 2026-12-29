@@ -1,3 +1,13 @@
+/** @komerce-arch-lite
+ * @role economic-cost-forecast
+ * @domain economic-engine
+ * @layer service
+ * @owner economic-engine
+ * @purpose Exact decimal forecast calculation for budget planning only.
+ * @db-read none
+ * @db-write none
+ * @impact-areas economic-engine, finance
+ */
 'use strict';
 // Exact decimal calculation. A forecast only informs planning, never actuals.
 const SCALE=10000n;

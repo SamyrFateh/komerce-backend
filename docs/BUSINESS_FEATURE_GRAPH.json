@@ -2574,6 +2574,20 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/catalog-sheet-revision-media.js",
+        "resolvedPath": "services/catalog-sheet-revision-media.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "services/catalog-sheet-revision-variants.js",
+        "resolvedPath": "services/catalog-sheet-revision-variants.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "config/catalog-fact-icons.js",
         "resolvedPath": "config/catalog-fact-icons.js",
         "status": "resolved-on-disk-no-header"
@@ -3150,6 +3164,20 @@
         "category": "migrations",
         "declared": "migrations/517_catalog_glossary_simple_sheet.sql",
         "resolvedPath": "migrations/517_catalog_glossary_simple_sheet.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "migrations/520_catalog_sheet_revisions.sql",
+        "resolvedPath": "migrations/520_catalog_sheet_revisions.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "migrations/521_catalog_sheet_revision_media.sql",
+        "resolvedPath": "migrations/521_catalog_sheet_revision_media.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -11401,6 +11429,13 @@
       {
         "feature": "economic-engine",
         "category": "services",
+        "declared": "services/economic-cost-forecast.js",
+        "resolvedPath": "services/economic-cost-forecast.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "services",
         "declared": "services/economic-cost-budget-service.js",
         "resolvedPath": "services/economic-cost-budget-service.js",
         "status": "resolved-in-technical-graph"
@@ -11984,6 +12019,20 @@
         "category": "migrations",
         "declared": "migrations/431_economic_cost_budget_revisions.sql",
         "resolvedPath": "migrations/431_economic_cost_budget_revisions.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "migrations",
+        "declared": "migrations/518_economic_cost_budget_forecast.sql",
+        "resolvedPath": "migrations/518_economic_cost_budget_forecast.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "economic-engine",
+        "category": "migrations",
+        "declared": "migrations/519_economic_cost_reference_lifecycle.sql",
+        "resolvedPath": "migrations/519_economic_cost_reference_lifecycle.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -44457,6 +44506,10 @@
                 "targetFile": "utils/currency.js"
               },
               {
+                "sourceFileId": "services/product-sheet-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
                 "targetFile": "utils/currency.js"
               }
@@ -44537,6 +44590,10 @@
               {
                 "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
                 "targetFile": "services/market-delegation-team-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "services/market-delegation-local-stock-service.js"
               }
             ]
           }
@@ -45000,11 +45057,19 @@
                 "targetFile": "services/supplier-registry-service.js"
               },
               {
+                "sourceFileId": "services/catalog-to-validate.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
                 "sourceFileId": "services/product-sheet-service.js",
                 "targetFile": "services/supplier-registry-service.js"
               },
               {
                 "sourceFileId": "services/product-sheet-service.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
+                "sourceFileId": "services/catalog-sheet-revision-variants.js",
                 "targetFile": "services/market-supplier-service.js"
               },
               {
@@ -45032,6 +45097,10 @@
                 "targetFile": "services/supplier-source-resolution.js"
               },
               {
+                "sourceFileId": "services/catalog-approval.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
                 "sourceFileId": "tests/unit/allegro-golden-preflight-contract.test.js",
                 "targetFile": "services/purchasing-trigger-service.js"
               },
@@ -45054,6 +45123,10 @@
               {
                 "sourceFileId": "tests/unit/catalog-import-orchestrator.test.js",
                 "targetFile": "services/suppliers/central-hub-supplier.js"
+              },
+              {
+                "sourceFileId": "tests/integration/product-sheet-postgres.test.js",
+                "targetFile": "services/market-supplier-service.js"
               }
             ]
           },
@@ -45205,6 +45278,10 @@
               {
                 "sourceFileId": "services/product-sheet-service.js",
                 "targetFile": "services/sourcing-workspace.js"
+              },
+              {
+                "sourceFileId": "services/catalog-sheet-revision-variants.js",
+                "targetFile": "services/sourcing-candidate-actions.js"
               },
               {
                 "sourceFileId": "services/suppliers/catalog-import-orchestrator.js",
@@ -51554,6 +51631,14 @@
               {
                 "sourceFileId": "services/hub-operations.js",
                 "targetFile": "services/catalog-product-mutation-service.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "services/product-sheet-service.js"
+              },
+              {
+                "sourceFileId": "routes/hub-station.js",
+                "targetFile": "middleware/product-sheet-upload.js"
               }
             ]
           },
@@ -53358,6 +53443,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/market-commercial-price-service.js",
+                "targetFile": "services/catalog-market-exposure-service.js"
+              },
+              {
                 "sourceFileId": "services/market-local-price-resolution-service.js",
                 "targetFile": "services/product-sellable-service.js"
               },
@@ -54419,6 +54508,10 @@
                 "targetFile": "services/catalog-public-view.js"
               },
               {
+                "sourceFileId": "services/market-delegation-local-stock-service.js",
+                "targetFile": "services/catalog-market-exposure-service.js"
+              },
+              {
                 "sourceFileId": "services/market-delegation-client-request-service.js",
                 "targetFile": "services/catalog-market-exposure-service.js"
               },
@@ -54429,6 +54522,10 @@
               {
                 "sourceFileId": "routes/market-delegation-supplier.js",
                 "targetFile": "middleware/product-sheet-upload.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "services/catalog-to-validate.js"
               },
               {
                 "sourceFileId": "tests/unit/market-delegation-catalog-service.test.js",
@@ -54619,6 +54716,10 @@
               {
                 "sourceFileId": "routes/market-delegation-supplier.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "middleware/upload.js"
               },
               {
                 "sourceFileId": "routes/market-delegation-catalog.js",
@@ -59297,6 +59398,14 @@
                 "targetFile": "services/suppliers/connectors/cj-connector.js"
               },
               {
+                "sourceFileId": "services/supplier-registry-service.js",
+                "targetFile": "services/catalog-market-exposure-service.js"
+              },
+              {
+                "sourceFileId": "services/market-supplier-service.js",
+                "targetFile": "services/catalog-market-exposure-service.js"
+              },
+              {
                 "sourceFileId": "scripts/allegro-shipping-capability-proof.js",
                 "targetFile": "services/suppliers/allegro-sandbox-client.js"
               },
@@ -61683,6 +61792,14 @@
                 "targetFile": "services/catalog-promotion.js"
               },
               {
+                "sourceFileId": "services/sourcing-candidate-actions.js",
+                "targetFile": "services/catalog-product-mutation-service.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-candidate-actions.js",
+                "targetFile": "services/catalog-eligibility.js"
+              },
+              {
                 "sourceFileId": "services/sourcing-human-supplier-qualification.js",
                 "targetFile": "services/suppliers/catalog-import-orchestrator.js"
               },
@@ -63006,7 +63123,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2889
+        "filesObserved": 2892
       },
       "boutique": {
         "filesObserved": 230,
@@ -64115,6 +64232,32 @@
         "dashboard",
         "sourcing"
       ],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "catalog_sheet_revisions": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "catalog_sheet_revision_media": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
       "lifecycleOwner": "catalog",
       "resolution": "declared-table-owner"
     },
@@ -67805,8 +67948,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 805,
-        "technicalNodesOwned": 805,
+        "technicalNodesTotal": 808,
+        "technicalNodesOwned": 808,
         "technicalOrphans": 0
       },
       "dash": {
