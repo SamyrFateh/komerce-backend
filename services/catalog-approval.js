@@ -8,7 +8,7 @@
  * @outputs       queue_page, approved_product, rejected_product, overridden_product
  * @depends       db.js, services/catalog-overrides.js, services/catalog-certification.js, services/product-publication-guard.js, services/product-sku-service.js, services/catalog-publication-decision-audit.js, utils/alerts.js, utils/rules.js
  * @used-by       routes/admin/catalog-approval.js, services/catalog-workspace.js
- * @db-read       catalog_media, products
+ * @db-read       catalog_media, products, sourcing_candidates
  * @db-write      products
  * @db-write-via:catalog-publication-decision-audit catalog_publication_decision_audit
  * @db-write-via:alerts-persistence-boundary alerts

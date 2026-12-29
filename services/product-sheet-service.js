@@ -8,7 +8,7 @@
  * @outputs       brouillon Catalogue unique, fournisseur du registre, offre locale confirmée, pièces reçues et tracées
  * @depends       db.js, services/market-supplier-service.js, services/supplier-registry-service.js, services/market-delegation-local-stock-service.js, services/sourcing-workspace.js, services/sourcing-candidate-actions.js, services/catalog-simple-sheet.js, config/catalog-fact-icons.js
  * @used-by       routes/market-delegation-supplier.js, routes/admin-catalog-workspace.js
- * @db-read       boutique_categories, boutique_subcategories, local_stock, markets, product_skus, products, relais, supplier_local_offers, suppliers
+ * @db-read       boutique_categories, boutique_subcategories, local_stock, markets, product_skus, products, relais, supplier_local_offers, suppliers, sourcing_candidates
  * @db-write      none
  * @db-write-via  services/sourcing-workspace.js, services/market-supplier-service.js, services/supplier-registry-service.js, services/market-delegation-local-stock-service.js, services/sourcing-candidate-actions.js
  * @db-txn        delegated

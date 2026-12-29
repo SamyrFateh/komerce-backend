@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2610,
-    "edges": 12671,
+    "edges": 12682,
     "dbTables": 296,
     "doctrines": 940,
     "impactAreas": 219,
@@ -15650,7 +15650,8 @@
       ],
       "dbRead": [
         "catalog_media",
-        "products"
+        "products",
+        "sourcing_candidates"
       ],
       "dbWrite": [
         "products"
@@ -16192,7 +16193,8 @@
         "markets",
         "catalog_media",
         "sourcing_candidates",
-        "catalog_product_sale_holds"
+        "catalog_product_sale_holds",
+        "suppliers"
       ],
       "dbWrite": [
         "product_market_exposure"
@@ -17245,7 +17247,9 @@
         "order_items",
         "purchase_lines",
         "local_stock_variants",
-        "local_stock_allocations"
+        "local_stock_allocations",
+        "local_stock",
+        "market_delegation_audit"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -17574,7 +17578,9 @@
         "catalog_sheet_revisions",
         "sourcing_candidates",
         "supplier_local_offers",
-        "suppliers"
+        "suppliers",
+        "catalog_field_overrides",
+        "product_attributes"
       ],
       "dbWrite": [
         "catalog_sheet_revisions"
@@ -21555,7 +21561,10 @@
         "economic_cost_centers",
         "economic_cost_families",
         "economic_cost_resources",
-        "economic_cost_posts"
+        "economic_cost_posts",
+        "economic_cost_budget_revisions",
+        "economic_cost_commitment_movements",
+        "economic_cost_commitments"
       ],
       "dbWrite": [
         "economic_cost_centers",
@@ -26735,7 +26744,8 @@
       ],
       "dbRead": [
         "products",
-        "users"
+        "users",
+        "sourcing_candidates"
       ],
       "dbWrite": [],
       "dbWriteVia": [
@@ -34458,7 +34468,8 @@
         "products",
         "relais",
         "supplier_local_offers",
-        "suppliers"
+        "suppliers",
+        "sourcing_candidates"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -79551,6 +79562,12 @@
     },
     {
       "from": "services/catalog-approval.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
+    },
+    {
+      "from": "services/catalog-approval.js",
       "to": "db:products",
       "type": "db-write",
       "label": "products"
@@ -80325,6 +80342,12 @@
       "to": "db:catalog_product_sale_holds",
       "type": "db-read",
       "label": "catalog_product_sale_holds"
+    },
+    {
+      "from": "services/catalog-market-exposure-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
     },
     {
       "from": "services/catalog-market-exposure-service.js",
@@ -81978,6 +82001,18 @@
       "label": "local_stock_allocations"
     },
     {
+      "from": "services/catalog-sheet-revision-variants.js",
+      "to": "db:local_stock",
+      "type": "db-read",
+      "label": "local_stock"
+    },
+    {
+      "from": "services/catalog-sheet-revision-variants.js",
+      "to": "db:market_delegation_audit",
+      "type": "db-read",
+      "label": "market_delegation_audit"
+    },
+    {
       "from": "services/catalog-simple-sheet.js",
       "to": "services/catalog-candidate-product-service.js",
       "type": "depends",
@@ -82558,6 +82593,18 @@
       "to": "db:suppliers",
       "type": "db-read",
       "label": "suppliers"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:catalog_field_overrides",
+      "type": "db-read",
+      "label": "catalog_field_overrides"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:product_attributes",
+      "type": "db-read",
+      "label": "product_attributes"
     },
     {
       "from": "services/catalog-to-validate.js",
@@ -89619,6 +89666,24 @@
       "to": "db:economic_cost_posts",
       "type": "db-read",
       "label": "economic_cost_posts"
+    },
+    {
+      "from": "services/economic-cost-reference-service.js",
+      "to": "db:economic_cost_budget_revisions",
+      "type": "db-read",
+      "label": "economic_cost_budget_revisions"
+    },
+    {
+      "from": "services/economic-cost-reference-service.js",
+      "to": "db:economic_cost_commitment_movements",
+      "type": "db-read",
+      "label": "economic_cost_commitment_movements"
+    },
+    {
+      "from": "services/economic-cost-reference-service.js",
+      "to": "db:economic_cost_commitments",
+      "type": "db-read",
+      "label": "economic_cost_commitments"
     },
     {
       "from": "services/economic-cost-reference-service.js",
@@ -99505,6 +99570,12 @@
       "to": "db:users",
       "type": "db-read",
       "label": "users"
+    },
+    {
+      "from": "services/market-delegation-catalog-service.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
     },
     {
       "from": "services/market-delegation-catalog-service.js",
@@ -112641,6 +112712,12 @@
       "to": "db:suppliers",
       "type": "db-read",
       "label": "suppliers"
+    },
+    {
+      "from": "services/product-sheet-service.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
     },
     {
       "from": "services/product-sheet-service.js",
@@ -147301,7 +147378,8 @@
       "ownedFiles": [],
       "dbRead": [
         "catalog_media",
-        "products"
+        "products",
+        "sourcing_candidates"
       ],
       "dbWrite": [
         "products"
@@ -147336,6 +147414,7 @@
         "db:catalog_media",
         "db:catalog_publication_decision_audit",
         "db:products",
+        "db:sourcing_candidates",
         "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md §5",
         "doctrine:§6",
         "doctrine:§7",
@@ -147864,7 +147943,8 @@
         "markets",
         "catalog_media",
         "sourcing_candidates",
-        "catalog_product_sale_holds"
+        "catalog_product_sale_holds",
+        "suppliers"
       ],
       "dbWrite": [
         "product_market_exposure"
@@ -147886,6 +147966,7 @@
         "db:product_market_exposure",
         "db:products",
         "db:sourcing_candidates",
+        "db:suppliers",
         "doctrine:catalog_stays_unique_exposure_is_projection",
         "doctrine:missing_exposure_is_disabled",
         "doctrine:writer_not_owner_boundary",
@@ -148951,15 +149032,19 @@
         "order_items",
         "purchase_lines",
         "local_stock_variants",
-        "local_stock_allocations"
+        "local_stock_allocations",
+        "local_stock",
+        "market_delegation_audit"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
       "doctrines": [],
       "impactAreas": [],
       "mustCheck": [
+        "db:local_stock",
         "db:local_stock_allocations",
         "db:local_stock_variants",
+        "db:market_delegation_audit",
         "db:order_items",
         "db:product_skus",
         "db:products",
@@ -149277,7 +149362,9 @@
         "catalog_sheet_revisions",
         "sourcing_candidates",
         "supplier_local_offers",
-        "suppliers"
+        "suppliers",
+        "catalog_field_overrides",
+        "product_attributes"
       ],
       "dbWrite": [
         "catalog_sheet_revisions"
@@ -149297,12 +149384,14 @@
         "config/catalog-fact-icons.js",
         "db.js",
         "db:boutique_subcategories",
+        "db:catalog_field_overrides",
         "db:catalog_media",
         "db:catalog_media_visual_fr_reviews",
         "db:catalog_sheet_revisions",
         "db:customs_categories",
         "db:local_stock",
         "db:markets",
+        "db:product_attributes",
         "db:product_market_exposure",
         "db:product_skus",
         "db:product_suppliers",
@@ -153565,7 +153654,10 @@
         "economic_cost_centers",
         "economic_cost_families",
         "economic_cost_resources",
-        "economic_cost_posts"
+        "economic_cost_posts",
+        "economic_cost_budget_revisions",
+        "economic_cost_commitment_movements",
+        "economic_cost_commitments"
       ],
       "dbWrite": [
         "economic_cost_centers",
@@ -153602,7 +153694,10 @@
         "db:assignment_capability_ceiling",
         "db:assignment_memberships",
         "db:charges",
+        "db:economic_cost_budget_revisions",
         "db:economic_cost_centers",
+        "db:economic_cost_commitment_movements",
+        "db:economic_cost_commitments",
         "db:economic_cost_families",
         "db:economic_cost_posts",
         "db:economic_cost_resources",
@@ -159195,7 +159290,8 @@
       "ownedFiles": [],
       "dbRead": [
         "products",
-        "users"
+        "users",
+        "sourcing_candidates"
       ],
       "dbWrite": [],
       "dbWriteVia": [
@@ -159234,6 +159330,7 @@
         "db:market_delegation_audit",
         "db:product_market_exposure",
         "db:products",
+        "db:sourcing_candidates",
         "db:users",
         "doctrine:catalog_authority_is_capability_based_except_verified_central_admin",
         "doctrine:catalog_stays_unique_exposure_is_projection",
@@ -167287,7 +167384,8 @@
         "products",
         "relais",
         "supplier_local_offers",
-        "suppliers"
+        "suppliers",
+        "sourcing_candidates"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -167314,6 +167412,7 @@
         "db:product_skus",
         "db:products",
         "db:relais",
+        "db:sourcing_candidates",
         "db:supplier_local_offers",
         "db:suppliers",
         "doctrine:central_approves_sheet",

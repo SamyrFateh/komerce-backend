@@ -8,7 +8,7 @@
  * @outputs       cost_post_reference, idempotent_replay, audit_record
  * @depends       db.js, services/economic-cost-write-authority.js, services/market-structure-charge-reference.js, services/market-delegation-service.js
  * @used-by       routes/admin-pricing-workspace.js, services/market-provisioning-service.js
- * @db-read       markets, users, pricing_global_access_grants, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts
+ * @db-read       markets, users, pricing_global_access_grants, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts, economic_cost_budget_revisions, economic_cost_commitment_movements, economic_cost_commitments
  * @db-write      economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts
  * @db-write-via:market-structure-charge-reference charges
  * @db-write-via:market-delegation-service market_delegation_audit

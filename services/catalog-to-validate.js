@@ -8,7 +8,7 @@
  * @outputs       file « À valider », fiche proposée, produit approuvé ou motifs en clair
  * @depends       db.js, config/catalog-fact-icons.js, services/catalog-simple-sheet.js, services/catalog-workspace.js, services/catalog-certification.js, services/catalog-fr-quality.js, services/catalog-overrides.js, services/product-sku-service.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/sourcing-candidate-actions.js, services/supplier-registry-service.js, services/boutique-taxonomy-admin.js, services/pricing-market-corridor.js, utils/currency.js, services/catalog-supplier-video.js
  * @used-by       routes/admin-catalog-workspace.js
- * @db-read       boutique_subcategories, catalog_media, catalog_media_visual_fr_reviews, customs_categories, local_stock, markets, product_market_exposure, product_skus, product_suppliers, products, sourcing_candidate_events, catalog_sheet_revisions, sourcing_candidates, supplier_local_offers, suppliers
+ * @db-read       boutique_subcategories, catalog_media, catalog_media_visual_fr_reviews, customs_categories, local_stock, markets, product_market_exposure, product_skus, product_suppliers, products, sourcing_candidate_events, catalog_sheet_revisions, sourcing_candidates, supplier_local_offers, suppliers, catalog_field_overrides, product_attributes
  * @db-write      catalog_sheet_revisions
  * @db-write-via  services/catalog-workspace.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/supplier-registry-service.js, services/catalog-supplier-video.js
  * @db-txn        yes
