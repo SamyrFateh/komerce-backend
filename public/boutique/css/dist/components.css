@@ -375,7 +375,7 @@
 /* ── MOBILE POLISH — entrée catalogue sous rail catégories ───── */
 .k-sec-header {
   padding: 10px 0 6px;
-  border-bottom: 1.5px solid rgba(200, 92, 45, .72);
+  border-bottom: 0;
 }
 
 .k-sec-header-emoji {
@@ -732,7 +732,7 @@
     color: var(--white);
     font-weight: 900;
     text-shadow:
-      0 1px 6px rgba(200,92,45,.65),
+      0 1px 6px rgba(23,35,28,.65),
       0 1px 3px rgba(0,0,0,.55);
   }
 
@@ -777,7 +777,7 @@
 /* Chip en surbrillance pendant la transition (scale + ring) */
 @keyframes k-chip-pulse {
   0%   { transform: scale(1); }
-  40%  { transform: scale(1.12); box-shadow: 0 0 0 3px rgba(200,92,45,.35); }
+  40%  { transform: scale(1.12); box-shadow: 0 0 0 3px rgba(23,35,28,.35); }
   100% { transform: scale(1); box-shadow: none; }
 }
 .k-chip.transitioning .k-chip-photo {
@@ -1041,7 +1041,7 @@ html.k-mobile-premium-v1 .k-chip-label {
 /* Rubrique ouverte : fond coloré et nom en gras, un seul signe. */
 .k-shelf-rail .k-cat-cutout.active {
   border: 0;
-  background: var(--green-alpha-14);
+  background: var(--sand-warm);
   box-shadow: none;
 }
 
@@ -1446,9 +1446,9 @@ html.k-mobile-premium-v1 .k-chip-label {
   container: product-card / inline-size;
   background: var(--sand);
   border-radius: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   overflow: hidden;
-  box-shadow: var(--elev-1);
+  box-shadow: none;
   cursor: pointer;
   transition: box-shadow .3s ease, transform .3s ease, border-color .3s ease;
   position: relative;
@@ -1537,8 +1537,8 @@ html.k-mobile-premium-v1 .k-chip-label {
   align-items: center;
   justify-content: center;
   font-size: 15px;
-  color: var(--ocean-dark);
-  box-shadow: var(--elev-1);
+  color: var(--text);
+  box-shadow: none;
   transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s var(--ease);
   cursor: pointer;
   z-index: 3;
@@ -1562,8 +1562,6 @@ html.k-mobile-premium-v1 .k-chip-label {
 
 .k-card-fav.liked {
   color: var(--accent-editorial);
-  background: var(--accent-editorial-soft);
-  box-shadow: 0 0 0 2px var(--coral-shadow-25);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1579,10 +1577,10 @@ html.k-mobile-premium-v1 .k-chip-label {
    css/modal-product-polish.css) plutôt que le glyphe plat sans fond. */
 .k-card-add {
   position: absolute;
-  bottom: 6px;
-  right: 6px;
-  width: 36px;
-  height: 36px;
+  bottom: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
   background: var(--action-commerce);
   border-radius: 50%;
   box-shadow: var(--action-commerce-shadow);
@@ -1757,7 +1755,7 @@ html.k-mobile-premium-v1 .k-chip-label {
 /* Glyphe "+" du bouton .k-card-add — encre sombre sur jaune commerce
    (cf. harmonisation ci-dessus, plus de fond transparent). */
 .k-card-add-plus {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 900;
   color: var(--text);
   line-height: 1;
@@ -2244,9 +2242,9 @@ html.k-mobile-premium-v1 .k-chip-label {
   /* PALETTE-FIX-01 : ocean au lieu de rgba(42,62,44,…) / rgba(31,48,36,…) */
   .k-card {
     border-radius: 18px;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     background: var(--sand);
-    box-shadow: 0 1px 0 var(--border-text-06);
+    box-shadow: none;
   }
 
   .k-card:hover {
@@ -2334,7 +2332,7 @@ html.k-mobile-premium-v1 .k-chip-label {
   }
   html.k-mobile-premium-v1 .k-card {
     overflow: hidden;
-    box-shadow: 0 12px 30px var(--border-text-06);
+    box-shadow: none;
   }
   html.k-mobile-premium-v1 .k-card-title {
     font-size: 16px;
@@ -3132,7 +3130,7 @@ html.k-mobile-premium-v1 .k-chip-label {
 .k-qty-btn { width: 38px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 500; transition: background .15s; touch-action: manipulation; cursor: pointer; }
 .k-qty-btn:active { background: var(--sand-dark); }
 .k-qty-val { min-width: 34px; text-align: center; font-size: 15px; font-weight: 750; }
-.k-add-cart-btn { grid-column: 1; grid-row: 1; flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--white); color: var(--action-commerce-text); border: 2px solid var(--action-commerce-border); border-radius: 50px; font-size: 14px; font-weight: 500; transition: background .2s var(--ease), transform .15s var(--ease), border-color .2s, box-shadow .2s; white-space: nowrap; /* P0-fix : overflow:hidden + text-overflow:ellipsis retirés — la troncature "Ajouter au pa…" venait de ce bloc + flex:1 1 0 desktop. Le conteneur .k-modal-actions gère l'overflow. */ }
+.k-add-cart-btn { grid-column: 1; grid-row: 1; flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--white); color: var(--action-commerce-text); border: 2px solid var(--text); border-radius: 50px; font-size: 14px; font-weight: 500; transition: background .2s var(--ease), transform .15s var(--ease), border-color .2s, box-shadow .2s; white-space: nowrap; /* P0-fix : overflow:hidden + text-overflow:ellipsis retirés — la troncature "Ajouter au pa…" venait de ce bloc + flex:1 1 0 desktop. Le conteneur .k-modal-actions gère l'overflow. */ }
 /* Poids visuel "Ajouter" : outline jaune + encre sombre le rattachent à la
    famille commerce sans rivaliser avec Acheter maintenant, qui reste plein. */
 .k-add-cart-btn svg { width: 18px; height: 18px; }
@@ -3750,7 +3748,7 @@ html.k-mobile-premium-v1 .k-chip-label {
   }
   #k-modal .k-modal-product-zone .k-modal-actions .k-add-cart-btn {
     flex: 0 0 calc(45% - 4px); width: auto; height: 48px; border-radius: 999px;
-    background: var(--white); color: var(--action-commerce-text); border: 1.5px solid var(--action-commerce-border);
+    background: var(--white); color: var(--action-commerce-text); border: 1.5px solid var(--text);
     font-size: 14px; font-weight: 700;
     /* P0 fix (DIFF-pdp-desktop-simple-vs-enrichi) : overflow:hidden hérité de la
        règle de base fait retomber le min-width automatique du flex-item à 0 au
@@ -3762,7 +3760,7 @@ html.k-mobile-premium-v1 .k-chip-label {
     display: none;
   }
   #k-modal .k-modal-product-zone .k-modal-actions .k-add-cart-btn:hover {
-    border-color: var(--action-commerce-border); background: var(--action-commerce-hover);
+    border-color: var(--text); background: var(--sand-warm);
   }
   #k-modal .k-modal-product-zone .k-modal-actions .k-buy-now-btn {
     flex: 1 1 0; height: 48px; border-radius: 999px;
@@ -3831,7 +3829,7 @@ html.k-mobile-premium-v1 .k-chip-label {
      (colonne droite). Leur layout est owned par modal-product-lot4-hybrid.css. */
 
   /* ── Hover & focus ───────────────────────────────────────── */
-  #k-modal .k-modal-product-zone .k-modal-actions .k-add-cart-btn:hover { border-color: var(--action-commerce-border); } /* [T-029] halo décoratif retiré */
+  #k-modal .k-modal-product-zone .k-modal-actions .k-add-cart-btn:hover { border-color: var(--text); } /* [T-029] halo décoratif retiré */
   .k-modal, .k-modal * { -webkit-tap-highlight-color: transparent; }
   .k-modal-carousel:focus, .k-modal-carousel:focus-visible,
   .k-modal-slide:focus, .k-modal-slide:focus-visible { outline: none; box-shadow: none; }
@@ -8992,7 +8990,7 @@ body.cart-open .k-hero { pointer-events: none; }
   z-index: 2000; min-width: 220px; max-width: 340px; width: calc(100% - 32px); overflow: hidden;
 }
 .k-toast.show { top: calc(var(--header-h) + 10px); }
-.k-toast.error .k-toast-simple   { background: var(--coral); color: var(--white); }
+.k-toast.error .k-toast-simple   { background: var(--red-danger); color: var(--white); }
 .k-toast.success .k-toast-simple { background: var(--cta-green); color: var(--white); }
 .k-toast-simple { padding: 10px 18px; display: flex; align-items: center; justify-content: center; }
 .k-toast-rich   { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
@@ -9012,13 +9010,13 @@ body.cart-open .k-hero { pointer-events: none; }
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--whatsapp);
-  color: var(--white);
+  background: var(--white);
+  color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 88;
-  box-shadow: 0 4px 14px rgba(37,211,102,.28);
+  box-shadow: var(--elev-3);
   transition: transform .2s var(--ease), opacity .2s var(--ease), box-shadow .2s var(--ease);
   animation: waPulse 3.5s ease-in-out infinite;
   text-decoration: none;
@@ -9176,8 +9174,8 @@ body.cart-open .k-wa-fab {
    Les deux coexistent l�gitimement � propri�t�s disjointes. */
 @media (min-width: 900px) {
   body { padding-bottom: 0; }
-  .k-card-add        { width: 34px; height: 34px; bottom: 10px; right: 10px; }
-  .k-card-add.in-cart{ width: 80px; min-width: 80px; max-width: 80px; height: 34px; }
+  .k-card-add        { width: 32px; height: 32px; bottom: 14px; right: 12px; }
+  .k-card-add.in-cart{ bottom: 10px; right: 10px; width: 80px; min-width: 80px; max-width: 80px; height: 34px; }
   .k-card-fav        { width: 32px; height: 32px; top: 10px; right: 10px; font-size: 15px; }
 }
 
@@ -9533,10 +9531,10 @@ body.cart-open .k-wa-fab {
 
 /* Tracking form � d�plac� depuis interactions.css */
 .k-track-input        { width:100%; padding:12px 14px; border:1.5px solid var(--sand-dark); border-radius:8px; outline:none; font-size:15px; font-weight:700; letter-spacing:4px; background:var(--white); transition:border-color .2s; }
-.k-track-input:focus  { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(200,92,45,.1); }
+.k-track-input:focus  { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(23,35,28,.1); }
 .k-track-input--phone { letter-spacing:normal; font-weight:400; font-size:14px; }
 .k-track-phone-wrap   { display:flex; gap:0; width:100%; border:1.5px solid var(--sand-dark); border-radius:8px; overflow:hidden; background:var(--white); transition:border-color .2s; }
-.k-track-phone-wrap:focus-within { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(200,92,45,.08); }
+.k-track-phone-wrap:focus-within { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(23,35,28,.08); }
 .k-track-country      { flex:0 0 100px; border:none; border-right:1.5px solid var(--sand-dark); background:var(--sand); padding:0 10px; font-size:14px; font-weight:600; color:var(--text); outline:none; }
 .k-track-btn--ghost   { background:transparent; border:1.5px solid var(--border); color:var(--text-muted); border-radius:50px; padding:10px 20px; font-size:14px; font-weight:600; cursor:pointer; transition:all .2s var(--ease); }
 .k-track-btn--ghost { position:relative; }
@@ -9993,7 +9991,7 @@ body.cart-open .k-wa-fab {
 }
 .ck-relais-summary-sub { font-size: 12px; font-weight: 600; color: var(--sage-dark); line-height: 1.2; }
 .ck-relais-summary-change { margin-left: auto; flex: 0 0 auto; font-size: .8rem; font-weight: 700; color: var(--sage-dark); }
-.ck-relais-section.is-error .ck-relais-summary { border-color: var(--coral); background: var(--terracotta-bg-pale); }
+.ck-relais-section.is-error .ck-relais-summary { border-color: var(--red-danger-border); background: var(--red-danger-bg); }
 
 /* Feuille (bottom sheet) pays → île. */
 .ck-relais-overlay {
@@ -10934,7 +10932,7 @@ body.k-quote-open { overflow: hidden; }
   display: flex; gap: 4px; z-index: 2;
 }
 .k-card-carousel-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--overlay-black-lg); transition: background .2s, transform .2s; }
-.k-card-carousel-dot.active { background: var(--coral); transform: scale(1.4); box-shadow: 0 0 0 2px rgba(200,92,45,.25); }
+.k-card-carousel-dot.active { background: var(--coral); transform: scale(1.4); box-shadow: 0 0 0 2px rgba(23,35,28,.25); }
 .k-fav-promo-banner-icon { font-size: 24px; flex-shrink: 0; }
 .k-fav-promo-banner-text { flex: 1; font-size: 14px; font-weight: 600; line-height: 1.4; }
 /* Style par défaut du bouton de partage — mobile, hors contexte promo (ghost neutre).
@@ -11164,7 +11162,7 @@ body.cart-open  #k-section-index { display:none; }
 .k-load-more button:hover { background:var(--sand); color:var(--text); }
 .k-view-active       { display:none; }
 .k-bnav-label        { font-size:10px; font-weight:600; color:var(--text-light); margin-top:2px; }
-.k-bnav-btn.active .k-bnav-label, .k-bnav-item.active .k-bnav-label { color:var(--ocean-dark); }.k-card-basket-icon  { pointer-events:none; }
+.k-bnav-btn.active .k-bnav-label, .k-bnav-item.active .k-bnav-label { color:var(--text); }.k-card-basket-icon  { pointer-events:none; }
 
 /* Carousel mobile overlay fix */
 #k-sug-rail { display:block; }
@@ -11282,7 +11280,7 @@ body.cart-open  #k-section-index { display:none; }
   background: var(--coral);
   width: 18px;
   border-radius: 3px;
-  box-shadow: 0 1px 4px rgba(200,92,45,.35);
+  box-shadow: 0 1px 4px rgba(23,35,28,.35);
 }
 
 /* Respect des préférences d'accessibilité */
@@ -13505,7 +13503,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 .k-id-sheet .k-ck-phone-input:focus,
 .k-id-input:focus {
   border-color: var(--coral);
-  box-shadow: 0 0 0 3px rgba(200,92,45,.1);
+  box-shadow: 0 0 0 3px rgba(23,35,28,.1);
 }
 .k-id-sheet .k-ck-phone-input[aria-invalid="true"],
 .k-id-input[aria-invalid="true"] {
@@ -13546,7 +13544,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 .k-id-otp-box:focus {
   border-color: var(--coral);
-  box-shadow: 0 0 0 3px rgba(200,92,45,.1);
+  box-shadow: 0 0 0 3px rgba(23,35,28,.1);
 }
 .k-id-otp-box.filled {
   border-color: var(--sage);
@@ -14753,7 +14751,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   gap: 10px;
   min-height: 60px;
   padding: 12px 14px;
-  border: 1px solid rgba(232,131,90,.26);
+  border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--white);
   box-shadow: 0 6px 18px rgba(31,48,36,.05);
@@ -14767,7 +14765,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: rgba(232,131,90,.12);
+  background: var(--sand-warm);
 }
 
 .k-ck-guest-copy { flex: 1 1 190px; }
@@ -14818,13 +14816,13 @@ body.k-id-scroll-lock { overflow: hidden; }
   color: var(--text-muted);
 }
 
-.ck-relais-error { flex-wrap: wrap; gap: 10px; color: var(--coral-dark); }
+.ck-relais-error { flex-wrap: wrap; gap: 10px; color: var(--red-danger-text); }
 
 .ck-relais-retry {
   min-height: 34px;
   margin-left: auto;
   padding: 0 12px;
-  border: 1px solid rgba(232,131,90,.34);
+  border: 1px solid rgba(23,35,28,.34);
   border-radius: 999px;
   background: var(--white);
   color: var(--coral-dark);
@@ -15163,14 +15161,14 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 
 .ck-pay-chip:hover {
-  border-color: rgba(232,131,90,.48);
+  border-color: rgba(23,35,28,.48);
   transform: translateY(-1px);
 }
 
 .ck-pay-chip--active {
   border-color: var(--coral);
   background: var(--checkout-chip-active-bg);
-  box-shadow: 0 0 0 2px var(--coral-focus-12), 0 8px 22px rgba(200,92,45,.10);
+  box-shadow: 0 0 0 2px var(--coral-focus-12), 0 8px 22px rgba(23,35,28,.10);
 }
 
 .ck-pay-chip--off { opacity: .56; filter: none; }
@@ -15355,9 +15353,9 @@ body.k-id-scroll-lock { overflow: hidden; }
 .ck-price-variation-recap {
   margin: 0 0 18px;
   padding: 12px 14px;
-  border: 1px solid rgba(232,131,90,.22);
+  border: 1px solid rgba(23,35,28,.22);
   border-radius: 14px;
-  background: rgba(232,131,90,.07);
+  background: rgba(23,35,28,.07);
 }
 
 .ck-price-variation-line {
@@ -15803,7 +15801,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   border-bottom: 2px solid var(--coral);
   border-radius: 20px 20px 0 0;
   background:
-    radial-gradient(circle at 94% 12%, rgba(200,92,45,.17) 0, rgba(200,92,45,0) 43%),
+    radial-gradient(circle at 94% 12%, rgba(23,35,28,.17) 0, rgba(23,35,28,0) 43%),
     linear-gradient(110deg, var(--cream-peach), var(--checkout-cream) 88%);
   color: var(--text);
   font-size: clamp(1.26rem, 2vw, 1.58rem);
@@ -15867,12 +15865,12 @@ body.k-id-scroll-lock { overflow: hidden; }
   gap: 14px;
   margin: 17px 0 0;
   padding: 20px 17px 20px 21px;
-  border: 1px solid rgba(200,92,45,.17);
+  border: 1px solid rgba(23,35,28,.17);
   border-radius: 17px;
   background:
-    radial-gradient(circle at 96% 3%, rgba(200,92,45,.10), rgba(200,92,45,0) 45%),
+    radial-gradient(circle at 96% 3%, rgba(23,35,28,.10), rgba(23,35,28,0) 45%),
     linear-gradient(110deg, var(--checkout-sel-bg), var(--checkout-chip-active-bg));
-  box-shadow: 0 8px 22px rgba(200,92,45,.09);
+  box-shadow: 0 8px 22px rgba(23,35,28,.09);
 }
 .ck-recap-subtotal::before {
   content: "";
@@ -15920,7 +15918,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 .ck-checkout-trust span + span { border-left: 1px solid rgba(31,48,36,.12); }
 
 .k-order-overlay.open .k-ck-guest-hint {
-  border-color: rgba(232,131,90,.30);
+  border-color: var(--border);
   background: var(--checkout-chip-active-bg);
   box-shadow: 0 7px 20px rgba(31,48,36,.04);
 }
@@ -15979,7 +15977,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 .k-order-overlay.open .ck-pay-chip--active {
   border-color: var(--coral);
   background: var(--checkout-sel-bg);
-  box-shadow: 0 0 0 1px rgba(200,92,45,.30), 0 9px 25px rgba(200,92,45,.12);
+  box-shadow: 0 0 0 1px rgba(23,35,28,.30), 0 9px 25px rgba(23,35,28,.12);
 }
 .k-order-overlay.open .ck-pay-chip .ck-chip-icon {
   display: grid;
@@ -15993,7 +15991,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 .k-order-overlay.open .ck-pay-chip--active .ck-chip-icon {
   background: var(--white);
-  box-shadow: inset 0 0 0 1px rgba(200,92,45,.12);
+  box-shadow: inset 0 0 0 1px rgba(23,35,28,.12);
 }
 .k-order-overlay.open .ck-pay-chip--active::after {
   content: "✓";
@@ -16137,7 +16135,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-recap-subtotal {
     margin: 7px 0 0;
     padding: 12px 13px;
-    border-color: var(--commerce-yellow-hover);
+    border-color: var(--border);
     border-radius: 14px;
     background: linear-gradient(110deg,var(--cream-amber-bg),var(--cream-warm));
     box-shadow: none;
@@ -16145,7 +16143,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-recap-subtotal::before {
     top: 10px;
     bottom: 10px;
-    background: var(--commerce-yellow-hover);
+    background: var(--text);
   }
   .k-order-overlay.open .ck-recap-subtotal-caption { font-size: .76rem; }
   .k-order-overlay.open .ck-recap-subtotal-caption small {
@@ -16348,7 +16346,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   }
 
   .k-card-price-col {
-    min-height: 56px;
+    min-height: 52px; /* le bouton « + » reste près du prix, pas du produit suivant */
   }
 
   .k-card-price-eur {
@@ -16470,7 +16468,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 
 /* ── on-demand.css ───────────────────────────────────────── */
 /* On Demand — one responsive conversation surface, scoped to the boutique. */
-.k-od-fab{background:var(--cta-green);color:var(--white);border:0;animation:none;box-shadow:var(--shadow-lg);cursor:pointer}
+.k-od-fab{background:var(--white);color:var(--text);border:0;animation:none;box-shadow:var(--shadow-lg);cursor:pointer}
 .k-on-demand{box-sizing:border-box;position:fixed;inset:auto 16px 16px auto;width:min(420px,calc(100% - 32px));height:min(720px,calc(100dvh - 32px));max-width:none;max-height:none;min-height:0;margin:0;padding:0;border:1px solid var(--border-text-15);border-radius:20px;background:var(--white);color:var(--text);box-shadow:var(--shadow-lg);overflow:hidden;z-index:1040;overscroll-behavior:contain}
 .k-on-demand[open]{display:flex;flex-direction:column}
 .k-on-demand::backdrop{background:var(--overlay-black-22)}

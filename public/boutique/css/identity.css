@@ -211,7 +211,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 .k-id-sheet .k-ck-phone-input:focus,
 .k-id-input:focus {
   border-color: var(--coral);
-  box-shadow: 0 0 0 3px rgba(200,92,45,.1);
+  box-shadow: 0 0 0 3px rgba(23,35,28,.1);
 }
 .k-id-sheet .k-ck-phone-input[aria-invalid="true"],
 .k-id-input[aria-invalid="true"] {
@@ -252,7 +252,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 .k-id-otp-box:focus {
   border-color: var(--coral);
-  box-shadow: 0 0 0 3px rgba(200,92,45,.1);
+  box-shadow: 0 0 0 3px rgba(23,35,28,.1);
 }
 .k-id-otp-box.filled {
   border-color: var(--sage);

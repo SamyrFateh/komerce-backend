@@ -71,7 +71,7 @@
   }
 
   .k-card-price-col {
-    min-height: 56px;
+    min-height: 52px; /* le bouton « + » reste près du prix, pas du produit suivant */
   }
 
   .k-card-price-eur {

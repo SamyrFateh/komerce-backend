@@ -63,7 +63,7 @@
   html.k-home-premium-v1 .k-shelf-rail .k-cat-cutout.active,
   .k-shelf-rail .k-cat-cutout.active {
     border: 0;
-    background: var(--green-alpha-14);
+    background: var(--sand-warm);
     box-shadow: none;
     transform: none;
   }
