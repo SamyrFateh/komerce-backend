@@ -8,7 +8,7 @@ const str=v=>typeof v==='string'&&v.trim()?v:null;
 const runRef=v=>typeof v==='string'&&/^KIR-\d{6,}$/.test(v);
 const candidateRef=v=>typeof v==='string'&&/^KSC-[A-Za-z0-9_-]{1,80}$/.test(v);
 const srcRef=v=>typeof v==='string'&&/^[A-Za-z0-9:_.-]{1,160}$/.test(v);
-const date=v=>str(v)||NP;
+const date=v=>{const at=new Date(str(v)||NaN);return Number.isFinite(at.getTime())?at.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'})+' UTC':NP;};
 // Values from services/import-runtime-runs.js, not a second certification rule.
 const runtimeLabels=Object.freeze({NOT_APPLICABLE:'Non applicable',PENDING:'En attente',BLOCKED:'Bloquée',CERTIFIED:'Certifiée'});
 const passageLabels=Object.freeze({DONE:'Terminé',ACTION_REQUIRED:'Action requise',RUNNING:'En cours',BLOCKED:'Bloqué',NO_RESULT:'Sans résultat'});
