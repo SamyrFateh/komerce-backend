@@ -31,7 +31,7 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes });
   await expect(page.locator('#app')).toContainText('Accueil & information');
   await expect(page.locator('#app')).toContainText('Client KM-021');
-  await expect(page.locator('#app')).toContainText('POSTE RELAIS · KM · AJ01');
+  await expect(page.locator('#app')).toContainText('POSTE RELAIS · Comores · AJ01');
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app')).toContainText('KB-TEST-1');
   await expect(page.locator('#app .v43-nav + .scannerbar')).toBeVisible();
@@ -142,7 +142,7 @@ test('scan consulté en lecture : contenu attendu du serveur, aucune attestation
   await expect(trigger.locator('img')).toHaveAttribute('src', /flags\/KM\.svg$/);
   await trigger.click();
   const options = page.getByRole('listbox', { name: 'Marché' }).getByRole('option');
-  await expect(options).toHaveText(['KM']);
+  await expect(options).toHaveText(['Comores']);
   await expect(options.locator('img')).toHaveAttribute('src', /flags\/KM\.svg$/);
   await market.evaluate(select => { select.disabled = true; });
   await expect(trigger).toBeDisabled();
@@ -233,7 +233,7 @@ test('lot C : attestation de réception (refus puis succès), remise par code et
   await tab(page, 'Réception & tri');
   await page.locator('#v43OtherActions > summary').click();
   const rc = page.locator('[data-wform="receiveShipment"]');
-  await expect(rc.locator('[name=target] option')).toHaveText(['KM · EXP-TEST-1']);
+  await expect(rc.locator('[name=target] option')).toHaveText(['Comores · EXP-TEST-1']);
   await rc.locator('[name=scanned_labels]').fill('LBL-1\nLBL-2');
   await rc.locator('[name=proof_ref]').fill('PR-1');
   await rc.locator('[data-w=receiveShipment]').click();

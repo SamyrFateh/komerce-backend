@@ -196,7 +196,7 @@ async function mount(page, { posts = [], failShip = false, receiveReply = null, 
     return;
   }
   await page.goto(`${ORIGIN}/admin/hub-live?view=execute`);
-  await page.locator('select').first().selectOption({ label: 'KM · Comores' });
+  await page.locator('select').first().selectOption({ label: 'Comores' });
   await expect(page.locator('h1')).toHaveText('Opérations Hub');
   if (view) await page.locator(`[data-workspace-view="${view}"]`).click();
 }

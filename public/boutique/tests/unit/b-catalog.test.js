@@ -129,6 +129,7 @@ jest.mock('../../js/b-modal.js', () => ({ openModal: mockOpenModal }));
 jest.mock('../../js/shop-schema.js', () => ({
   normalizeCategoryKey: jest.fn((category) => category),
   getSectionOrder: jest.fn(() => []),
+  setStockedCategories: jest.fn(),
   matchesSubcategory: mockMatchesSubcategory,
 }));
 jest.mock('../../js/render/render-product-card.js', () => ({

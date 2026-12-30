@@ -18,7 +18,7 @@ const staticGuard = fs.readFileSync(path.resolve(__dirname,'../../middleware/int
 describe('V44 Commande 360 — staged read-only entry',()=>{
  test('menu is mounted only behind the existing guide authorization',()=>{
   expect(menu).toContain("const recipe=guidedRecipeUrl(role,destinations,contract.caps,contract.market?.())");
-  expect(menu).toMatch(/if \(recipe\) \{[\s\S]*?data?set\.v44Order360/);
+  expect(menu).toContain("if(key==='orders'&&recipe)");
   expect(menu).toContain('/dashboards/v44/bridge/commande-360.html');
   const op={markets:[{market_code:'KM',capabilities:['operations.read']}]};
   expect(guidedRecipeUrl('market_operator',['orders'],op,'KM')).toBeTruthy();
@@ -37,10 +37,11 @@ describe('V44 Commande 360 — staged read-only entry',()=>{
  });
 });
 
-test('guide uses canonical logo and light header',()=>{
+test('la visite se parcourt sans commande, sans volet à déplier, avec la palette commune',()=>{
  const html=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../public/dashboards/v44/bridge/commande-360.html'),'utf8');
- expect(html).toContain('src="/images/Logo_Komerce.png"');
- expect(html).toContain('header{background:#fff;color:#102143');
+ expect(html).toContain('src="/images/Logo_Komerce.svg"');
+ expect(html).toContain('/dashboards/v43/komerce-palette.css');expect(html).not.toMatch(/<details|<select/);
+ expect(html).toContain('id="look"');const tour=script.slice(script.indexOf('function tour()'),script.indexOf('async function begin'));expect(tour).not.toMatch(/fetch|refresh|save|J\.load/);
 });
 
 test('chaque script chargé par la page est réellement servi par le garde statique',()=>{
@@ -81,7 +82,7 @@ describe('moteur du parcours guidé',()=>{
  });
  test('chaque étape faite par un agent a ses images, toutes présentes et servies',()=>{
   const {internalStaticGuard}=require('../../middleware/internal-static-guard');const known=J.steps('mixte');
-  for(const s of known.filter(x=>x.lane!=='pre'||x.id==='encaisser')){expect(J.GESTES[s.id]?.length).toBeGreaterThan(0);expect(J.STORY[s.id]).toHaveLength(2);}
+  for(const s of known.filter(x=>x.id!=='relais')){expect(J.GESTES[s.id]?.length).toBeGreaterThan(0);if(s.id!=='prix')expect(J.STORY[s.id]).toHaveLength(2);}
   for(const [file,caption] of Object.values(J.GESTES).flat()){expect(caption.length).toBeGreaterThan(8);expect(fs.existsSync(path.resolve(__dirname,'../../public/dashboards/v44/bridge/gestes',file+'.webp'))).toBe(true);}
   expect(internalStaticGuard).toEqual(expect.any(Function));expect(staticGuard).toContain('gestes');
  });

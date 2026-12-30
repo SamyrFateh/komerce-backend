@@ -8,9 +8,9 @@
  */
 'use strict';
 const PROFILES=Object.freeze({
- KM:Object.freeze({code:'KM',label:'KM · Comores',dial:'+269',currency:'KMF'}),
- CM:Object.freeze({code:'CM',label:'CM · Cameroun',dial:'+237',currency:'XAF'}),
- CG:Object.freeze({code:'CG',label:'CG · Congo',dial:'+242',currency:'XAF'})
+ KM:Object.freeze({code:'KM',label:'Comores',dial:'+269',currency:'KMF'}),
+ CM:Object.freeze({code:'CM',label:'Cameroun',dial:'+237',currency:'XAF'}),
+ CG:Object.freeze({code:'CG',label:'Congo',dial:'+242',currency:'XAF'})
 });
 // Unset keeps the historical KM behaviour; any other unknown value is refused.
 function marketProfile(env=process.env){

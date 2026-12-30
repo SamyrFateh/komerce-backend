@@ -262,8 +262,8 @@
   }
 
   #k-modal .k-modal-cart-icon {
-    width: 31px;
-    height: 31px;
+    width: 40px;
+    height: 40px;
 
     /* L'asset reste centré dans sa propre boîte, indépendamment
        du badge et des classes has-items / is-empty du bouton. */

@@ -254,7 +254,7 @@ test('C10 : dossier PO, émission réelle puis contrôle d’identité GET sans 
  await expect(panel.locator('[data-c10="article-print"][data-allocation="'+allocation+'"]')).toBeVisible();
  expect(writes).toEqual([{method:'POST',path:OPS+'KM/labels/articles/'+allocation+'/issue',body:{}}]);
  await panel.locator('[data-c10="article-preview"][data-allocation="'+allocation+'"]').click();
- await expect(panel.locator('[data-c10-preview] img')).toHaveAttribute('alt','QR article ABCDEFGH');
+ await expect(panel.locator('[data-c10-preview] img:not(.km-flag)')).toHaveAttribute('alt','QR article ABCDEFGH');
  await page.evaluate(()=>{window.__labelPrint=[];window.open=u=>{window.__labelPrint.push(u);return null;};});
  await panel.locator('[data-c10="article-print"][data-allocation="'+allocation+'"]').click();
  expect(await page.evaluate(()=>window.__labelPrint)).toEqual([OPS+'KM/labels/articles/'+allocation+'/print?format=thermal']);

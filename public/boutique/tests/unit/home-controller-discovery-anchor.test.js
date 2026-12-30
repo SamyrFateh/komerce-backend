@@ -18,6 +18,8 @@ jest.mock('../../js/shop-schema.js', () => ({
   ]),
   getCategorySectionEmoji: jest.fn(() => ''),
   getCategoryLabel: jest.fn((key) => key),
+  normalizeCategoryKey: jest.fn((key) => key),
+  matchesSubcategory: jest.fn(() => true),
 }));
 
 jest.mock('../../js/b-catalog.js', () => ({

@@ -436,13 +436,13 @@
     box-shadow: none;
   }
 
-  /* Panier à droite, même rond et même ligne que la croix à gauche. */
+  /* Panier à droite, sur la ligne de la croix : l'image seule, sans disque blanc ni liseré. */
   #k-modal .k-modal-cart-btn {
     margin-left: auto;
-    background: var(--surface-white-96);
-    border: 1px solid var(--border);
+    background: transparent;
+    border: 0;
     box-shadow: none;
-    border-radius: 50%;
+    border-radius: 0;
   }
 
   #k-modal-overlay {

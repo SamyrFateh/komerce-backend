@@ -10,7 +10,7 @@ async function mount(page,session,reads){
     const {pathname}=new URL(route.request().url());
     if(route.request().method()!=='GET')return route.fulfill({status:405});
     if(pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(files,pathname.slice('/dashboards/v43/'.length))});
-    reads.push(pathname);
+    if (!pathname.includes('/assets/flags/')) reads.push(pathname);
     if(pathname==='/api/market-delegation/session/capabilities')return route.fulfill({json:session});
     if(pathname==='/api/markets/KM/local-stock')return route.fulfill({json:{market:{code:'KM'},stock:[{name:'Casque',commercial_exposure:'ENABLED',qty_physical:3}]}});
     if(pathname==='/api/markets/CG/local-stock')return route.fulfill({json:{market:{code:'CG'},stock:[{name:'Lampe',commercial_exposure:'ENABLED',qty_physical:1}]}});
@@ -30,7 +30,7 @@ test('Stock local : un seul marché après sélection et registre invendus born�
   await expect(page.getByRole('button',{name:'Lampe',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Lampe',exact:true}).locator('.km-product-placeholder')).toHaveText('Sans photo');
   await expect(page.getByRole('button',{name:'Lampe',exact:true}).locator('.km-product-thumbnail')).toHaveCSS('width','48px');
-  await expect(page.locator('tr').filter({has:page.getByRole('button',{name:'Lampe',exact:true})}).locator('[data-label="Marché"]')).toHaveText('CG');
+  await expect(page.locator('tr').filter({has:page.getByRole('button',{name:'Lampe',exact:true})}).locator('[data-label="Marché"]')).toHaveText('Congo');
   await selectMarket(page,'KM');
   await expect(page.getByRole('button',{name:'Lampe',exact:true})).toHaveCount(0);
   await expect(page.locator('tr').filter({has:page.getByRole('button',{name:'Casque',exact:true})}).locator('[data-label="Stock physique"]')).toHaveText('3');
@@ -59,7 +59,7 @@ test('Stock local : recherche et retour du détail sur la même liste',async({pa
   await expect(page.getByText('1 dossier(s) affiché(s)')).toBeVisible();
   const before=reads.length;
   await page.getByRole('button',{name:'Casque',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Casque · KM'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Casque · Comores'})).toBeVisible();
   await expect(page.getByText('Unités physiques',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Retour au stock'}).click();
   await expect(search).toHaveValue('Casque');
@@ -78,5 +78,5 @@ test('Stock local : un média projeté en erreur garde une identité utilisable'
  await expect(link.locator('.km-product-placeholder')).toHaveText('Sans photo');
  await expect(link.locator('img')).toHaveCount(0);
  await link.click();
- await expect(page.getByRole('heading',{name:'Casque · KM'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Casque · Comores'})).toBeVisible();
 });

@@ -60,7 +60,7 @@
   };
   const transactionStyles = document.createElement('link');
   transactionStyles.rel = 'stylesheet';
-  transactionStyles.href = '/dashboards/v44/bridge/transaction-forms.css?v=261230-fiche-edition';
+  transactionStyles.href = '/dashboards/v44/bridge/transaction-forms.css';
   document.head.append(transactionStyles);
   const curtain = document.getElementById('v44-r0-curtain');
   const main = document.getElementById('main');
@@ -87,6 +87,7 @@
   function suppressProfilePreview() {
     const header = document.querySelector('body > header');
     header.querySelector('.tag').textContent = 'BACK-OFFICE · V44';
+    const brand = header.querySelector('.brand'); if (brand && brand.tagName !== 'IMG') { brand.setAttribute('role', 'img'); brand.setAttribute('aria-label', 'Komerce'); }
     header.querySelector('.profile').textContent = 'Profil connecté';
     const selector = document.getElementById('role');
     selector.disabled = true;
@@ -145,6 +146,7 @@
     let postNavigation;
     try {
       await loadScript('/dashboards/v44/bridge/post-navigation.js');
+      void loadScript('/dashboards/v43/komerce-pays.js').catch(() => {}); // Affichage des pays : jamais bloquant.
       postNavigation = window.KomerceV44PostNavigation.compose(caps.role, destinations);
     } catch { /* Preserve the native authorized navigation. */ }
     const home = (hubFiles && destinations.includes('hub') ? 'hub' : null) || postNavigation?.home || (caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0]);
@@ -228,6 +230,12 @@
       }
       return true;
     }
+    // Une entrée du menu n'est pas un sous-dossier : aucun « Retour à » hérité de l'écran précédent.
+    function independentPage(){
+      if(record)return;
+      trail.length=0;
+      main.querySelector(':scope > .nav-return')?.remove();
+    }
     changePage = key => {
       if (!canNavigate(key) || !relayNavigationAllowed(key)) return;
       if(key==='shipping'&&caps.role==='admin'){openShippingStation('transport');return;}
@@ -284,10 +292,7 @@
       if(page!==entry.page){
         nativeChangePage(entry.page);
         // V44_MARKET_PRIMARY_POST_CONTEXT: independent primary menu, not a dossier drill-down.
-        if(caps.role==='market_operator'&&!entry.view&&page===entry.page&&!record){
-          trail.length=0;
-          main.querySelector(':scope > .nav-return')?.remove();
-        }
+        if(page===entry.page)independentPage();
       }
       const live=()=>request===mockRequest&&page===entry.page;
       if(entry.view?.startsWith('sourcing-')){
@@ -358,8 +363,8 @@
     kmNavRender = () => {
       if (postNavigation) {
         window.KomerceV44PostNavigation.mountShell(document.getElementById('nav'), postNavigation,
-          caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) changePage(key); },
-          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:openShippingStation,market:()=>market,openAssistant:()=>loadScript('/dashboards/v44/bridge/manager-assistant.js').then(()=>window.V44ManagerAssistant.open({caps,market}))});
+          caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) { changePage(key); if(page===key)independentPage(); } },
+          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:station=>{openShippingStation(station);if(page==='shipping')independentPage();},market:()=>market,openAssistant:()=>loadScript('/dashboards/v44/bridge/manager-assistant.js').then(()=>window.V44ManagerAssistant.open({caps,market}))});
       } else nativeNavRender();
     };
     // Recette guidée en cours : la barre d'accompagnement suit la personne dans ses écrans natifs. Rien n'est chargé sinon.
@@ -484,8 +489,8 @@
         const dependencies = ['relay-writer', 'relay-session', 'relay-adapter']
           .map(name => '<script src="/dashboards/v43/relay/' + name + '.js"></script>').join('');
         return decodeModule(source)
-          .replace('</head>', '<link rel="stylesheet" href="/dashboards/canonical/css/operations-workspace.css?v=261221-canon-final-1">' +
-            '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css?v=261230-fiche-edition"></head>')
+          .replace('</head>', '<link rel="stylesheet" href="/dashboards/canonical/css/operations-workspace.css">' +
+            '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"></head>')
           .replace('<script>', '<script src="/dashboards/v44/bridge/r0.js" data-live-relay="true"></script><script>')
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
             '<script src="/dashboards/canonical/js/primitives.js"></script>' +
@@ -504,7 +509,7 @@
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       const documentHtml = live ? decodeModule(source).replace('</head>',
         '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
-        '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css?v=261230-fiche-edition"></head>') : decodeModule(source);
+        '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"></head>') : decodeModule(source);
       return documentHtml.replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
@@ -512,7 +517,7 @@
       orders: { directory: 'orders', context: 'records' },
       clients: { directory: 'clients', context: 'records' },
       action: { directory: 'action', context: 'compact', localScope: true },
-      ops: { directory: 'ops', context: 'compact', localScope: true },
+      ops: { directory: 'ops', ownTitle: true, context: 'compact', localScope: true },
       purchase: { directory: 'purchase', ownTitle: true, localScope: true },
       // Existing V43 board-only reader, with role and scope rechecked by its adapter.
       hub: { directory: 'hub', localScope: true, available: () =>
@@ -537,8 +542,11 @@
       && (workspaces[page].available?.() ?? true)
       ? workspaces[page] : null;
     const integratedRoute = routeIntegrated;
+    // Bureau Hub (achats, suivi, historique). « ?hub=ancien » garde l'ancien tableau le temps de la recette, sans autre droit.
+    const hubDesk = () => page === 'hub' && !record && canNavigate('hub') && ['admin','agent_hub','market_operator'].includes(caps.role) &&
+      new URLSearchParams(location.search).get('hub') !== 'ancien';
     routeIntegrated = () => {
-      if (page === 'shipping' || activeWorkspace()) return null;
+      if (page === 'shipping' || hubDesk() || activeWorkspace()) return null;
       if (page === 'relay' && caps.role === 'agent_relais' && !record && caps.relay?.market_code) {
         return { kind: 'hub', actor: 'relay', market: caps.relay.market_code, label: 'Comptoir Relais', description: '' };
       }
@@ -861,7 +869,7 @@
       if (ready) { sendWorkspaceContext(); return; }
       if (message.type === 'km-v43-action-market' && page === 'action') {
         const requested = message.market;
-        if (typeof requested === 'string' && codes.includes(requested) &&
+        if (typeof requested === 'string' && (codes.includes(requested) || requested === 'ALL' && caps.role === 'admin') &&
             (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(row =>
               row.market_code === requested && row.capabilities?.includes('dashboard.market.read'))))) {
           market = requested;
@@ -1032,7 +1040,7 @@
         ? caps.markets?.find(row => (market === 'ALL' || row.market_code === market) && row.capabilities?.includes('pricing.decide'))?.market_code : null;
       if (page === 'hub' && caps.role === 'agent_hub') {
         const hubSheetHost = document.createElement('div'); host.before(hubSheetHost);
-        loadScript('/dashboards/v44/bridge/to-validate.js?v=261230-fiche-edition').then(()=>window.V44ToValidate.mountHub(hubSheetHost)).then(ok=>{if(!ok)hubSheetHost.remove();}).catch(()=>hubSheetHost.remove());
+        loadScript('/dashboards/v44/bridge/to-validate.js').then(()=>window.V44ToValidate.mountHub(hubSheetHost)).then(ok=>{if(!ok)hubSheetHost.remove();}).catch(()=>hubSheetHost.remove());
       }
       if (page === 'catalog' && (caps.role === 'admin' || sellingMarket)) {
         // « À valider » d'abord ; le Catalogue complet reste à un clic. Sans autorité Catalogue, l'écran historique s'affiche seul.
@@ -1040,7 +1048,7 @@
         delete frame.__v44OpenCatalogueProduct;
         host.before(validateHost);
         const showCatalogue = visible => { host.hidden = !visible; };
-        loadScript('/dashboards/v44/bridge/to-validate.js?v=261230-fiche-edition')
+        loadScript('/dashboards/v44/bridge/to-validate.js')
           .then(() => !validateHost.isConnected ? true : sellingMarket ? window.V44ToValidate.mountMarket(validateHost, { market: sellingMarket, onCatalogue: showCatalogue }) : window.V44ToValidate.mount(validateHost, { onCatalogue: showCatalogue, onRegistryReady: open => { if (validateHost.isConnected && caps.role === 'admin') frame.__v44OpenCatalogueProduct = (ref, callbacks) => page === 'catalog' && caps.role === 'admin' && workspaceFrame() === frame && frame.isConnected && validateHost.isConnected && !host.hidden && open(ref, callbacks); } }))
           .then(ready => { if (!ready) { validateHost.remove(); showCatalogue(true); } })
           .catch(error => {
@@ -1073,6 +1081,12 @@
       sendWorkspaceContext();
     }
 
+    // Le titre de l'écran reprend le mot du menu.
+    const SCREEN_TITLES={commerce:['Commerce','Ventes'],sourcing:['Sourcing Live','Sourcing & import'],relay:['Comptoir Relais',['admin','market_operator'].includes(caps.role)?'Relais':'Comptoir Relais']};
+    function alignTitle() {
+      const [native,label]=SCREEN_TITLES[page]||[],title=label&&main.querySelector('.heading h1');
+      if(title&&title.textContent===native&&native!==label)title.textContent=label;
+    }
     function syncDashboardEntry() {
       if (hubHandover || location.hash === '#cash') return;
       // Finance and Relay own their reader scope, but a document reload must
@@ -1088,8 +1102,28 @@
       }
     }
 
+    let hubTab = null;
+    function projectHubDesk() {
+      if (main.querySelector('[data-v44-hub-desk]')) return;
+      const host = document.createElement('section');
+      host.dataset.v44HubDesk = '';
+      main.replaceChildren(host);
+      const openTab = hubTab; hubTab = null;
+      const openOrder = destinations.includes('orders') && typeof changePage === 'function'
+        ? order => { orderContext = { reference: order.reference, orderMarket: order.market }; market = order.market; changePage('orders'); } : null;
+      loadScript('/dashboards/v44/bridge/hub-desk.js')
+        .then(() => host.isConnected && window.V44HubDesk.mount(host, { market, role: caps.role, openTab, openOrder, loadScript: src => loadScript(src) }))
+        .catch(() => { host.textContent = 'Hub indisponible. Rechargez la page.'; });
+    }
+
     function projectSessionData() {
       syncDashboardEntry();
+      alignTitle();
+      if (hubDesk()) {
+        projectHubDesk();
+        suppressProfilePreview();
+        return;
+      }
       const workspace = activeWorkspace();
       if (workspace) {
         projectWorkspace(workspace);

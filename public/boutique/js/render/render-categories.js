@@ -74,7 +74,7 @@ export function renderCategoryRailMarkup(activeCategoryKey) {
     return `
     <button class="k-chip k-cat-cutout${category.key === activeCategoryKey ? ' active' : ''}" data-cat="${sanitize(category.key)}"${shelfVisual ? ` data-shelf-visual="${sanitize(shelfVisual)}"` : ''} aria-label="${sanitize(category.label)}">
       ${renderChipPhoto(category)}
-      <span class="k-chip-label">${sanitize(category.shortLabel || category.label)}</span>
+      <span class="k-chip-label">${sanitize(category.label || category.shortLabel)}</span>
     </button>`;
   }).join('');
 }

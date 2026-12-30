@@ -91,14 +91,14 @@ test('Direction Hub : forme V42 (6 colonnes, sous-titres, Achats, Atelier multi-
   await expect(page.locator('[data-hub-po-v8]')).not.toContainText('Délai non qualifié');
   await expect(page.locator('[data-hub-po-v8]')).not.toContainText('Souci à traiter');
   // Réception Hub : arrivage groupé.
-  await expect(page.locator('[data-hub-arrival-group="LIV-NOV-2408"]')).toContainText('2 PO / CG · CM');
+  await expect(page.locator('[data-hub-arrival-group="LIV-NOV-2408"]')).toContainText('2 PO / Congo · Cameroun');
   await expect(page.locator('[data-hub-arrival-group="LIV-NOV-2408"]')).toContainText('Livraison groupée');
   // Emballage : Atelier multi-KOMBOX puis une carte par marché · relais · rail.
   const packing = page.locator('[data-hub-lane="packing"]');
   await expect(packing.locator('[data-hub-multi-kombox]')).toContainText('Atelier multi-KOMBOX');
   await expect(packing.locator('[data-hub-multi-kombox]')).toContainText('3 ouvertes · 7 articles à placer');
-  await expect(packing).toContainText('CM · YA01 · A – Aérien express');
-  await expect(packing).toContainText('KM · AJ01 · M – Maritime');
+  await expect(packing).toContainText('Cameroun · YA01 · A – Aérien express');
+  await expect(packing).toContainText('Comores · AJ01 · M – Maritime');
   await expect(page.locator('[data-hub-lane="shipping"]')).toContainText('Aucun dossier actif');
   // Le compteur de chaque colonne égale le nombre de cartes affichées ; colonnes d'au moins 210 px, défilement horizontal.
   // Plein poste par défaut : les 6 colonnes tiennent à 1440 px, la navigation reste récupérable.
@@ -158,8 +158,8 @@ test('Agent Hub : sous-titres côté agent, Scanner téléphone sans doublon, At
   await expect(scanner).toContainText('0 scan(s) accepté(s)');
   // L'Atelier multi-KOMBOX s'ouvre depuis sa carte : un onglet par marché concerné.
   await page.locator('[data-hub-multi-kombox]').click();
-  await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · CM');
-  await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · KM');
+  await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · Cameroun');
+  await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · Comores');
   await expect(scanner).toBeHidden();
   await expect(page.locator('[data-hub-scanner-dock]')).toBeVisible();
   await expect(page.locator('[data-hub-scanner-dock]')).toHaveCSS('position', 'static');

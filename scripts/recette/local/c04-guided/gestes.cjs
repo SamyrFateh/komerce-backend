@@ -22,7 +22,7 @@ module.exports=function gestures({open,fresh,db,gate}){
  const click=async(p,sel,w=1500)=>{await(await find(p,sel)).click();await p.waitForTimeout(w);};
  const btn=(p,name,w)=>click(p,f=>f.getByRole('button',{name}),w).catch(e=>{throw Object.assign(e,{detail:'bouton '+name+' : '+(e.detail||e.message)});});
  const has=async(p,sel,n=4)=>find(p,sel,n).then(()=>true,()=>false);
- const go=async(M,role,url='/admin')=>{await release((await open(M,role,url)).page);const {page}=await open(M,role,url,true);page.setDefaultTimeout(9000);await page.waitForTimeout(3000);if(url==='/admin'){await market(page,M);if(role==='hub'&&await has(page,f=>f.getByRole('button',{name:'← Vue d’ensemble'}),2))await btn(page,'← Vue d’ensemble',2500);}return page;};
+ const go=async(M,role,url='/admin')=>{await release((await open(M,role,url)).page);const {page}=await open(M,role,url,true);page.setDefaultTimeout(9000);await page.waitForTimeout(3000);if(/^\/admin(\?|$)/.test(url)){await market(page,M);if(role==='hub'&&await has(page,f=>f.getByRole('button',{name:'← Vue d’ensemble'}),2))await btn(page,'← Vue d’ensemble',2500);}return page;};
  /** Le dossier terminé est rendu tout de suite : sinon le poste suivant attend l'expiration de la réservation. */
  const release=async p=>{for(let i=0;i<4&&await has(p,f=>f.getByRole('button',{name:/^Libérer/}),1);i++)await(await find(p,f=>f.getByRole('button',{name:/^Libérer/}),1)).click({timeout:3000}).then(()=>p.waitForTimeout(700)).catch(()=>{});};
  const market=async(p,M)=>{for(const f of p.frames()){const m=f.locator('#market');if(await m.count()&&await m.first().isVisible()&&await m.first().isEnabled()){if(await m.first().inputValue()!==M){await m.first().selectOption(M);await p.waitForTimeout(3000);}return;}}};
@@ -40,10 +40,10 @@ module.exports=function gestures({open,fresh,db,gate}){
   if(await host.evaluate(e=>e.tagName==='DETAILS'&&!e.open)){await host.locator('summary').first().click();await p.waitForTimeout(300);}
   for(const [k,x] of Object.entries(v)){const e=host.locator('[name="'+k+'"]').first();if(await e.evaluate(n=>n.tagName)==='SELECT')await e.selectOption(x);else await e.fill(x);}
   await host.getByRole('button',{name:'Enregistrer'}).last().click();await p.waitForTimeout(3500);};
- /** Menu latéral hiérarchisé (CM/CG) ou plat (KM) : la famille est dépliée si nécessaire. */
+ /** Menu horizontal : la rubrique est ouverte d'abord si l'entrée n'est pas affichée. */
  const menu=(p,id)=>unfold(p,p.locator('[data-v44-mock-entry="'+id+'"]').first());
  const unfold=async(p,e)=>{await e.waitFor({state:'attached',timeout:20000});
-  if(!await e.isVisible()){const s=e.locator('xpath=ancestor::details[1]/summary');if(await s.count())await s.click();await p.waitForTimeout(500);}await e.click();await p.waitForTimeout(4000);};
+  if(!await e.isVisible()){const g=await e.evaluate(n=>n.closest('[data-v44-direction-group]')?.dataset.v44DirectionGroup),d=p.locator('[data-v44-domain="'+g+'"]');if(g&&await d.count()){await d.click();await p.waitForTimeout(2500);}}await e.click();await p.waitForTimeout(4000);};
  // ---- gestes par étape
  const facts=async(c,p)=>p.product_id?{ok:true,facts:p}:O.product(db,p,gate).then(r=>{need(r.facts,'PRODUIT_NON_ADMIS');return r;});
  const doing=(c,k)=>one(`SELECT l.purchase_order_id IS NOT NULL po,EXISTS(SELECT 1 FROM purchase_order_authorizations a WHERE a.purchase_order_id=o.id AND a.authorization_type='purchase_commitment') c,EXISTS(SELECT 1 FROM manual_purchase_executions e WHERE e.purchase_order_id=o.id) x,
@@ -53,14 +53,18 @@ module.exports=function gestures({open,fresh,db,gate}){
  const options=async p=>{const v=p.locator('#k-modal-variants [data-axis-key]');if(!await v.first().waitFor({state:'visible',timeout:4000}).then(()=>true,()=>false))return;
   for(let i=0;i<await v.count();i++){const a=v.nth(i);if(await a.locator('button[aria-pressed="true"]').count())continue;await a.locator('button[data-option-state="AVAILABLE"]').first().click();await p.waitForTimeout(700);}};
  const imports=c=>c.products.filter(p=>p.source==='IMPORT');
- const achat=async(c,k)=>{const p=await go(c.market,'direction_hub');
+ const achat=async(c,k)=>{const p=await go(c.market,'direction_hub','/admin?hub=ancien');
   if(!await has(p,f=>f.getByRole('button',{name:'← Vue d’ensemble'}),2)){if(!await has(p,'[data-v44-purchase-preparation]',2))await click(p,f=>f.getByRole('button',{name:'Kanban',exact:true}),2000);await click(p,'[data-v44-purchase-preparation] > summary');}
   await p.waitForTimeout(1500);
   const mark=k.po?RegExp(k.tag+'|'+k.po):k.tag;for(let n=0;n<4;n++){await click(p,f=>f.getByRole('button').filter({hasText:mark}).filter({hasNotText:' · '+c.market+' · RECETTE'}),4500);const seen=await ctl(p);if((await txt(p)).split(k.tag).length-1>=2||seen.includes('Préparer le bon fournisseur')||k.po&&seen.includes('B:'+k.po))break;}return p;};
- const atelier=async(c,k,poste)=>{const p=await go(c.market,'hub');await btn(p,poste,2500);await click(p,f=>f.locator('[data-v44-agent-workshop] button').filter({hasText:k.tag}),2500);await claim(p);return p;};
+ /** Bureau du responsable : l'achat s'ouvre depuis l'onglet « Achats », par sa référence ou son fournisseur. */
+ const bureau=async(c,k)=>{const p=await go(c.market,'direction_hub');await click(p,'[data-hd-tab="achats"]',800);
+  const po=(await one('SELECT l.purchase_order_id id FROM purchase_lines l JOIN suppliers s ON s.id=l.supplier_id WHERE s.name=$1 AND l.cancelled_at IS NULL AND ($2::uuid IS NULL OR l.order_item_id IN (SELECT id FROM order_items WHERE order_id=$2)) ORDER BY l.created_at DESC LIMIT 1',[k.supplier,c.orderId||null]))?.id;
+  await click(p,f=>f.locator('.hd tr').filter({hasText:po?'PO-'+po.slice(0,4).toUpperCase():k.supplier}).getByRole('button'),2500);return p;};
+ const atelier=async(c,k,poste)=>{const p=await go(c.market,'hub','/admin?hub=ancien');await btn(p,poste,2500);await click(p,f=>f.locator('[data-v44-agent-workshop] button').filter({hasText:k.tag}),2500);await claim(p);return p;};
  const codes=c=>O.codes(db,c.orderId);
- const prices=async p=>{await menu(p,'economy');await btn(p,/Rentabilité/,2000);const o=await find(p,'[data-eco-prices-open]');if(await o.getAttribute('aria-expanded')!=='true'){await o.click();await p.waitForTimeout(2500);}};
- const priceRow=async(p,ref)=>{const q=await find(p,'#market-autonomy-root input[type=search]');await q.fill('');await q.fill(ref);await p.waitForTimeout(1500);const row=await find(p,'tr[data-autonomy-row="'+ref+'"]');if(!await row.locator('[data-autonomy-field=amount]').isVisible())await row.locator('[data-autonomy-toggle]').click();await p.waitForTimeout(700);return row;};
+ /** Fiche d'un produit du pays : « À publier » s'il n'est pas décidé, « En vente » sinon. */
+ const fiche=async(p,ref,tab)=>{await p.locator('[data-v44-domain="products"]').click();await find(p,f=>f.getByPlaceholder('Nom ou référence'),60);if(tab!=='À publier')await btn(p,/^En vente/,2500);await(await find(p,f=>f.getByPlaceholder('Nom ou référence'),60)).fill(ref);await click(p,'button[data-product-ref="'+ref+'"]',2000);};
  // ---- postes Hub à la douchette
  const say1=async(p,re)=>{if(re)await p.waitForFunction(x=>new RegExp(x).test(document.getElementById('instruction').textContent),re.source,{timeout:15000});return p.evaluate(()=>({instruction:document.getElementById('instruction').textContent,feedback:document.getElementById('feedback').textContent,signal:document.getElementById('feedback').className}));};
  const scan1=async(p,code,re)=>{await p.evaluate(()=>{document.getElementById('feedback').textContent='…';});await p.keyboard.type(code);await p.keyboard.press('Enter');await p.waitForFunction(()=>document.getElementById('feedback').textContent!=='…',null,{timeout:20000});const o=await say1(p);if(re)need(re.test(o.feedback),'SCAN_INATTENDU:'+o.feedback);return o;};
@@ -74,12 +78,12 @@ module.exports=function gestures({open,fresh,db,gate}){
  /** Pièces attendues de la commande chez ce fournisseur : PO, étiquette imprimée, rail. */
  const piece=async(c,k)=>(await db.query("SELECT l.purchase_order_id po,h.qr_value qr,COALESCE(i.requested_transport_rail::text,'SEA_STANDARD') rail FROM purchase_lines l JOIN suppliers s ON s.id=l.supplier_id JOIN order_items i ON i.id=l.order_item_id JOIN hub_scan_labels h ON h.purchase_line_id=l.id WHERE s.name=$1 AND l.cancelled_at IS NULL AND i.order_id=$2 ORDER BY h.unit_number",[k.supplier,c.orderId])).rows;
  const G={
-  PRICE_PUBLICATION:async c=>{const p=await go(c.market,'responsable');await prices(p);
-   for(const x of c.products){const r=await facts(c,x);if(r.ok)continue;const ref=r.facts.product_ref;let row=await priceRow(p,ref);
-    if(!r.facts.price_status||Number(r.facts.amount)!==x.price){await row.locator('[data-autonomy-field=amount]').fill(String(x.price));await row.locator('[data-autonomy-field=reason]').fill('RECETTE '+x.tag);await row.locator('[data-autonomy-action=save]').click();await p.waitForTimeout(3000);row=await priceRow(p,ref);}
-    await row.locator('[data-autonomy-action=activate]').click();await p.waitForTimeout(3500);}
-   await priceRow(p,(await facts(c,c.products[0])).facts.product_ref);},
-  LOCAL_STOCK:async c=>{const p=await go(c.market,'responsable');await menu(p,'economy');await btn(p,/Vue d’ensemble/,3000);
+  /** Prix et publication : une fiche par produit, dans « Produits ». */
+  PRICE_PUBLICATION:async c=>{const p=await go(c.market,'responsable');
+   for(const x of c.products){const r=await facts(c,x);if(r.ok)continue;const ref=r.facts.product_ref;
+    await p.locator('[data-v44-domain="products"]').click();await(await find(p,f=>f.getByPlaceholder('Nom ou référence'),60)).fill(ref);
+    await click(p,'button[data-product-ref="'+ref+'"]',1500);await(await find(p,'.tv-fiche-publication [name="price"]')).fill(String(x.price));await p.waitForTimeout(3000);await click(p,'[data-geste="fiche.publier"]',4000);}},
+  LOCAL_STOCK:async c=>{const p=await go(c.market,'responsable');await menu(p,'economy');await btn(p,'Offre locale',3000);
    for(const x of c.products.filter(y=>y.source==='LOCAL_STOCK')){const {product_id:id,product_ref}=(await facts(c,x)).facts,row='[data-local-offer-row="'+id+'"]';
     if(!await one("SELECT 1 ok FROM market_delegation_audit a JOIN markets m ON m.id=a.market_id WHERE m.code=$1 AND a.action='LOCAL_STOCK_RECEIPT' AND a.payload_after->>'proof_ref'=$2",[c.market,'RECETTE-'+x.tag])){
      const f=await find(p,'form[data-local-offer-receipt]');await f.locator('[name=product_search]').fill(product_ref);await f.locator('[name=product_id] option[value="'+id+'"]').waitFor({state:'attached',timeout:15000});await f.locator('[name=product_id]').selectOption(id);await f.locator('[name=relais_id]').selectOption({label:c.relay});await f.locator('[name=qty_received]').fill('3');await f.locator('[name=proof_ref]').fill('RECETTE-'+x.tag);await f.getByRole('button',{name:'Enregistrer la réception'}).click();await p.waitForTimeout(3500);}
@@ -101,10 +105,10 @@ module.exports=function gestures({open,fresh,db,gate}){
    const ok=p.locator('#btn-confirm-order');await(c.double?ok.dblclick():ok.click());await p.waitForTimeout(3500);},
   RELAY_CASH:async c=>{const p=await go(c.market,'relais');await(await find(p,f=>f.getByPlaceholder('Référence commande ou article'))).fill(c.ref);await btn(p,'Rechercher',2500);await click(p,f=>f.locator('button[data-counter-order="'+c.ref+'"]'),2500);await claim(p);await click(p,'#v43CashConfirmed',500);await btn(p,/^Confirmer l’encaissement/,4000);},
   LOCAL_RELAY_AVAILABLE:async c=>{const p=await go(c.market,'relais');await unfold(p,p.getByRole('button',{name:'Réception & tri',includeHidden:true}).first());const card=await find(p,'[data-v44-local-receipt="'+c.ref+'"]');await card.locator('[data-local-proof]').check();await card.locator('[data-local-note]').fill('RECETTE');await card.locator('[data-do="relay-local-receipt"]').click();await p.waitForTimeout(4000);},
-  PO_PREPARE:async c=>{for(const k of imports(c)){if((await doing(c,k)).po)continue;const p=await achat(c,k);await btn(p,'Préparer le bon fournisseur',4000);}},
-  COMMITMENT:async c=>{for(const k of imports(c)){if((await doing(c,k)).c)continue;const p=await achat(c,k);await claim(p);await(await find(p,'input[name="proof"],#proof')).fill('RECETTE');await btn(p,'Autoriser l’engagement',4000);}},
-  CJ_NATIVE_PAYMENT_SIMULATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).x)continue;const p=await achat(c,k);await claim(p);for(const b of ['Lancer l’achat','Attester l’envoi fournisseur simulé','Confirmer l’achat fournisseur simulé'])if(b.startsWith('Confirmer')||await has(p,f=>f.getByRole('button',{name:b}),8))await btn(p,b,4000);}},
-  SUPPLIER_PAYMENT_AUTHORIZATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).p)continue;const p=await achat(c,k);await p.waitForTimeout(1200);if(await has(p,f=>f.getByRole('button',{name:'Achat · règlement à autoriser'}),8))await btn(p,'Achat · règlement à autoriser',2500);await claim(p);await(await find(p,'#v11PayAmount,[name="v11PayAmount"]')).fill(String(k.cost));await(await find(p,'#v11PayProof,[name="v11PayProof"]')).fill('RECETTE');await btn(p,'Autoriser le règlement',4000);}},
+  PO_PREPARE:async c=>{for(const k of imports(c)){if((await doing(c,k)).po)continue;const p=await bureau(c,k);await click(p,'[data-geste="hub.preparer-valider"]',4000);}},
+  COMMITMENT:async c=>{for(const k of imports(c)){if((await doing(c,k)).c)continue;const p=await bureau(c,k);await(await find(p,'.hd-dialog [name="proof"]')).fill('RECETTE');await click(p,'[data-geste="hub.autoriser"]',4000);}},
+  CJ_NATIVE_PAYMENT_SIMULATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).x)continue;const p=await bureau(c,k);if(await has(p,'[data-geste="hub.lancer"]',4))await click(p,'[data-geste="hub.lancer"]',4000);for(const b of ['Attester l’envoi fournisseur simulé','Confirmer l’achat fournisseur simulé'])if(b.startsWith('Confirmer')||await has(p,f=>f.getByRole('button',{name:b}),8))await btn(p,b,4000);}},
+  SUPPLIER_PAYMENT_AUTHORIZATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).p)continue;const p=await bureau(c,k);await(await find(p,'.hd-dialog [name="amount"]')).fill(String(k.cost));await(await find(p,'.hd-dialog [name="proof"]')).fill('RECETTE');await click(p,'[data-geste="hub.regler"]',4000);}},
   // Hub à la douchette : poste Tri (réception et rangement), poste Fermeture, poste Départ. Le responsable Hub ouvre postes, KomBox et expédition.
   RECEIVING:async c=>{const code=await station(c,'SORT'),p=await post(c,code);
    for(const k of imports(c)){if((await doing(c,k)).r)continue;const w=await piece(c,k);need(w.length,'ETIQUETTE_ABSENTE');
@@ -114,7 +118,7 @@ module.exports=function gestures({open,fresh,db,gate}){
      const d=o.instruction,q=/^VOIE/.test(d)?d:(await one("SELECT qr_value q FROM hub_scan_labels WHERE target_type='COMBOX' AND short_alias=$1",[d.slice(7)]))?.q;need(q,'CONTENANT_SANS_CODE');const z=await scan1(p,q);need(z.signal==='good','PIECE_REFUSEE:'+z.feedback);}
     const f=await scan1(p,'TERMINE');need(f.signal!=='bad','COLIS_NON_TERMINE:'+f.feedback);}},
   DIRECT_COMBOX:async c=>{const code=await station(c,'PACK'),p=await post(c,code),x=await codes(c);need(x.box,'KOMBOX_NON_CREEE');const q=(await one("SELECT l.qr_value q,l.physical_unit_id id FROM hub_scan_labels l WHERE l.target_type='COMBOX' AND l.short_alias=$1",[x.box.code]));
-   let o=await scan1(p,q.q);if(/encore attendue/.test(o.feedback)){await chief(c,async b=>{const a=await find(b,'[data-approve="'+q.id+'"]');await b.fill('[data-reason="b-'+q.id+'"]','RECETTE');await a.click();await b.waitForFunction(()=>/autorisée/.test(document.getElementById('bossmsg').textContent));},'direction_hub');o=await scan1(p,q.q);}
+   let o=await scan1(p,q.q);if(/encore attendue/.test(o.feedback)){await chief(c,async b=>{await b.fill('[data-reason="b-'+q.id+'"]','RECETTE');await b.click('[data-approve="'+q.id+'"]');await b.waitForFunction(()=>/autorisée/.test(document.getElementById('bossmsg').textContent));},'direction_hub');o=await scan1(p,q.q);}
    need(o.signal!=='bad','KOMBOX_REFUSEE:'+o.feedback);await scan1(p,'1.2 kg');o=await scan1(p,q.q);need(o.signal==='good','KOMBOX_NON_FERMEE:'+o.feedback);},
   SHIPMENT_HANDOVER:async c=>{const code=await station(c,'SHIP'),x=await codes(c);let ref=x.box.shipment,badge;const q=(await one("SELECT qr_value q FROM hub_scan_labels WHERE target_type='COMBOX' AND short_alias=$1",[x.box.code])).q;
    await chief(c,async b=>{if(!ref){await b.selectOption('#ship-market',c.market);ref=(await boss(b,'[data-do=shipment]',/ouverte/)).split(' ')[0];}
@@ -131,7 +135,7 @@ module.exports=function gestures({open,fresh,db,gate}){
     await claim(p);for(const b of ['Associer le dossier','Constater les droits et taxes','Enregistrer la mainlevée']){if(!await has(p,f=>f.getByRole('button',{name:b}),b.startsWith('Enreg')?30:10))continue;await fillAll(p,{proof_ref:'RECETTE',...(/taxes/.test(b)?{amount_kmf:'0'}:{})});await btn(p,b,4000);if(c.linkOnly&&b.startsWith('Associer'))return;}}
    await btn(p,/À acheminer/,2500);await btn(p,RegExp('^'+x.box.shipment),2500);await claim(p);await fillAll(p,{proof_ref:'RECETTE'});await btn(p,'Confirmer l’acheminement local',4000);},
   RELAY_RECEIPT:async c=>{const p=await go(c.market,'relais'),x=await codes(c);await unfold(p,p.getByRole('button',{name:'Réception & tri',includeHidden:true}).first());await btn(p,'Activer le scanner',1200);await scan(p,x.box.code);await claim(p);for(const a of x.articles)await scan(p,a.code);await(await find(p,'#v43ReceiptProof,[name="v43ReceiptProof"]')).fill('RECETTE');await btn(p,'Confirmer le contrôle de cette KOMBOX',4000);},
-  CLIENT_PICKUP:async c=>{const b=await go(c.market,'client','/boutique/?market='+c.market),x=await codes(c);await click(b,f=>f.getByText('Mes Commandes'),4000);
+  CLIENT_PICKUP:async c=>{const b=await go(c.market,'client','/boutique/?market='+c.market),x=await codes(c);await click(b,'.k-header-nav-btn[data-tab="track"],[data-tab="track"]',4000);
    // Le client peut avoir des retraits dans plusieurs relais : seul le bloc du relais de la commande est lu.
    const w=b.locator('#k-track-view [data-withdrawal-relay="'+c.relayId+'"]').first();await w.waitFor({timeout:15000});await w.locator('button.k-withdrawal-action').first().click();const e=w.locator('[data-withdrawal-code]').first();await e.waitFor({timeout:15000});const code=await e.getAttribute('data-withdrawal-code');need(/^[A-Z0-9]{8}$/.test(code||''),'CODE_DE_RETRAIT_NON_AFFICHE');
    const p=await go(c.market,'relais');await btn(p,'Remettre',3000);const own=f=>f.locator('article').filter({hasText:c.ref}).getByRole('button',{name:'Préparer la remise'});await(await has(p,own,6)?click(p,own,2500):btn(p,'Préparer la remise',2500));await(await find(p,'#pickupCode')).fill(code);await btn(p,'Vérifier le code',3500);
@@ -140,5 +144,5 @@ module.exports=function gestures({open,fresh,db,gate}){
    await btn(p,'Confirmer la remise',4000);},
   SAV_ORACLE:async c=>{const p=await go(c.market,'relais');await unfold(p,p.getByRole('button',{name:'Retours & SAV',includeHidden:true}).first());await(await find(p,'[data-relay-return-reference]')).fill(c.ref);await click(p,'[data-relay-return-search]',3000);}
  };
- return {play:(id,c)=>{need(Object.hasOwn(G,id),'GESTE_INCONNU');return G[id](c);},ids:Object.keys(G),release,txt,tools:{find,click,btn,has,go,claim,scan,unfold,txt,market,menu,prices,priceRow,achat,facts,fillAll,codes:c=>O.codes(db,c.orderId)}};
+ return {play:(id,c)=>{need(Object.hasOwn(G,id),'GESTE_INCONNU');return G[id](c);},ids:Object.keys(G),release,txt,tools:{find,click,btn,has,go,claim,scan,unfold,txt,market,menu,fiche,achat,bureau,facts,fillAll,codes:c=>O.codes(db,c.orderId)}};
 };

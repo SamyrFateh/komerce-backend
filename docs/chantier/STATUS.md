@@ -5,6 +5,46 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Un seul habillage pour tous les écrans du personnel — 30/12/2026 (Claude)
+
+**Responsable : Claude.** Signalé par le propriétaire sur l'Entrepôt (bandeau noir, hors menu). Poste de scan, Entrepôt et écran mural : même menu que le back-office (`mountShell` partagé), mêmes couleurs, titres et onglets ; un simple agent n'y voit que ses écrans.
+Alignés aussi : connexion, mot de passe oublié / nouveau / activation (protection stricte des pages à jeton conservée), scanner, relais mobile, remboursements, SAV, « Marché indisponible ».
+Ateliers et anciennes pages ouverts seuls à leur adresse nue (prix, catalogue, comptabilité, finance, documentation, invendus) : ils rejoignent `/admin`. Expéditions, Hub Live et Relais Live gardent leur ancienne page isolée : les recettes de certification s'en servent.
+Boutique : menu des rubriques resserré sur téléphone (56 → 46 px).
+**Prochaine action :** recette guidée des responsables de marché, puis retrait des anciens guides (accord propriétaire du 30/12), puis photos détourées KPR-000258, 259, 265.
+
+## Prix d'un produit en vente dans la fiche ; preuves des 44 scénarios — 30/12/2026 (Claude)
+
+Responsable : Claude. Périmètre : `to-validate.js`, liste `price_state=decided`, `transaction-forms.css`, pilote local.
+
+- Onglet « En vente » : prix changé, produit retiré ou remis en vente depuis la fiche universelle. L'ancienne fenêtre « Décider les prix pays » n'apparaît plus en V44 ; elle reste dans la V43 seule.
+- Défaut corrigé : « Retenues en douane » invisible depuis #5981, trouvé par N18.
+- Staging, par gestes : commande complète Cameroun CM-EX01-BA3X800 (run 52821925274) et Congo CG-EX01-BW3R700 (run 52823541845), 14 étapes sur 14, achat fournisseur simulé.
+- Preuves serveur : 151 tests PostgreSQL verts sur base neuve.
+- Staging après fusion de #5984 : commande complète Comores KM-EX01-BS3Y200 (run 52833039029), 14 étapes sur 14.
+- 44 scénarios (marché KM, sans M04 et M05) : 31 joués à l'écran sur le banc local (M01, M02, M03, M06, N01-N04, N06-N09, N11, N12, N17-N21, N23-N30, N32, N35, N37, N39), 13 prouvés côté serveur sur base neuve (N05, N10, N13-N16, N22, N31, N33, N34, N36, N38, N40). 176 tests PostgreSQL verts. Cette ligne remplace le relevé du 26/12.
+- Limites : fournisseur, paiement et transport simulés ; cas particuliers non joués sur staging ; N13 et N40 bloqués à l'écran par la garde du mode recette ; matériel réel non essayé.
+- Prochaine action : douchette, imprimante et balance réelles ; convergence des anciens guides, accord du propriétaire requis.
+
+## Visite guidée remise à neuf — 30/12/2026 (Claude)
+
+Responsable : Claude. Périmètre : `commande-360`, `guided-journey`, liste « À publier », pilote local.
+
+- Visite en images sans commande, étapes toujours visibles, 31 images des écrans actuels.
+- Défaut corrigé : « À publier » restait blanc au-delà de 100 produits (le serveur pagine par `price_page`, l'écran demandait `offset`).
+- Banc local : parcours mixte Cameroun, 17 étapes sur 17, deux fois, par clics et scans. Ce n'est pas une certification ; staging par gestes non joué.
+- Reste : anciens guides (« Jouer ma recette », recette guidée V43) à faire converger, accord du propriétaire requis.
+
+## Boutique : passe visuelle — 30/12/2026 (Claude)
+
+Responsable : Claude. Périmètre : styles de la boutique uniquement.
+
+- Téléphone : icônes de rayon entières (elles étaient coupées en bas), logo entier sur les sous-pages.
+- Ordinateur : la fiche ne laisse plus voir un bord de la photo suivante ; « Composition » a le même cadre que « Détails du produit » ; « Mon Komerce » prend toute la largeur.
+- Menu des catégories (accord du propriétaire) : noms entiers, rubrique ou rayon sans produit en vente masqué et rétabli dès le premier produit, rubrique ouverte sur fond coloré, une seule ligne sur ordinateur, flèche retirée sur téléphone. Anciennes règles supprimées, pas de couche ajoutée.
+- Vu sous Chromium avec les produits de staging (390 et 1440 px), styles corrigés servis localement. Pas une certification.
+- Reste : trois photos avec un vrai décor (deux robes, combinaison dinosaure) ; « Plastic » est la donnée du fournisseur.
+
 ## Convergence canonique du back-office — 30/12/2026 (Claude)
 
 **Responsable : Claude.** Mandat propriétaire du 30/12 : remplacer, raccorder, ne pas empiler. Branche `claude/canon-socle`. Zones réservées : `scripts/v43-front/`, `public/dashboards/v43/`, `transaction-forms.css`.
@@ -22,6 +62,10 @@
 - **Écrans au même canon et fiche sans défilement (30/12, `claude/ecrans-canon`) :** Commandes, Clients, Communications, Utilisateurs, Expéditions, Stock, Achats, Fournisseurs, Sourcing et Documents partagent une seule grammaire de registre (onglets, barre d'outils, en-tête, pastilles d'état) dans `canon-navigation.css`. Fiche : un seul bouton « Modifier / Revenir à la fiche », deux volets indépendants qui tiennent dans la fenêtre (mesuré à 1440×900, 1600×930, 1366×768), une barre d'actions pour la photo choisie, une zone de dépôt photos et vidéo. Nouveau côté serveur : `POST …/to-validate/:ref/photos`, `/video` et `/revision/video`, Direction et responsable ; produit inactif seulement, contrôle humain inchangé, fichier effacé si l'écriture échoue. CSP : `media-src` admet le stockage Komerce `ik.imagekit.io`, déjà admis pour les images. NON PROUVÉ : envoi réel vers ImageKit, à jouer sur le staging.
 - **Fiche, rubriques Fournisseur et Logistique (30/12, `claude/fiche-fournisseur`) :** demande propriétaire. Mêmes blocs et même ordre pour une fiche existante, une création Hub et une création locale : Fournisseur, Achat, Références, puis Logistique et douane dans sa propre rubrique. Prérempli : dernier vendeur utilisé en premier, son téléphone, la monnaie de son dernier achat. Poids moyen et douane du rayon affichés comme une estimation, jamais comme une valeur saisie. Le prix, la quantité et le justificatif restent demandés : Komerce ne les devine pas.
 - **Hub, premier lot : l'entrepôt aux agents (30/12, `claude/hub-entrepot`) :** décision propriétaire : « à partir de la réception les agents gèrent tout jusqu'à l'envoi ». Le responsable achète et règle ; tout agent Hub ouvre KomBox, voies, postes et expéditions, autorise une fermeture anticipée, décide des pièces isolées. Seul `PUT /settings` reste au responsable. « Supervision Hub » devient « Entrepôt » (`/admin/hub-entrepot`), cinq onglets au canon ; l'ancienne adresse y mène. Tout se fait au scan : scanner l'étiquette d'un carton vide ouvre sa KomBox pour la pièce en main et l'y dépose (étiquettes vierges signées, planche de 24, aucune table ajoutée) ; au poste Départ, la première KomBox scannée ouvre ou reprend l'expédition de son pays. Recette locale PostgreSQL et Chromium 32/32, jouée par deux agents sans délégation. Suite : l'écran unique du responsable (À faire, Achats, Historique), qui remplace le tableau « Achats & dossiers Hub ».
+- **Habillage Komerce du back-office (30/12, `claude/passe-complete`) :** choix du propriétaire. Fond blanc, cadres et tableaux crème, vert pour l'action, corail pour l'onglet ouvert et le titre, ombre douce ; logo et police (Plus Jakarta Sans, hébergée ici) de la boutique. Une seule règle de couleur : `scripts/lib/komerce-palette.js`, servie par `komerce-palette.css` ; ne plus écrire de bleu en dur. Pays : drapeau et nom, jamais le code, règle unique `scripts/v43-front/pays.js`. Alertes : tous les pays dans une seule liste, le choix « Groupe » n'est plus perdu. Volets restants remplacés par des tableaux ou des lignes visibles (certifications, droits étendus, clôture, période, vues de l'Atelier). Bords alignés au pixel, mesurés sur 40 écrans. Non prouvé : staging.
+- **Menu horizontal (30/12, `claude/menu-haut`) :** choix du propriétaire (option B). La colonne de gauche et ses volets sont supprimés. Direction et responsable de marché : sept rubriques dans l'en-tête (Accueil, Commandes, Produits, Logistique, Argent, Réseau, Réglages & aide), les entrées de la rubrique dessous. Agents, relais, transitaire, finance, sourcing : une seule ligne. Mêmes destinations et mêmes droits ; « Commerce » s'appelle « Ventes ». Le menu du téléphone suit les mêmes rubriques. Repères techniques : `data-v44-domain`, `data-v44-direction-group` (`home`, `orders`, `products`, `logistics`, `money`, `network`, `settings`).
+- **Bureau du responsable Hub (30/12, `claude/hub-responsable`) :** remplace « Achats & dossiers Hub ». Onglets À faire, Achats, Suivi des commandes, Historique, Fiches produits ; un achat = un dossier, une seule action attendue. L'admin consulte, le responsable de marché ne voit que le suivi de ses commandes. Mêmes services d'achat, aucune règle nouvelle. L'ancien tableau reste à `/admin?hub=ancien` le temps de la recette staging ; les anciens scripts `g6-*` qui l'utilisent doivent passer par cette adresse. Parcours guidé et recette `c04-guided` alignés. Prouvé sur banc local au clic : préparer, autoriser, lancer, noter l'envoi, confirmer, autoriser le règlement, note, anomalie. Non prouvé : staging.
+- **Version automatique des fichiers du back-office (30/12, `claude/cache-fiche`) :** défaut vu par le propriétaire : ancien code de la fiche avec la nouvelle mise en forme. Les fichiers `?v=` sont gardés un an par le navigateur et le numéro, tenu à la main, avait été oublié ; une quarantaine de fichiers étaient dans ce cas. La version est désormais celle de la mise en ligne, posée par le serveur (`middleware/versioned-asset-cache.js`). Ne plus écrire de `?v=` dans le back-office.
 - **Assistant unique :** `scripts/v43-front/assistant.js`, sans écriture ni service. Prochain écran : le brancher, ne pas en créer un autre.
 - **Empreintes :** `data-geste`, registre `governance/gestes-interface.json`, contrôlé par `gestes-interface.test.js`. Toute nouvelle surface y déclare ses gestes ; les nouveaux tests Chromium s'en servent pour agir et vérifient toujours ce que voit l'utilisateur.
 - **Suite :** Marchés, Sourcing et fournisseurs, puis registres commerciaux. Hub, relais et transitaire gardent leurs postes dédiés.

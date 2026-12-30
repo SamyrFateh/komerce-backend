@@ -81,7 +81,7 @@ async function mount(page, posts, openPhysical = true, receivable = { purchase_o
     return route.fulfill({ status: 404, body: '' });
   });
   await page.goto(`${ORIGIN}/admin/hub-live?view=execute`);
-  await page.locator('select').first().selectOption({ label: 'KM · Comores' });
+  await page.locator('select').first().selectOption({ label: 'Comores' });
   await expect(page.locator('h1')).toHaveText('Opérations Hub');
   await page.locator('[data-workspace-view="supply"]').click();
   if (openPhysical) {
@@ -245,7 +245,7 @@ test.describe('Hub UX guidée — contrat Golden conservé', () => {
 test('COMBOX : destination réelle et statut lisible',async({page})=>{
  const posts=[];await mount(page,posts);
  const boxes=page.locator('[data-supply-boxes]');
- await expect(boxes.locator('[data-hub-box-destination]').first()).toHaveText('KM · MU01');
+ await expect(boxes.locator('[data-hub-box-destination]').first()).toHaveText('Comores · MU01');
  await expect(boxes.getByRole('cell',{name:'Fermée',exact:true})).toHaveCount(2);
  expect(posts).toEqual([]);
 });

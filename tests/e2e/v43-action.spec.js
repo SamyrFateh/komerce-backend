@@ -30,7 +30,7 @@ test.beforeAll(async ({ browser }) => {
 test('admin : signaux du marché lus en GET (actifs puis résolus), onglets, aucune écriture', async ({ page }) => {
   const writes = [], reads = [];
   await mountAction(page, { role: 'admin', markets: ['KM', 'CM'], models, reads, writes });
-  await expect(page.locator('#main')).toContainText(models.KM.rows.length + ' exception(s) · En cours');
+  await expect(page.locator('#main')).toContainText(models.KM.rows.length + ' alertes · En cours');
   await expect(page.locator('#market')).toHaveCount(1);
   await expect(page.locator('#main tbody tr').first()).toContainText('KSG-000001');
   await page.locator('.tabs button', { hasText: 'En retard' }).click();
@@ -40,9 +40,9 @@ test('admin : signaux du marché lus en GET (actifs puis résolus), onglets, auc
   await expect(page.locator('#main [data-projection="non-projete"]')).toContainText('Non disponible');
   await expect(page.locator('#main tbody tr')).toHaveCount(0);
   await page.locator('.tabs button', { hasText: 'Historique' }).click();
-  await expect(page.locator('#main')).toContainText('0 exception(s) · Historique');
+  await expect(page.locator('#main')).toContainText('Aucune alerte · Historique');
   await page.locator('#market').selectOption('CM');
-  await expect(page.locator('#main')).toContainText(models.CM.rows.length + ' exception(s) · En cours');
+  await expect(page.locator('#main')).toContainText(models.CM.rows.length + ' alertes · En cours');
   expect(writes).toEqual([]);
   expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !/^\/api\/admin\/action-center\/market\/(KM|CM)(\?status=resolved)?$/.test(u))).toEqual([]);
 });
@@ -77,7 +77,7 @@ test('responsable marché et agent relais : accès refusé, aucune lecture du ce
 test('marché refusé par le serveur : « Non disponible », jamais un zéro ; âge et poste : « Non disponible »', async ({ page }) => {
   await mountAction(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
-  await expect(page.locator('#main')).not.toContainText('0 exception(s)');
+  await expect(page.locator('#main')).not.toContainText('Aucune alerte');
 });
 test('âge calculé depuis la date serveur ; colonne Poste retirée tant que le serveur ne la fournit pas', async ({ page }) => {
   await mountAction(page, { role: 'admin', markets: ['KM'], models });

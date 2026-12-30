@@ -65,6 +65,7 @@ async function buildReadyToSell({
   offset = 0,
   search = '',
   undecidedOnly = false,
+  decidedOnly = false,
 } = {}) {
   if (!market?.id || !market?.code || !market?.currency) {
     throw new TypeError('market-ready-to-sell-projection: market résolu requis');
@@ -111,7 +112,11 @@ async function buildReadyToSell({
   const query = String(search || '').trim().toLocaleLowerCase('fr').slice(0, 120);
   // Fiche simple du responsable : produits publiés sur lesquels ce marché n'a encore rien décidé.
   let pool = undecidedOnly ? sourceRows.filter(row => row.catalog_state === 'published' && row.decision_recorded !== true && row.quality_frozen !== true)
-    .sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0)) : sourceRows;
+    .sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0))
+    // Déjà décidés ici : en vente, ou retirés de la vente par ce marché.
+    : decidedOnly ? sourceRows.filter(row => row.catalog_state === 'published' && row.decision_recorded === true && row.quality_frozen !== true)
+      .sort((a, b) => Number(b.commercial_exposure === 'ENABLED') - Number(a.commercial_exposure === 'ENABLED'))
+      : sourceRows;
   if (undecidedOnly && pool.length) {
     // Un produit d'un fournisseur local ne concerne que le pays de ce fournisseur.
     const { rows: foreign } = await executor.query(

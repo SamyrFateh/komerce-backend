@@ -28,7 +28,7 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
   expect(bridge).toContain('nativeChangePage(key);');
   expect(bridge).toContain('const nativeNavRender = kmNavRender;');
   expect(bridge).toContain('else nativeNavRender();');
-  expect(bridge).toContain('if (destinations.includes(key)) changePage(key);');
+  expect(bridge).toContain('if (destinations.includes(key)) { changePage(key); if(page===key)independentPage(); }');
   expect(bridge).not.toMatch(/km-domains|km-destinations|kmOpenDomain/);
   const buttonSites = bridge.split('\n').filter(line => line.includes("createElement('button')"));
   expect(buttonSites).toHaveLength(5);

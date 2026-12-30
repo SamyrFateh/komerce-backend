@@ -1153,6 +1153,27 @@
       {
         "feature": "auth-identity",
         "category": "routes",
+        "declared": "public/activate-account.html",
+        "resolvedPath": "public/activate-account.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "routes",
+        "declared": "public/forgot-password.html",
+        "resolvedPath": "public/forgot-password.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "routes",
+        "declared": "public/reset-password.html",
+        "resolvedPath": "public/reset-password.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "routes",
         "declared": "routes/otp.js",
         "resolvedPath": "routes/otp.js",
         "status": "resolved-in-technical-graph"
@@ -6648,6 +6669,76 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/komerce-palette.css",
+        "resolvedPath": "public/dashboards/v43/komerce-palette.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/komerce-pays.js",
+        "resolvedPath": "public/dashboards/v43/komerce-pays.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/fonts/plus-jakarta-sans-latin.woff2",
+        "resolvedPath": "public/dashboards/v43/fonts/plus-jakarta-sans-latin.woff2",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/fonts/plus-jakarta-sans-latin-ext.woff2",
+        "resolvedPath": "public/dashboards/v43/fonts/plus-jakarta-sans-latin-ext.woff2",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/fonts/plus-jakarta-sans-OFL.txt",
+        "resolvedPath": "public/dashboards/v43/fonts/plus-jakarta-sans-OFL.txt",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/komerce-palette.css",
+        "resolvedPath": "public/dashboards/canonical/css/komerce-palette.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/market-autonomy-business-ui.css",
+        "resolvedPath": "public/dashboards/canonical/css/market-autonomy-business-ui.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/pricing-structure-event-panel.css",
+        "resolvedPath": "public/dashboards/canonical/css/pricing-structure-event-panel.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/js/komerce-pays.js",
+        "resolvedPath": "public/dashboards/canonical/js/komerce-pays.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "images/Logo_Komerce.svg",
+        "resolvedPath": "public/images/Logo_Komerce.svg",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/v43-assistant.js",
         "resolvedPath": "public/dashboards/v43/v43-assistant.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -6811,6 +6902,13 @@
         "category": "dash",
         "declared": "dashboards/v44/bridge/suppliers-cockpit.js",
         "resolvedPath": "public/dashboards/v44/bridge/suppliers-cockpit.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/hub-desk.js",
+        "resolvedPath": "public/dashboards/v44/bridge/hub-desk.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -50359,6 +50457,10 @@
                 "targetFile": "routes/admin-catalog-workspace.js"
               },
               {
+                "sourceFileId": "bootstrap/html-routes.js",
+                "targetFile": "bootstrap/storefront-pages.js"
+              },
+              {
                 "sourceFileId": "bootstrap/security.js",
                 "targetFile": "config/supplier-video-hosts.js"
               },
@@ -63213,7 +63315,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2897
+        "filesObserved": 2900
       },
       "boutique": {
         "filesObserved": 231,

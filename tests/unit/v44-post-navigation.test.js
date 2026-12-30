@@ -8,7 +8,7 @@ const { destinationsFor } = require('../../services/session-capabilities-service
 
 describe('V44 functional workspaces', () => {
   test.each([
-    ['agent_hub', ['hub', 'docs', 'action'], 'hub', 'Kanban Hub'],
+    ['agent_hub', ['hub', 'docs', 'action'], 'hub', 'Hub : achats & suivi'],
     ['agent_transitaire', ['shipping', 'docs', 'action'], 'shipping', 'Poste transitaire'],
     ['agent_relais', ['hub', 'relay', 'cash', 'docs', 'action'], 'relay', 'Comptoir Relais'],
     ['finance', ['hub', 'cash', 'docs'], 'cash', 'Poste finance'],
@@ -48,7 +48,7 @@ describe('V44 functional workspaces', () => {
   test.each(['admin','market_operator'])('mock supervision opens the actual operational load reader when granted (%s)', role => {
     const model=compose(role,['pilot','ops','action','docs']);
     expect(model.home).toBe('pilot');
-    expect(model.groups[0].keys).toEqual(['pilot','ops','action']);
+    expect(model.groups[0].keys).toEqual(['pilot','action','ops']);
     expect(model.labels.ops).toBe(role==='admin'?'Charge par poste':'Chaîne opérationnelle');
     expect(compose(role,['pilot','docs']).home).toBe('pilot');
   });
@@ -99,14 +99,12 @@ describe('Contractual mock menu',()=>{
   const roles=['admin','market_operator','agent_hub','agent_transitaire','agent_relais','finance','sourcing','support'];
   test.each(roles)('%s keeps only its defined primary entries even when a reader is missing',role=>{
     const entries=mockMenu(role,[],{});
-    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='sourcing'?['Mon poste','Mes opérations','Mes exceptions','Mon historique','Fournisseurs','Candidats','Sources']:['support','admin','market_operator'].includes(role)?[]:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
+    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='sourcing'?['Mon poste','Mes opérations','Mes exceptions','Mon historique','Fournisseurs','Candidats','Sources']:['support','admin','market_operator'].includes(role)?[]:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Bureau du responsable']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
     expect(entries.every(x=>x.page===null)).toBe(true);
   });
   test('real native readers, not fabricated access',()=>{
     expect(mockMenu('agent_hub',['hub'])).toEqual([
-      {id:'post',label:'Mon poste',page:'hub',view:'hub-work'},
-      {id:'exceptions',label:'Mes exceptions',page:'hub',view:'hub-exceptions'},
-      {id:'history',label:'Mon historique',page:'hub',view:'hub-history'}
+      {id:'post',label:'Bureau du responsable',page:'hub',view:null}
     ]);
     expect(mockMenu('agent_relais',['relay']).map(e=>e.view)).toEqual(['relay-tracking','relay-tri','relay-sav',null,'relay-history']);
     expect(mockMenu('agent_relais',['relay']).find(e=>e.id==='funds')).toEqual({id:'funds',label:'Caisse & dépôts',page:null,view:null});
@@ -202,5 +200,5 @@ test('Découvrir Komerce : chaque parcours du menu partenaire existe dans le gui
 
 test('Le menu ouvre les écrans Hub Scan First ; l’ancien lecteur ne sert plus qu’aux achats et dossiers', () => {
   const { hubScreens } = require('../../public/dashboards/v44/bridge/post-navigation');
-  expect(hubScreens.map(([, label, url]) => [label, url])).toEqual([['Écran mural', '/admin/hub-mural'], ['Entrepôt', '/admin/hub-entrepot'], ['Poste de scan', '/admin/hub-poste']]);
+  expect(hubScreens.map(([, label, url]) => [label, url])).toEqual([['Entrepôt', '/admin/hub-entrepot'], ['Écran mural', '/admin/hub-mural'], ['Poste de scan', '/admin/hub-poste']]);
 });

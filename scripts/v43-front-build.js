@@ -314,6 +314,7 @@ for (const f of ['hub-adapter.js', 'hub-boot.js', 'hub-views.js', 'hub-writer.js
 for (const f of ['relay-adapter.js', 'relay-reader.js', 'relay-writer.js', 'relay-session.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-invoice-actions.js', 'market-settlement-actions.js', 'custody-reversal-actions.js', 'cash-policy-actions.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['shipping-adapter.js', 'shipping-reader.js', 'shipping-writer.js', 'shipping-views.js', 'shipping-boot.js']) writes['shipping/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+writes['komerce-palette.css'] = writes['../canonical/css/komerce-palette.css'] = require('./lib/komerce-palette').paletteCss(writes['v43-tokens.css']);
 writes['kpi-money.js'] = fs.readFileSync(path.join(__dirname, 'v43-front', 'kpi-money.js'));
 for (const id of ['pilot', 'commerce']) for (const f of [id + '-adapter.js', id + '-reader.js', id + '-views.js', id + '-boot.js']) {
   const source = fs.readFileSync(path.join(__dirname, 'v43-front', f));
@@ -396,13 +397,15 @@ writes['v43-assistant.js'] = fs.readFileSync(path.join(__dirname,'v43-front','as
 writes['canon-navigation.css'] = fs.readFileSync(path.join(__dirname,'v43-front','canon-navigation.css'));
 writes['v43-compact.css'] = compactSource('compact.css');
 writes['v43-compact.js'] = compactSource('compact.js');
+// Une source, deux emplacements servis : les pages V43 ne chargent aucun script Canonical (garde sourcing).
+writes['komerce-pays.js'] = writes['../canonical/js/komerce-pays.js'] = compactSource('pays.js');
 writes['v43.css'] = writes['v43.css'].replaceAll('var(--km-shell-height,134px)', 'var(--km-shell-stack-height,92px)');
 for (const rel of Object.keys(writes).filter(name => name.endsWith('index.html') || name === 'sourcing/tools.html')) {
   const tokensLink = '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css">';
   const tokens = writes[rel].includes(tokensLink) ? '' : tokensLink;
   writes[rel] = writes[rel].replace('</head>', tokens
     + '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">'
-    + '<script defer src="/dashboards/v43/v43-compact.js"></script></head>');
+    + '<script defer src="/dashboards/v43/komerce-pays.js"></script><script defer src="/dashboards/v43/v43-compact.js"></script></head>');
 }
 for (const rel of ['sourcing/index.html', 'sourcing/tools.html', 'finance/index.html', 'markets/index.html', 'users/index.html', 'providers/index.html', 'docs/index.html', 'purchase/index.html', 'catalog/index.html']) {
   require('./lib/v43-sourcing-legacy-layout').assertNoCanonicalAssets(rel, writes[rel]);

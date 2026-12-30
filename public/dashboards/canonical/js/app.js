@@ -283,11 +283,13 @@
   }
 
   function marketDisplayName(code) {
+    const known = global.KomercePays?.NAMES[code];
+    if (known) return known;
     try {
       if (global.Intl && typeof global.Intl.DisplayNames === 'function') {
         const displayNames = new global.Intl.DisplayNames(['fr'], { type: 'region' });
         const name = displayNames.of(code);
-        if (name && name !== code) return `${code} · ${name}`;
+        if (name && name !== code) return name;
       }
     } catch (_) {
       // Le code ISO reste une représentation stable si Intl.DisplayNames est indisponible.
@@ -379,8 +381,8 @@
 
   function scopeDescription(marketCode) {
     return marketCode === null
-      ? 'Consolidé Komerce · tous les marchés actifs autorisés'
-      : `Données chargées côté serveur pour ${marketDisplayName(marketCode)}`;
+      ? 'Tous les pays réunis'
+      : `Chiffres du marché ${marketDisplayName(marketCode)}`;
   }
 
   function mountMarketSelector(options) {

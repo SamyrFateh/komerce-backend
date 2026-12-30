@@ -120,7 +120,7 @@ html {
 @media (max-width: 899px) {
   .k-logo-svg  { display: none; }
   /* width fixe : viewBox élargi (K+O) → contraint pour ne pas écraser la search */
-  .k-logo-mini { display: block; height: 28px; width: 68px; flex-shrink: 0; }
+  .k-logo-mini { display: block; height: 26px; width: 68px; flex-shrink: 0; }
   .k-logo      { min-width: 0; flex-shrink: 0; }
 }
 

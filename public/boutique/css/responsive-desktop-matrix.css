@@ -37,39 +37,6 @@
     gap: clamp(10px, 1.2vw, 14px);
   }
 
-  /* Étagère catégories : même grammaire, densité laptop. */
-  html.k-home-premium-v1 .k-shelf-rail,
-  .k-shelf-rail {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(58px, 1fr);
-    gap: 4px;
-    padding: 5px 8px 7px;
-  }
-
-  html.k-home-premium-v1 .k-shelf-rail .k-cat-cutout,
-  .k-shelf-rail .k-cat-cutout:hover,
-  .k-shelf-rail .k-cat-cutout:active,
-  .k-shelf-rail .k-cat-cutout.active {
-    min-height: 72px;
-    padding: 1px 3px 4px;
-  }
-
-  .k-cat-cutout .k-chip-photo,
-  .k-cat-cutout.active .k-chip-photo,
-  .k-cat-cutout[data-cat] .k-chip-photo,
-  .k-cat-cutout.active[data-cat] .k-chip-photo,
-  html.k-home-premium-v1 .k-shelf-rail .k-shelf-object-slot {
-    width: 68px;
-    height: 56px;
-  }
-
-  .k-cat-cutout .k-chip-label,
-  .k-cat-cutout.active .k-chip-label {
-    max-width: 86px;
-    font-size: 10.5px;
-  }
-
   #k-subcats-wrap .k-subcats-rail {
     gap: 10px;
   }
@@ -105,40 +72,8 @@
  * par son owner canonique.
  */
 @media (min-width: 900px) and (max-height: 800px) {
-  html.k-home-premium-v1 .k-shelf-rail,
-  .k-shelf-rail {
-    padding-top: 3px;
-    padding-bottom: 5px;
-  }
-
-  html.k-home-premium-v1 .k-shelf-rail .k-cat-cutout,
-  .k-shelf-rail .k-cat-cutout:hover,
-  .k-shelf-rail .k-cat-cutout:active,
-  .k-shelf-rail .k-cat-cutout.active {
-    min-height: 76px;
-  }
-
   #k-subcats-wrap {
     padding-top: 4px;
     padding-bottom: 5px;
-  }
-}
-
-/* Cas le plus contraint : petit desktop ET faible hauteur. */
-@media (min-width: 900px) and (max-width: 1199px) and (max-height: 720px) {
-  html.k-home-premium-v1 .k-shelf-rail .k-cat-cutout,
-  .k-shelf-rail .k-cat-cutout:hover,
-  .k-shelf-rail .k-cat-cutout:active,
-  .k-shelf-rail .k-cat-cutout.active {
-    min-height: 66px;
-  }
-
-  .k-cat-cutout .k-chip-photo,
-  .k-cat-cutout.active .k-chip-photo,
-  .k-cat-cutout[data-cat] .k-chip-photo,
-  .k-cat-cutout.active[data-cat] .k-chip-photo,
-  html.k-home-premium-v1 .k-shelf-rail .k-shelf-object-slot {
-    width: 62px;
-    height: 50px;
   }
 }

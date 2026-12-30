@@ -79,6 +79,9 @@ module.exports = {
     routes: [
       'routes/client-auth.js',
       'routes/auth.js',
+      'public/activate-account.html',
+      'public/forgot-password.html',
+      'public/reset-password.html',
       'routes/otp.js',
       'routes/auth-step-up-otp.js',
     ],

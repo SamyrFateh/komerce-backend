@@ -83,7 +83,7 @@ test('Hub operational exceptions and transversal alerts are separate readers',()
  const model=nav.compose('agent_hub',destinations);
  expect(model.labels.action).toBe('Alertes transversales');
  expect(model.groups.find(g=>g.keys.includes('action')).label).toBe('Alertes transversales');
- expect(nav.mockMenu('agent_hub',destinations).find(x=>x.id==='exceptions')).toMatchObject({page:'hub',view:'hub-exceptions'});
+ expect(nav.mockMenu('agent_hub',destinations)).toEqual([{id:'post',label:'Bureau du responsable',page:'hub',view:null}]);
  expect(nav.compose('agent_hub',['hub','docs']).groups.some(g=>g.keys.includes('action'))).toBe(false);
 });
 test('direct relay cash workspace reflects the single funds menu after native render',()=>{
