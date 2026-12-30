@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2615,
-    "edges": 12717,
+    "edges": 12718,
     "dbTables": 296,
     "doctrines": 941,
     "impactAreas": 219,
@@ -34590,6 +34590,7 @@
       "dbRead": [
         "boutique_categories",
         "boutique_subcategories",
+        "customs_categories",
         "local_stock",
         "markets",
         "product_skus",
@@ -113024,6 +113025,12 @@
     },
     {
       "from": "services/product-sheet-service.js",
+      "to": "db:customs_categories",
+      "type": "db-read",
+      "label": "customs_categories"
+    },
+    {
+      "from": "services/product-sheet-service.js",
       "to": "db:local_stock",
       "type": "db-read",
       "label": "local_stock"
@@ -167873,6 +167880,7 @@
       "dbRead": [
         "boutique_categories",
         "boutique_subcategories",
+        "customs_categories",
         "local_stock",
         "markets",
         "product_skus",
@@ -167902,6 +167910,7 @@
         "db.js",
         "db:boutique_categories",
         "db:boutique_subcategories",
+        "db:customs_categories",
         "db:local_stock",
         "db:markets",
         "db:product_skus",
