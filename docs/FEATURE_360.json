@@ -33958,7 +33958,7 @@
         "totalFiles": 47,
         "boutiqueManifest": "platform-ops",
         "boutiqueFiles": {
-          "count": 28,
+          "count": 29,
           "files": [
             {
               "declared": "../css/boutique-desktop.css",
@@ -34152,6 +34152,13 @@
             {
               "declared": "../tests/unit/mobile-shell-convergence.test.js",
               "resolvedPath": "public/boutique/tests/unit/mobile-shell-convergence.test.js",
+              "category": "tests",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../tests/unit/mobile-tabs-scroll.test.js",
+              "resolvedPath": "public/boutique/tests/unit/mobile-tabs-scroll.test.js",
               "category": "tests",
               "exists": true,
               "status": "resolved-on-disk"
