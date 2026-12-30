@@ -13,7 +13,7 @@
   ['prix','Décider un prix','Catalogue','pricing.decide','Dans « Marchés & prix », cliquez sur « Décider les prix pays » et enregistrez un prix.','Le nouveau prix s’affiche après la relecture.',true],
   ['commande','Suivre une commande','Commandes','dashboard.market.read','Demandez à un collègue de commander dans votre boutique, puis retrouvez sa commande ici.','La commande affiche le bon montant, le bon relais et l’état du paiement.',true],
   ['clients','Retrouver un client','Clients','client.read','Cherchez le client de la commande et ouvrez sa fiche.','Vous retrouvez sa commande ; aucun client d’un autre pays n’apparaît.',false],
-  ['hub','Suivre la préparation au Hub','Supervision Hub','operations.read','Repérez où en est la commande dans le tableau.','Sa position correspond à ce que le Hub a réellement fait.',false],
+  ['hub','Suivre la préparation au Hub','Suivi Hub','operations.read','Repérez où en est la commande dans le tableau.','Sa position correspond à ce que le Hub a réellement fait.',false],
   ['transport','Suivre l’acheminement','Chaîne opérationnelle','operations.read','Regardez à quelle étape se trouvent les commandes de votre pays.','Les retards et blocages sont visibles.',false],
   ['remise','Suivre la remise au relais','Suivi des relais','operations.read','Ouvrez « Réception & tri », puis « Remise client ».','Une commande n’est à remettre que si le relais l’a reçue.',false],
   ['caisse','Contrôler l’argent','Finance & caisse','finance.read','Ouvrez « Garde cash » et comparez les montants encaissés et déposés.','Chaque montant a un responsable identifié.',false],

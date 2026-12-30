@@ -7638,7 +7638,7 @@
             ]
           },
           "dash": {
-            "count": 366,
+            "count": 367,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9333,6 +9333,11 @@
               {
                 "declared": "dashboards/v44/bridge/guided-journey.js",
                 "resolvedPath": "public/dashboards/v44/bridge/guided-journey.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/hub-desk.js",
+                "resolvedPath": "public/dashboards/v44/bridge/hub-desk.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11463,7 +11468,7 @@
             ]
           }
         },
-        "totalFiles": 773,
+        "totalFiles": 774,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

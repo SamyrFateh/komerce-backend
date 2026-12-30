@@ -76,5 +76,23 @@
     "eco.profit",
     "eco.settings",
     "eco.shipment"
+  ],
+  "hub": [
+    "hub.a-faire",
+    "hub.abandonner",
+    "hub.achat-ouvrir",
+    "hub.anomalie",
+    "hub.anomalie-suite",
+    "hub.anomalie-valider",
+    "hub.autoriser",
+    "hub.commande",
+    "hub.commande-complete",
+    "hub.envoyer",
+    "hub.lancer",
+    "hub.note",
+    "hub.preparer",
+    "hub.preparer-valider",
+    "hub.regler",
+    "hub.simuler"
   ]
 }

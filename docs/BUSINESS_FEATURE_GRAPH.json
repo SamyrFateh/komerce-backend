@@ -6816,6 +6816,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/hub-desk.js",
+        "resolvedPath": "public/dashboards/v44/bridge/hub-desk.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/to-validate.js",
         "resolvedPath": "public/dashboards/v44/bridge/to-validate.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -63213,7 +63220,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2897
+        "filesObserved": 2898
       },
       "boutique": {
         "filesObserved": 231,

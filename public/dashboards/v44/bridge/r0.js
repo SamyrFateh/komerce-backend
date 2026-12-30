@@ -537,8 +537,11 @@
       && (workspaces[page].available?.() ?? true)
       ? workspaces[page] : null;
     const integratedRoute = routeIntegrated;
+    // Bureau Hub (achats, suivi, historique). « ?hub=ancien » garde l'ancien tableau le temps de la recette, sans autre droit.
+    const hubDesk = () => page === 'hub' && !record && canNavigate('hub') && ['admin','agent_hub','market_operator'].includes(caps.role) &&
+      new URLSearchParams(location.search).get('hub') !== 'ancien';
     routeIntegrated = () => {
-      if (page === 'shipping' || activeWorkspace()) return null;
+      if (page === 'shipping' || hubDesk() || activeWorkspace()) return null;
       if (page === 'relay' && caps.role === 'agent_relais' && !record && caps.relay?.market_code) {
         return { kind: 'hub', actor: 'relay', market: caps.relay.market_code, label: 'Comptoir Relais', description: '' };
       }
@@ -1088,8 +1091,27 @@
       }
     }
 
+    let hubTab = null;
+    function projectHubDesk() {
+      if (main.querySelector('[data-v44-hub-desk]')) return;
+      const host = document.createElement('section');
+      host.dataset.v44HubDesk = '';
+      main.replaceChildren(host);
+      const openTab = hubTab; hubTab = null;
+      const openOrder = destinations.includes('orders') && typeof changePage === 'function'
+        ? order => { orderContext = { reference: order.reference, orderMarket: order.market }; market = order.market; changePage('orders'); } : null;
+      loadScript('/dashboards/v44/bridge/hub-desk.js')
+        .then(() => host.isConnected && window.V44HubDesk.mount(host, { market, role: caps.role, openTab, openOrder, loadScript: src => loadScript(src) }))
+        .catch(() => { host.textContent = 'Hub indisponible. Rechargez la page.'; });
+    }
+
     function projectSessionData() {
       syncDashboardEntry();
+      if (hubDesk()) {
+        projectHubDesk();
+        suppressProfilePreview();
+        return;
+      }
       const workspace = activeWorkspace();
       if (workspace) {
         projectWorkspace(workspace);
