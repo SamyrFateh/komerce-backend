@@ -212,6 +212,9 @@ describe('b-modal-buybox-shared — prix & sous-total', () => {
     renderSubtotalInto(el, detail, { selected_sku_id: 'sku-1' }, 2);
     expect(el.textContent.replace(/\s/g, ' ')).toBe('Sous-total : 13 308 XAF');
     expect(fmtDetailPrice(detail, 4991).replace(/\s/g, ' ')).toBe('6 654 XAF');
+    expect(fmtDetailPrice(detail, 4991, 0).replace(/\s/g, ' ')).toBe('6 654 XAF');
+    expect(fmtDetailPrice(undefined, 500)).toBe('500 KMF');
+    expect(fmtDetailPrice({ pricing: { price_kmf: 500 } }, 500, 2)).toBe('1000 KMF');
     // Une déclinaison à un autre prix ne reçoit pas le prix du produit.
     expect(fmtDetailPrice(detail, 7000)).not.toContain('6');
   });

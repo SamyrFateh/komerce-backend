@@ -138,10 +138,11 @@ export function getCurrentPrice(detail, selection) {
 
 /** Prix affiché : celui que le pays a décidé, dans sa monnaie, sans repasser par le KMF arrondi. */
 export function fmtDetailPrice(detail, priceKmf, qty = 1) {
+  const count = Math.max(1, Number(qty) || 1);
   const local = detail?.pricing?.market_price;
   return local?.amount != null && priceKmf === detail.pricing.price_kmf
-    ? fmtMarketAmount(Number(local.amount) * qty, local.currency)
-    : fmtPrice(priceKmf * qty);
+    ? fmtMarketAmount(Number(local.amount) * count, local.currency)
+    : fmtPrice(priceKmf * count);
 }
 
 /**
@@ -170,7 +171,7 @@ export function renderSubtotalInto(el, detail, selection, qty) {
   }
   el.textContent = 'Sous-total : ';
   const strong = document.createElement('strong');
-  strong.textContent = fmtDetailPrice(detail, getCurrentPrice(detail, selection), Math.max(1, Number(qty) || 1));
+  strong.textContent = fmtDetailPrice(detail, getCurrentPrice(detail, selection), qty);
   el.appendChild(strong);
 }
 
