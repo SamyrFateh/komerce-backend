@@ -78,7 +78,12 @@
         (list.querySelector('[aria-selected="true"]') || list.firstElementChild).focus();
       }
 
-      trigger.addEventListener('click', () => list.matches(':popover-open') ? close(true) : open());
+      // Le navigateur ferme déjà la liste à l'appui : sans cette mémoire, le clic qui suit la rouvrirait.
+      let openedAtPress = false;
+      trigger.addEventListener('pointerdown', () => { openedAtPress = list.matches(':popover-open'); }, true);
+      trigger.addEventListener('click', () => { const wasOpen = openedAtPress || list.matches(':popover-open'); openedAtPress = false; if (wasOpen) close(true); else open(); });
+      // Un clic hors de cet écran (menu, fiche ouverte par-dessus) ferme aussi la liste.
+      window.addEventListener('blur', () => close(false));
       trigger.addEventListener('keydown', event => {
         if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
         event.preventDefault();

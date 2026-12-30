@@ -3838,7 +3838,7 @@
             ]
           },
           "services": {
-            "count": 98,
+            "count": 99,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -3848,6 +3848,11 @@
               {
                 "declared": "middleware/product-sheet-upload.js",
                 "resolvedPath": "middleware/product-sheet-upload.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "middleware/product-video-upload.js",
+                "resolvedPath": "middleware/product-video-upload.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4333,7 +4338,7 @@
             ]
           },
           "tests": {
-            "count": 225,
+            "count": 226,
             "files": [
               {
                 "declared": "tests/e2e-api/products.kmf-numeric.e2e.test.js",
@@ -5296,6 +5301,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/product-video-upload.test.js",
+                "resolvedPath": "tests/unit/product-video-upload.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/products.test.js",
                 "resolvedPath": "tests/unit/products.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -5483,7 +5493,7 @@
             ]
           }
         },
-        "totalFiles": 557,
+        "totalFiles": 559,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,

@@ -83,9 +83,12 @@ function mountCommunicationRegister(){
   button.setAttribute('aria-label','Consulter '+ref);
   cells[5].replaceChildren(button);cells[8].remove();
   if(record.amount&&!record.channel)cells[6].classList.add('km-number');
+  etat(cells[7],{generated:'ok',delivered:'ok',sent:'ok',acknowledged:'ok',resolved:'ok',error:'alerte',failed:'alerte',open:'attente',pending:'attente'}[record.state]||'clos');
   for(let i=0;i<8;i++)cells[i].dataset.label=headings[i].textContent;
  }
 }
+/** Pastille d'état commune : la couleur aide, le libellé dit tout. */
+function etat(cell,tone){if(!cell||cell.querySelector('.km-etat'))return;const chip=document.createElement('span');chip.className='km-etat';chip.dataset.etat=tone;chip.textContent=cell.textContent.trim();cell.replaceChildren(chip);}
 function mountMarketReadiness(){
  const panel=[...main.querySelectorAll('.card')].find(p=>p.querySelector('h2')?.textContent==='Préparation et prérequis d’ouverture');
  if(!panel)return;
@@ -747,8 +750,10 @@ function mountUserRegisters(){
   if(!headings.length)continue;
   table.classList.add('km-business-table','km-user-register');
   table.closest('.sheet')?.classList.add('km-business-register');
+  const stateAt=headings.findIndex(th=>th.textContent.trim()==='État');
   for(const row of table.querySelectorAll('tbody tr')){
    if(row.cells.length!==headings.length)continue;
+   if(stateAt>=0)etat(row.cells[stateAt],{Actif:'ok','Activation requise':'attente','Invité':'attente','En attente':'attente'}[row.cells[stateAt].textContent.trim()]||'clos');
    for(let i=0;i<row.cells.length;i++)row.cells[i].dataset.label=headings[i].textContent.trim();
   }
  }

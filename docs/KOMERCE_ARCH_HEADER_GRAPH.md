@@ -6,15 +6,15 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 926
+- Scanned code files: 927
 - Files with full headers: 835
-- Files with lite headers: 91
-- Files with any headers: 926
+- Files with lite headers: 92
+- Files with any headers: 927
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2614
-- Edges: 12714
+- Graph nodes: 2615
+- Edges: 12717
 - DB tables: 296
 - Doctrines: 941
 - Impact areas: 219
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 157
+- catalog: 158
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -93,7 +93,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - infrastructure: 1
 - machine: 1
 - manual-test: 1
-- middleware: 30
+- middleware: 31
 - presenter: 1
 - route: 147
 - route-manifest: 1
@@ -784,6 +784,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 ## Lite Aggregated Files
 
 - middleware/product-sheet-upload.js -> owner catalog (product-sheet-upload)
+- middleware/product-video-upload.js -> owner catalog (product-video-upload)
 - public/boutique/js/anti-fouc.js -> owner public/boutique/js/b-home-premium-v1.js (boutique-anti-fouc)
 - public/boutique/js/b-boutique-wow-style.js -> owner public/boutique/js/boutique.js (boutique-product-image-fallback-polish)
 - public/boutique/js/b-cart-product-open-style.js -> owner public/boutique/js/b-modal-core.js (catalog-b-cart-product-open-style)

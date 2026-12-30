@@ -618,8 +618,6 @@
         quarantined:'En quarantaine',rejected:'Écarté',archived:'Archivé'
       });
       const node=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
-      const title=node('h2','Registre des candidats');
-      const note=node('p','Historique de tous les candidats · un état ne constitue pas une action fournisseur à réaliser.');
       const toolbar=node('div');toolbar.className='v44-candidate-toolbar';
       const label=node('label','État '),select=node('select');select.setAttribute('aria-label','État du candidat');
       for(const [key,value] of Object.entries(labels)){const option=node('option',value);option.value=key;select.append(option);}
@@ -631,7 +629,7 @@
       const body=node('tbody');table.append(head,body);
       const pager=node('div');pager.className='v44-candidate-toolbar';
       const prev=node('button','Précédent'),next=node('button','Suivant');prev.type=next.type='button';pager.append(prev,next);
-      root.replaceChildren(title,note,toolbar,status,table,pager);
+      toolbar.append(status);root.replaceChildren(toolbar,table,pager);
       let offset=0,revision=0;
       async function load(){
         const n=++revision,state=select.value,requested=offset;
@@ -648,7 +646,7 @@
           for(const row of data.candidates){
             const tr=node('tr'),values=[row.candidate_ref,row.product_name,row.supplier_name,
               Object.hasOwn(labels,row.state)&&row.state!=='all'?labels[row.state]:row.state?'État non reconnu ('+row.state+')':'Non disponible',row.product_ref];
-            values.forEach((v,i)=>{const td=node('td',v??'Non disponible');td.dataset.label=columns[i];if(i===3&&row.state)td.title=row.state;tr.append(td);});body.append(tr);
+            values.forEach((v,i)=>{const td=node('td',v??'Non disponible');td.dataset.label=columns[i];if(i===3&&row.state){td.title=row.state;const chip=node('span',v);chip.className='km-etat';chip.dataset.etat=({imported_to_catalog:'ok',quarantined:'alerte',rejected:'clos',archived:'clos',watchlist:'attente'})[row.state]||'cours';td.replaceChildren(chip);}tr.append(td);});body.append(tr);
           }
           status.textContent=data.candidates.length?'Lignes '+(requested+1)+'–'+(requested+data.candidates.length)+' · '+labels[state]:'Aucun candidat dans ce filtre.';
           prev.disabled=requested===0;next.disabled=!data.has_more;
@@ -1155,8 +1153,21 @@
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
         status.textContent = delegatedCustoms ? 'Sélectionnez un marché où vous disposez de la supervision douane.' :
-          'Sélectionnez un marché pour ouvrir le poste.';
+          'Choisissez un marché.';
         nativePanel.append(status);
+        // Vue Groupe : le choix du marché se fait ici, sans aller chercher le sélecteur du haut.
+        const selector = document.getElementById('market');
+        const choices = document.createElement('div');
+        choices.className = 'km-rubrics';
+        for (const code of (delegatedCustoms ? customsMarkets : codes)) {
+          if (![...(selector?.options || [])].some(option => option.value === code)) continue;
+          const choice = document.createElement('button');
+          choice.type = 'button';
+          choice.textContent = selector.querySelector('option[value="' + code + '"]').textContent.trim();
+          choice.addEventListener('click', () => { selector.value = code; selector.dispatchEvent(new Event('change', { bubbles: true })); });
+          choices.append(choice);
+        }
+        if (choices.childElementCount) nativePanel.append(choices);
         return;
       }
       const panelKey = market+':'+station+(reference?':'+reference:'');

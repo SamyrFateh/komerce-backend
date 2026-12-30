@@ -2602,6 +2602,13 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "middleware/product-video-upload.js",
+        "resolvedPath": "middleware/product-video-upload.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/product-admin-service.js",
         "resolvedPath": "services/product-admin-service.js",
         "status": "resolved-in-technical-graph"
@@ -4718,6 +4725,13 @@
         "category": "tests",
         "declared": "tests/unit/product-media-storage.test.js",
         "resolvedPath": "tests/unit/product-media-storage.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "tests",
+        "declared": "tests/unit/product-video-upload.test.js",
+        "resolvedPath": "tests/unit/product-video-upload.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -54596,6 +54610,10 @@
                 "targetFile": "services/catalog-to-validate.js"
               },
               {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "middleware/product-video-upload.js"
+              },
+              {
                 "sourceFileId": "tests/unit/market-delegation-catalog-service.test.js",
                 "targetFile": "services/catalog-approval.js"
               }
@@ -63195,7 +63213,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2895
+        "filesObserved": 2897
       },
       "boutique": {
         "filesObserved": 231,
@@ -68020,8 +68038,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 809,
-        "technicalNodesOwned": 809,
+        "technicalNodesTotal": 810,
+        "technicalNodesOwned": 810,
         "technicalOrphans": 0
       },
       "dash": {

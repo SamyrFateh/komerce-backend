@@ -39,6 +39,8 @@ function buildSourcing({html,js,ast}) {
  replace('slSourceDetail',"['État',slStatus[s.state]]","['État',slStatus[s.state]||s.state]");
  replace('slSourceDetail',"s.on?'ON':'OFF'","s.on===true?'ON':s.on===false?'OFF':E.NP");
  replace('slSourceDetail','aucune capacité fournisseur réelle n’est présumée dans cette maquette.','aucune capacité fournisseur n’est présumée.');
+ // Une ligne que le serveur ne fournit pas n'occupe pas l'écran.
+ replace('slKV','entries.map(([a,b])=>',"entries.filter(([,b])=>b!=null&&b!=='Non disponible'&&b!=='Non projeté').map(([a,b])=>");
  const code=picked.map(x=>x.output).join('\n');
  if(/\son(?:click|change|submit|keydown)=|localStorage|indexedDB|simulation|slFixtures/.test(code))throw Error('Sourcing: residual prototype handler');
  const generated="/* Generated from frozen V43 R1. */\n(function(root){'use strict';root.V43SourcingReference=function(E){const {esc,sl,slRuns,slSources}=E,slRun=()=>E.selected,slSource=()=>E.source,slCounts=r=>r.counts;\n"+code+"\nreturn {overview:slOverview,passages:slPassages,sources:slSourcesView,source:slSourceDetail,panel:slPanel,table:slTable,kv:slKV,button:slBtn};};})(window);\n";

@@ -33,7 +33,7 @@ async function open(page, answers, mount) {
 const pic = { key: 'sun', label: 'Marche au soleil', icon: 'M0 0h1' };
 
 const rubrique = (page, name) => page.locator('.tv-rubriques').getByRole('button', { name, exact: true }).click();
-const modifier = page => page.locator('[data-geste="fiche.mode-modifier"]').click();
+const modifier = page => page.locator('[data-geste="fiche.modifier"]').click();
 test('Direction : photo retirée, rayon et vérification exigés, prix seulement conseillés', async ({ page }) => {
   await open(page, {
     '/to-validate/KPR-1': { product_ref: 'KPR-1', source_title: 'Solar light', name: 'Lampe solaire', sure: true, facts: [pic], fact_options: [pic, { key: 'gift', label: 'À offrir', icon: 'M0 0h1' }],
@@ -208,7 +208,7 @@ test('Responsable Hub : création brouillon et accès direct à son offre, aucun
 test('Fiche validée : édition privée puis revalidation dans le même gabarit',async({page})=>{
  const d={product_ref:'KPR-ACTIF',source_title:'Panier',name:'Panier',description:'Panier en fibres naturelles.',already_french:true,sure:true,facts:[],fact_options:[pic],photos:[{id:'a',url:'data:,',text:false,review_state:'NO_RELEVANT_TEXT_REVIEWED'}],category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[],blockers:[],only_market:null,checks:[],proofs:null,shelf_origin:null,technical:[],prices:[],revision:{base_token:'base',version:0}};
  await open(page,{'/to-validate?view=todo':{counts:{todo:0,done:1},items:[]},'/to-validate?view=done':{counts:{todo:0,done:1},items:[{product_ref:'KPR-ACTIF',name:'Panier',markets:['CM']}]},'/to-validate/KPR-ACTIF/revision':d,'POST /to-validate/KPR-ACTIF/revision':{version:1},'/to-validate/KPR-ACTIF/revision/validate':{requalified:true}},'mount');
- await page.getByRole('button',{name:'Validés · 1'}).click();await page.getByRole('button',{name:/KPR-ACTIF/}).click();await expect(page.getByRole('dialog')).toContainText('Modifier la fiche');
+ await page.getByRole('button',{name:'Validés · 1'}).click();await page.getByRole('button',{name:/KPR-ACTIF/}).click();await expect(page.getByRole('dialog')).toContainText('Fiche produit');
  await expect(page.locator('.tv-sheet-dialog')).toHaveAttribute('data-fiche-mode','voir');await expect(page.getByLabel('Nom commercial')).toBeHidden();await modifier(page);
  await page.getByLabel('Nom commercial').fill('Panier tressé');await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
  await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Fiche qualifiée inchangée');
@@ -223,9 +223,9 @@ test('Post-visa : ajout photo dans le brouillon, aperçu privé et confirmation 
  await open(page,{'/to-validate?view=todo':{counts:{todo:0,done:1},items:[]},'/to-validate?view=done':{counts:{todo:0,done:1},items:[{product_ref:'KPR-ACTIF',name:'Panier'}]},'/to-validate/KPR-ACTIF/revision':d,'POST /to-validate/KPR-ACTIF/revision':{version:1},'/to-validate/KPR-ACTIF/revision/photos':{id:'b',version:2},'/to-validate/KPR-ACTIF/revision/validate':{} ,stagedView},'mount');
  await page.getByRole('button',{name:'Validés · 1'}).click();await page.getByRole('button',{name:/KPR-ACTIF/}).click();
  await modifier(page);await rubrique(page,'Photos');
- await page.getByLabel('Nouvelle photo').setInputFiles([image('new.png')]);await page.getByLabel('Photo pour').selectOption('sku');await page.getByRole('button',{name:'Ajouter au brouillon'}).click();
- await expect(page.getByText('Nouvelle · privée')).toHaveCount(1);const sent=await page.evaluate(()=>window.sent);expect(sent.image).toEqual(['new.png']);expect(sent.version).toEqual(['1']);expect(sent.sku_id).toEqual(['sku']);
- await modifier(page);await page.getByLabel(/J’ai vérifié les photos du produit/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Confirmez les nouvelles photos');
+ await page.getByLabel('Photos ajoutées pour').selectOption('sku');await page.locator('input[data-files=media]').setInputFiles([image('new.png')]);
+ await expect(page.getByText(/nouvelle · privée/)).toHaveCount(1);const sent=await page.evaluate(()=>window.sent);expect(sent.image).toEqual(['new.webp']);expect(sent.version).toEqual(['1']);expect(sent.sku_id).toEqual(['sku']);
+ await page.getByLabel(/J’ai vérifié les photos du produit/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Confirmez les nouvelles photos');
  await page.getByLabel(/Les nouvelles photos conservées/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();const writes=await page.evaluate(()=>window.writes);
  expect(writes).toHaveLength(2);expect(writes[1][2]).toMatchObject({version:2,new_photos_without_text:true,photos_without_text:true});
 });
@@ -320,4 +320,21 @@ test('Les deux volets marchent ensemble : saisie visible à droite, élément to
   await client.locator('#k-modal-name').click();
   await expect(page.locator('.tv-rubriques [aria-pressed=true]')).toHaveText('Produit');
   expect(await page.evaluate(() => window.writes || [])).toHaveLength(0);
+});
+
+test('À valider : photo déposée dans la fiche, un seul bouton d’édition, chaque volet tient sans défilement',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ const photos=Array.from({length:14},(_,i)=>({id:'p'+i,url:'data:,',text:false,review_state:'NOT_INSPECTED'}));
+ const d={product_ref:'KPR-NEUF',source_title:'Panier',name:'Panier',description:'',already_french:true,sure:true,facts:[],fact_options:[pic],photos,category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[],blockers:[],only_market:null,checks:[],proofs:null,shelf_origin:null,technical:[],prices:[]};
+ await open(page,{'/to-validate?view=todo':{counts:{todo:1,done:0},items:[{product_ref:'KPR-NEUF',name:'Panier'}]},'/to-validate/KPR-NEUF':d,'/to-validate/KPR-NEUF/photos':{photo:{id:'neuve',url:'data:,',text:false,review_state:'NOT_INSPECTED'}}},'mount');
+ await page.getByRole('button',{name:/KPR-NEUF/}).click();await rubrique(page,'Photos');
+ await page.getByLabel('Nom commercial').evaluate(n=>{n.value='Panier tressé';});
+ await page.locator('input[data-files=media]').setInputFiles([image('neuve.png'),{name:'facture.pdf',mimeType:'application/pdf',buffer:Buffer.from('x')}]);
+ await expect(page.locator('.tv-sheet-dialog .tv-status')).toHaveText('1 photo(s) ajoutée(s) · facture.pdf : format non accepté');
+ await expect(page.locator('.tv-media-tile[data-media-id]')).toHaveCount(15);await expect(page.locator('.tv-media-tile.is-focused')).toHaveAttribute('data-media-id','neuve');
+ // La saisie en cours survit à l'ajout, et la photo ajoutée attend toujours le contrôle humain.
+ await rubrique(page,'Produit');await expect(page.getByLabel('Nom commercial')).toHaveValue('Panier tressé');await rubrique(page,'Photos');
+ await page.getByRole('button',{name:'Retirer photo 15'}).click();await expect(page.locator('.tv-media-tile.is-out')).toHaveCount(1);
+ for(const pane of ['.tv-sheet-content','.tv-v3a-editor','.tv-v3a-preview'])expect(await page.locator(pane).evaluate(n=>n.scrollHeight-n.clientHeight)).toBeLessThanOrEqual(1);
+ const toggle=page.locator('[data-geste="fiche.modifier"]');await expect(toggle).toHaveCount(1);await expect(toggle).toHaveText('Revenir à la fiche');await toggle.click();await expect(toggle).toHaveText('Modifier');await expect(page.locator('.tv-v3a-editor')).toBeHidden();
 });

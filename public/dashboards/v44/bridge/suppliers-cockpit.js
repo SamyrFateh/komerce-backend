@@ -83,7 +83,7 @@
     status.textContent=[message,shown.length+' fournisseur(s)',isAdmin&&masked&&!view.recipe?masked+' de recette masqué(s)':''].filter(Boolean).join(' · ');
     body.replaceChildren(...shown.map(s=>{const tr=doc.createElement('tr');
      const cells=[null,(s.acquisition==='API'?'API':'Manuel')+' · '+(PLATFORM[s.platform]||s.platform),managedBy(s),s.contact_name||s.contact_phone||s.contact_email||'Non renseigné',s.lead_time_days==null?'Non renseigné':s.lead_time_days+' j',s.products_count,s.is_active?'Actif':'Inactif'];
-     cells.forEach((v,i)=>{const td=el('td',v,tr);td.dataset.label=labels[i];if(i===0){btn(s.name,td,()=>void open(s.supplier_id),'v44-object-link');if(s.recipe)el('span',' Recette',td,'muted');}if(i===6)td.className='v44-business-status '+(s.is_active?'is-valid':'is-suspended');});return tr;}));
+     cells.forEach((v,i)=>{const td=el('td',v,tr);td.dataset.label=labels[i];if(i===0){btn(s.name,td,()=>void open(s.supplier_id),'v44-object-link');if(s.recipe)el('span',' Recette',td,'muted');}if(i===6){td.className='v44-business-status '+(s.is_active?'is-valid':'is-suspended');const chip=el('span',v,null,'km-etat');chip.dataset.etat=s.is_active?'ok':'clos';td.replaceChildren(chip);}});return tr;}));
     if(!shown.length){const td=el('td','Aucun fournisseur ne correspond.',el('tr',null,body),'v44-empty');td.colSpan=labels.length;}
    }
    search.addEventListener('input',()=>{view.q=search.value;draw();});mode.addEventListener('change',()=>{view.mode=mode.value;draw();});
