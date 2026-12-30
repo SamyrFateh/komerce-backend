@@ -6879,8 +6879,8 @@
       {
         "feature": "dashboard",
         "category": "dash",
-        "declared": "dashboards/v44/bridge/manager-assistant.js",
-        "resolvedPath": "public/dashboards/v44/bridge/manager-assistant.js",
+        "declared": "dashboards/v44/bridge/manager-recipe.js",
+        "resolvedPath": "public/dashboards/v44/bridge/manager-recipe.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
