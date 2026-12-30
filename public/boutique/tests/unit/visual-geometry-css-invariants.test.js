@@ -497,16 +497,16 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
       expect(add).toMatch(
         /background\s*:\s*var\(--action-commerce\)/
       );
-      expect(plus).toMatch(/font-size\s*:\s*22px/);
+      expect(plus).toMatch(/font-size\s*:\s*20px/);
       expect(plus).toMatch(/color\s*:\s*var\(--text\)/);
       expect(inCart).toMatch(
         /background\s*:\s*var\(--state-positive\)/
       );
     });
 
-    it('LOT8-d : cercle ajouter desktop = 34x34', () => {
+    it('LOT8-d : cercle ajouter desktop = 32x32', () => {
       expect(cart).toMatch(
-        /@media\s*\(min-width:\s*900px\)[\s\S]*?\.k-card-add\s*\{[^}]*width:\s*34px[^}]*height:\s*34px/
+        /@media\s*\(min-width:\s*900px\)[\s\S]*?\.k-card-add\s*\{[^}]*width:\s*32px[^}]*height:\s*32px/
       );
     });
 
@@ -582,7 +582,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
       expect(tracking).toMatch(/background\s*:\s*var\(--action-confirm\)/);
       expect(identityCta).toMatch(/background\s*:\s*var\(--action-confirm\)/);
       expect(liked).toMatch(/color\s*:\s*var\(--accent-editorial\)/);
-      expect(liked).toMatch(/background\s*:\s*var\(--accent-editorial-soft\)/);
+      expect(liked).not.toMatch(/background|box-shadow/); // boutique blanche : le cœur seul, sans rond
     });
 
     it('une promotion favoris n usurpe plus le rouge danger et WhatsApp reste une exception de marque', () => {

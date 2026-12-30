@@ -1562,8 +1562,6 @@ html.k-mobile-premium-v1 .k-chip-label {
 
 .k-card-fav.liked {
   color: var(--accent-editorial);
-  background: var(--accent-editorial-soft);
-  box-shadow: 0 0 0 2px var(--coral-shadow-25);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1579,10 +1577,10 @@ html.k-mobile-premium-v1 .k-chip-label {
    css/modal-product-polish.css) plutôt que le glyphe plat sans fond. */
 .k-card-add {
   position: absolute;
-  bottom: 6px;
-  right: 6px;
-  width: 36px;
-  height: 36px;
+  bottom: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
   background: var(--action-commerce);
   border-radius: 50%;
   box-shadow: var(--action-commerce-shadow);
@@ -1757,7 +1755,7 @@ html.k-mobile-premium-v1 .k-chip-label {
 /* Glyphe "+" du bouton .k-card-add — encre sombre sur jaune commerce
    (cf. harmonisation ci-dessus, plus de fond transparent). */
 .k-card-add-plus {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 900;
   color: var(--text);
   line-height: 1;
@@ -9176,8 +9174,8 @@ body.cart-open .k-wa-fab {
    Les deux coexistent l�gitimement � propri�t�s disjointes. */
 @media (min-width: 900px) {
   body { padding-bottom: 0; }
-  .k-card-add        { width: 34px; height: 34px; bottom: 10px; right: 10px; }
-  .k-card-add.in-cart{ width: 80px; min-width: 80px; max-width: 80px; height: 34px; }
+  .k-card-add        { width: 32px; height: 32px; bottom: 14px; right: 12px; }
+  .k-card-add.in-cart{ bottom: 10px; right: 10px; width: 80px; min-width: 80px; max-width: 80px; height: 34px; }
   .k-card-fav        { width: 32px; height: 32px; top: 10px; right: 10px; font-size: 15px; }
 }
 
@@ -16348,7 +16346,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   }
 
   .k-card-price-col {
-    min-height: 56px;
+    min-height: 52px; /* le bouton « + » reste près du prix, pas du produit suivant */
   }
 
   .k-card-price-eur {

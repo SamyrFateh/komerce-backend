@@ -2000,7 +2000,7 @@ body:has(#k-page-scroll.k-pager-active) {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: 4px;
+  height: 1px;
   background: var(--hero-stripe);
   pointer-events: none;
 }
