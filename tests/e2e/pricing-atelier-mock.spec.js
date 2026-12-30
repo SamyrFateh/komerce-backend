@@ -50,40 +50,37 @@ async function mount(page,{autoMarket=false,populated=false,posts=[],reads=[],co
   }
 }
 for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:1920,height:1080}]){
-  test.describe(`Atelier économique V7/V6 — desktop ${viewport.width}`,()=>{
+  test.describe(`Atelier économique V12d — desktop ${viewport.width}`,()=>{
     test.use({viewport});
-    test('titre, quatre KPI honnêtes, aucun texte parasite',async({page})=>{
+    test('titre, trois KPI honnêtes, aucun texte parasite',async({page})=>{
       await mount(page);
-      await expect(page.getByRole('heading',{name:'Atelier économique',exact:true})).toBeVisible();
-      const kpis=page.locator('[data-v7-centers] .kmc-v7-kpis');
-      await expect(kpis.locator('.kmc-v7-metric > span')).toHaveText(['Budget enregistré (EUR)','Engagements ouverts (EUR)','Charges constatées','Disponible']);
-      await expect(kpis.locator('.kmc-v7-metric > strong')).toHaveText(['Non disponible','À rapprocher','À rapprocher','Non calculable']);
-      expect(await page.locator('[data-v7-centers]').innerText()).not.toMatch(/\bnull\b|\bundefined\b|\\n/);
+      await expect(page.getByRole('heading',{name:'Atelier économique',exact:true})).toHaveCount(1);
+      const host=page.locator('[data-eco-mock="V12d"]');
+      await expect(host.locator('.kpis .metric')).toHaveText(['Non disponible','Non disponible','Non calculable']);
+      expect(await host.innerText()).not.toMatch(/\bnull\b|\bundefined\b|\\n/);
     });
     test('délégation mono-marché : lecture KM automatique sans écriture',async({page})=>{
       const reads=[],posts=[];await mount(page,{autoMarket:true,reads,posts,populated:true});
-      await expect(page.locator('[data-v7-centers]')).toContainText('Marché KM');
+      await expect(page.locator('[data-eco-slot="active-market"]')).toHaveText('Marché KM');
       expect(reads).toEqual(['/api/admin/workspaces/pricing/market/KM/cost-centers']);
-      await page.getByRole('button',{name:'Ouvrir',exact:true}).click();
-      await page.getByRole('button',{name:'Loyer relais',exact:true}).click();
-      await expect(page.getByRole('button',{name:'Valider le budget'})).toHaveCount(0);
-      expect(posts).toHaveLength(0);
+      await page.getByRole('button',{name:'Ouvrir',exact:true}).click();await page.getByRole('button',{name:'Consulter',exact:true}).click();
+      await expect(page.getByRole('button',{name:'Valider le budget'})).toHaveCount(0);expect(posts).toHaveLength(0);
     });
     test('indisponibilité serveur : aucun ancien cockpit ni valeur fictive',async({page})=>{
       await mount(page,{costStatus:503});
       await expect(page.getByText('Données économiques indisponibles pour cette période.')).toBeVisible();
       await expect(nav(page)).toHaveCount(0);
-      await expect(page.locator('[data-atelier-nav], [data-v7-centers]')).toHaveCount(0);
+      await expect(page.locator('[data-atelier-nav], [data-eco-mock]')).toHaveCount(0);
     });
     test('périmètre incohérent refusé : aucune donnée du mauvais marché',async({page})=>{
       await mount(page,{wrongScope:true,populated:true});
       await expect(page.getByText('Données économiques indisponibles pour cette période.')).toBeVisible();
-      await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(0);
+      await expect(page.locator('[data-eco-mock] tbody tr')).toHaveCount(0);
     });
     test('budget du poste : valeur conservée, refus montant invalide, validation explicite',async({page})=>{
       const posts=[];await mount(page,{populated:true,posts});
       await page.getByRole('button',{name:'Ouvrir',exact:true}).click();
-      await page.getByRole('button',{name:'Loyer relais',exact:true}).click();
+      await page.getByRole('button',{name:'Budget',exact:true}).click();await page.getByRole('button',{name:'Loyer relais',exact:true}).click();
       const form=page.locator('.kmc-v7-budget-form').filter({has:page.getByRole('button',{name:'Valider le budget'})});
       const amount=form.locator('[name=amountNative]');
       await expect(amount).toHaveValue('1200');
@@ -98,50 +95,21 @@ for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:19
       expect(posts[0]).toMatchObject({path:'/api/admin/workspaces/pricing/market/KM/cost-centers/posts/p1/budget-revisions',body:{amountNative:'1300',currency:'EUR',expectedRevision:2,reason:'Recette budget'}});
       expect(posts[0].body.requestKey).toBeTruthy();
     });
-    test('configuration secondaire, saisie compacte et table des centres prioritaire',async({page})=>{
-      await mount(page,{populated:true});
-      const host=page.locator('[data-v7-centers]');
-      const grid=host.locator('.kmc-eco-center-panel');
-      const config=host.locator('details').filter({has:page.locator('summary',{hasText:'Configurer les centres'})}).first();
-      await expect(grid).toBeVisible();
-      await expect(config.locator('summary').first()).toBeVisible();
-      await expect(config.getByRole('button',{name:'Initialiser les centres, familles et postes'})).toBeHidden();
-      await expect(config.locator('input[name=code]')).toBeHidden();
-      expect(await grid.evaluate(n=>n.nextElementSibling?.tagName)).toBe('DETAILS');
-      await config.locator('summary').first().click();
-      await config.locator('summary',{hasText:'Ajouter un centre'}).click();
-      const form=config.locator('.kmc-v7-budget-form');
-      await expect(form.locator('input[name=code]')).toBeVisible();
-      await expect(form.locator('input.kmc-filter-control')).toHaveCount(3);
-      await expect(form.locator('.kmc-v7-metric')).toHaveCount(0);
-      const size=await form.boundingBox();expect(size.width).toBeLessThanOrEqual(760);
-      const code=await form.locator('input[name=code]').boundingBox();
-      const label=await form.locator('input[name=label]').boundingBox();
-      expect(Math.abs(code.y-label.y)).toBeLessThan(2);
-      await config.locator('summary').first().click();
-      await expect(config.locator('input[name=code]')).toBeHidden();
-      await grid.getByRole('button',{name:'Ouvrir',exact:true}).click();
-      await expect(host.getByText('Configurer ce centre',{exact:true})).toBeVisible();
-      await expect(host.locator('input[name=code]')).toHaveCount(3);
-      await expect(host.locator('input[name=code]:visible')).toHaveCount(0);
-    });
-    test('navigation exclusive sans anciennes familles ni doublon',async({page})=>{
-      await mount(page,{populated:true});
-      expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
-      await nav(page).getByRole('button',{name:'Activité',exact:true}).click();
-      await expect(page.locator('.kmc-v6-activity')).toBeVisible();
-      await expect(page.locator('[data-v7-centers]')).toHaveCount(0);
-      await nav(page).getByRole('button',{name:'Rentabilité',exact:true}).click();
-      await expect(page.locator('.kmc-v6-profitability')).toBeVisible();
-      await expect(page.locator('.kmc-v6-activity, [data-atelier-nav], .kmc-economic-family-grid')).toHaveCount(0);
+    test('ajout d’un centre et configuration : accessibles, jamais imposés',async({page})=>{
+      await mount(page,{populated:true});const dialog=page.locator('.sheet-back');
+      await expect(dialog).toBeHidden();
+      await page.getByRole('button',{name:'+ Ajouter un centre'}).click();
+      await expect(dialog.locator('input[name=code]')).toBeVisible();
+      await page.getByRole('button',{name:'Fermer',exact:true}).click();await expect(dialog).toBeHidden();
+      await nav(page).getByText('Autres vues et paramètres').click();await nav(page).getByRole('button',{name:'Configurer les centres'}).click();
+      await expect(dialog.getByRole('button',{name:'Initialiser les centres, familles et postes'})).toBeVisible();
     });
     test('centre et retour sans ancien portefeuille ni débordement desktop',async({page})=>{
       await mount(page,{populated:true});
-      await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(1);
       await page.getByRole('button',{name:'Ouvrir',exact:true}).click();
-      await expect(page.locator('[data-v7-centers]')).toContainText('Responsable local');
-      await page.getByRole('button',{name:'Tous les centres',exact:true}).click();
-      await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(1);
+      await expect(page.locator('[data-eco-mock]')).toContainText('Responsable local');
+      await page.locator('.breadcrumb').getByRole('button').click();
+      await expect(page.locator('[data-eco-mock] tbody tr')).toHaveCount(1);
       await expect(page.locator('[data-cockpit-portfolio], [data-atelier-nav]')).toHaveCount(0);
       const widths=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,inner:window.innerWidth}));
       expect(widths.scroll).toBeLessThanOrEqual(widths.inner);
