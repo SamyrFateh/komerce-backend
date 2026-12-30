@@ -26,7 +26,6 @@ describe('mobile catalog convergence', () => {
   });
 
   test('densifie la carte de scan sans reprendre son owner racine', () => {
-    expect(css).toContain('background: var(--cta-green);');
     expect(css).toMatch(/\.k-card-img-wrap\s*\{[^}]*aspect-ratio:\s*4 \/ 3/s);
     expect(css).toMatch(/\.k-card-info\s*\{[^}]*padding:\s*6px 8px 7px/s);
     expect(css).toMatch(/\.k-card-name\s*\{[^}]*font-size:\s*13px[^}]*font-weight:\s*500[^}]*line-height:\s*1\.2;[^}]*-webkit-line-clamp:\s*2/s);

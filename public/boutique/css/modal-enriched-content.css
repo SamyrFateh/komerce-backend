@@ -109,12 +109,14 @@
 
 @media (min-width: 900px) {
 
+  /* Même cadre que « Détails du produit », juste au-dessus. */
   .k-modal-enriched-content {
     display: block;
-    max-width: 920px;
-    margin: 0 auto;
-    padding: 12px 0 8px;
-    border-top: 0;
+    margin: 0 18px;
+    padding: 4px 20px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--page-bg);
   }
 
   .k-modal-enriched-content[hidden] { display: none; }

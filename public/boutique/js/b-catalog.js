@@ -70,6 +70,7 @@ import {
   normalizeCategoryKey,
   getSectionOrder,
   matchesSubcategory,
+  setStockedCategories,
 }                         from './shop-schema.js';
 import { searchProducts, arrangeProducts } from './catalog-search.js';
 import { renderProductCard }  from './render/render-product-card.js';
@@ -284,6 +285,7 @@ async function loadProducts() {
   state.filtered  = [...state.products];
 
   updateHeroProductCount(state.products.length);
+  setStockedCategories(state.products.length ? state.products.map(p => p.rawCategory) : null);
 
   // Re-sync le rail de chips avec l'ordre DB : le schema async peut s'être résolu
   // après le premier renderCategoryRail() synchrone du boot (race condition).

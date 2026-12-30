@@ -43,7 +43,8 @@
      Un zoom optique léger rend le produit plus présent sans modifier le DOM
      ni le comportement du carousel. Overflow reste borné par img-wrap. */
   #k-modal .k-modal-product-zone .k-modal-slide {
-    transform: scale(1.08);
+    --photo-zoom: 1.08;
+    transform: scale(var(--photo-zoom));
     transform-origin: center center;
   }
 }

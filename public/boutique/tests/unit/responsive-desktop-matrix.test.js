@@ -36,11 +36,8 @@ describe('Boutique responsive matrix', () => {
 
   test('la hauteur compacte la navigation indépendamment de la largeur', () => {
     expect(css).toMatch(/@media\s*\(min-width:\s*900px\)\s*and\s*\(max-height:\s*800px\)/);
-    expect(css).toMatch(/@media\s*\(min-width:\s*900px\)\s*and\s*\(max-width:\s*1199px\)\s*and\s*\(max-height:\s*720px\)/);
-    expect(css).toContain('min-height: 76px;');
-    expect(css).toContain('min-height: 66px;');
-    expect(css).toContain('width: 62px;');
-    expect(css).toContain('height: 50px;');
+    // Le menu des catégories tient sur une ligne à toutes les hauteurs : sa feuille en est seule propriétaire.
+    expect(css).not.toMatch(/k-shelf-rail|k-cat-cutout/);
   });
 
   test('la matrice n introduit aucune dette important', () => {

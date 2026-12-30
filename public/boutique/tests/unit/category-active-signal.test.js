@@ -9,24 +9,17 @@
 const fs = require('fs');
 const path = require('path');
 
-const css = fs.readFileSync(
-  path.resolve(__dirname, '../../css/category-cutout-navigation.css'),
-  'utf8'
-);
+const read = (name) => fs.readFileSync(path.resolve(__dirname, '../../css', name), 'utf8');
+const ACTIVE = /\.k-shelf-rail \.k-cat-cutout\.active\s*\{[^}]*background:\s*var\(--green-alpha-14\)/s;
 
-describe('Active category luminous signal', () => {
-  test('affiche un voyant circulaire lumineux uniquement sur la catégorie active mobile', () => {
-    expect(css).toMatch(
-      /\.k-shelf-rail\s+\.k-cat-cutout\s+\.k-chip-photo::after\s*\{[^}]*width:\s*8px[^}]*height:\s*8px[^}]*border-radius:\s*50%[^}]*opacity:\s*0[^}]*z-index:\s*3/s
-    );
-    expect(css).toMatch(
-      /\.k-shelf-rail\s+\.k-cat-cutout\.active\s+\.k-chip-photo::after\s*\{[^}]*opacity:\s*1[^}]*transform:\s*scale\(1\)/s
-    );
-    expect(css).toMatch(
-      /\.k-shelf-rail\s+\.k-cat-cutout\s+\.k-chip-photo::after\s*\{[^}]*radial-gradient\([^}]*var\(--white\)[^}]*var\(--ocean\)[^}]*box-shadow:[^}]*var\(--ocean-dark\)/s
-    );
-    expect(css).not.toMatch(
-      /\.k-shelf-rail\s+\.k-cat-cutout\.active\s+\.k-chip-photo::after\s*\{[^}]*animation:/s
-    );
+describe('Rubrique ouverte', () => {
+  test.each([
+    'category-cutout-navigation.css',
+    'critical-home.css',
+    'category-cutout-navigation-desktop.css',
+  ])('%s : un fond coloré, sans voyant ni soulignement', (name) => {
+    const css = read(name);
+    expect(css).toMatch(ACTIVE);
+    expect(css).not.toMatch(/\.k-cat-cutout\.active \.k-chip-(label|photo)::(before|after)/);
   });
 });

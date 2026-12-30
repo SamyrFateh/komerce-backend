@@ -28,10 +28,6 @@
     box-shadow: none;
   }
 
-  .k-cat-cutout.active .k-chip-label::after {
-    background: var(--cta-green);
-  }
-
   /* V2.8 — aucune réserve artificielle sous le rail catégories : la recherche
      visible vit désormais réellement dans le flux de la page Tout. */
 

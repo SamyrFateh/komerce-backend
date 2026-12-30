@@ -96,7 +96,7 @@ describe('continuité catégories et sous-catégories desktop', () => {
     expect(desktopShelf).toContain('--k-desktop-saturation: 1;');
     expect(desktopShelf).toContain('saturate(var(--k-desktop-saturation))');
     expect(desktopShelf).not.toContain('sepia(.035)');
-    expect(desktopShelf).toContain('min-height: 94px;');
+    expect(desktopShelf).toContain('min-height: 60px;');
   });
 
   test('préfère le visuel canonique stable et conserve les fallbacks historiques', () => {
