@@ -8870,6 +8870,14 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-fav-empty strong { color: var(--text); font-size: 16px; }
 .k-fav-browse { min-height: 44px; margin-top: 6px; padding: 0 20px; border-radius: 999px; background: var(--action-commerce); color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; }
 /* Retour discret : lien texte, zone tactile 44 px. */
+/* Téléphone : même page blanche que la boutique, sans cadre dans un cadre. */
+@media (max-width: 899px) {
+  .k-fav-view, .k-track-view { padding-bottom: 12px; } /* body réserve déjà la place du menu */
+  .k-secondary-page-head { padding: 4px 6px 10px; margin-bottom: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .k-secondary-page-visual,
+  .k-secondary-page-eyebrow { display: none; }
+  .k-secondary-page-panel { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+}
 .k-secondary-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 10px 0 2px; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; }
 .k-secondary-back span { font-size: 22px; line-height: 1; margin-top: -3px; }
 .k-secondary-back:hover { color: var(--text); }
@@ -14056,7 +14064,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 /* ── Conteneur racine ──────────────────────────────────────────── */
 .k-komerce-view {
   display: none;
-  padding: 0 12px calc(var(--bnav-h) + 80px);
+  padding: 0 12px 12px; /* body réserve déjà la place du menu */
   min-height: 60vh;
 }
 .k-komerce-view.show { display: block; }

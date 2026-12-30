@@ -698,6 +698,25 @@ body:has(#k-page-scroll.k-pager-active) {
   max-width: 100vw;
 }
 
+/* Onglets hors catalogue (Favoris, Commandes, Partages, Komerce) : c'est la fenêtre qui défile.
+   Avec `hidden` sur html ET body, body devient lui-même une zone de défilement sans rien à
+   défiler, et `overscroll-behavior: none` y arrêtait le geste (Chrome et Samsung récents).
+   `clip` coupe la largeur sans créer cette zone. Le catalogue garde sa cage (:has ci-dessus). */
+@media (max-width: 899px) {
+  body {
+    overflow-x: clip;
+    overscroll-behavior-y: auto;
+  }
+
+  /* La page reste immobile derrière la fiche, le panier et le devis, sans perdre sa position. */
+  html:has(body.modal-open),
+  html:has(body.cart-open),
+  html:has(body.k-quote-open) {
+    overflow-y: hidden;
+  }
+}
+
+
 /* ── layout.css ──────────────────────────────────────────── */
 /* ═══════════════════════════════════════════════════════════════
    KOMERCE — layout.css
@@ -3032,7 +3051,7 @@ body:has(#k-page-scroll.k-pager-active) {
 
 @media (max-width: 899px) {
   .k-header {
-    background: transparent;
+    background: var(--page-bg); /* les onglets défilent dessous ; la Boutique le rend transparent plus bas */
     border-bottom: 0;
     box-shadow: none;
     backdrop-filter: none;

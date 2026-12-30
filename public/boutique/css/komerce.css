@@ -20,7 +20,7 @@
 /* ── Conteneur racine ──────────────────────────────────────────── */
 .k-komerce-view {
   display: none;
-  padding: 0 12px calc(var(--bnav-h) + 80px);
+  padding: 0 12px 12px; /* body réserve déjà la place du menu */
   min-height: 60vh;
 }
 .k-komerce-view.show { display: block; }
