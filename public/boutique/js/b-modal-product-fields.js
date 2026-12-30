@@ -114,7 +114,7 @@ export function paintDetailFields(detail, selection) {
   if (dom.modalOldPrice) {
     const oldPrice = detail.pricing.old_price_kmf;
     const local = detail.pricing.market_price;
-    dom.modalOldPrice.textContent = oldPrice == null ? '' : local?.base_amount != null ? fmtMarketAmount(local.base_amount, local.currency) : fmtPrice(oldPrice);
+    dom.modalOldPrice.textContent = oldPrice != null ? local?.base_amount != null ? fmtMarketAmount(local.base_amount, local.currency) : fmtPrice(oldPrice) : '';
     dom.modalOldPrice.classList.toggle('u-hidden', oldPrice == null);
   }
 
