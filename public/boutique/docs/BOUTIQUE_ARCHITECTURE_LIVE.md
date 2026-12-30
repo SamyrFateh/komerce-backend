@@ -17,11 +17,11 @@
 | `boutique-desktop.css` | 1320 | desktop.css |
 | `cart.css` | 2442 | components.css |
 | `categories.css` | 989 | components.css |
-| `category-cutout-navigation.css` | 513 | components.css |
-| `category-cutout-navigation-desktop.css` | 653 | desktop.css |
+| `category-cutout-navigation.css` | 406 | components.css |
+| `category-cutout-navigation-desktop.css` | 583 | desktop.css |
 | `checkout-desktop-v2.css` | 83 | checkout-desktop-v2.css |
 | `checkout-vertical-rail.css` | 1801 | components.css |
-| `critical-home.css` | 1586 | critical-home.css |
+| `critical-home.css` | 1534 | critical-home.css |
 | `discovery-desktop-v2.css` | 165 | discovery-desktop-v2.css |
 | `discovery-rail.css` | 280 | components.css |
 | `hero.css` | 908 | base.css |
@@ -32,7 +32,7 @@
 | `komerce.css` | 361 | components.css |
 | `layout.css` | 1284 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
-| `mobile-catalog-convergence.css` | 85 | components.css |
+| `mobile-catalog-convergence.css` | 81 | components.css |
 | `mobile-money.css` | 97 | components.css |
 | `mobile-shell-convergence.css` | 289 | base.css |
 | `modal-cart-sku-guard.css` | 20 | components.css |
@@ -53,7 +53,7 @@
 | `product-image-loading.css` | 102 | components.css |
 | `products.css` | 1079 | components.css |
 | `reset.css` | 85 | base.css |
-| `responsive-desktop-matrix.css` | 145 | desktop.css |
+| `responsive-desktop-matrix.css` | 80 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
 | `shared-list-library-remove.css` | 42 | components.css |
 | `shared-list-lists-tab.css` | 278 | components.css |
@@ -70,10 +70,10 @@ Cascade réelle des bundles livrés :
 
 ```
  1. /boutique/css/dist/base.css?v=303
- 2. /boutique/css/dist/critical-home.css?v=11
- 3. /boutique/css/dist/components.css?v=739
- 4. /boutique/css/dist/components.css?v=739
- 5. /boutique/css/dist/desktop.css?v=165
+ 2. /boutique/css/dist/critical-home.css?v=14
+ 3. /boutique/css/dist/components.css?v=741
+ 4. /boutique/css/dist/components.css?v=741
+ 5. /boutique/css/dist/desktop.css?v=169
 ```
 
 ## 3. Cartographie des sélecteurs critiques
