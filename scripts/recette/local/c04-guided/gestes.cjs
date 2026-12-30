@@ -9,6 +9,7 @@
  * @impact-areas recette, safety
  */
 'use strict';
+const {avecOnglets}=require('../../hub-entrepot-onglets');
 const O=require('./oracles.cjs'),{need,err}=require('./model.cjs');
 module.exports=function gestures({open,fresh,db,gate}){
  const one=async(s,p)=>(await db.query(s,p)).rows[0]||null;
@@ -64,7 +65,7 @@ module.exports=function gestures({open,fresh,db,gate}){
  const say1=async(p,re)=>{if(re)await p.waitForFunction(x=>new RegExp(x).test(document.getElementById('instruction').textContent),re.source,{timeout:15000});return p.evaluate(()=>({instruction:document.getElementById('instruction').textContent,feedback:document.getElementById('feedback').textContent,signal:document.getElementById('feedback').className}));};
  const scan1=async(p,code,re)=>{await p.evaluate(()=>{document.getElementById('feedback').textContent='…';});await p.keyboard.type(code);await p.keyboard.press('Enter');await p.waitForFunction(()=>document.getElementById('feedback').textContent!=='…',null,{timeout:20000});const o=await say1(p);if(re)need(re.test(o.feedback),'SCAN_INATTENDU:'+o.feedback);return o;};
  const boss=async(p,sel,re)=>{await p.evaluate(()=>{document.getElementById('bossmsg').textContent='';});await p.locator(sel).first().click();await p.waitForFunction(()=>document.getElementById('bossmsg').textContent!=='',null,{timeout:15000});const t=await p.locator('#bossmsg').innerText();need(re.test(t),'RESPONSABLE_HUB:'+t);return t;};
- const chief=async(c,f,role)=>{const {page}=await open(c.market,role,'/admin/hub-responsable',true);await page.waitForSelector('[data-do=station]',{timeout:20000});return f(page);};
+ const chief=async(c,f,role)=>{const {page}=await open(c.market,role,'/admin/hub-entrepot',true);await page.waitForSelector('[data-do=station]',{state:'attached',timeout:20000});return f(avecOnglets(page));};
  const box=async(b,c,rail)=>{await b.selectOption('#lane-relay',c.relayId);await b.selectOption('#lane-rail',rail);await boss(b,'[data-do=box]',/ouverte/);};
  /** Un poste libre par activité ; le responsable en ouvre un s'il en manque. */
  const station=(c,activity)=>chief(c,async b=>{const free=()=>one("SELECT id,code FROM hub_scan_stations WHERE activity=$1 AND parcel_unit_id IS NULL AND pending IS NULL AND COALESCE(mode->>'shipment','')='' ORDER BY code LIMIT 1",[activity]);let s=await free();

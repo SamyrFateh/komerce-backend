@@ -216,9 +216,9 @@ async function stationView(q, stationId) {
   const closed = s.parcel_unit_id ? null : s.mode.closed || null;
   let instruction; let detail;
   if (pending) {
-    instruction = pending.kind === 'label' ? `Poser une étiquette ${label.product_name} · ${variantText(label.variant_combo)}` : target ? target.code : 'Attendre une destination';
+    instruction = pending.kind === 'label' ? `Poser une étiquette ${label.product_name} · ${variantText(label.variant_combo)}` : target ? target.code : settings.direct_box_allowed ? 'Prendre un carton vide' : 'Attendre une destination';
     detail = pending.kind === 'normal'
-      ? (target ? 'Contrôler le produit et la variante, puis scanner la destination' : `Aucun contenant ouvert pour ${label.destination} · garder la pièce, prévenir le responsable`)
+      ? (target ? 'Contrôler le produit et la variante, puis scanner la destination' : `Aucun contenant ouvert pour ${label.destination} · ${settings.direct_box_allowed ? 'scanner l’étiquette d’un carton vide' : 'garder la pièce, ajouter une voie dans Entrepôt'}`)
       : pending.kind === 'label'
         ? (pending.printed ? `Étiquette imprimée : ${label.short_alias} · scanner le QR posé` : 'Planche préimprimée : choisir un QR libre de cette variante · ou IMPRIMER')
         : `Isoler la pièce · ${BIN_TEXT[pending.kind]}`;
@@ -234,6 +234,8 @@ async function stationView(q, stationId) {
     instruction, detail,
     phase: pending ? pending.kind : transfer ? 'transfer' : s.parcel_unit_id ? 'article' : 'parcel',
     target: target ? { code: target.code, kind: target.kind } : null,
+    // Destination déduite de la pièce : l'agent confirme, il ne choisit ni relais ni transport.
+    open_box: settings.direct_box_allowed && pending?.kind === 'normal' && !target && label?.relais_id && label.rail ? { relais_id: label.relais_id, rail: label.rail, place: label.destination } : null,
     awaiting_photo: pending?.kind === 'defect' && !pending.photo_url,
     photo_attached: Boolean(pending?.photo_url),
     print: pending?.kind === 'label' && pending.printed ? { label_id: label.id } : null,
@@ -444,10 +446,24 @@ async function moveIntoBox(q, { fromUnitId, box, allocationId, qr, marketId, act
   await labels.issueBoxLabel(q, { boxId: box.id, marketId, actorId }); // lie le relais au premier article, sans nouvelle étiquette
 }
 
+/** Carton vide déjà étiqueté : son premier scan l'ouvre pour la destination de la pièce en main, puis la pièce y est déposée. */
+async function openBlankBox(q, { actorId }, label, blank) {
+  const { rows: [used] } = await q.query('SELECT 1 FROM hub_scan_labels WHERE qr_value = $1', [blank.qr_value]);
+  if (used) refuse('Étiquette déjà utilisée · prendre un autre carton');
+  const box = await physical.createPhysicalUnit(q, { reference: generatePhysicalReference('MARKET_PARCEL'), unitType: 'MARKET_PARCEL', marketId: label.market_id, actorId, initialState: 'RECEIVED',
+    details: { operator_created: true, blank_label: true, workshop: { market_id: label.market_id, relay: label.relay_code, rail: label.rail } } });
+  await labels.issueBoxLabel(q, { boxId: box.id, marketId: label.market_id, actorId, blank });
+}
+
 async function deposit(q, ctx, code) {
   const { station, actorId } = ctx; const { pending } = station;
-  const target = await targetOf(q, pending);
-  if (!target) refuse('Aucune destination disponible · conserver la pièce');
+  let target = await targetOf(q, pending);
+  const blank = pending.kind === 'normal' && target?.kind !== 'BOX' ? labels.readBlankBoxLabel(code) : null;
+  if (blank && (await settingsOf(q)).direct_box_allowed) {
+    const label = await labelById(q, pending.label_id);
+    if (await isFree(q, label.id)) { await openBlankBox(q, ctx, label, blank); target = await targetOf(q, pending); }
+  } else if (target?.kind === 'BOX' && !matchesTarget(code, target) && labels.readBlankBoxLabel(code)) refuse(`${target.code} est déjà ouverte pour cette destination · la scanner, ou PLEIN si elle est pleine`);
+  if (!target) refuse('Aucune KomBox ouverte · prendre un carton vide et scanner son étiquette');
   if (!matchesTarget(code, target)) refuse('Scan refusé · conserver la pièce et suivre la destination');
   const label = pending.label_id ? await labelById(q, pending.label_id) : null;
   const base = { destination_code: target.code, product_sku_id: label?.product_sku_id || pending.sku_id || null };
@@ -551,6 +567,7 @@ async function interpret(q, ctx, code) {
     if (opened) return opened;
     refuse(looksLikeParcel ? 'Colis inconnu ou hors de vos marchés' : 'Scanner le colis');
   }
+  if (!pending && labels.readBlankBoxLabel(code) && !(await findContainer(q, code, marketIds))) refuse('Scanner d’abord un article : il donne la destination du carton');
   if (!pending) return presentPiece(q, ctx, code);
   if (pending.kind === 'label') return stickLabel(q, ctx, code);
   if (pending.kind === 'normal') {

@@ -206,8 +206,8 @@
         ]
       },
       "tests": {
-        "declared": 225,
-        "proofs": 229,
+        "declared": 226,
+        "proofs": 230,
         "byCategory": {
           "unit": [
             "tests/unit/product-360.test.js",
@@ -334,6 +334,7 @@
             "tests/unit/normalized-product-source-contract-v2.test.js",
             "tests/unit/product-admin-service.test.js",
             "tests/unit/product-media-storage.test.js",
+            "tests/unit/product-video-upload.test.js",
             "tests/unit/product-variant-service.test.js",
             "tests/unit/product-sku-service.test.js",
             "tests/unit/product-sellable-service.test.js",

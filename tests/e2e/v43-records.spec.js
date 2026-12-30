@@ -139,7 +139,7 @@ test('registre Commandes : identité, statut exact et reflow aux trois résoluti
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading',{name:'Commande 360'})).toBeVisible();
   await expect(page.getByText('Disponible au relais',{exact:true})).toBeVisible();
-  await expect(page.getByText('available',{exact:true})).toBeVisible();
+  await expect(page.getByText('available',{exact:true})).toHaveCount(0);
   expect(queries.filter(u=>u.pathname==='/api/admin/entities/orders/'+ref)).toHaveLength(1);
   await page.getByRole('button',{name:'Retour aux commandes'}).click();
   await expect(identity).toBeVisible();

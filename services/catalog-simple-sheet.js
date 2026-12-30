@@ -61,6 +61,7 @@ function proposeSimpleSheet({ title, description = '' } = {}, rules) {
 
 /** Une phrase simple à partir des dessins : lue à voix haute et utilisée comme description. */
 function simpleDescription(name, facts, category = '') {
+  if (!String(name || '').trim()) return ''; // sans nom, aucune phrase : la description reste à écrire
   const list = facts.map(f => f.label.charAt(0).toLowerCase() + f.label.slice(1));
   const text = `${name} : ${list.length > 1 ? `${list.slice(0, -1).join(', ')} et ${list.at(-1)}` : list[0] || 'modèle présenté en photo'}.`;
   return text.length >= 20 || !category ? text : `${text} Rayon ${category}.`;

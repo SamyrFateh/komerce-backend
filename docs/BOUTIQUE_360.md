@@ -1,12 +1,12 @@
 # Boutique 360 — carte d'architecture front (générée)
 
 > ⚠️ Généré par `scripts/gen-boutique-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-27T17:17:09.827Z.
+> Régénéré le 2026-12-30T09:37:37.853Z.
 > Couplage par **bus d'événements**. Couture backend par **endpoints → contrat OpenAPI**.
 
 ## Synthèse
 
-- Modules JS : **115** (115 headés) · Événements bus : **27** · Bundles CSS : **7**
+- Modules JS : **116** (116 headés) · Événements bus : **27** · Bundles CSS : **7**
 - Endpoints appelés : **72** — 🔴 0 hors contrat · ⚪ 49 non prouvés · 🔵 27 dynamiques
 - Santé bus : 0 émission(s) orpheline(s), 0 écouteur(s) orphelin(s), 0 non déclaré(s)
 
@@ -111,7 +111,7 @@
 | `modal:discovery-opened` | b-modal-core | b-modal-discovery-detail | 🟢 sain (propriétaire: catalog) |
 | `modal:open` | b-cart, b-checkout, b-modal-nav, b-modal-suggestions, boutique, group-side-cart | b-modal-core, b-product-open-contract | 🟢 sain |
 | `modal:opened` | b-modal-core | b-modal-desktop-enhancers, b-modal-product-detail-bootstrap, b-pdp-curation-suggestions, boutique | 🟢 sain (propriétaire: modal-product) |
-| `modal:selection-rendered` | b-modal-desktop-product, b-modal-mobile-product | b-modal-cart, b-modal-product, b-modal-product-detail-bootstrap | 🟢 sain |
+| `modal:selection-rendered` | b-modal-desktop-product, b-modal-mobile-product | b-modal-cart, b-modal-product, b-modal-product-detail-bootstrap, b-pdp-draft-preview | 🟢 sain |
 | `modal:suggestions-rendered` | b-modal-suggestions | b-pdp-curation-suggestions | 🟢 sain |
 | `nav:goto-komerce-wallet` | b-checkout | b-nav | 🟢 sain |
 | `nav:goto-track` | b-checkout, b-notifications | b-nav | 🟢 sain |
@@ -186,9 +186,11 @@ graph LR
   b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_modal_cart["b-modal-cart"]
   b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_modal_product["b-modal-product"]
   b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"]
+  b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_pdp_draft_preview["b-pdp-draft-preview"]
   b_modal_mobile_product["b-modal-mobile-product"] -->|modal:selection-rendered| b_modal_cart["b-modal-cart"]
   b_modal_mobile_product["b-modal-mobile-product"] -->|modal:selection-rendered| b_modal_product["b-modal-product"]
   b_modal_mobile_product["b-modal-mobile-product"] -->|modal:selection-rendered| b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"]
+  b_modal_mobile_product["b-modal-mobile-product"] -->|modal:selection-rendered| b_pdp_draft_preview["b-pdp-draft-preview"]
   b_modal_core["b-modal-core"] -->|modal:discovery-opened| b_modal_discovery_detail["b-modal-discovery-detail"]
   b_modal_core["b-modal-core"] -->|modal:opened| b_modal_desktop_enhancers["b-modal-desktop-enhancers"]
   b_modal_core["b-modal-core"] -->|modal:opened| b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"]

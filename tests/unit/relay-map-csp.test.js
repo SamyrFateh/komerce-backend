@@ -15,7 +15,7 @@ test('CSP autorise uniquement l’hôte Google utilisé par la carte relais emba
   expect(frameSrc).not.toContain('*');
 });
 
-test('les vidéos ne se lisent que depuis le site et les hôtes fournisseurs prouvés', () => {
+test('les vidéos ne se lisent que depuis le site, le stockage Komerce et les hôtes fournisseurs prouvés', () => {
   const { buildHelmetOptions } = require('../../bootstrap/security');
-  expect(buildHelmetOptions().contentSecurityPolicy.directives.mediaSrc).toEqual(["'self'", 'https://video.aliexpress-media.com']);
+  expect(buildHelmetOptions().contentSecurityPolicy.directives.mediaSrc).toEqual(["'self'", 'https://ik.imagekit.io', 'https://video.aliexpress-media.com']);
 });

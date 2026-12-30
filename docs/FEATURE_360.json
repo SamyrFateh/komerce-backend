@@ -3838,7 +3838,7 @@
             ]
           },
           "services": {
-            "count": 98,
+            "count": 99,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -3848,6 +3848,11 @@
               {
                 "declared": "middleware/product-sheet-upload.js",
                 "resolvedPath": "middleware/product-sheet-upload.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "middleware/product-video-upload.js",
+                "resolvedPath": "middleware/product-video-upload.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4333,7 +4338,7 @@
             ]
           },
           "tests": {
-            "count": 225,
+            "count": 226,
             "files": [
               {
                 "declared": "tests/e2e-api/products.kmf-numeric.e2e.test.js",
@@ -5296,6 +5301,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/product-video-upload.test.js",
+                "resolvedPath": "tests/unit/product-video-upload.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/products.test.js",
                 "resolvedPath": "tests/unit/products.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -5483,10 +5493,10 @@
             ]
           }
         },
-        "totalFiles": 557,
+        "totalFiles": 559,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
-          "count": 35,
+          "count": 36,
           "files": [
             {
               "declared": "../css/dist/components.css",
@@ -5603,6 +5613,13 @@
             {
               "declared": "../js/b-modal-product-fields.js",
               "resolvedPath": "public/boutique/js/b-modal-product-fields.js",
+              "category": "boutique",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../js/b-pdp-draft-preview.js",
+              "resolvedPath": "public/boutique/js/b-pdp-draft-preview.js",
               "category": "boutique",
               "exists": true,
               "status": "resolved-on-disk"
@@ -7621,7 +7638,7 @@
             ]
           },
           "dash": {
-            "count": 364,
+            "count": 366,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8674,6 +8691,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/canon-navigation.css",
+                "resolvedPath": "public/dashboards/v43/canon-navigation.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/catalog/catalog-boot.js",
                 "resolvedPath": "public/dashboards/v43/catalog/catalog-boot.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9241,6 +9263,11 @@
               {
                 "declared": "dashboards/v43/users/provenance.json",
                 "resolvedPath": "public/dashboards/v43/users/provenance.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/v43-assistant.js",
+                "resolvedPath": "public/dashboards/v43/v43-assistant.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11436,7 +11463,7 @@
             ]
           }
         },
-        "totalFiles": 771,
+        "totalFiles": 773,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -32420,7 +32447,7 @@
             ]
           },
           "services": {
-            "count": 25,
+            "count": 26,
             "files": [
               {
                 "declared": "services/cash-confirmation-control-service.js",
@@ -32435,6 +32462,11 @@
               {
                 "declared": "services/cash-deposit-service.js",
                 "resolvedPath": "services/cash-deposit-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/cash-native-amounts.js",
+                "resolvedPath": "services/cash-native-amounts.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -32790,7 +32822,7 @@
             ]
           }
         },
-        "totalFiles": 102,
+        "totalFiles": 103,
         "boutiqueManifest": "payment",
         "boutiqueFiles": {
           "count": 6,

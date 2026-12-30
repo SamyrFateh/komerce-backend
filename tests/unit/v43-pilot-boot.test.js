@@ -65,7 +65,7 @@ describe('vues de Pilotage V43', () => {
   beforeEach(() => { slot = { innerHTML: '' }; });
   test('sélecteur de marché ; horloges du serveur sous « Autres actions » ; lecture absente : « Non disponible », aucune carte', () => {
     const el = out(); views.render(el, base);
-    expect(el.innerHTML).toContain('<select id="market">'); expect(slot.innerHTML).toContain('Autres actions'); expect(slot.innerHTML).toContain('2026-11-01');
+    expect(el.innerHTML).toContain('<select id="market">'); expect(slot.innerHTML).toContain('Autres actions'); expect(slot.innerHTML).toContain('01/11/2026');
     const none = out(); views.render(none, { ...base, kpis: null, clocks: null });
     expect(none.innerHTML).toContain('data-projection="non-projete"'); expect(none.innerHTML).not.toContain('class="card'); expect(slot.innerHTML).toBe('');
   });

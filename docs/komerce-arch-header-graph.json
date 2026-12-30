@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 924,
-    "filesWithFullHeaders": 834,
-    "filesWithLiteHeaders": 90,
-    "filesWithAnyHeaders": 924,
+    "scannedCodeFiles": 927,
+    "filesWithFullHeaders": 835,
+    "filesWithLiteHeaders": 92,
+    "filesWithAnyHeaders": 927,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2610,
-    "edges": 12688,
+    "graphNodes": 2615,
+    "edges": 12718,
     "dbTables": 296,
-    "doctrines": 940,
+    "doctrines": 941,
     "impactAreas": 219,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 156,
+    "catalog": 158,
     "notification": 22,
     "auth": 15,
     "market-delegation": 50,
@@ -47,7 +47,7 @@
     "checkout": 4,
     "shared-cart": 25,
     "account": 3,
-    "payment": 32,
+    "payment": 33,
     "shared-cart-modal": 8,
     "recommendations": 6,
     "auth-passkey": 7,
@@ -88,9 +88,9 @@
     "cron": 1,
     "composition-root": 1,
     "manual-test": 1,
-    "middleware": 30,
+    "middleware": 31,
     "ui-bootstrap": 4,
-    "ui-component": 43,
+    "ui-component": 44,
     "ui-enhancer": 4,
     "ui-renderer": 12,
     "ui-page": 5,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 147,
     "entrypoint": 1,
-    "service": 575,
+    "service": 576,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -129,10 +129,10 @@
     "validators": 1
   },
   "byCriticality": {
-    "critical": 134,
+    "critical": 135,
     "medium": 167,
     "high": 520,
-    "low": 101,
+    "low": 103,
     "unknown": 2
   },
   "nodes": [
@@ -1147,6 +1147,32 @@
       "criticality": "low",
       "owner": "catalog",
       "purpose": "Photos et justificatifs d'une fiche produit : contrôlés, téléversés par le serveur, effacés si la création échoue.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "version": null
+    },
+    {
+      "id": "middleware/product-video-upload.js",
+      "file": "middleware/product-video-upload.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "product-video-upload",
+      "domain": "catalog",
+      "layer": "middleware",
+      "criticality": "low",
+      "owner": "catalog",
+      "purpose": "Vidéo déposée dans la fiche produit : une seule, 40 Mo au plus, type lu dans le fichier et jamais dans son nom.",
       "inputs": [],
       "outputs": [],
       "depends": [],
@@ -4199,6 +4225,32 @@
         "recommendations"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "public/boutique/js/b-pdp-draft-preview.js",
+      "file": "public/boutique/js/b-pdp-draft-preview.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "product-detail-b-pdp-draft-preview",
+      "domain": "catalog",
+      "layer": "ui-component",
+      "criticality": "low",
+      "owner": "public/dashboards/v44/bridge/to-validate.js",
+      "purpose": "rend une fiche brouillon avec la vraie PDP client, sans achat ni appel réseau",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/b-phone.js",
@@ -15381,6 +15433,7 @@
         "cash_deposit_mutation_result"
       ],
       "depends": [
+        "services/cash-native-amounts.js",
         "db.js",
         "utils/currency.js",
         "services/market-delegation-service.js",
@@ -15417,6 +15470,59 @@
         "admin-dashboard"
       ],
       "version": "2026-08"
+    },
+    {
+      "id": "services/cash-native-amounts.js",
+      "file": "services/cash-native-amounts.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "cash-native-amounts",
+      "domain": "payment",
+      "layer": "service",
+      "criticality": "critical",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "market_id",
+        "market_currency",
+        "holder_id",
+        "period"
+      ],
+      "outputs": [
+        "montants de garde en devise du marché",
+        "lus sur les faits (commande, remise, réception)"
+      ],
+      "depends": [
+        "services/fx-authority.js"
+      ],
+      "usedBy": [
+        "services/finance-accounting-workspace.js",
+        "services/cash-deposit-service.js"
+      ],
+      "dbRead": [
+        "cash_custody_movements",
+        "cash_collections",
+        "orders",
+        "cash_deposits",
+        "cash_custody_receipts",
+        "local_cash_refund_payouts",
+        "local_item_refund_reservations",
+        "relais"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "native_fact_before_projection",
+        "single_conversion_authority",
+        "fail_closed"
+      ],
+      "impactAreas": [
+        "payment",
+        "accounting",
+        "admin-dashboard"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "services/cash-operation-closure.js",
@@ -17567,7 +17673,9 @@
         "services/pricing-market-corridor.js",
         "utils/currency.js",
         "services/catalog-supplier-video.js",
-        "services/catalog-sheet-revision-media.js"
+        "services/catalog-sheet-revision-media.js",
+        "services/catalog-product-detail.js",
+        "services/catalog-media-visual-fr-proof.js"
       ],
       "usedBy": [
         "routes/admin-catalog-workspace.js",
@@ -17582,7 +17690,9 @@
         "markets",
         "product_market_exposure",
         "product_skus",
+        "product_sku_media",
         "product_suppliers",
+        "product_variants",
         "products",
         "sourcing_candidate_events",
         "catalog_sheet_revisions",
@@ -21968,6 +22078,7 @@
         "db",
         "services/cash-deposit-service.js",
         "services/cash-custody-service.js",
+        "services/cash-native-amounts.js",
         "services/market-delegation-service.js"
       ],
       "usedBy": [
@@ -34479,6 +34590,7 @@
       "dbRead": [
         "boutique_categories",
         "boutique_subcategories",
+        "customs_categories",
         "local_stock",
         "markets",
         "product_skus",
@@ -46656,6 +46768,11 @@
       "table": "cash_deposit_allocations"
     },
     {
+      "id": "db:local_cash_refund_payouts",
+      "type": "db-table",
+      "table": "local_cash_refund_payouts"
+    },
+    {
       "id": "db:cash_custody_provenance_edges",
       "type": "db-table",
       "table": "cash_custody_provenance_edges"
@@ -46854,11 +46971,6 @@
       "id": "db:store_credits",
       "type": "db-table",
       "table": "store_credits"
-    },
-    {
-      "id": "db:local_cash_refund_payouts",
-      "type": "db-table",
-      "table": "local_cash_refund_payouts"
     },
     {
       "id": "db:economic_cost_centers",
@@ -48871,6 +48983,21 @@
       "doctrine": "stable_business_reference_at_browser_boundary"
     },
     {
+      "id": "doctrine:native_fact_before_projection",
+      "type": "doctrine",
+      "doctrine": "native_fact_before_projection"
+    },
+    {
+      "id": "doctrine:single_conversion_authority",
+      "type": "doctrine",
+      "doctrine": "single_conversion_authority"
+    },
+    {
+      "id": "doctrine:fail_closed",
+      "type": "doctrine",
+      "doctrine": "fail_closed"
+    },
+    {
       "id": "doctrine:exact_preparation",
       "type": "doctrine",
       "doctrine": "exact_preparation"
@@ -49736,19 +49863,9 @@
       "doctrine": "reconcile_before_validate"
     },
     {
-      "id": "doctrine:single_conversion_authority",
-      "type": "doctrine",
-      "doctrine": "single_conversion_authority"
-    },
-    {
       "id": "doctrine:historical_rates_frozen",
       "type": "doctrine",
       "doctrine": "historical_rates_frozen"
-    },
-    {
-      "id": "doctrine:fail_closed",
-      "type": "doctrine",
-      "doctrine": "fail_closed"
     },
     {
       "id": "doctrine:no_float_arithmetic",
@@ -53116,6 +53233,11 @@
       "file": "public/boutique/tests/unit/b-mini-cart.test.js"
     },
     {
+      "id": "public/dashboards/v44/bridge/to-validate.js",
+      "type": "repo-file",
+      "file": "public/dashboards/v44/bridge/to-validate.js"
+    },
+    {
       "id": "public/boutique/tests/unit/b-cart-mobile-drawer.test.js",
       "type": "repo-file",
       "file": "public/boutique/tests/unit/b-cart-mobile-drawer.test.js"
@@ -56309,6 +56431,24 @@
     },
     {
       "from": "middleware/product-sheet-upload.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "middleware/product-video-upload.js",
+      "to": "feature:catalog",
+      "type": "owned-by",
+      "label": "catalog"
+    },
+    {
+      "from": "middleware/product-video-upload.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "middleware/product-video-upload.js",
       "to": "impact:market-delegation",
       "type": "impact",
       "label": "market-delegation"
@@ -60525,6 +60665,24 @@
       "to": "impact:recommendations",
       "type": "impact",
       "label": "recommendations"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-draft-preview.js",
+      "to": "public/dashboards/v44/bridge/to-validate.js",
+      "type": "owned-by",
+      "label": "public/dashboards/v44/bridge/to-validate.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-draft-preview.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-draft-preview.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
     },
     {
       "from": "public/boutique/js/b-checkout.js",
@@ -79088,6 +79246,12 @@
     },
     {
       "from": "services/cash-deposit-service.js",
+      "to": "services/cash-native-amounts.js",
+      "type": "depends",
+      "label": "services/cash-native-amounts.js"
+    },
+    {
+      "from": "services/cash-deposit-service.js",
       "to": "db.js",
       "type": "depends",
       "label": "db.js"
@@ -79202,6 +79366,108 @@
     },
     {
       "from": "services/cash-deposit-service.js",
+      "to": "impact:admin-dashboard",
+      "type": "impact",
+      "label": "admin-dashboard"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "services/fx-authority.js",
+      "type": "depends",
+      "label": "services/fx-authority.js"
+    },
+    {
+      "from": "services/finance-accounting-workspace.js",
+      "to": "services/cash-native-amounts.js",
+      "type": "uses",
+      "label": "services/finance-accounting-workspace.js"
+    },
+    {
+      "from": "services/cash-deposit-service.js",
+      "to": "services/cash-native-amounts.js",
+      "type": "uses",
+      "label": "services/cash-deposit-service.js"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "db:cash_custody_movements",
+      "type": "db-read",
+      "label": "cash_custody_movements"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "db:cash_collections",
+      "type": "db-read",
+      "label": "cash_collections"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "db:cash_deposits",
+      "type": "db-read",
+      "label": "cash_deposits"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "db:cash_custody_receipts",
+      "type": "db-read",
+      "label": "cash_custody_receipts"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "db:local_cash_refund_payouts",
+      "type": "db-read",
+      "label": "local_cash_refund_payouts"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "db:local_item_refund_reservations",
+      "type": "db-read",
+      "label": "local_item_refund_reservations"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "doctrine:native_fact_before_projection",
+      "type": "doctrine",
+      "label": "native_fact_before_projection"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "doctrine:single_conversion_authority",
+      "type": "doctrine",
+      "label": "single_conversion_authority"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "doctrine:fail_closed",
+      "type": "doctrine",
+      "label": "fail_closed"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "impact:payment",
+      "type": "impact",
+      "label": "payment"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
+      "to": "impact:accounting",
+      "type": "impact",
+      "label": "accounting"
+    },
+    {
+      "from": "services/cash-native-amounts.js",
       "to": "impact:admin-dashboard",
       "type": "impact",
       "label": "admin-dashboard"
@@ -82542,6 +82808,18 @@
       "label": "services/catalog-sheet-revision-media.js"
     },
     {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-product-detail.js",
+      "type": "depends",
+      "label": "services/catalog-product-detail.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-media-visual-fr-proof.js",
+      "type": "depends",
+      "label": "services/catalog-media-visual-fr-proof.js"
+    },
+    {
       "from": "routes/admin-catalog-workspace.js",
       "to": "services/catalog-to-validate.js",
       "type": "uses",
@@ -82603,9 +82881,21 @@
     },
     {
       "from": "services/catalog-to-validate.js",
+      "to": "db:product_sku_media",
+      "type": "db-read",
+      "label": "product_sku_media"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
       "to": "db:product_suppliers",
       "type": "db-read",
       "label": "product_suppliers"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:product_variants",
+      "type": "db-read",
+      "label": "product_variants"
     },
     {
       "from": "services/catalog-to-validate.js",
@@ -90409,6 +90699,12 @@
       "to": "services/cash-custody-service.js",
       "type": "depends",
       "label": "services/cash-custody-service.js"
+    },
+    {
+      "from": "services/finance-accounting-workspace.js",
+      "to": "services/cash-native-amounts.js",
+      "type": "depends",
+      "label": "services/cash-native-amounts.js"
     },
     {
       "from": "services/finance-accounting-workspace.js",
@@ -112729,6 +113025,12 @@
     },
     {
       "from": "services/product-sheet-service.js",
+      "to": "db:customs_categories",
+      "type": "db-read",
+      "label": "customs_categories"
+    },
+    {
+      "from": "services/product-sheet-service.js",
       "to": "db:local_stock",
       "type": "db-read",
       "label": "local_stock"
@@ -132105,6 +132407,30 @@
         "routes/market-delegation-supplier.js"
       ]
     },
+    "middleware/product-video-upload.js": {
+      "role": "product-video-upload",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "feature:catalog",
+      "purpose": "Vidéo déposée dans la fiche produit : une seule, 40 Mo au plus, type lu dans le fichier et jamais dans son nom.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "mustCheck": [
+        "feature:catalog",
+        "impact:catalog",
+        "impact:market-delegation"
+      ]
+    },
     "middleware/rate-limit.js": {
       "role": "auth-rate-limit",
       "domain": "infrastructure",
@@ -135299,6 +135625,30 @@
         "public/boutique/js/b-modal-suggestions.js",
         "public/boutique/js/b-scroll-owner.js",
         "public/boutique/js/b-store.js"
+      ]
+    },
+    "public/boutique/js/b-pdp-draft-preview.js": {
+      "role": "product-detail-b-pdp-draft-preview",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/dashboards/v44/bridge/to-validate.js",
+      "purpose": "rend une fiche brouillon avec la vraie PDP client, sans achat ni appel réseau",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "mustCheck": [
+        "impact:boutique",
+        "impact:catalog",
+        "public/dashboards/v44/bridge/to-validate.js"
       ]
     },
     "public/boutique/js/b-phone.js": {
@@ -147166,6 +147516,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/cash-native-amounts.js",
         "db.js",
         "utils/currency.js",
         "services/market-delegation-service.js",
@@ -147215,12 +147566,70 @@
         "impact:payment",
         "routes/cash.js",
         "services/cash-custody-service.js",
+        "services/cash-native-amounts.js",
         "services/cash-operation-closure.js",
         "services/finance-accounting-workspace.js",
         "services/market-delegation-service.js",
         "services/radar-alerts/cash-reconciliation-signals.js",
         "services/signal-service.js",
         "utils/currency.js"
+      ]
+    },
+    "services/cash-native-amounts.js": {
+      "role": "cash-native-amounts",
+      "domain": "payment",
+      "criticality": "critical",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/fx-authority.js"
+      ],
+      "directUsedBy": [
+        "services/finance-accounting-workspace.js",
+        "services/cash-deposit-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "cash_custody_movements",
+        "cash_collections",
+        "orders",
+        "cash_deposits",
+        "cash_custody_receipts",
+        "local_cash_refund_payouts",
+        "local_item_refund_reservations",
+        "relais"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "native_fact_before_projection",
+        "single_conversion_authority",
+        "fail_closed"
+      ],
+      "impactAreas": [
+        "payment",
+        "accounting",
+        "admin-dashboard"
+      ],
+      "mustCheck": [
+        "db:cash_collections",
+        "db:cash_custody_movements",
+        "db:cash_custody_receipts",
+        "db:cash_deposits",
+        "db:local_cash_refund_payouts",
+        "db:local_item_refund_reservations",
+        "db:orders",
+        "db:relais",
+        "doctrine:fail_closed",
+        "doctrine:native_fact_before_projection",
+        "doctrine:single_conversion_authority",
+        "impact:accounting",
+        "impact:admin-dashboard",
+        "impact:payment",
+        "services/cash-deposit-service.js",
+        "services/finance-accounting-workspace.js",
+        "services/fx-authority.js"
       ]
     },
     "services/cash-operation-closure.js": {
@@ -148129,7 +148538,8 @@
         "db:sourcing_candidates",
         "feature:catalog",
         "impact:catalog",
-        "impact:sourcing"
+        "impact:sourcing",
+        "services/catalog-to-validate.js"
       ]
     },
     "services/catalog-overrides.js": {
@@ -148260,6 +148670,7 @@
         "impact:product-detail",
         "routes/catalog-product-detail.js",
         "schemas/catalog/product-detail.v1.schema.json",
+        "services/catalog-to-validate.js",
         "services/central-hub-on-order.js",
         "services/transport-pricing.js",
         "services/transport-rails.js",
@@ -149410,7 +149821,9 @@
         "services/pricing-market-corridor.js",
         "utils/currency.js",
         "services/catalog-supplier-video.js",
-        "services/catalog-sheet-revision-media.js"
+        "services/catalog-sheet-revision-media.js",
+        "services/catalog-product-detail.js",
+        "services/catalog-media-visual-fr-proof.js"
       ],
       "directUsedBy": [
         "routes/admin-catalog-workspace.js",
@@ -149426,7 +149839,9 @@
         "markets",
         "product_market_exposure",
         "product_skus",
+        "product_sku_media",
         "product_suppliers",
+        "product_variants",
         "products",
         "sourcing_candidate_events",
         "catalog_sheet_revisions",
@@ -149471,8 +149886,10 @@
         "db:markets",
         "db:product_attributes",
         "db:product_market_exposure",
+        "db:product_sku_media",
         "db:product_skus",
         "db:product_suppliers",
+        "db:product_variants",
         "db:products",
         "db:sourcing_candidate_events",
         "db:sourcing_candidates",
@@ -149489,7 +149906,9 @@
         "services/boutique-taxonomy-admin.js",
         "services/catalog-certification.js",
         "services/catalog-fr-quality.js",
+        "services/catalog-media-visual-fr-proof.js",
         "services/catalog-overrides.js",
+        "services/catalog-product-detail.js",
         "services/catalog-product-mutation-service.js",
         "services/catalog-sheet-revision-media.js",
         "services/catalog-simple-sheet.js",
@@ -154148,6 +154567,7 @@
         "db.js",
         "services/cash-deposit-service.js",
         "services/cash-custody-service.js",
+        "services/cash-native-amounts.js",
         "services/market-delegation-service.js"
       ],
       "directUsedBy": [
@@ -154218,6 +154638,7 @@
         "routes/admin-finance-accounting-workspace.js",
         "services/cash-custody-service.js",
         "services/cash-deposit-service.js",
+        "services/cash-native-amounts.js",
         "services/cash-operation-closure.js",
         "services/market-delegation-service.js"
       ]
@@ -154774,6 +155195,7 @@
         "impact:transport",
         "routes/admin-costing.js",
         "routes/admin-market-control-plane.js",
+        "services/cash-native-amounts.js",
         "services/dashboard-finance-canonical.js",
         "services/economic-cost-budget-service.js",
         "services/economic-cost-center-read-model.js",
@@ -167458,6 +167880,7 @@
       "dbRead": [
         "boutique_categories",
         "boutique_subcategories",
+        "customs_categories",
         "local_stock",
         "markets",
         "product_skus",
@@ -167487,6 +167910,7 @@
         "db.js",
         "db:boutique_categories",
         "db:boutique_subcategories",
+        "db:customs_categories",
         "db:local_stock",
         "db:markets",
         "db:product_skus",

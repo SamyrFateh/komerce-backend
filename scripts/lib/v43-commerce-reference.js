@@ -16,7 +16,7 @@ const METRIC_TRANSFORMS = [
 const TRANSFORMS = [
   ['T00-uncertified', "for(const k of ['blocked','orders','active','transit','available','pendingCash','pendingPay']){metrics[k][1]=()=> 'Non certifié';metrics[k][2]='Population justificative à raccorder';}", "for(const k of ['orders','pendingPay']){if(!E.has(k)){metrics[k][1]=()=> 'Non certifié';metrics[k][2]='Population justificative à raccorder';}}", 1],
   ['T05-assortment', "[['Produit A',32,money(830*sample())],['Produit B',21,money(420*sample())]]", 'E.assortment()', 1],
-  ['T06-price-gap', "link('Prix LOCAL_ACTIVE manquant','2 produits exposés · exemple','catalog')", "link('Prix LOCAL_ACTIVE manquant',E.NP,'catalog')", 1],
+  ['T06-price-gap', "link('Prix LOCAL_ACTIVE manquant','2 produits exposés · exemple','catalog')", "link('Prix LOCAL_ACTIVE manquant','À vérifier dans le Catalogue','catalog')", 1],
 ];
 const NOT_CARRIED = ['sample', 'money', 'myEx', 'fluxScale', 'orderRows', 'control52'];
 const cfg = { label: 'Commerce', statements: STATEMENTS, metricKeys: METRIC_KEYS, metricTransforms: METRIC_TRANSFORMS, transforms: TRANSFORMS };

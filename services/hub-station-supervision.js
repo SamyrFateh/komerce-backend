@@ -386,12 +386,17 @@ async function boxSheet(q, { marketIds }) {
   const cells = []; for (const b of (await station.openBoxes(q, marketIds)).filter((x) => !x.full_at)) cells.push(`<div class="c"><b>${esc(b.code)}<br>${esc([b.market_code, b.relay_code, b.rail ? railLabel(b.rail) : ''].filter(Boolean).join(' · '))}</b><img src="${await qr(b.qr_value)}" alt=""></div>`);
   return page('KomBox ouvertes', `<div class="grid">${cells.join('') || 'Aucune KomBox ouverte.'}</div>`);
 }
+/** Planche d'étiquettes vierges : à coller d'avance sur les cartons vides. Rien n'est écrit en base. */
+async function blankBoxSheet(count = 24) {
+  const cells = []; for (let i = 0; i < count; i += 1) { const blank = labels.newBlankBoxLabel(); cells.push(`<div class="c"><b>KOMBOX</b><img src="${await qr(blank.qr_value)}" alt=""><br><code>${esc(blank.short_alias)}</code></div>`); }
+  return page('Étiquettes de KomBox vierges', `<p>Coller une étiquette par carton vide. Le premier scan au poste de tri ouvre la KomBox.</p><div class="grid">${cells.join('')}</div>`);
+}
 async function badgeSheet(q) {
   const cells = []; for (const f of await dispatch.forwarders(q)) cells.push(`<div class="c"><b>${esc(f.name)}<br>TRANSITAIRE</b><img src="${await qr(f.badge)}" alt=""></div>`);
   return page('Badges transitaires', `<div class="grid">${cells.join('') || 'Aucun compte transitaire.'}</div>`);
 }
 
 module.exports = {
-  setActivity, approveClose, createShipment, shipmentSheet, boxSheet, badgeSheet, wall, supervision, updateSettings, createLane, updateContainer, createStation, releaseStation, reopenParcel, completePhoto, resolvePiece, reassignmentOptions, reassign,
+  setActivity, approveClose, createShipment, shipmentSheet, boxSheet, blankBoxSheet, badgeSheet, wall, supervision, updateSettings, createLane, updateContainer, createStation, releaseStation, reopenParcel, completePhoto, resolvePiece, reassignmentOptions, reassign,
   linkSupplierAlias, purchaseOrderSheet, commandSheet, COMMANDS,
 };

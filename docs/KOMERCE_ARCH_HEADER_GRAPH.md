@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 924
-- Files with full headers: 834
-- Files with lite headers: 90
-- Files with any headers: 924
+- Scanned code files: 927
+- Files with full headers: 835
+- Files with lite headers: 92
+- Files with any headers: 927
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2610
-- Edges: 12688
+- Graph nodes: 2615
+- Edges: 12718
 - DB tables: 296
-- Doctrines: 940
+- Doctrines: 941
 - Impact areas: 219
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 156
+- catalog: 158
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -58,7 +58,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - notifications: 2
 - operations: 11
 - orders: 49
-- payment: 32
+- payment: 33
 - payments: 1
 - platform-ops: 3
 - providers-services: 7
@@ -93,12 +93,12 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - infrastructure: 1
 - machine: 1
 - manual-test: 1
-- middleware: 30
+- middleware: 31
 - presenter: 1
 - route: 147
 - route-manifest: 1
 - schema: 1
-- service: 575
+- service: 576
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -106,7 +106,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-behavior: 1
 - ui-bootstrap: 4
 - ui-boundary: 2
-- ui-component: 43
+- ui-component: 44
 - ui-controller: 3
 - ui-enhancer: 4
 - ui-helper: 1
@@ -162,6 +162,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/cart-share-service.js — shared-cart-orders-boundary (shared-cart, critical, full)
 - services/cash-confirmation-control-service.js — cash-confirmation-control-service (payment, critical, full)
 - services/cash-custody-service.js — payment-cash-custody-service (payment, critical, full)
+- services/cash-native-amounts.js — cash-native-amounts (payment, critical, full)
 - services/cash-operations.js — payment-cash-operations (payment, critical, full)
 - services/cash-reminder-service.js — payment-cash-reminder-service (payment, critical, full)
 - services/catalog-field-sync-application.js — catalog-field-sync-application (catalog, critical, full)
@@ -783,6 +784,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 ## Lite Aggregated Files
 
 - middleware/product-sheet-upload.js -> owner catalog (product-sheet-upload)
+- middleware/product-video-upload.js -> owner catalog (product-video-upload)
 - public/boutique/js/anti-fouc.js -> owner public/boutique/js/b-home-premium-v1.js (boutique-anti-fouc)
 - public/boutique/js/b-boutique-wow-style.js -> owner public/boutique/js/boutique.js (boutique-product-image-fallback-polish)
 - public/boutique/js/b-cart-product-open-style.js -> owner public/boutique/js/b-modal-core.js (catalog-b-cart-product-open-style)
@@ -801,6 +803,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/b-on-demand.js -> owner public/boutique/js/b-on-demand.js (boutique-on-demand)
 - public/boutique/js/b-paypal.js -> owner public/boutique/js/b-checkout.js (payment-b-paypal)
 - public/boutique/js/b-pdp-curation-suggestions.js -> owner public/boutique/js/b-modal-suggestions.js (recommendations-b-pdp-curation-suggestions)
+- public/boutique/js/b-pdp-draft-preview.js -> owner public/dashboards/v44/bridge/to-validate.js (product-detail-b-pdp-draft-preview)
 - public/boutique/js/b-product-open-contract.js -> owner public/boutique/js/b-modal-core.js (catalog-b-product-open-contract)
 - public/boutique/js/b-share-phone-guard.js -> owner public/boutique/js/b-share-cart.js (boutique-b-share-phone-guard)
 - public/boutique/js/b-withdrawals.js -> owner backend-core (boutique-withdrawals)

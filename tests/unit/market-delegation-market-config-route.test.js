@@ -18,8 +18,8 @@ describe('market-delegation market-config route — static checks', () => {
     expect(routeSource).not.toMatch(/requireRole\(/);
   });
 
-  test('only name/created_at are exposed in the response — code/currency/minor_unit/is_active stay central', () => {
-    expect(routeSource).toMatch(/SELECT name, created_at FROM markets/);
+  test('le responsable lit le nom, la date, l’état et le fuseau de son marché — code/currency/minor_unit/is_active restent centraux', () => {
+    expect(routeSource).toMatch(/SELECT name, created_at, lifecycle_status, business_timezone FROM markets/);
     expect(routeSource).not.toMatch(/rows\[0\]\.currency/);
     expect(routeSource).not.toMatch(/rows\[0\]\.minor_unit/);
     expect(routeSource).not.toMatch(/rows\[0\]\.is_active/);
@@ -66,13 +66,13 @@ describe('market-delegation market-config route — behavior', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGranted = true;
-    db.query.mockResolvedValue({ rows: [{ name: 'Comores', created_at: '2026-01-01T00:00:00.000Z' }] });
+    db.query.mockResolvedValue({ rows: [{ name: 'Comores', created_at: '2026-01-01T00:00:00.000Z', lifecycle_status: 'ACTIVE', business_timezone: 'Indian/Comoro' }] });
   });
 
-  test('returns name/created_at when market_config.read is granted', async () => {
+  test('returns name, opening date, lifecycle and timezone when market_config.read is granted', async () => {
     const res = await request(app()).get('/api/market-delegation/markets/CM/config');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ market_code: 'CM', name: 'Comores', created_at: '2026-01-01T00:00:00.000Z' });
+    expect(res.body).toEqual({ market_code: 'CM', name: 'Comores', created_at: '2026-01-01T00:00:00.000Z', lifecycle_status: 'ACTIVE', business_timezone: 'Indian/Comoro' });
   });
 
   test('403 when market_config.read is not granted', async () => {

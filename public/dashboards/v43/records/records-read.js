@@ -1086,7 +1086,14 @@
     in_transit:'En transit',available:'Disponible au relais',collected:'Remise client',
     cancelled:'Annulée',refunded:'Remboursée'
   });
+  // Couleur de lecture seulement : le libellé porte toujours l'état.
+  const orderTones=Object.freeze({pending:'attente',pending_group_payment:'attente',available:'ok',collected:'ok',cancelled:'clos',refunded:'clos'});
   const orderLabel=value=>value==null?'Non disponible':Object.hasOwn(orderLabels,value)?orderLabels[value]:'État non reconnu ('+value+')';
+  const paymentStates=Object.freeze({pending:'En attente',paid:'Payé',confirmed:'Confirmé',partially_paid:'Payé en partie',failed:'Échoué',refunded:'Remboursé',partially_refunded:'Remboursé en partie',cancelled:'Annulé'});
+  const paymentModes=Object.freeze({cash_relais:'Espèces au relais',card:'Carte',stripe:'Carte',stripe_card:'Carte',paypal:'PayPal',wallet:'Portefeuille Komerce',mobile_money:'Mobile money'});
+  // Un code inconnu reste visible tel quel : il n'est jamais traduit au hasard.
+  const known=(labels,value)=>value==null?null:labels[value]??value;
+  const orderMoment=at=>typeof at==='string'&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):null;
   const orderAmount=row=>row.amount!=null&&/^[A-Z]{3}$/.test(row.currency||'')&&Number.isFinite(Number(row.amount))
     ?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(row.amount))+' '+row.currency:'—';
   const orderDate=at=>typeof at==='string'&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleDateString('fr-FR'):'—';
@@ -1096,7 +1103,7 @@
       const label=esc(cols[j]);
       let content=esc(value);
       if(j===0&&canOpen(i))content='<button type="button" class="open-row km-record-identity" data-b4-open="'+i+'"'+(orders?' data-record-ref="'+esc(visible[i].reference)+'"':'')+' aria-label="'+esc((orders?'Ouvrir la commande ':'Ouvrir le dossier client ')+String(value??'Non disponible'))+'">'+esc(value)+'</button>';
-      if(orders&&j===2&&!(fullOrderList&&listTab==='Bloquées'))content='<span title="'+esc(visible[i].status)+'">'+esc(orderLabel(visible[i].status))+'</span>';
+      if(orders&&j===2&&!(fullOrderList&&listTab==='Bloquées'))content='<span class="km-etat" data-etat="'+(orderTones[visible[i].status]||'cours')+'" title="'+esc(visible[i].status)+'">'+esc(orderLabel(visible[i].status))+'</span>';
       return '<td data-label="'+label+'"'+(orders&&j===3?' class="km-number"':'')+'>'+content+'</td>';
     }).join('')+'</tr>').join('');
     return '<div class="sheet km-business-register"><table class="table km-business-table"><thead><tr>'+headers+'</tr></thead><tbody>'+body+'</tbody></table></div>';
@@ -1126,7 +1133,10 @@
     const recipeEntry=orders&&fullOrderList&&!recipeMode&&(caps.markets||[]).some(m=>observationAllowed(caps,m.market_code))?'<section class="panel"><h2>Recette guidée</h2><p>Ouvrez une commande pour suivre son parcours ou préparez une recette avant création, un règlement, un dépôt ou un invendu.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?v44_records=1&amp;recette=1'+(marketCodes.includes(market)?'&amp;market='+encodeURIComponent(market):'')+'">Préparer une recette indépendante ↗</a></section>':'';
     const marketBilanEntry=orders&&recipeMode&&learnScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener" class="km-recipe-card"><input type="hidden" name="market_bilan" value="1"><strong>Bilan du marché</strong> <p>Rassembler les bilans exportés, un par commande.</p> <label>Marché <select name="market">'+learnScopes.map(code=>'<option '+(code===market?'selected':'')+'>'+esc(code)+'</option>').join('')+'</select></label> <button>Consolider les bilans JSON</button></form>':'';
     const recipeCards=recipeMode?'<div class="km-recipe-cards">'+learnEntry+checkoutGuide+marketBilanEntry+'</div>':'';
-    const body=recipeEntry+recipeCards+direct+objectGuide+view.panel(orders&&!fullOrderList&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
+    // Le registre d'abord ; les outils de recette restent sous la liste, sauf quand la recette est l'écran.
+    const listTitle=orders?(fullOrderList?({Toutes:'Toutes les commandes','Bloquées':'Commandes bloquées','Paiement en attente':'Commandes en attente de paiement',Historique:'Commandes terminées'})[listTab]||listTab:listTab==='Toutes'?'Commandes prioritaires':listTab):listTab;
+    const tools=recipeEntry+objectGuide;
+    const body=recipeCards+direct+(recipeMode?tools:'')+view.panel(listTitle,orderNotice+table)+pagination+(recipeMode?'':tools)+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -1141,7 +1151,7 @@
       main.innerHTML='<div class="km-recipe-shell"><div class="km-recipe-header"><p class="km-recipe-kicker">KOMERCE · RECETTE GUIDÉE</p><h1>Outils de recette</h1><p>Préparer, suivre et consigner une recette. Lecture seule.</p><p><a href="/dashboards/v43/orders/index.html?parcours=postes'+(marketCodes.includes(market)?'&amp;market='+encodeURIComponent(market):'')+'">← Postes et flux</a></p></div><div data-record-results>'+recipeCards+follow+objectGuide+'</div></div>';
       return;
     }
-    main.innerHTML=view.heading()+view.searchToolbar()+tabs+'<div data-record-results>'+body+'</div>';
+    main.innerHTML=view.heading()+tabs+view.searchToolbar()+'<div data-record-results>'+body+'</div>';
     if(fullOrderList)for(const button of main.querySelectorAll('[data-record-tab]'))if(button.dataset.recordTab===listTab)button.setAttribute('aria-current','page');
   }
   async function loadList({preserveList=false}={}){
@@ -1196,9 +1206,9 @@
   function orderBody(view,payload){
     const order=payload.order;
     if(tab==='Articles')return view.table(['Article','Quantité'],(payload.items??[]).map(row=>[row.product_name,row.quantity]));
-    if(tab==='Paiements')return view.infoRows([['État',order.payment?.status],['Mode',order.payment?.mode],['Montant',order.payment?.market_total_available?order.payment.market_total+' '+order.payment.market_currency:null]]);
-    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status)+' · '+String(row.status??'Non disponible'),row.created_at,row.note]));
-    return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',orderLabel(order.status)],['Code état',order.status],['Relais',order.destination?.relais?.name],['Créée le',order.created_at]]);
+    if(tab==='Paiements')return view.infoRows([['État',known(paymentStates,order.payment?.status)],['Mode',known(paymentModes,order.payment?.mode)],['Montant',order.payment?.market_total_available?orderAmount({amount:order.payment.market_total,currency:order.payment.market_currency}):null]]);
+    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status),orderMoment(row.created_at),row.note]));
+    return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',orderLabel(order.status)],['Relais',order.destination?.relais?.name],['Créée le',orderMoment(order.created_at)]]);
   }
   function canOpenClientOrder(row){
     const code=row?.market?.code;
@@ -1218,8 +1228,8 @@
         return '<tr><td>'+link+'</td><td>'+esc(orderLabel(row.status))+'</td><td>'+esc(code)+'</td></tr>';
       }).join('')+'</tbody></table></div>';
     }
-    if(tab==='Historique')return view.table(['Événement','Date'],(payload.timeline??[]).map(row=>[row.title??row.type,row.at??row.created_at]));
-    return view.infoRows([['Compte',payload.client.name],['Commandes',payload.summary?.orders_total],['Première commande',payload.client.first_order_at],['Dernière commande',payload.client.last_order_at]]);
+    if(tab==='Historique')return view.table(['Événement','Date'],(payload.timeline??[]).map(row=>[row.title??row.type,orderMoment(row.at??row.created_at)]));
+    return view.infoRows([['Compte',payload.client.name],['Commandes',payload.summary?.orders_total],['Première commande',orderMoment(payload.client.first_order_at)],['Dernière commande',orderMoment(payload.client.last_order_at)]]);
   }
   function communicationsContext(){
     if(orders&&allowedReference(record?.order?.reference))return {orderReference:record.order.reference};

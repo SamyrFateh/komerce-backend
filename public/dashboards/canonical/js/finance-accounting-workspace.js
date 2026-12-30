@@ -60,6 +60,26 @@
     return value == null ? '—' : `${formatNumber(value)} KMF`;
   }
 
+  /** Montant dans la devise du marché quand le serveur la fournit (`*_local`), sinon grand livre KMF annoncé comme tel. */
+  function cash(row, key) {
+    const local = row && row[key.replace(/_kmf$/, '_local')];
+    return local != null && row.local_currency ? `${formatNumber(local)} ${row.local_currency}` : formatKmf(row && row[key]);
+  }
+  /** La devise voyage avec chaque ligne : aucun tableau ne peut afficher un montant sans elle. */
+  function withCurrency(payload) {
+    const currency = payload && payload.local_currency;
+    if (!currency || currency === 'KMF') return payload;
+    const tag = row => (row ? { ...row, local_currency: currency } : row);
+    const custody = payload.custody || {};
+    return {
+      ...payload, summary: tag(payload.summary), reconciliation: tag(payload.reconciliation),
+      collections: (payload.collections || []).map(tag), uncollected: (payload.uncollected || []).map(tag), deposits: (payload.deposits || []).map(tag),
+      custody: { ...custody, limits: tag(custody.limits), holders: (custody.holders || []).map(tag), transfers: (custody.transfers || []).map(tag), recipients: (custody.recipients || []).map(tag) },
+    };
+  }
+  /** Lignes prêtes pour un tableau : la colonne garde sa clé, la valeur porte sa devise. */
+  const cashRows = (rows, ...keys) => (rows || []).map(row => ({ ...row, ...Object.fromEntries(keys.map(key => [key, cash(row, key)])) }));
+
   function formatDate(value) {
     const date = value ? new Date(value) : null;
     if (!date || Number.isNaN(date.getTime())) return '—';
@@ -132,16 +152,16 @@
 
   function metricItems(summary = {}) {
     return [
-      { key: 'expected', label: 'Cash attendu', value: formatKmf(summary.expected_kmf), tone: 'neutral' },
-      { key: 'collected', label: 'Cash collecté', value: formatKmf(summary.collected_kmf), tone: 'neutral' },
-      { key: 'held', label: 'Détenu (non clôturé)', value: formatKmf(summary.held_kmf), tone: summary.held_kmf ? 'warning' : 'neutral' },
-      { key: 'closed', label: 'Clôturé (réception finale contrôlée)', value: formatKmf(summary.closed_kmf), tone: 'positive' },
+      { key: 'expected', label: 'Cash attendu', value: cash(summary, 'expected_kmf'), tone: 'neutral' },
+      { key: 'collected', label: 'Cash collecté', value: cash(summary, 'collected_kmf'), tone: 'neutral' },
+      { key: 'held', label: 'Détenu (non clôturé)', value: cash(summary, 'held_kmf'), tone: summary.held_kmf ? 'warning' : 'neutral' },
+      { key: 'closed', label: 'Clôturé (réception finale contrôlée)', value: cash(summary, 'closed_kmf'), tone: 'positive' },
       { key: 'toact', label: 'Remises à traiter', value: formatNumber(summary.transfers_to_act), tone: summary.transfers_to_act ? 'warning' : 'neutral' },
       { key: 'over-ceiling', label: 'Détenteurs hors plafond', value: formatNumber(summary.holders_over_ceiling), tone: summary.holders_over_ceiling ? 'critical' : 'neutral' },
       { key: 'overdue', label: 'Détenteurs hors délai', value: formatNumber(summary.holders_overdue), tone: summary.holders_overdue ? 'critical' : 'neutral' },
       { key: 'legacy', label: 'Historique à régulariser', value: formatKmf(summary.legacy_to_regularize_kmf), tone: summary.legacy_to_regularize ? 'warning' : 'neutral' },
       { key: 'pending', label: 'Dépôts historiques à vérifier', value: formatNumber(summary.pending_deposits), tone: summary.pending_deposits ? 'warning' : 'neutral' },
-      { key: 'missing', label: 'Non encaissé', value: formatKmf(summary.uncollected_kmf), tone: summary.uncollected_kmf ? 'critical' : 'neutral' },
+      { key: 'missing', label: 'Non encaissé', value: cash(summary, 'uncollected_kmf'), tone: summary.uncollected_kmf ? 'critical' : 'neutral' },
     ];
   }
 
@@ -427,6 +447,7 @@
   }
 
   function renderReconciliation(rootNode, ui, doc, payload) {
+    payload = withCurrency(payload);
     const r = payload.reconciliation || {};
     const slot = createSection(rootNode, ui, 'Rapprochement cash', 'Calculé dans le marché sélectionné, depuis l’autorité unique de garde : seul un transfert accepté décharge, seule une réception finale contrôlée par un acteur indépendant clôt, une perte est une décision centrale distincte.');
     ui.DataTable.render(slot, {
@@ -441,14 +462,14 @@
         { key: 'gap_closure', label: 'Écart (collecté − clôturé − perte)' },
       ],
       rows: [{
-        expected: formatKmf(r.expected_kmf),
-        collected: formatKmf(r.collected_kmf),
-        transferred: formatKmf(r.transferred_kmf),
-        closed: formatKmf(r.closed_kmf),
-        lost: formatKmf(r.lost_kmf),
-        held: formatKmf(r.held_kmf),
-        gap_collection: formatKmf(r.gap_collection_kmf),
-        gap_closure: formatKmf(r.gap_closure_kmf),
+        expected: cash(r, 'expected_kmf'),
+        collected: cash(r, 'collected_kmf'),
+        transferred: cash(r, 'transferred_kmf'),
+        closed: cash(r, 'closed_kmf'),
+        lost: cash(r, 'lost_kmf'),
+        held: cash(r, 'held_kmf'),
+        gap_collection: cash(r, 'gap_collection_kmf'),
+        gap_closure: cash(r, 'gap_closure_kmf'),
       }],
       emptyText: 'Aucune donnée de rapprochement.',
     });
@@ -515,6 +536,7 @@
   }
 
   function renderDeposits(rootNode, ui, doc, payload, context) {
+    payload = withCurrency(payload);
     const slot = createSection(rootNode, ui, 'Remises historiques', 'Anciennes remises vérifiées avant la garde canonique : elles ne déchargent pas l’agent et restent à régulariser par un transfert accepté avec preuve.', 'accounting-deposits');
     const rows = payload.deposits || [];
     if (!rows.length) {
@@ -531,7 +553,7 @@
         row.deposit_ref,
         row.relais_name,
         row.agent_name,
-        formatKmf(row.amount_kmf),
+        cash(row, 'amount_kmf'),
         row.deposit_method,
         `${String(row.period_start || '').slice(0, 10)} → ${String(row.period_end || '').slice(0, 10)}`,
         accountingCodeLabel(row.status, ACCOUNTING_DEPOSIT_LABELS),
@@ -579,6 +601,7 @@
     slot.appendChild(wrap);
   }
 
+  const ROLE_LABELS = { admin: 'Direction', market_operator: 'Équipe du marché', agent_relais: 'Agent relais', finance: 'Finance' };
   const DESTINATION_KIND_LABELS = { BANK: 'Banque', MOBILE_MONEY: 'Mobile Money' };
   const DESTINATION_STATUS_LABELS = { PROPOSED: 'À activer (second acteur)', ACTIVE: 'Active', SUSPENDED: 'Suspendue', CLOSED: 'Clôturée' };
 
@@ -592,6 +615,12 @@
     CLOSED: 'Clôturée (réception finale contrôlée)',
     CONTROL_REJECTED: 'Contrôle négatif — rien de clôturé',
   };
+
+  function showStatus(cell, message) {
+    let status = cell.querySelector('[role="alert"]');
+    if (!status) { status = text(cell.ownerDocument, 'div', 'kmc-workspace-error', ''); status.setAttribute('role', 'alert'); cell.appendChild(status); }
+    status.textContent = message;
+  }
 
   function transferActions(doc, context, row) {
     const cell = doc.createElement('td');
@@ -639,15 +668,21 @@
         && String(row.remitter_id) !== String(user.id) && String(row.received_by) !== String(user.id)) {
       const control = makeButton(doc, 'Contrôler et clôturer', 'control-final-reception');
       control.addEventListener('click', () => {
-        const amount = prompt(`Montant contrôlé en KMF (reçu : ${row.received_net_kmf}) — 0 pour rejeter`, row.received_net_kmf);
-        if (amount == null || amount === '') return;
-        const reason = Number(amount) > 0 ? undefined : prompt('Motif du rejet');
-        if (Number(amount) <= 0 && !reason) return;
+        // La personne compte des billets : elle saisit la devise de la remise. Le taux est celui figé à la déclaration.
+        const native = row.declared_currency && row.declared_currency !== 'KMF' && row.received_net_local != null;
+        const currency = native ? row.declared_currency : 'KMF', counted = native ? row.received_net_local : row.received_net_kmf;
+        const typed = prompt(`Montant contrôlé en ${currency} (reçu : ${counted}) — 0 pour rejeter`, counted);
+        if (typed == null || typed === '') return;
+        const amount = Number(String(typed).replace(/[\s\u202f\u00a0]/g, '').replace(',', '.'));
+        if (!Number.isFinite(amount) || amount < 0 || amount > counted) return void showStatus(cell, `Indiquez un montant entre 0 et ${formatNumber(counted)} ${currency}.`);
+        const reason = amount > 0 ? undefined : prompt('Motif du rejet');
+        if (amount <= 0 && !reason) return;
+        const controlledKmf = amount === Number(counted) ? row.received_net_kmf : native ? Math.round(amount * Number(row.fx_rate_to_kmf) * 100) / 100 : amount;
         runAction(context, control, {
           url: endpointFor(context.marketCode, `custody/${encodeURIComponent(row.deposit_ref)}/control`),
-          body: { controlled_kmf: Number(amount), reason },
-          confirmMessage: `Clôturer ${amount} KMF pour ${row.deposit_ref} ?`,
-          successMessage: Number(amount) > 0 ? 'Réception finale contrôlée : circuit clôturé.' : 'Contrôle négatif enregistré.',
+          body: { controlled_kmf: controlledKmf, reason },
+          confirmMessage: `Clôturer ${formatNumber(amount)} ${currency} pour ${row.deposit_ref} ?`,
+          successMessage: amount > 0 ? 'Réception finale contrôlée : circuit clôturé.' : 'Contrôle négatif enregistré.',
         });
       });
       cell.appendChild(control);
@@ -670,10 +705,10 @@
         row.deposit_ref + (row.regularizes_ref ? ` (régularise ${row.regularizes_ref})` : ''),
         row.remitter_name,
         row.recipient_name || `${row.destination_label} · destination finale`,
-        `${formatNumber(row.declared_amount)} ${row.declared_currency} = ${formatKmf(row.amount_kmf)}`,
-        row.received_net_kmf == null ? '—' : `${formatKmf(row.received_net_kmf)}${row.received_by_name ? ` (${row.received_by_name})` : ''}`,
-        row.discrepancy_kmf ? formatKmf(row.discrepancy_kmf) : '—',
-        row.controlled_net_kmf == null ? '—' : `${formatKmf(row.controlled_net_kmf)}${row.controlled_by_name ? ` (${row.controlled_by_name})` : ''}`,
+        `${formatNumber(row.declared_amount)} ${row.declared_currency}`,
+        row.received_net_kmf == null ? '—' : `${cash(row, 'received_net_kmf')}${row.received_by_name ? ` (${row.received_by_name})` : ''}`,
+        row.discrepancy_kmf ? cash(row, 'discrepancy_kmf') : '—',
+        row.controlled_net_kmf == null ? '—' : `${cash(row, 'controlled_net_kmf')}${row.controlled_by_name ? ` (${row.controlled_by_name})` : ''}`,
         row.proof_ref || '—',
         STATE_LABELS[row.state] || row.state,
       ].forEach(value => {
@@ -692,22 +727,23 @@
   }
 
   function renderCustody(rootNode, ui, doc, payload, context = {}) {
+    payload = withCurrency(payload);
     const custody = payload.custody || {};
     const limits = custody.limits || {};
     // DataTable.render vide son conteneur : un sous-conteneur par tableau, sinon seul le dernier survit.
     const slot = createSection(rootNode, ui, 'Garde des espèces',
-      `Qui détient l’argent, depuis quand, à qui le remettre. Délai de garde : ${limits.market_max_days || '—'} jour(s) ; plafond central : ${formatKmf(limits.max_holding_kmf)}. Une déclaration ne transfère rien ; aucun transfert intermédiaire ne clôture.`, 'accounting-custody');
+      `Qui détient l’argent, depuis quand, à qui le remettre. Délai de garde : ${limits.market_max_days || '—'} jour(s) ; plafond central : ${cash(limits, 'max_holding_kmf')}. Une déclaration ne transfère rien ; aucun transfert intermédiaire ne clôture.`, 'accounting-custody');
     const part = () => { const node = doc.createElement('div'); slot.appendChild(node); return node; };
     ui.DataTable.render(part(), {
       columns: [
         { key: 'full_name', label: 'Détenteur' },
-        { key: 'balance_kmf', label: 'Détient', format: formatKmf },
+        { key: 'balance_kmf', label: 'Détient' },
         { key: 'since', label: 'Depuis', format: formatDate },
         { key: 'held_days', label: 'Jours' },
-        { key: 'ceiling_kmf', label: 'Plafond', format: formatKmf },
+        { key: 'ceiling_kmf', label: 'Plafond' },
         { key: 'flags', label: 'Alerte' },
       ],
-      rows: (custody.holders || []).map(row => ({
+      rows: cashRows(custody.holders, 'balance_kmf', 'ceiling_kmf').map(row => ({
         ...row,
         flags: [row.over_ceiling ? 'Plafond dépassé' : null, row.overdue ? `Délai dépassé (${row.max_days} j)` : null].filter(Boolean).join(' · ') || '—',
       })),
@@ -718,7 +754,7 @@
       const loss = makeButton(doc, 'Décider une perte (décision centrale)', 'decide-custody-loss');
       loss.addEventListener('click', async () => {
         if(context.secureCash && context.onCentralDecision){context.onCentralDecision();return;}
-        const holder = pickOne(context, 'Détenteur concerné ? (numéro)', custody.holders.map(row => ({ label: `${row.full_name} — ${formatKmf(row.balance_kmf)}`, id: row.holder_id })));
+        const holder = pickOne(context, 'Détenteur concerné ? (numéro)', custody.holders.map(row => ({ label: `${row.full_name} — ${cash(row, 'balance_kmf')}`, id: row.holder_id })));
         if (!holder) return;
         const amount = context.prompt('Montant de la perte (KMF)');
         if (!amount) return;
@@ -747,9 +783,9 @@
       columns: [
         { key: 'full_name', label: 'Personne habilitée' },
         { key: 'role', label: 'Rôle' },
-        { key: 'holding_limit_kmf', label: 'Plafond de détention', format: formatKmf },
+        { key: 'holding_limit_kmf', label: 'Plafond de détention' },
       ],
-      rows: custody.recipients || [],
+      rows: cashRows(custody.recipients, 'holding_limit_kmf').map(row => ({ ...row, role: ROLE_LABELS[row.role] || row.role })),
       emptyText: 'Aucune personne habilitée à recevoir des fonds : aucune remise ne peut être acceptée.',
     });
     ui.DataTable.render(part(), {
@@ -765,6 +801,7 @@
   }
 
   function renderUncollected(rootNode, ui, doc, payload) {
+    payload = withCurrency(payload);
     const slot = createSection(rootNode, ui, 'Cash non encaissé', 'Commandes cash qui dépassent le délai sélectionné.', 'accounting-uncollected');
     const rows = payload.uncollected || [];
     if (!rows.length) {
@@ -782,7 +819,7 @@
       link.setAttribute('href', contextualHref(`/admin/orders/${encodeURIComponent(row.order_ref)}`, '/admin/workspaces/accounting', 'Retour à la comptabilité'));
       orderCell.appendChild(link);
       tr.appendChild(orderCell);
-      [row.client_name, row.relais_name, formatKmf(row.total_kmf), row.status, formatDate(row.created_at)].forEach(value => {
+      [row.client_name, row.relais_name, cash(row, 'total_kmf'), row.status, formatDate(row.created_at)].forEach(value => {
         const td = doc.createElement('td');
         td.textContent = value || '—';
         tr.appendChild(td);
@@ -797,6 +834,7 @@
   }
 
   function renderCollections(rootNode, ui, doc, payload) {
+    payload = withCurrency(payload);
     const slot = createSection(rootNode, ui, 'Encaissements récents', 'Traçabilité des cash_collections du marché et de la période.');
     ui.DataTable.render(slot, {
       columns: [
@@ -804,9 +842,9 @@
         { key: 'order_ref', label: 'Commande' },
         { key: 'relais_name', label: 'Relais' },
         { key: 'agent_name', label: 'Agent' },
-        { key: 'amount_kmf', label: 'Montant', format: formatKmf },
+        { key: 'amount_kmf', label: 'Montant' },
       ],
-      rows: payload.collections || [],
+      rows: cashRows(payload.collections, 'amount_kmf'),
       emptyText: 'Aucun encaissement sur la période.',
     });
   }
@@ -869,7 +907,7 @@
     const metrics = doc.createElement('section');
     metrics.className = 'kmc-workspace-metrics';
     rootNode.appendChild(metrics);
-    ui.MetricStrip.render(metrics, { items: metricItems(payload.summary) });
+    ui.MetricStrip.render(metrics, { items: metricItems(withCurrency(payload).summary) });
     renderReconciliation(rootNode, ui, doc, payload);
     renderDepositCreation(rootNode, ui, doc, payload, context);
     renderDeposits(rootNode, ui, doc, payload, context);

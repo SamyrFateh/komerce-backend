@@ -75,7 +75,7 @@ describe('Commerce V43 : le module rend les lecteurs E ; aucun KPI inventé', ()
   test('ventes payées, commandes, acheteurs et assortiment du serveur ; indicateur sans lecture = Non certifié ; décision sans compteur = Non disponible', () => {
     const out = globalThis.V43CommerceReference(reader.make(S, h, 'Comores')).body().replace(/[\u202f\u00a0]/g, ' ');
     for (const t of ['830 000 KMF', '>12<', '>4<', 'Clients identifiés seulement', 'Savon', '830 KMF']) expect(out).toContain(t);
-    expect(out).toMatch(/Paiements en attente[\s\S]*?Non certifié/); expect(out).toContain('Non disponible'); expect(out).not.toMatch(/Produit A|exemple|fictive/);
+    expect(out).toMatch(/Paiements en attente[\s\S]*?Non certifié/); expect(out).toContain('À vérifier dans le Catalogue'); expect(out).not.toMatch(/Produit A|exemple|fictive/);
     const none = globalThis.V43CommerceReference(reader.make({ ...S, kpis: {}, buyers: null, products: null }, h, 'Comores')).body();
     expect(none).not.toMatch(/<div class="value[^"]*">0<\/div>/); expect(none).toContain('Non disponible');
   });

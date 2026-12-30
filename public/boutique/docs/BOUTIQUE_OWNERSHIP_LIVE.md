@@ -74,6 +74,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit, Grille produits |
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
+| `b-pdp-draft-preview.js` | 3 | 0 | 1/0 | Modal produit, Side-cart desktop |
 | `b-utils.js` | 3 | 0 | 0/0 | Carte produit |
 | `discovery-rail.js` | 3 | 0 | 3/0 | Modal produit, Carte produit, Grille produits, Chips catégories |
 | `b-greeting.js` | 2 | 0 | 0/0 | — |
@@ -170,7 +171,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | Indicateur | Valeur | Cible |
 |------------|:------:|:-----:|
 | Composants en multipropriété CSS | 8 | 0 |
-| Modules JS écrivant le DOM | 52 | ≤ 5 |
+| Modules JS écrivant le DOM | 53 | ≤ 5 |
 | Breakpoints distincts | 5 | ≤ 2 |
 | Violations breakpoint | 26 | 0 |
 | `!important` | 17 | < 5 |

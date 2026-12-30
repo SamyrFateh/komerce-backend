@@ -165,15 +165,17 @@
       // V44_RELAY_REGISTER_LETTER_V1: operational vocabulary, not Hub stages.
       const activeStatuses='pending,available';
       select.dataset.v44CounterStatus='';
-      for(const [value,label] of [[activeStatuses,'À traiter'],['shipped,in_transit','En approche'],['','Toutes les commandes']]){const opt=make('option','',label);opt.value=value;select.append(opt);}
+      for(const [value,label] of [[activeStatuses,'À traiter'],['preparation','Bientôt en départ'],['shipped,in_transit','En approche'],['','Toutes les commandes']]){const opt=make('option','',label);opt.value=value;select.append(opt);}
       const search=button('Rechercher');search.type='submit';search.dataset.v44CounterSearch='';form.append(input,select,search);
       const summary=make('p','muted');summary.setAttribute('role','status');
       const rows=make('div','v44-counter-register');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
       const filters=make('div','dispatch-summary v44-counter-filters');
-      for(const [label,key] of [['À encaisser','cash'],['À remettre','pickup'],['En approche','transit']]){
+      for(const [label,key] of [['À encaisser','cash'],['À remettre','pickup'],['Bientôt en départ','departing'],['En approche','transit']]){
         const b=button(label);b.dataset.counterFilter=key;
         b.addEventListener('click',()=>{
-          if(key==='transit'){exactHistory='';select.value='shipped,in_transit';status=select.value;reference=input.value.trim();offset=0;load();}
+          // Annonce pour le relais : tout est arrivé au Hub (preparation), puis en route. Le tableau du Hub reste au Hub.
+          const stage={departing:'preparation',transit:'shipped,in_transit'}[key];
+          if(stage){exactHistory='';select.value=stage;status=select.value;reference=input.value.trim();offset=0;load();}
           else action('v43-tab',key,b);
         });filters.append(b);
       }
@@ -252,7 +254,7 @@
           article.dataset.counterGesture=candidate;
           article.append(open);
         }else{
-          const label=order.status==='collected'?'Remise effectuée':['cancelled','refunded'].includes(order.status)?'Dossier clos':['shipped','in_transit'].includes(order.status)?'En approche':'Consulter';
+          const label=order.status==='collected'?'Remise effectuée':['cancelled','refunded'].includes(order.status)?'Dossier clos':order.status==='preparation'?'Bientôt en départ':['shipped','in_transit'].includes(order.status)?'En approche':'Consulter';
           article.append(make('span','v44-counter-no-action',label));
         }
         if((order.items||[]).length)detail.append(items);

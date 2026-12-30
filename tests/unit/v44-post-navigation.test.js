@@ -200,7 +200,7 @@ test('Découvrir Komerce : chaque parcours du menu partenaire existe dans le gui
  expect(partnerJourneys.map(([,text])=>text).join(' ')).not.toMatch(/G\d\d|checkout|recette|PO/);
 });
 
-test('« Kanban Hub » ouvre les écrans Hub Scan First ; l’ancien lecteur ne sert plus qu’aux achats et dossiers', () => {
+test('Le menu ouvre les écrans Hub Scan First ; l’ancien lecteur ne sert plus qu’aux achats et dossiers', () => {
   const { hubScreens } = require('../../public/dashboards/v44/bridge/post-navigation');
-  expect(hubScreens.map(([, label, url]) => [label, url])).toEqual([['Kanban Hub', '/admin/hub-mural'], ['Supervision Hub', '/admin/hub-responsable'], ['Poste agent', '/admin/hub-poste']]);
+  expect(hubScreens.map(([, label, url]) => [label, url])).toEqual([['Écran mural', '/admin/hub-mural'], ['Entrepôt', '/admin/hub-entrepot'], ['Poste de scan', '/admin/hub-poste']]);
 });

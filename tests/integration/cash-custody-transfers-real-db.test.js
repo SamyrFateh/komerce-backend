@@ -513,6 +513,56 @@ if (!process.env.DATABASE_URL) {
       expect(await uncovered(b.agent)).toBe(0);
     });
   });
+  describe('montants natifs : le grand livre KMF arrondi ne perd ni ne crée un franc', () => {
+    const nativeAmounts = require('../../services/cash-native-amounts');
+    const finance = require('../../services/finance-accounting-workspace');
+    async function collectNative(agentId, kmf, xaf) {
+      const id = await collect(agentId, relaisA, A(), kmf, 1);
+      await q(`UPDATE orders SET display_total_amount=$2, display_currency='XAF' WHERE id=(SELECT order_id FROM cash_collections WHERE id=$1)`, [id, xaf]);
+    }
+    const inXaf = (from, target, amount) => declare(from, target, amount, { declared_currency: 'XAF' });
+    const native = userId => nativeAmounts.holdingOf(db, userId, A(), 'XAF');
+
+    it('6 655 XAF encaissés (4 991 KMF) : tout se remet, la garde tombe à zéro dans les deux devises', async () => {
+      const relay = await newAgent(relaisA); extraAgents.push(relay);
+      await collectNative(relay, 4991, 6655);
+      expect(await native(relay)).toBe(6655);
+      await expect(inXaf(relay, toPerson(fx.managerA.id), 6656)).rejects.toMatchObject({ code: 'deposit_exceeds_holding', message: expect.stringContaining('6655 XAF') });
+      const before = await native(fx.managerA.id);
+      const deposit = await inXaf(relay, toPerson(fx.managerA.id), 6655);
+      await receive(fx.managerA.id, deposit.deposit_ref, { receivedAmount: 6655 });
+      expect(await hold(relay)).toBe(0);
+      expect(await native(relay)).toBe(0);
+      expect(await native(fx.managerA.id)).toBe(before + 6655);
+    });
+    it('plusieurs commandes puis remise partielle : le reste est exact au franc', async () => {
+      const relay = await newAgent(relaisA); extraAgents.push(relay);
+      await collectNative(relay, 4991, 6655); await collectNative(relay, 4991, 6654); await collectNative(relay, 11250, 15000);
+      const deposit = await inXaf(relay, toPerson(fx.managerA.id), 20000);
+      await receive(fx.managerA.id, deposit.deposit_ref, { receivedAmount: 19000 });
+      expect(await native(relay)).toBe(9309);
+      const rest = await inXaf(relay, toPerson(fx.managerA.id), 9309);
+      await receive(fx.managerA.id, rest.deposit_ref, { receivedAmount: 9309 });
+      expect(await native(relay)).toBe(0);
+      expect(await hold(relay)).toBe(0);
+    });
+    it('poste Finance : totaux, détenteurs et remises en devise du marché, KMF inchangé', async () => {
+      const relay = await newAgent(relaisA); extraAgents.push(relay);
+      await collectNative(relay, 4991, 6655);
+      const market = { id: A(), code: fx.marketA.code, name: 'Test', currency: 'XAF' };
+      const workspace = await finance.buildWorkspace({ market, from: '2020-01-01', to: '2099-01-01' });
+      expect(workspace.local_currency).toBe('XAF');
+      expect(workspace.custody.holders.find(row => row.holder_id === relay)).toMatchObject({ balance_kmf: 4991, balance_local: 6655 });
+      expect(workspace.collections.find(row => Number(row.amount_kmf) === 4991 && row.amount_local === 6655)).toBeTruthy();
+      expect(workspace.summary.held_local).toBe(workspace.custody.holders.reduce((sum, row) => sum + row.balance_local, 0));
+      expect(workspace.reconciliation.gap_collection_local).toBe(workspace.reconciliation.expected_local - workspace.reconciliation.collected_local);
+      const partial = workspace.custody.transfers.find(row => row.declared_amount === '20000.00');
+      expect(partial).toMatchObject({ amount_local: 20000, received_net_local: 19000, discrepancy_local: 1000 });
+      const comoros = await finance.buildWorkspace({ market: { ...market, currency: 'KMF' }, from: '2020-01-01', to: '2099-01-01' });
+      expect(comoros.local_currency).toBe('KMF');
+      expect(comoros.summary.held_local).toBeUndefined();
+    });
+  });
   describe('rapprochement : partition par Market', () => {
     it('isolation inter-Markets : la décharge d\'un Market ne couvre jamais l\'encaissement d\'un autre', async () => {
       const multi = await newAgent(relaisA);

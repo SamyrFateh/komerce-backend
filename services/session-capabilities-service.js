@@ -39,7 +39,8 @@ const DESTINATION_RULES = Object.freeze({
   markets: { roles: ['admin'], delegated: 'team.read', delegatedRoles: ['market_operator'] },
   providers: { roles: ['admin'], delegated: ['network.read', 'provider.manage'], delegatedRoles: ['market_operator'] },
   settings: { roles: ['admin'], delegated: 'market_config.read', delegatedRoles: ['market_operator'] },
-  hub: { roles: ['admin', 'agent_hub', 'agent_relais', 'finance', 'sourcing', 'support'], delegated: 'operations.read', delegatedRoles: ['market_operator'] },
+  // Le relais n'a pas accès au tableau du Hub (route gardée) : ses départs et arrivées sont annoncés dans son comptoir.
+  hub: { roles: ['admin', 'agent_hub', 'finance', 'sourcing', 'support'], delegated: 'operations.read', delegatedRoles: ['market_operator'] },
   relay: { roles: ['admin', 'agent_relais'], delegated: 'operations.read' },
   cash: { roles: ['admin', 'agent_relais'], delegated: 'finance.read' },
   eco: { roles: ['admin'], delegated: 'pricing.read' },

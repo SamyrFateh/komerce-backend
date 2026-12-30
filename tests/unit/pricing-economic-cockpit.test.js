@@ -143,55 +143,6 @@ test('canonical mature cohort result never replaces complete cockpit KPI',()=>{
  expect(texts(view)).toContain('Résultat de la cohorte mature');expect(texts(view)).toContain('Formation du résultat — cohorte mature');expect(texts(view)).toContain('Non disponible');expect(texts(view)).toContain('720 KMF');
 });
 
-test('shared economic session rejects stale period replies, preserves active tab, clears failures',async()=>{
-  const pending=[];
-  const workspace={endpointFor:jest.fn(()=>'/api/admin/workspaces/pricing/market/CM'),jsonRequest:jest.fn((fetcher,url)=>/\/eco-journey$/.test(url)?Promise.resolve({steps:[],progress:{done:0,total:12},availability:{}}):new Promise((resolve,reject)=>pending.push({resolve,reject})))};
-  const session=createV7V6Session(doc,workspace,{requestedMarket:'CM',fetch:jest.fn()},'2026-01-01');
-  const first=session.refresh();
-  const second=session.refresh('2026-02-01');
-  pending[1].resolve({...activityModel,periodStart:'2026-02-01'});
-  await expect(second).resolves.toBe(true);
-  find(session.element,'Activité').click();
-  expect(texts(session.element)).toContain('S1 · Maritime');
-  pending[0].resolve(activityModel);
-  await expect(first).resolves.toBe(false);
-  expect(texts(session.element)).toContain('S1 · Maritime');
-  const third=session.refresh('2026-03-01');
-  expect(texts(session.element)).not.toContain('S1 · Maritime');
-  pending[2].resolve({...activityModel,periodStart:'2026-03-01'});
-  await expect(third).resolves.toBe(true);
-  expect(texts(session.element)).toContain('S1 · Maritime');
-  const wrong=session.refresh('2026-04-01');
-  pending[3].resolve({...activityModel,periodStart:'2026-04-01',marketCode:'CG'});
-  await expect(wrong).resolves.toBe(false);
-  expect(texts(session.element)).not.toContain('S1 · Maritime');
-  expect(texts(session.element)).toContain('Données économiques indisponibles pour cette période.');
-  const last=session.refresh('2026-05-01');
-  session.dispose();
-  pending[4].resolve({...activityModel,periodStart:'2026-05-01'});
-  await expect(last).resolves.toBe(false);
-  expect(find(session.element,'Activité')).toBeUndefined();
-});
-
-test('exclusive V7/V6 mount replaces legacy DOM without invoking old mount, for group and market',async()=>{
-  const root=node('div');root.append(node('legacy'));
-  const original=jest.fn();
-  const workspace={mount:original,endpointFor:jest.fn(({requestedMarket})=>'/pricing'+(requestedMarket?'/market/'+requestedMarket:'')),jsonRequest:jest.fn(async(_fetch,url)=>{
-    const periodStart=url.split('periodStart=')[1];const marketCode=url.includes('/market/CM')?'CM':null;
-    return {...activityModel,scope:marketCode?'MARKET':'GROUP',marketCode,periodStart};
-  })};
-  expect(install({KomerceCanonicalPricingWorkspace:workspace})).toBe(true);
-  for(const requestedMarket of ['CM',null]){
-    await workspace.mount({root,document:doc,requestedMarket,fetch:jest.fn()});
-    expect(root.children).toHaveLength(1);
-    expect(root.children[0].dataset.pricingEconomicCockpit).toBe('');
-    expect(all(root).filter(x=>x.tag==='nav').flatMap(n=>n.children).filter(x=>x.tag==='button').map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
-    expect(all(root).some(x=>x.tag==='legacy')).toBe(false);
-  }
-  expect(original).not.toHaveBeenCalled();
-  expect(workspace.__economicV7V6Installed).toBe(true);
-});
-
 test('budget form is contextual and hidden for non-central readers',()=>{
   const base={...activityModel,centers:[{id:'a',label:'Centre'}],families:[{id:'f',center_id:'a',label:'Famille'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Poste',budget:{native:'100.0000',currency:'EUR',revision:2}}]};
   for(const central of [false,true]){

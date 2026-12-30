@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated_actor, deposit_payload_or_id
  * @outputs       cash_deposit_mutation_result
- * @depends       db.js, utils/currency.js, services/market-delegation-service.js, services/cash-custody-service.js
+ * @depends       services/cash-native-amounts.js, db.js, utils/currency.js, services/market-delegation-service.js, services/cash-custody-service.js
  * @used-by       routes/cash.js, services/finance-accounting-workspace.js
  * @db-read       cash_collections, cash_deposit_allocations, cash_deposits, cash_custody_movements, relais, users, market_delegation_audit
  * @db-write      cash_deposits, market_delegation_audit
@@ -21,6 +21,7 @@
 const db = require('../db');
 const { getCurrencyParity, roundToMinorUnit } = require('../utils/currency');
 const { audit } = require('./market-delegation-service');
+const nativeAmounts = require('./cash-native-amounts');
 const custody = require('./cash-custody-service');
 const closure = require('./cash-operation-closure');
 
@@ -192,9 +193,17 @@ async function createDepositOnce({ agentId, marketId = null, payload = {}, dbCli
         throw new CashDepositError('deposit_destination_currency_mismatch', `La destination est en ${destination.currency} : montant à déclarer dans cette devise`, 422);
       }
       const held = await custody.holdingOf(client, agentId, market);
-      if (input.amount_kmf > held) {
-        throw new CashDepositError('deposit_exceeds_holding', `Montant annoncé (${input.amount_kmf} KMF) supérieur à la garde actuelle (${held} KMF)`, 409);
+      // Le grand livre KMF est arrondi à la commande : 6 655 XAF encaissés y valent 4 991, mais 4 991,25 une fois convertis.
+      // Le montant natif détenu fait foi : remettre tout son argent est toujours possible, et solde exactement la garde.
+      const heldNative = snap.declared_currency === nativeAmounts.LEDGER ? null
+        : await nativeAmounts.holdingOf(client, agentId, market, snap.declared_currency);
+      if (heldNative != null && snap.declared_amount === heldNative && held > 0) input.amount_kmf = held;
+      if (heldNative == null ? input.amount_kmf > held : snap.declared_amount > heldNative) {
+        throw new CashDepositError('deposit_exceeds_holding', heldNative == null
+          ? `Montant annoncé (${input.amount_kmf} KMF) supérieur à la garde actuelle (${held} KMF)`
+          : `Montant annoncé (${snap.declared_amount} ${snap.declared_currency}) supérieur à la garde actuelle (${heldNative} ${snap.declared_currency})`, 409);
       }
+      if (input.amount_kmf > held) input.amount_kmf = held;
       let regularizesId = null;
       if (payload.regularizes_deposit_ref) {
         const { rows: [legacy] } = await client.query(

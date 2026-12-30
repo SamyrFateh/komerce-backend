@@ -65,6 +65,7 @@ module.exports = {
       '../js/b-modal-mobile-product.js',
       '../js/b-modal-desktop-product.js',
       '../js/b-simple-facts.js',
+      '../js/b-pdp-draft-preview.js',
       '../js/b-modal-buybox-shared.js',
       '../js/b-modal-product-fields.js',
       '../js/b-modal-desktop-enhancers.js',
@@ -130,6 +131,7 @@ module.exports = {
       'b-modal-buybox-shared.js / renderPaymentModes(el, opts), startGroupCartFlow(product, qty, sourceEl)',
       'b-modal-suggestions.js / suggestions produit dans la modal',
       'b-pdp-curation-suggestions.js / suggestions curatées PDP',
+      'b-pdp-draft-preview.js / aperçu PDP natif d’une fiche brouillon (back-office)',
     ],
     consumes: [
       'catalog — Product Detail Contract v1 / GET /api/products/:id/detail',

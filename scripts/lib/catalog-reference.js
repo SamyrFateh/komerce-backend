@@ -15,6 +15,7 @@ const transforms = [
  ['classification',"cgFixtures.filter(p=>['family','taxonomy'].includes(p.status)).length","E.count('classification')"],
  ['editorial',"cgFixtures.filter(p=>['editorial','media'].includes(p.status)).length","E.count('editorial')"],
  ['approval',"cgFixtures.filter(p=>p.status==='approval').length","E.count('approval')"],
+ ['cards-known','${cards.map(',"${cards.filter(([,,n])=>n!=='Non disponible'&&n!=='Non projeté').map("],
  ['rows','cgFixtures.filter(cgFilter)','E.rows()'],
  ['cards',"onclick=\"cgSet('${k}')\"",'${E.statusAttrs(k)}'],
  ['search-enter',`onkeydown="if(event.key==='Enter')cgQuery()"`,'maxlength="120"'],

@@ -84,6 +84,13 @@ router.get('/markets/:marketCode/local-products/review/:productRef', authenticat
 router.get('/markets/:marketCode/local-products/review/:productRef/revision', authenticate, direct((actor,req)=>localReview.readProduct(req.params.productRef,actor,true)));
 router.post('/markets/:marketCode/local-products/review/:productRef/revision', authenticate, direct((actor,req)=>localReview.writeSheetRevision(req.params.productRef,req.body||{},{id:actor.actorUserId,role:actor.actorRole},actor)));
 router.post('/markets/:marketCode/local-products/review/:productRef/revision/validate', authenticate, direct((actor,req)=>localReview.writeSheetRevision(req.params.productRef,req.body||{},{id:actor.actorUserId,role:actor.actorRole},actor,true)));
+const sheetVideo = require('../middleware/product-video-upload');
+// Même fiche, même dépôt pour le responsable : l'accès au marché est contrôlé avant de recevoir le fichier.
+const sheetMediaAccess = revision => async(req,res,next)=>{try{const actor={actorUserId:req.user.id,actorRole:req.user.role,marketCode:req.params.marketCode};await (revision?localReview.assertRevisionPhotoAccess:localReview.assertDraftMediaAccess)(req.params.productRef,actor);next();}catch(e){if(e.status)return res.status(e.status).json({error:e.message,code:e.code});next(e);}};
+router.post('/markets/:marketCode/local-products/review/:productRef/photos', authenticate, sheetMediaAccess(false), upload.single('image'), upload.validateMagicBytes,
+  (req,res,next)=>req.file?next():res.status(400).json({code:'sheet_photo_missing',error:'Choisissez une photo.'}), direct((actor,req)=>localReview.addDraftPhoto(req.params.productRef,req.file,actor)));
+router.post('/markets/:marketCode/local-products/review/:productRef/video', authenticate, sheetMediaAccess(false), sheetVideo.accept, direct((actor,req)=>localReview.addSheetVideo(req.params.productRef,req.file,actor)));
+router.post('/markets/:marketCode/local-products/review/:productRef/revision/video', authenticate, sheetMediaAccess(true), sheetVideo.accept, direct((actor,req)=>localReview.addSheetVideo(req.params.productRef,req.file,actor,true)));
 router.post('/markets/:marketCode/local-products/review/:productRef/revision/photos', authenticate,
   async(req,res,next)=>{try{await localReview.assertRevisionPhotoAccess(req.params.productRef,{actorUserId:req.user.id,actorRole:req.user.role,marketCode:req.params.marketCode});next();}catch(e){if(e.status)return res.status(e.status).json({error:e.message,code:e.code});next(e);}},
   upload.single('image'),upload.validateMagicBytes,direct((actor,req)=>localReview.stageRevisionPhoto(req.params.productRef,req.body||{},req.file,{id:actor.actorUserId,role:actor.actorRole},actor)));

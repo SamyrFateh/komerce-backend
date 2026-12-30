@@ -42,7 +42,7 @@ const PHONE_RANK = { '': 0, e: 1, mini: 2, air: 3, plus: 4, pro: 5, 'pro max': 6
 const norm = value => String(value ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 
 export function displayAxisLabel(axis) {
-  const name = String(axis?.display_name || axis?.key || '').trim();
+  const name = String(axis?.display_name || axis?.key || '').trim().replace(/^cj_(?=color|colour|size|style|quantity|qty|length|couleur|taille)/i, '');
   if (/^(compatibility by model|compatible model|model compatibility)$/i.test(name)) return 'Modèle compatible';
   if (/^(color|colour|couleur|coloris)$/i.test(name)) return 'Couleur';
   if (/^(size|taille)$/i.test(name)) return 'Taille';

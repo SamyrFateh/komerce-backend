@@ -9,6 +9,8 @@
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NPT = '<div class="note" data-projection="non-projete">Non disponible : la lecture du pilotage n’est pas fournie par le serveur pour ce marché.</div>';
   const v = x => (x == null ? 'Non disponible' : esc(x));
+  /** Jour lu dans le fuseau de la journée commerciale ; une valeur illisible reste visible telle quelle. */
+  const day = (at, timeZone) => { const d = new Date(at ?? NaN); return Number.isFinite(d.getTime()) ? d.toLocaleDateString('fr-FR', { timeZone: timeZone && !/^\d{4}-\d\d-\d\d$/.test(at) ? timeZone : 'UTC' }) : v(at); };
   function instance(s) {
     const E = R().make(s, { esc }, s.scope && s.scope.name ? s.scope.name : 'Marché ' + s.market);
     return { E, ref: root.V43PilotReference(E) };
@@ -17,8 +19,8 @@
     if (!s.clocks) return '';
     const f = s.clocks.flow || {}, e = s.clocks.economic || {};
     return '<details><summary>Autres actions</summary><section class="panel"><h2>Horloges de décision</h2><div class="sheet"><table class="table"><tbody>'
-      + '<tr><td>Flux : fenêtre</td><td data-pilot-flow>' + v(f.from) + ' → ' + v(f.to) + '</td></tr><tr><td>Flux : fuseau</td><td>' + v(f.timezone) + '</td></tr>'
-      + '<tr><td>Résultat économique : début de période </td><td data-pilot-eco>' + v(e.period_start) + '</td></tr></tbody></table></div></section></details>';
+      + '<tr><td>Flux : fenêtre</td><td data-pilot-flow>' + day(f.from, f.timezone) + ' → ' + day(f.to, f.timezone) + '</td></tr><tr><td>Flux : fuseau</td><td>' + v(f.timezone) + '</td></tr>'
+      + '<tr><td>Résultat économique : début de période </td><td data-pilot-eco>' + day(e.period_start, f.timezone) + '</td></tr></tbody></table></div></section></details>';
   }
   // V44 Direction uses the same validated GET projection; the frozen V43
   // reference remains unchanged outside the V44 shell.

@@ -113,6 +113,11 @@
   "overview-market-open": 1,
   "overview-confirm": 1,
   "overview-langue": 1,
+  "dossier-timezone": 1,
+  "facts-present": 1,
+  "overview-lead-known": 1,
+  "overview-opened": 1,
+  "overview-history-card": 1,
   "checklist-ready": 1,
   "access-prototype-name": 1,
   "access-prototype-placeholder": 1,
@@ -120,7 +125,6 @@
   "access-level": 1,
   "access-responsable": 1,
   "access-authorities": 1,
-  "overview-lead": 1,
   "access-lead": 1,
   "local-team-form-writers": 1,
   "network-form-writers": 1,
@@ -138,5 +142,5 @@
   "registry-lead-label": 1,
   "buttons-csp": 1
  },
- "generatedSha256": "c893771c1c204ac167726edcb90bb85f688592f7842eb9f11c974643e775e821"
+ "generatedSha256": "e2832f86649e97f8dcf4060905e3706554b03aa4c1517657d93b1b358317acd0"
 }

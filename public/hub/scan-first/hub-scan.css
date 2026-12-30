@@ -15,12 +15,6 @@ body[data-view=agent] #station-choice button{font-size:22px;padding:18px 26px;ba
 #form{position:fixed;top:0;left:0;width:1px}
 .tile small{display:block;margin-top:4px;color:#9aafc4}.tile .full{color:#fdba74;font-weight:700}
 #stale{background:#8c2635;color:white;padding:12px 18px;border-radius:12px;font-weight:700;margin-bottom:16px}
-#boss h3{margin:18px 0 8px;font-size:17px}#boss .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:12px 0;border-top:1px solid #dce5ef}
-#boss .row>.what{flex:1 1 320px;color:#142d49}#boss .row small{color:#475569}#boss .row img{width:72px;height:72px;object-fit:cover;border-radius:8px}
-#boss input[type=text],#boss select{background:white;color:#142d49;font-size:14px;border:1px solid #aab9c8;border-radius:7px;padding:10px}
-body[data-view=boss] #boss button.on{background:#ffedd5;color:#9a3412;border-color:#fed7aa}#boss button:disabled{opacity:.45;cursor:not-allowed}
-#boss .late{color:#991b1b;font-weight:700}body[data-view=boss] #boss #bossmsg{color:white}#bossmsg{position:sticky;top:0;padding:12px 16px;border-radius:10px;font-weight:700;z-index:2}#bossmsg:empty{display:none}
-#boss label.file{display:inline-block;padding:10px;border-radius:8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:14px;cursor:pointer}#boss label.file input{display:none}
 @media(max-width:650px){#product img,#product .nophoto{width:90px;height:90px;font-size:12px}}
 @media print{body[data-view=agent] header,body[data-view=agent] main{display:none!important}body[data-view=agent] #ticket{display:flex;flex-direction:column;align-items:center;gap:4mm;width:72mm;font:700 23px Arial}#ticket img{width:54mm;height:54mm;image-rendering:pixelated}#ticket code{font:700 17px monospace;letter-spacing:2px}}
 
@@ -28,3 +22,26 @@ body[data-view=boss] #boss button.on{background:#ffedd5;color:#9a3412;border-col
 #weigh{margin-top:18px}#pad output{display:block;font-size:44px;font-weight:700;margin:8px 0}#pad-keys{display:grid;grid-template-columns:repeat(3,92px);gap:8px;justify-content:center}
 body[data-view=agent] #weigh button{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;font-size:18px;margin:0;min-height:52px}#pad-keys [data-key=Valider]{grid-column:span 2}
 .stationfoot{align-items:center}body[data-view=agent] #leave{background:transparent;color:#475569;border-color:#cbd5e1}
+
+/* ── Entrepôt : même grammaire que le back-office (onglets, tableaux, pastilles). ── */
+body[data-view=boss]{background:#f4f6fa;color:#0f172a;font-size:14px}body[data-view=boss] main{max-width:1500px;padding:16px 24px}
+#boss .tete{display:flex;align-items:center;gap:16px;background:white;border:1px solid #e2e8f0;border-radius:10px 10px 0 0;padding:12px 18px;min-height:66px}
+#boss h1{font-size:21px;margin:0;color:#0f172a}#boss .tete div p,#boss .aide{margin:0;color:#64748b;font-size:13px}
+#boss #bossmsg{margin:0 0 0 auto;padding:8px 14px;border-radius:8px;font-weight:600;font-size:14px}#boss #bossmsg:empty{display:none}#boss #bossmsg.good{background:#e3f4ea;color:#17683c}#boss #bossmsg.bad{background:#fde8e6;color:#9d2f2b}
+#boss .onglets{display:flex;gap:2px;background:white;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 10px 10px;padding:0 14px;margin-bottom:14px;overflow-x:auto}
+body[data-view=boss] #boss .onglets button{margin:0;border:1px solid transparent;border-bottom:3px solid transparent;border-radius:7px 7px 0 0;background:none;color:#0f172a;padding:11px 14px;font-size:14px;font-weight:600;white-space:nowrap}
+body[data-view=boss] #boss .onglets button[aria-pressed=true]{background:#fff7e6;border-color:#f0dcae;border-bottom-color:#c2690a}#boss .onglets i{font-style:normal;font-weight:500;color:#64748b}
+body[data-view=boss] #boss section{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px;margin:0 0 14px;color:#0f172a;box-shadow:none;max-width:none}
+#boss h2{font-size:16px;margin:0 0 10px;color:#0f172a}#boss small{display:block;color:#64748b;font-size:12px}
+#boss table{width:calc(100% + 36px);margin:10px -18px 0;border-collapse:collapse}#boss section>div>table:first-child{margin-top:0}
+#boss th{text-align:left;font-size:11px;letter-spacing:.03em;text-transform:uppercase;color:#64748b;background:#f8fafc;padding:9px 18px;border-block:1px solid #e2e8f0}#boss td{padding:10px 18px;border-bottom:1px solid #e2e8f0;vertical-align:middle}#boss tbody tr:last-child td{border-bottom:0}
+#boss .etat{display:inline-block;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:600;background:#e8f0ff;color:#1e4fae}#boss .etat.ok{background:#e3f4ea;color:#17683c}#boss .etat.attente{background:#fff1d6;color:#8a4f00}#boss .etat.alerte{background:#fde8e6;color:#9d2f2b}
+#boss .ligne{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#boss .vide{margin:0;color:#64748b}
+#boss input[type=text],#boss select{background:white;color:#0f172a;font-size:14px;border:1px solid #cbd5e1;border-radius:7px;padding:8px 11px;min-width:0}
+body[data-view=boss] #boss button:not([data-onglet]),#boss .file,#boss .lien{display:inline-block;margin:0;background:white;color:#0f172a;border:1px solid #cbd5e1;border-radius:7px;padding:8px 13px;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+body[data-view=boss] #boss button.principal{background:#1d4ed8;border-color:#1d4ed8;color:white}#boss button:disabled{opacity:.45;cursor:not-allowed}#boss .file input{display:none}
+#boss div.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:12px 0;border-top:1px solid #e2e8f0}#boss div.row:first-child{border-top:0;padding-top:0}#boss .what{flex:1 1 320px}#boss .row img{width:72px;height:72px;object-fit:cover;border-radius:8px}#boss .late{color:#9d2f2b;font-weight:600}
+#boss #settings label{display:inline-flex;align-items:center;gap:8px;margin-right:22px}
+body[data-view=agent] #open-box{margin-top:22px;padding:18px 28px;font-size:22px;font-weight:700;background:#1d4ed8;color:white;border:0;border-radius:10px}body[data-view=agent] #open-box:disabled{opacity:.5}
+@media(max-width:800px){body[data-view=boss] main{padding:10px}#boss table,#boss tbody,#boss tr,#boss td{display:block;width:auto}#boss thead{display:none}#boss table{margin-inline:-18px}#boss tr{border-bottom:1px solid #e2e8f0;padding:8px 0}#boss td{border:0;padding:4px 18px}}
+#boss .aide{margin:12px 0 8px}#boss .tete .aide{margin:0}

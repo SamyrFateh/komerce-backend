@@ -83,13 +83,17 @@ function mountCommunicationRegister(){
   button.setAttribute('aria-label','Consulter '+ref);
   cells[5].replaceChildren(button);cells[8].remove();
   if(record.amount&&!record.channel)cells[6].classList.add('km-number');
+  etat(cells[7],{generated:'ok',delivered:'ok',sent:'ok',acknowledged:'ok',resolved:'ok',error:'alerte',failed:'alerte',open:'attente',pending:'attente'}[record.state]||'clos');
   for(let i=0;i<8;i++)cells[i].dataset.label=headings[i].textContent;
  }
 }
+/** Pastille d'état commune : la couleur aide, le libellé dit tout. */
+function etat(cell,tone){if(!cell||cell.querySelector('.km-etat'))return;const chip=document.createElement('span');chip.className='km-etat';chip.dataset.etat=tone;chip.textContent=cell.textContent.trim();cell.replaceChildren(chip);}
 function mountMarketReadiness(){
  const panel=[...main.querySelectorAll('.card')].find(p=>p.querySelector('h2')?.textContent==='Préparation et prérequis d’ouverture');
  if(!panel)return;
  const title=panel.querySelector('h2');
+ if(state.central!==true&&!state.selected.readiness){mountMarketMeans(panel);return;}
  const add=(parent,tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;};
  const root=document.createElement('div');root.dataset.marketReadiness='';
  const value=state.selected.readiness;
@@ -105,14 +109,25 @@ function mountMarketReadiness(){
    if(group.blockers.length){
     const list=add(body,'ul','');
     for(const item of group.blockers){
-     const li=add(list,'li',item.message);
-     add(li,'small',' · '+item.code,'hint');
+     add(list,'li',item.message).title=item.code;
     }
    }
   }
   add(root,'p','Ces contrôles évaluent les conditions applicables à l’état actuel du marché. Ils ne remplacent pas son cycle de vie.','hint');
  }
  panel.replaceChildren(title,root);
+}
+/** Responsable : ce qu'il gère vraiment, à la place d'un contrôle d'ouverture que seule la Direction lit. */
+function mountMarketMeans(panel){
+ const m=state.selected,title=document.createElement('h2');title.textContent='Mon équipe et mon réseau';
+ const rows=[['Équipe',m.localTeam&&m.localTeam.length+' personne(s)','access','Voir l’équipe'],
+  ['Relais',m.relays&&m.relays.filter(r=>r.state==='Actif').length+' actif(s) sur '+m.relays.length,'network','Voir les relais']];
+ panel.replaceChildren(title,...rows.filter(([,value])=>value).map(([label,value,target,action])=>{
+  const row=document.createElement('div'),text=document.createElement('div'),name=document.createElement('b'),count=document.createElement('div'),go=document.createElement('button');
+  row.className='checkrow';text.style.flex='1';name.textContent=label;count.className='hint';count.textContent=value;
+  go.type='button';go.className='button';go.dataset.b5MarketTab=target;go.textContent=action;
+  text.append(name,count);row.append(text,go);return row;
+ }));
 }
 function mountCertificationGroups(){
  const panel=[...main.querySelectorAll('.panel')].find(p=>p.querySelector('h2')?.textContent==='Certifications des prestataires');
@@ -404,7 +419,7 @@ async function centralWrite(actor,action,target,run){
 // V44 market post: reuse canonical components in the visible document, not a nested frame.
 const v44MarketAssets=new Map();
 function v44MarketAsset(name){
- if(!['admin-context','markets-management','market-team','market-network','market-autonomy'].includes(name))return Promise.reject(Error('MARKET_ASSET_NOT_ALLOWED'));
+ if(!['admin-context','v44-interaction','markets-management','market-team','market-network','market-autonomy'].includes(name))return Promise.reject(Error('MARKET_ASSET_NOT_ALLOWED'));
  if(v44MarketAssets.has(name))return v44MarketAssets.get(name);
  const promise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/dashboards/canonical/js/'+name+'.js';let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);if(ok)resolve();else{script.remove();reject(Error('MARKET_ASSET_UNAVAILABLE_'+name));}};const timer=setTimeout(()=>finish(false),12000);script.onload=()=>finish(true);script.onerror=()=>finish(false);document.head.append(script);});
  v44MarketAssets.set(name,promise);promise.catch(()=>v44MarketAssets.delete(name));return promise;
@@ -500,6 +515,10 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post] [data-v44-market-tabs]{display:flex;gap:5px;border-bottom:1px solid #d5e0e9;margin:6px 0;flex-wrap:wrap}
  [data-v44-market-post] [data-v44-market-tabs] button{margin:0 0 4px;background:transparent;border-color:transparent}
  [data-v44-market-post] [data-v44-market-tabs] button[aria-pressed=true]{background:#e2eef7;color:#134e75;border-color:#b9d1e4}
+ [data-v44-market-post] .kmc-market-workbench{display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:16px;align-items:start}
+ [data-v44-market-post] aside{position:sticky;top:12px;bottom:auto;width:auto;overflow:visible;padding:14px 16px;border:1px solid #d5e0e9;border-radius:9px;background:#fff;color:inherit}
+ [data-v44-market-post] aside button{display:inline-flex;width:auto}
+ @media(max-width:1000px){[data-v44-market-post] .kmc-market-workbench{grid-template-columns:1fr}[data-v44-market-post] aside{position:static}}
  [data-v44-market-post] .kmc-markets-onboarding{background:#fff;border:1px solid #d5e0e9;border-radius:9px;padding:14px;max-width:900px}
  [data-v44-market-post] .kmc-markets-mgmt-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px 14px}
  [data-v44-market-post] .kmc-markets-mgmt-form>button{justify-self:start;align-self:end}
@@ -731,8 +750,10 @@ function mountUserRegisters(){
   if(!headings.length)continue;
   table.classList.add('km-business-table','km-user-register');
   table.closest('.sheet')?.classList.add('km-business-register');
+  const stateAt=headings.findIndex(th=>th.textContent.trim()==='État');
   for(const row of table.querySelectorAll('tbody tr')){
    if(row.cells.length!==headings.length)continue;
+   if(stateAt>=0)etat(row.cells[stateAt],{Actif:'ok','Activation requise':'attente','Invité':'attente','En attente':'attente'}[row.cells[stateAt].textContent.trim()]||'clos');
    for(let i=0;i<row.cells.length;i++)row.cells[i].dataset.label=headings[i].textContent.trim();
   }
  }
@@ -1245,14 +1266,14 @@ async function openMarketManager(kind,code,panel=main){
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
- dialog.append(close,status,recoverButton,cancelButton,root);v44MarketOpen(panel,dialog,root,kind==='team'?'Équipe et accès · '+code:'Réseau et relais · '+code);
+ dialog.append(close,status,recoverButton,cancelButton,root);v44MarketOpen(panel,dialog,root,kind==='team'?'Équipe et accès · '+code:kind==='provider'?'Prestataires · '+code:'Réseau et relais · '+code);
  try{
   actor=await identity();storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-management:'+actor;
   if(!locks?.request||!window.crypto?.randomUUID)throw Error('Protection inter-onglets indisponible.');
   if(pending()){status.textContent=pendingMessage();showRecovery();}
  }catch(e){if(current())status.textContent=e.message;storage=null;locks=null;}
  try {
-  const legacy=await v44MarketInlineLoad(root,['admin-context',kind==='team'?'market-team':'market-network']);
+  const legacy=await v44MarketInlineLoad(root,['admin-context','v44-interaction',kind==='team'?'market-team':'market-network']);
   const component=kind==='team'?legacy.KomerceMarketTeam:legacy.KomerceMarketNetwork;
   if(current())await component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'});
   if(current()&&!root.childElementCount)throw Error('MARKET_COMPONENT_EMPTY');if(current())v44MarketRegister(root);

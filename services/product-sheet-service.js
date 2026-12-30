@@ -8,7 +8,7 @@
  * @outputs       brouillon Catalogue unique, fournisseur du registre, offre locale confirmée, pièces reçues et tracées
  * @depends       db.js, services/market-supplier-service.js, services/supplier-registry-service.js, services/market-delegation-local-stock-service.js, services/sourcing-workspace.js, services/sourcing-candidate-actions.js, services/catalog-simple-sheet.js, config/catalog-fact-icons.js
  * @used-by       routes/market-delegation-supplier.js, routes/admin-catalog-workspace.js
- * @db-read       boutique_categories, boutique_subcategories, local_stock, markets, product_skus, products, relais, supplier_local_offers, suppliers, sourcing_candidates
+ * @db-read       boutique_categories, boutique_subcategories, customs_categories, local_stock, markets, product_skus, products, relais, supplier_local_offers, suppliers, sourcing_candidates
  * @db-write      none
  * @db-write-via  services/sourcing-workspace.js, services/market-supplier-service.js, services/supplier-registry-service.js, services/market-delegation-local-stock-service.js, services/sourcing-candidate-actions.js
  * @db-txn        delegated
@@ -42,9 +42,20 @@ async function readForm(actor) {
       : (await registry.listSuppliers(client)).filter(s => s.is_active && ['local', 'whatsapp'].includes(s.platform) && !s.managed_by_market  && s.recipe !== true);
     const { rows: [market] } = isLocal(actor) ? await client.query('SELECT currency FROM markets WHERE code = $1', [String(actor.marketCode).toUpperCase()]) : { rows: [null] };
     const { rows: shelves } = await client.query(
-      `SELECT c.key AS category, c.label AS category_label, s.key AS subcategory, s.label AS label FROM boutique_subcategories s JOIN boutique_categories c ON c.key = s.category_key
+      `SELECT c.key AS category, c.label AS category_label, s.key AS subcategory, s.label AS label, cus.label AS customs_label, cus.default_weight_kg::float8 AS estimated_weight_kg
+         FROM boutique_subcategories s JOIN boutique_categories c ON c.key = s.category_key
+         LEFT JOIN customs_categories cus ON cus.key = s.customs_category_key AND cus.is_active = TRUE
         WHERE s.is_active = TRUE AND c.is_active = TRUE AND c.filter_type IS NULL ORDER BY c.display_order, c.label, s.display_order, s.label`);
-    return { currencies: market ? [market.currency] : CENTRAL_CURRENCIES, suppliers: owned.map(s => ({ id: s.supplier_id, name: s.name })), shelves };
+    // Le dernier fournisseur utilisé vient en premier, avec la monnaie de son dernier achat connu.
+    const { rows: used } = owned.length ? await client.query(
+      `SELECT supplier_id, MAX(created_at) AS last_at, (ARRAY_AGG(currency ORDER BY created_at DESC) FILTER (WHERE purchase_price IS NOT NULL AND currency IS NOT NULL))[1] AS currency
+         FROM sourcing_candidates WHERE supplier_id = ANY($1::uuid[]) GROUP BY supplier_id`, [owned.map(s => s.supplier_id)]) : { rows: [] };
+    const past = new Map(used.map(r => [r.supplier_id, r])), age = s => Number(past.get(s.supplier_id)?.last_at || 0);
+    const currencies = market ? [market.currency] : CENTRAL_CURRENCIES;
+    return { currencies, shelves, suppliers: [...owned].sort((a, b) => age(b) - age(a)).map(s => {
+      const last = past.get(s.supplier_id);
+      return { id: s.supplier_id, name: s.name, phone: s.contact_phone || null, used: Boolean(last), currency: currencies.includes(last?.currency) ? last.currency : null };
+    }) };
   });
 }
 

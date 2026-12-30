@@ -447,7 +447,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 557 fichier(s) déclaré(s), boutique: 35 fichier(s)
+**Implementation** : 559 fichier(s) déclaré(s), boutique: 36 fichier(s)
   - bootstrap : 1
   - boutique : 44
   - ci : 87
@@ -459,8 +459,8 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - routes : 7
   - schemas : 5
   - scripts : 35
-  - services : 98
-  - tests : 225
+  - services : 99
+  - tests : 226
   - ui : 1
   - utils : 1
 
@@ -602,9 +602,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 771 fichier(s) déclaré(s)
+**Implementation** : 773 fichier(s) déclaré(s)
   - ci : 14
-  - dash : 364
+  - dash : 366
   - middleware : 1
   - migrations : 3
   - routes : 29
@@ -2002,13 +2002,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 102 fichier(s) déclaré(s), boutique: 6 fichier(s)
+**Implementation** : 103 fichier(s) déclaré(s), boutique: 6 fichier(s)
   - boutique : 4
   - ci : 7
   - migrations : 11
   - routes : 7
   - scripts : 1
-  - services : 25
+  - services : 26
   - tests : 47
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="payments"]_

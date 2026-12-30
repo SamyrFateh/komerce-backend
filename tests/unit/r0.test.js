@@ -31,10 +31,14 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
   expect(bridge).toContain('if (destinations.includes(key)) changePage(key);');
   expect(bridge).not.toMatch(/km-domains|km-destinations|kmOpenDomain/);
   const buttonSites = bridge.split('\n').filter(line => line.includes("createElement('button')"));
-  expect(buttonSites).toHaveLength(3);
+  expect(buttonSites).toHaveLength(5);
   expect(bridge.split(buttonSites[0])[0].trimEnd()).toMatch(/\[data-v44-logout\]'\)\) return;$/);
   expect(buttonSites[1]).toContain("recheck=document.createElement('button'),host=");
   expect(buttonSites[2]).toContain('recheck=');
+  // Le cinquième propose un marché dans Expéditions : un choix de périmètre, pas une navigation.
+  expect(buttonSites[4]).toContain('const choice');
+  // Onglets « Stock local » / « Fournisseurs locaux » : rubriques d'un même écran, pas une navigation du shell.
+  expect(bridge.split('button.dataset.geste = geste;')).toHaveLength(2);
   expect(bridge).toContain("caps.sourcingWrite===true && destinations.includes('sourcing')");
   expect(bridge).toContain('/api/market-delegation/session/capabilities');
 });
@@ -199,4 +203,15 @@ test('Sources : les gestes passent par le transport vérifié, jamais en écritu
   expect(block).toContain('tools.scopedFetch(');
   expect(src).toContain('canWrite:Boolean(user)');
   expect(src).not.toContain('sourcingReference');
+});
+test('Atelier économique : aucun profil hors Direction et responsable n’ouvre l’ancien écran', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(src).toContain("const atelierOnly = key => key !== 'eco' || ['admin', 'market_operator'].includes(caps.role);");
+  expect(src).toMatch(/\.filter\(atelierOnly\);/);
+  expect(src).toContain("eco: { directory: 'eco', localScope: true, pricingAtelier: ['market_operator','admin'].includes(caps.role) }");
+});
+test('Hub : le script figé, signé par la politique de sécurité, n’est jamais réécrit', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  const targets = [...src.matchAll(/decodeModule\(source\)\s*\.replace\('([^']*)'/g)].map(match => match[1]);
+  expect(targets).toEqual(['</head>', '</head>']);
 });

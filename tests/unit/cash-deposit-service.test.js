@@ -15,6 +15,7 @@ jest.mock('../../utils/currency', () => ({
   }),
   roundToMinorUnit: (a, m) => Math.round(a * 10 ** m) / 10 ** m,
 }));
+jest.mock('../../services/cash-native-amounts', () => ({ LEDGER: 'KMF', holdingOf: jest.fn(async () => 1000000) })); // montant natif détenu : prouvé sur PostgreSQL réel
 jest.mock('../../services/market-delegation-service', () => ({ audit: jest.fn(async () => {}) }));
 jest.mock('../../services/cash-custody-service', () => {
   class CashCustodyError extends Error {

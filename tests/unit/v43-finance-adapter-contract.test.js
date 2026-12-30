@@ -25,6 +25,8 @@ function readsByVariable(file) {
   const walk = n => {
     if (!n || typeof n.type !== 'string') return;
     if ((n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') && !n.computed && n.object.type === 'Identifier' && n.object.name.startsWith('$')) (reads[n.object.name] = reads[n.object.name] || new Set()).add(n.property.name);
+    // cash($x, 'champ_kmf') lit le champ et son équivalent en devise du marché : les deux sont dans le contrat.
+    if (n.type === 'CallExpression' && n.callee.name === 'cash') for (const field of [n.arguments[1].value, n.arguments[1].value.replace(/_kmf$/, '_local')]) (reads[n.arguments[0].name] = reads[n.arguments[0].name] || new Set()).add(field);
     for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); }
   };
   walk(ast.program);
@@ -49,6 +51,8 @@ const proofs = src('routes/finance.js'); const proofsSegment = proofs.slice(proo
 const paginationKeys = new Set((/const pagination = \{([^}]+)\}/.exec(proofsSegment)?.[1] || '').split(',').map(p => p.trim().split(':')[0].trim()).filter(Boolean));
 const PSPK = union(paginationKeys, allKeys('routes/finance.js'), new Set([...proofsSegment.matchAll(/\b(\w+):/g)].map(m => m[1]).concat([...proofsSegment.matchAll(/\btx\.(\w+)/g)].map(m => m[1]))), new Set(['month', 'year', 'count', 'transactions']));
 const FIN = union(WSK, JK, SK);
+// Montants natifs : champs posés par withLocalAmounts (affectations et clés).
+for (const [, field] of src('services/finance-accounting-workspace.js').matchAll(/\b(\w+_local|local_currency)\b/g)) FIN.add(field);
 const CASH = allKeys('services/financial-journal-reporting.js');
 const VARS = { $fin: serverKeys('services/dashboard-finance-canonical.js', ['buildFinance']), $net: CASH, $nn: CASH, $caps: serverKeys('services/session-capabilities-service.js', ['getSessionCapabilities']), $mk: new Set(['market_code', 'capabilities']), $b: STATEMENT, $v: STATEMENT, $t: union(FIN, STATEMENT), $p: PSPK, $tx: PSPK };
 for (const v of ['$w', '$s', '$r', '$cu', '$h', '$d', '$c', '$u', '$i', '$l', '$n', '$m', '$x']) VARS[v] = FIN;

@@ -104,3 +104,14 @@ test('le périmètre délégué ops exige la capacité sur le marché choisi', a
   expect(state.denied).toBe(true);
   expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
 });
+
+test('étapes par phase identiques au serveur, et une étape à zéro ne lance aucune lecture refusée', async () => {
+  const service = src('services/logistics-control-chain-projection.js');
+  const block = service.slice(service.indexOf('const PHASE_STAGES'), service.indexOf('});', service.indexOf('const PHASE_STAGES')));
+  const server = Object.fromEntries([...block.matchAll(/(\w+): Object\.freeze\(\[([^\]]+)\]\)/g)].map(m => [m[1], [...m[2].matchAll(/'(\w+)'/g)].map(x => x[1])]));
+  expect(adapter.PHASE_STAGES).toEqual(server);
+  const read = jest.fn();
+  const state = await adapter.loadDrill(read, { market: 'KM', chain: { census: { token: 'a'.repeat(32), cells: { ORDER: { GREEN: 0 }, RELAY: { GREEN: 9 } } } }, data: {} }, 'ORDER', null, []);
+  expect(read).not.toHaveBeenCalled();
+  expect(state.drill).toEqual({ phase: 'ORDER', health: null, rows: [], total: 0 });
+});

@@ -28,6 +28,26 @@ async function mount(page,id,session=caps,reads=[]){
 test('Documentation : parcours autorisé, pas de lecture métier',async({page})=>{const reads=[];await mount(page,'docs',caps,reads);await expect(page.getByRole('heading',{name:'Procédures par responsabilité'})).toBeVisible();await expect(page.locator('[data-km-nav="hub"]')).toBeVisible();await expect(page.locator('[data-km-nav="shipping"]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 test('Paramètres : renvois propriétaires du rendu final, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'settings',caps,reads);await expect(page.getByText('Référentiel de devises et autorité FX')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 test('Certifications : registre direct, décision runtime, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'providers',caps,reads);await expect(page.locator('.km-certification-group')).toHaveCount(1);await page.locator('.km-certification-group summary').click();await expect(page.getByText('Refusé · GAP')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/providers/capabilities']);});
+test('Mon marché : ses informations sont remplies et « Gérer l’équipe » ouvre le registre',async({page})=>{
+ const session={role:'market_operator',central:false,destinations:['markets'],markets:[{market_code:'KM',capabilities:['team.read','team.invite','network.read','market_config.read']}]};
+ await mount(page,'markets',session);
+ const member={membership_id:'11111111-1111-4111-8111-111111111111',user_id:'22222222-2222-4222-8222-222222222222',status:'ACTIVE',is_operating_lead:true,full_name:'Responsable KM',email:'r@example.test',user_role:'market_operator',capabilities:['team.read']};
+ await page.route('**/api/auth/me',r=>r.fulfill({json:{id:'22222222-2222-4222-8222-222222222222',role:'market_operator'}}));
+ await page.route('**/markets/KM/team',r=>r.fulfill({json:{market:{code:'KM',name:'Comores',currency:'KMF'},members:[member],invitations:[],actor_capabilities:['team.read','team.invite'],actor_grantable_capabilities:['team.read']}}));
+ await page.route('**/markets/KM/config',r=>r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2026-12-01T00:00:00Z',lifecycle_status:'ACTIVE',business_timezone:'Indian/Comoro'}}));
+ await page.route('**/network/relais-agents',r=>r.fulfill({json:{agents:[]}}));
+ await page.route('**/api/admin/dashboard/context',r=>r.fulfill({json:{actor:{id:'22222222-2222-4222-8222-222222222222',role:'market_operator'},access:{mode:'market',allowedMarkets:['KM'],defaultMarket:'KM',canViewGlobal:false,capabilities:['team.read','team.invite']},markets:[{code:'KM',name:'Comores',currency:'KMF',is_active:true}]}}));
+ await page.reload();
+ await expect(page.getByText('Mon équipe et mon réseau')).toBeVisible();
+ await expect(page.getByText('Responsable KM')).toBeVisible();
+ await expect(page.getByText('Indian/Comoro').first()).toBeVisible();
+ await expect(page.locator('main')).not.toContainText('Non disponible');
+ await page.getByRole('button',{name:'Voir l’équipe'}).click();
+ await page.locator('[data-b5-market-manager="team"]').click();
+ await expect(page.locator('[data-v44-market-post]')).toContainText('Membres');
+ await expect(page.locator('[data-v44-market-post]')).not.toContainText('Gestion indisponible');
+ await expect(page.getByRole('button',{name:'+ Inviter un collaborateur'})).toBeVisible();
+});
 test('Accès direct sans destination : refus sans lecture métier',async({page})=>{const reads=[];await mount(page,'settings',{...caps,destinations:[]},reads);await expect(page.locator('[data-v43-denied]')).toBeVisible();expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 
 // Comparaison finale de ce premier sous-lot à données équivalentes. Les lectures
@@ -156,8 +176,8 @@ test('Communications : documents, notifications, filtres et états distincts',as
  await page.getByRole('button',{name:'Consulter FAC-1',exact:true}).click();
  await expect(page.getByRole('button',{name:'Télécharger le PDF privé'})).toBeVisible();
  await page.getByRole('button',{name:'Notifications émises'}).click();
- await expect(page.getByText('order_created')).toBeVisible();
- await expect(page.getByRole('row').filter({hasText:'order_created'}).getByText('Envoyé',{exact:true})).toBeVisible();
+ await expect(page.getByText('Commande enregistrée')).toBeVisible();
+ await expect(page.getByRole('row').filter({hasText:'Commande enregistrée'}).getByText('Envoyé',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Suivi des émissions'}).click();
  await expect(page.getByText('Notifications envoyées')).toBeVisible();
  await page.locator('#cc-query').fill('absent');
@@ -189,7 +209,7 @@ test('Documentation et Achats conservent leurs lectures sans cadre historique',a
  await expect(page.getByRole('heading',{level:1})).toBeVisible();
  await expect(page.locator('[data-b5-doc-guide], iframe')).toHaveCount(0);
  await page.goto(ORIGIN+'/dashboards/v43/purchase/index.html');
- await expect(page.getByRole('heading',{name:'Bons de commande récents'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Bons de commande'})).toBeVisible();
  await expect(page.locator('details,iframe')).toHaveCount(0);
  expect(assets).toEqual([]);
 });
@@ -313,4 +333,17 @@ test('Communications embarquées : lien commande exact, sans écriture',async({p
  await expect(order).toBeVisible();
  await order.focus();await order.press('Enter');
  await expect.poll(()=>page.evaluate(()=>window.messages)).toEqual([{type:'km-v43-order-open',reference:'K000001',orderMarket:'KM'}]);
+});
+
+test('Achats : registre lisible et filtrable, sans montant ni quantité inventés',async({page})=>{
+ await mount(page,'purchase',{...caps,contextual:['purchase']});
+ await page.route('**/api/purchasing',r=>r.fulfill({json:{purchase_orders:[
+  {id:'6ad859ba-0000',order_ref:'CG-1',supplier_name:'Atelier <b>Baba</b>',status:'confirmed',qty:4,received_qty:1,supplier_total_price:'12.5',supplier_currency:'EUR',created_at:'2026-12-26T10:00:00Z'},
+  {id:'2e99fae7-0000',supplier_name:'CJ',status:'notified',qty:null,supplier_total_price:null,created_at:null}]}}));
+ await page.goto(ORIGIN+'/dashboards/v43/purchase/index.html');
+ const rows=page.locator('tbody tr');await expect(rows).toHaveCount(2);
+ await expect(rows.first()).toContainText('PO-6AD8');await expect(rows.first()).toContainText('Atelier <b>Baba</b>');await expect(rows.first()).toContainText('1 / 4 reçus');await expect(rows.first()).toContainText('12,50 EUR');
+ await expect(rows.nth(1)).toContainText('Bon groupé');await expect(rows.nth(1)).toContainText('Non renseigné');
+ await page.getByLabel('État').selectOption({label:'Envoyé'});await expect(rows).toHaveCount(1);await expect(rows).toContainText('PO-2E99');
+ await page.getByLabel('Rechercher un bon de commande').fill('introuvable');await expect(page.getByText('Aucun bon ne correspond.')).toBeVisible();
 });

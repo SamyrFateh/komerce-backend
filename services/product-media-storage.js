@@ -84,7 +84,7 @@ async function uploadProductImage(file, productId, options = {}) {
     throw new TypeError('Le fichier image validé est requis.');
   }
   const privateKey = imageKitPrivateKey(options.env);
-  const filename = `${crypto.randomUUID()}${safeExtension(file.originalname)}`;
+  const filename = `${crypto.randomUUID()}${file.extension || safeExtension(file.originalname)}`;
   const form = new FormData();
   form.set('file', new Blob([file.buffer], { type: file.detectedMimeType || 'application/octet-stream' }), filename);
   form.set('fileName', filename);
@@ -109,6 +109,14 @@ async function uploadProductImage(file, productId, options = {}) {
   return { url: url.toString(), fileId: String(body.fileId) };
 }
 
+/** Vidéo déposée par l'équipe dans la fiche : même stockage, même contrat que l'image. */
+const VIDEO_EXTENSION = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' };
+async function uploadProductVideo(file, productId, options = {}) {
+  const extension = VIDEO_EXTENSION[file?.detectedMimeType];
+  if (!extension) throw new TypeError('Le fichier vidéo validé est requis.');
+  return uploadProductImage({ ...file, extension }, productId, { timeoutMs: 120_000, ...options });
+}
+
 async function deleteProductImage(fileId, options = {}) {
   if (!fileId) return false;
   const privateKey = imageKitPrivateKey(options.env);
@@ -121,4 +129,4 @@ async function deleteProductImage(fileId, options = {}) {
   return true;
 }
 
-module.exports = { uploadProductImage, deleteProductImage, authHeader, safeExtension };
+module.exports = { uploadProductImage, uploadProductVideo, deleteProductImage, authHeader, safeExtension };

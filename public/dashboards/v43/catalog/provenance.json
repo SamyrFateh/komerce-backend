@@ -1,7 +1,7 @@
 {
  "destination": "catalog",
  "status": "partial",
- "generatedSha256": "be9d2cf4b96b76f2577264b00589e745618334b026133b63076390ce4ddf13a1",
+ "generatedSha256": "077afe91aa2059608d19d1ba60d62862fa1137832b7589ba69dc4aeef3a2e120",
  "modules": {
   "catalog-reference.generated": {
    "partial": true,
@@ -41,6 +41,7 @@
     "classification": 1,
     "editorial": 1,
     "approval": 1,
+    "cards-known": 1,
     "rows": 1,
     "cards": 1,
     "search-enter": 1,
@@ -70,7 +71,7 @@
     "tax-label": 1,
     "tax-edit-label": 1
    },
-   "generatedSha256": "da2c8e86182c3db6acca9f7ef9bfc4770e6c6fb5114779146761574c3c88ca40"
+   "generatedSha256": "77bebbdd562ce29f7bba6e451eb50a025e7a40470d69f05a26a60724bb1f4fcb"
   },
   "catalog-dossier.generated": {
    "partial": true,
@@ -247,6 +248,6 @@
   "catalog-surface": "69b0841d8716077e98acd341dc065cbee1a116b3077fc00a6dd64df7d9ddf360"
  },
  "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
- "bootSha256": "dcbb40c5d5be3b4c3428129563578b90c52dfd1f7fb570d667211731773c4f3a",
+ "bootSha256": "92132d0ad15aa78d43a8380dc7cc87b090be48e59d1219e7c4bcea0c460a1cbe",
  "pageSha256": "b63c6e17a5a97b7fc7f9960548889c0f0e8c0cd534d004b52bb5c424f168d7f3"
 }

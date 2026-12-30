@@ -9,6 +9,8 @@
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NPT = '<div class="note" data-projection="non-projete">Non disponible : la lecture de Commerce n’est pas fournie par le serveur pour ce marché.</div>';
   const v = x => (x == null ? 'Non disponible' : esc(x));
+  /** Jour lu dans le fuseau de la journée commerciale ; une valeur illisible reste visible telle quelle. */
+  const day = (at, timeZone) => { const d = new Date(at ?? NaN); return Number.isFinite(d.getTime()) ? d.toLocaleDateString('fr-FR', { timeZone: timeZone && !/^\d{4}-\d\d-\d\d$/.test(at) ? timeZone : 'UTC' }) : v(at); };
   function instance(s) {
     const E = R().make(s, { esc }, s.scope && s.scope.name ? s.scope.name : 'Marché ' + s.market);
     return { E, ref: root.V43CommerceReference(E) };
@@ -17,7 +19,7 @@
     if (!s.kpis) return '';
     const w = s.window || {}, sig = (s.signals || []).map(x => '<tr><td>' + v(x.label) + '</td><td>' + v(x.helper) + '</td><td>' + v(x.count) + '</td></tr>').join('');
     return '<details><summary>Autres actions</summary><section class="panel"><h2>Période et indicateurs hors maquette</h2><div class="sheet"><table class="table"><tbody>'
-      + '<tr><td>Fenêtre de la cohorte</td><td data-commerce-window>' + v(w.from) + ' → ' + v(w.to) + '</td></tr><tr><td>Fuseau de la journée commerciale</td><td>' + v(w.timezone) + '</td></tr>'
+      + '<tr><td>Fenêtre de la cohorte</td><td data-commerce-window>' + day(w.from, w.timezone) + ' → ' + day(w.to, w.timezone) + '</td></tr><tr><td>Fuseau de la journée commerciale</td><td>' + v(w.timezone) + '</td></tr>'
       + '<tr><td>Panier moyen des ventes payées</td><td>' + (s.kpis.basket ? v(s.kpis.basket.value) + ' ' + v(s.kpis.basket.unit) : 'Non disponible') + '</td></tr>'
       + '<tr><td>Produits actifs vendus</td><td>' + v(s.kpis.soldProducts) + '</td></tr>'
       + '<tr><td>Achats payés sans compte identifié</td><td>' + v(s.buyers && s.buyers.unidentified) + '</td></tr></tbody></table></div></section>'

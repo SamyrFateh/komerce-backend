@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        product_ref, décision humaine en un geste (nom, dessins, photos gardées, rayon)
  * @outputs       file « À valider », fiche proposée, produit approuvé ou motifs en clair
- * @depends       db.js, config/catalog-fact-icons.js, services/catalog-simple-sheet.js, services/catalog-workspace.js, services/catalog-certification.js, services/catalog-fr-quality.js, services/catalog-overrides.js, services/product-sku-service.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/sourcing-candidate-actions.js, services/supplier-registry-service.js, services/boutique-taxonomy-admin.js, services/pricing-market-corridor.js, utils/currency.js, services/catalog-supplier-video.js, services/catalog-sheet-revision-media.js
+ * @depends       db.js, config/catalog-fact-icons.js, services/catalog-simple-sheet.js, services/catalog-workspace.js, services/catalog-certification.js, services/catalog-fr-quality.js, services/catalog-overrides.js, services/product-sku-service.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/sourcing-candidate-actions.js, services/supplier-registry-service.js, services/boutique-taxonomy-admin.js, services/pricing-market-corridor.js, utils/currency.js, services/catalog-supplier-video.js, services/catalog-sheet-revision-media.js, services/catalog-product-detail.js, services/catalog-media-visual-fr-proof.js
  * @used-by       routes/admin-catalog-workspace.js, routes/admin/system.js
- * @db-read       boutique_subcategories, catalog_media, catalog_media_visual_fr_reviews, customs_categories, local_stock, markets, product_market_exposure, product_skus, product_suppliers, products, sourcing_candidate_events, catalog_sheet_revisions, sourcing_candidates, supplier_local_offers, suppliers, catalog_field_overrides, product_attributes
+ * @db-read       boutique_subcategories, catalog_media, catalog_media_visual_fr_reviews, customs_categories, local_stock, markets, product_market_exposure, product_skus, product_sku_media, product_suppliers, product_variants, products, sourcing_candidate_events, catalog_sheet_revisions, sourcing_candidates, supplier_local_offers, suppliers, catalog_field_overrides, product_attributes
  * @db-write      catalog_sheet_revisions
  * @db-write-via  services/catalog-workspace.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/supplier-registry-service.js, services/catalog-supplier-video.js
  * @db-write-via:catalog-sheet-revision-media catalog_sheet_revision_media
@@ -23,7 +23,10 @@ const db = require('../db');
 const { createHash } = require('node:crypto');
 const revisionMedia = require('./catalog-sheet-revision-media');
 const revisionVideo = require('./catalog-supplier-video');
+const mediaStorage = require('./product-media-storage');
 const revisionVariants = require('./catalog-sheet-revision-variants');
+const { _buildOptionAxes, _buildCanonicalMedia } = require('./catalog-product-detail');
+const { localVisualReplaySql } = require('./catalog-media-visual-fr-proof');
 const workspace = require('./catalog-workspace');
 const sheet = require('./catalog-simple-sheet');
 const { certifyCatalogProduct } = require('./catalog-certification');
@@ -123,7 +126,7 @@ async function loadPending(productRef, marketActor = null, q = db, lock = false,
             (SELECT t.product_ref FROM products t WHERE t.id <> p.id AND t.is_active = TRUE AND lower(btrim(t.name)) = lower(btrim(p.name)) LIMIT 1) AS twin,
             (SELECT COUNT(DISTINCT cm.url)::int FROM catalog_media cm WHERE cm.product_id = p.id AND cm.is_active = TRUE AND EXISTS (SELECT 1 FROM catalog_media o WHERE o.url = cm.url AND o.product_id <> p.id AND o.is_active = TRUE)) AS shared_photos,
             sc.normalized_source_contract #>> '{sellable_units,0,supplier_order_identity,provider}' AS provider,
-            COALESCE(s.name, sc.supplier_name) AS supplier_label, s.platform AS supplier_platform, lower(COALESCE(p.source_locale, '')) LIKE 'fr%' AS french_source,
+            COALESCE(s.name, sc.supplier_name) AS supplier_label, s.contact_phone AS supplier_phone, s.platform AS supplier_platform, lower(COALESCE(p.source_locale, '')) LIKE 'fr%' AS french_source,
             (SELECT mk.code FROM markets mk WHERE mk.id = s.owner_market_id AND s.owner_scope = 'market') AS only_market,
             sub.customs_category_key AS shelf_customs, cus.label AS customs_label, cus.default_weight_kg,
             EXISTS (SELECT 1 FROM product_suppliers ps WHERE ps.product_id = p.id AND ps.is_active = TRUE AND ps.deleted_at IS NULL) AS supplier_linked
@@ -148,7 +151,8 @@ async function resolveSupplier(q, row) {
 }
 
 const activeMedia = async (q, productId) => (await q.query(
-  `SELECT cm.id, cm.url, cm.source_media_id, cm.option_values, vr.text_presence, vr.source_url AS reviewed_url,
+  `SELECT cm.id, cm.url, cm.source_media_id, cm.option_values, cm.role, cm.alt,
+          ${localVisualReplaySql('cm.product_id')} AS local_visual_replay_eligible, vr.text_presence, vr.source_url AS reviewed_url,
           vr.source_media_id AS review_source_media_id, vr.option_values AS review_option_values,
           vr.reviewed_by, vr.reviewed_at, vr.source_transcription, vr.french_translation, vr.french_presentation
      FROM catalog_media cm LEFT JOIN catalog_media_visual_fr_reviews vr ON vr.media_id = cm.id
@@ -182,21 +186,22 @@ function technicalFacts(row, skus) {
   const reportedUnits = Array.isArray(row.source_units) ? row.source_units.filter(u=>u.is_active!==false) : [];
   const knownQuantity = row.source_stock != null || (reportedUnits.length > 0 && reportedUnits.every(u=>u.stock_available != null));
   const paid = Number(row.local_offer?.price ?? row.purchase_price), currency = row.local_offer?.currency || row.currency || '';
-  const fact = (label, value, status, origin) => ({ label, value: value ?? null, status: value == null && status !== 'NOT_NEEDED' ? 'MISSING' : status, origin });
-  const weight = Number(row.weight_kg) > 0 ? fact('Poids', kg(row.weight_kg), 'REAL', 'fournisseur')
-    : local ? fact('Poids', null, 'NOT_NEEDED', 'inutile pour un achat sur place')
-      : fact('Poids', Number(row.default_weight_kg) > 0 ? kg(row.default_weight_kg) : null, 'ESTIMATED', 'moyenne de la catégorie');
-  const customs = !customsUnknown(row) ? fact('Douane', row.customs_label, 'REAL', 'classement douanier')
-    : row.customs_label ? fact('Douane', row.customs_label, 'ESTIMATED', 'proposée d’après le rayon')
-      : fact('Douane', null, local ? 'NOT_NEEDED' : 'MISSING', local ? 'inutile pour un achat sur place' : null);
+  const fact = (label, value, status, origin, group = 'achat') => ({ label, group, value: value ?? null, status: value == null && status !== 'NOT_NEEDED' ? 'MISSING' : status, origin });
+  const weight = Number(row.weight_kg) > 0 ? fact('Poids', kg(row.weight_kg), 'REAL', 'fournisseur', 'logistique')
+    : local ? fact('Poids', null, 'NOT_NEEDED', 'inutile pour un achat sur place', 'logistique')
+      : fact('Poids', Number(row.default_weight_kg) > 0 ? kg(row.default_weight_kg) : null, 'ESTIMATED', 'moyenne de la catégorie', 'logistique');
+  const customs = !customsUnknown(row) ? fact('Douane', row.customs_label, 'REAL', 'classement douanier', 'logistique')
+    : row.customs_label ? fact('Douane', row.customs_label, 'ESTIMATED', 'proposée d’après le rayon', 'logistique')
+      : fact('Douane', null, local ? 'NOT_NEEDED' : 'MISSING', local ? 'inutile pour un achat sur place' : null, 'logistique');
   return [
-    fact('Codes SKU', !skus.length ? null : skus.every(s => s.sku) ? skus.slice(0, 4).map(s => s.sku).join(', ') + (skus.length > 4 ? ` et ${skus.length - 4} autres` : '') : `${skus.length} à la validation`, 'COMPUTED', 'créés par Komerce'),
+    fact('Codes SKU', !skus.length ? null : skus.every(s => s.sku) ? skus.slice(0, 4).map(s => s.sku).join(', ') + (skus.length > 4 ? ` et ${skus.length - 4} autres` : '') : `${skus.length} à la validation`, 'COMPUTED', 'créés par Komerce', 'references'),
     local ? fact('Annoncé par le vendeur', row.local_offer ? pieces(Number(row.local_offer.quantity || 0)) : null, 'REAL', 'offre locale, pas encore du stock')
       : fact('Disponible chez le fournisseur', knownQuantity && skus.length ? pieces(skus.reduce((sum, s) => sum + Number(s.stock || 0), 0)) : null, 'REAL', 'annoncé, pas dans nos relais'),
     ...(local ? [fact('Compté au relais', pieces(Number(row.counted_pieces || 0)), 'REAL', 'réceptions enregistrées')] : []),
     fact('Prix d’achat', paid > 0 ? `${paid.toLocaleString('fr-FR')} ${currency}`.trim() : null, 'REAL', 'fournisseur'),
     weight, customs,
-    fact('Référence fournisseur', row.supplier_product_id || null, 'REAL', 'fournisseur'),
+    ...(Number(row.volume_m3) > 0 ? [fact('Volume', `${Math.round(Number(row.volume_m3) * 1e6).toLocaleString('fr-FR')} cm³`, 'REAL', 'fournisseur', 'logistique')] : []),
+    fact('Référence fournisseur', row.supplier_product_id || null, 'REAL', 'fournisseur', 'references'),
   ];
 }
 
@@ -211,6 +216,12 @@ async function readProduct(productRef, marketActor = null, revision = false) {
     certifyCatalogProduct(db, row.id, revision?{requalification:true}:{}), resolveSupplier(db, row),
     customsUnknown(row) && !row.only_market ? db.query('SELECT key, label FROM customs_categories WHERE is_active = TRUE ORDER BY display_order, label') : { rows: [] },
   ]);
+  const [axisRows,skuMedia] = await Promise.all([
+    db.query('SELECT variant_type, variant_value, display_name, image_url, images, display_order FROM product_variants WHERE product_id=$1 ORDER BY variant_type, display_order ASC, variant_value ASC',[row.id]),
+    skus.rows.length ? db.query('SELECT sku_id, media_id FROM product_sku_media WHERE sku_id=ANY($1::uuid[])',[skus.rows.map(k=>k.id)]) : {rows:[]}
+  ]);
+  const previewAxes = _buildOptionAxes(axisRows.rows);
+  const draftCombinations = skus.rows.map(k=>({option_values:k.variant_combo||{}, media_ids:skuMedia.rows.filter(m=>m.sku_id===k.id).map(m=>m.media_id)}));
   const title = row.name_source || row.name;
   const french = revision || readyFrench(row) || row.french_source;
   const proposal = sheet.proposeSimpleSheet({ title, description: row.description_source || '' }, rules);
@@ -233,7 +244,13 @@ async function readProduct(productRef, marketActor = null, revision = false) {
     name: french ? row.name : proposal.name || '', description, learn_term: proposal.term, already_french: french,
     sure: french || proposal.sure, facts: shownFacts.map(drawn),
     fact_options: [...new Map(rules.facts.map(f => [f.icon, drawn({ key: f.icon, label: f.label })])).values()],
-    photos: media.map(m => ({ id: m.id, url: m.url, ...photoReview(m), ...(revision&&isReviewedPhoto(m)?{text:false}:{} ) })),
+    photos: media.map(m => {
+      const shown = _buildCanonicalMedia([{...m,review_source_url:m.reviewed_url}],true)?.[0];
+      return {id:m.id,url:m.url,...photoReview(m),...(revision&&isReviewedPhoto(m)?{text:false}:{}),
+        option_values:m.option_values||{},preview_url:shown?.url||m.url,
+        ...(shown?.presentation_fr?{presentation_fr:shown.presentation_fr}:{})};
+    }),
+    preview_axes:previewAxes, preview_combinations:draftCombinations,
     category: row.boutique_category_key || shelf?.category || null, subcategory: row.boutique_subcategory_key || shelf?.subcategory || null, shelf_origin: shelf?.origin || null,
     checks: sheet.checkCoherence({ name: french ? row.name : proposal.name || title, title: french ? '' : title, description: row.description_source || row.description || '', facts: french ? [] : shownFacts,
       variants: skus.rows.map(k => ({ combo: k.variant_combo })), photos: media, sharedPhotos: row.shared_photos, twin: row.twin }, rules),
@@ -241,7 +258,7 @@ async function readProduct(productRef, marketActor = null, revision = false) {
     video: await revisionVideo.videoForReview(db,row.id),
     categories: categories.filter(c => !c.filter_type).map(c => ({ key: c.key, label: c.label,
       subcategories: c.subcategories.filter(x => x.is_active !== false).map(x => ({ key: x.key, label: x.label })) })).filter(c => c.subcategories.length),
-    supplier: { name: (automatic ? supplier.name : row.supplier_label) || null, linked: row.supplier_linked, automatic },
+    supplier: { name: (automatic ? supplier.name : row.supplier_label) || null, phone: row.supplier_phone || null, linked: row.supplier_linked, automatic },
     choices: Object.entries(choices).map(([axis, values]) => ({ axis, values: [...values] })),
     purchase_pending: row.purchase_pending===true,
     only_market: markets.rows.find(m => m.code === row.only_market)?.name || null, technical: technicalFacts(row, skus.rows),
@@ -269,7 +286,7 @@ async function readProduct(productRef, marketActor = null, revision = false) {
     const staged=draft?await revisionMedia.list(db,draft.id):[];
     const mediaBase=marketActor?'/api/market-delegation/markets/'+encodeURIComponent(marketActor.marketCode)+'/local-products/review':'/api/admin/workspaces/catalog/to-validate';
     result.revision.media_options=skus.rows.filter(k=>Object.keys(k.variant_combo||{}).length).map(k=>({id:k.id,label:Object.values(k.variant_combo).join(' · ')}));
-    for(const m of staged)result.photos.push({id:m.id,url:mediaBase+'/'+encodeURIComponent(row.product_ref)+'/revision/photos/'+m.id,text:false,staged:true,review_state:'NOT_INSPECTED'});
+    for(const m of staged)result.photos.push({id:m.id,url:mediaBase+'/'+encodeURIComponent(row.product_ref)+'/revision/photos/'+m.id,text:false,staged:true,review_state:'NOT_INSPECTED',option_values:m.option_values||{}});
     if(result.revision.cover_media_id){const i=result.photos.findIndex(m=>m.id===result.revision.cover_media_id);if(i>0)result.photos.unshift(result.photos.splice(i,1)[0]);}
     result.purchase_pending=false;
   }
@@ -492,6 +509,43 @@ async function writeSheetRevision(productRef,body={},actor,marketActor=null,appl
     return {product_ref:row.product_ref,version:apply?0:version,saved:true,requalified:apply,market_exposure_changed:false,stock_changed:false,variants_changed:apply&&Boolean(variantPlan)};
   });}catch(error){if(uploaded.length)await revisionMedia.cleanup(uploaded);throw error;}
 }
+/**
+ * Photo ou vidéo déposée sur une fiche à valider. Le produit est encore inactif : rien n'est visible des clients,
+ * et la validation demande toujours le contrôle humain. Un refus après l'envoi efface le fichier stocké.
+ */
+const DRAFT_PHOTO_MAX=20;
+async function assertDraftMediaAccess(productRef,marketActor=null){await loadPending(productRef,marketActor);}
+async function addDraftPhoto(productRef,file,marketActor=null){
+  const row=await loadPending(productRef,marketActor),sourceId='manual-sheet:'+createHash('sha256').update(file.buffer).digest('hex');
+  const check=media=>{
+    if(media.some(m=>m.source_media_id===sourceId))throw fail('sheet_photo_duplicate','Cette photo est déjà dans la fiche',409);
+    if(media.length>=DRAFT_PHOTO_MAX)throw fail('sheet_photo_limit',`${DRAFT_PHOTO_MAX} photos au plus : retirez-en une d’abord`,409);
+  };
+  check(await activeMedia(db,row.id));
+  const stored=await mediaStorage.uploadProductImage(file,row.id);
+  try{
+    return await db.withTransaction(async q=>{
+      const locked=await loadPending(productRef,marketActor,q,true);
+      check(await activeMedia(q,locked.id));
+      return {photo:{id:await revisionMedia.attachToDraft(q,{productId:locked.id,sourceId,url:stored.url,alt:locked.name}),url:stored.url,text:false,review_state:'NOT_INSPECTED'}};
+    });
+  }catch(error){await revisionMedia.cleanup([stored]);throw error;}
+}
+/** `revision` : la vidéo d'une fiche déjà validée reste une adresse du brouillon privé, jamais posée sur la fiche qualifiée. */
+async function addSheetVideo(productRef,file,marketActor=null,revision=false){
+  const row=await loadPending(productRef,marketActor,db,false,revision);
+  const poster=(await activeMedia(db,row.id)).find(m=>/^https:/.test(m.url||''))?.url;
+  if(!poster)throw fail('sheet_video_photo_first','Ajoutez d’abord une photo : elle sert d’image à la vidéo',409);
+  const stored=await mediaStorage.uploadProductVideo(file,row.id);
+  if(revision)return {video:{url:stored.url,poster_url:poster,state:'PENDING'}};
+  try{
+    return await db.withTransaction(async q=>{
+      const locked=await loadPending(productRef,marketActor,q,true);
+      await revisionVideo.promoteVideo(q,locked.id,{supplier_media_id:'manual-sheet',url:stored.url,poster_url:poster});
+      return {video:await revisionVideo.videoForReview(q,locked.id)};
+    });
+  }catch(error){await revisionMedia.cleanup([stored]);throw error;}
+}
 async function assertRevisionPhotoAccess(productRef,marketActor=null){await loadPending(productRef,marketActor,db,false,true);}
 async function stageRevisionPhoto(productRef,body={},file,actor,marketActor=null){
   if(!actor?.id||(marketActor&&String(actor.id)!==String(marketActor.actorUserId)))throw fail('revision_actor_required','Acteur habilité requis',403);
@@ -517,4 +571,4 @@ async function purgeLocalFactoryRevisions(q, options) {
   return { catalog_sheet_revision_media: media, catalog_sheet_revisions: revisions };
 }
 
-module.exports = { purgeLocalFactoryRevisions, listQueue, readProduct, saveDraftProduct, validateProduct, writeSheetRevision, assertRevisionPhotoAccess, stageRevisionPhoto, readRevisionPhoto, explain };
+module.exports = { purgeLocalFactoryRevisions, listQueue, readProduct, saveDraftProduct, validateProduct, writeSheetRevision, assertDraftMediaAccess, addDraftPhoto, addSheetVideo, assertRevisionPhotoAccess, stageRevisionPhoto, readRevisionPhoto, explain };

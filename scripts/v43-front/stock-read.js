@@ -1,4 +1,6 @@
 'use strict';
+  // Le lieu est un identifiant technique commun à tous les marchés (KM_MAIN) : il n'est pas affiché.
+  const exposure=value=>({ENABLED:'Oui',DISABLED:'Non'})[value]??value;
 
 (async function(){
   const main=document.getElementById('main');
@@ -35,7 +37,7 @@
       return '<tr><td data-label="Produit">'+identity+'</td><td data-label="Marché">'+esc(entry.market??'Non disponible')+'</td><td data-label="'+cols[2]+'">'+esc(label)+'</td><td data-label="'+cols[3]+'"'+(available?' class="km-number"':'')+'>'+esc(available?entry.quantity??'Non disponible':entry.cells[2])+'</td></tr>';
     }).join('')+(rows.length?'':'<tr><td colspan="4">Aucun produit dans ce périmètre.</td></tr>')+'</tbody></table></div>';
   }
-  function renderList(){const rows=filtered();main.innerHTML=view(rows).list();renderBusinessRows(rows);}
+  function renderList(){const rows=filtered();main.innerHTML=view(rows).list();const bar=main.querySelector?.('.toolbar');if(bar)main.querySelector('.tabs')?.after(bar);renderBusinessRows(rows);}
   async function draw(){
     pending?.abort();
     pending=new AbortController();
@@ -60,9 +62,9 @@
         const pages=await Promise.all(scoped.map(async code=>{
           const page=await read('/api/markets/'+encodeURIComponent(code)+'/local-stock',signal);
           if(page?.market?.code!==code||!Array.isArray(page.stock))throw Error('Périmètre indisponible');
-          return page.stock.map(row=>({name:row.name,market:code,image:row.image_url,quantity:row.qty_physical,cells:[row.name+' · '+code,row.commercial_exposure,row.qty_physical==null?'Non disponible':row.qty_physical+' unité(s) physiques'],detail:[
-            ['Produit',row.name],['Marché',code],['État commercial',row.commercial_exposure],
-            ['Unités physiques',row.qty_physical],['Lieu',row.location]
+          return page.stock.map(row=>({name:row.name,market:code,image:row.image_url,quantity:row.qty_physical,cells:[row.name+' · '+code,exposure(row.commercial_exposure),row.qty_physical==null?'Non disponible':row.qty_physical+' unité(s) physiques'],detail:[
+            ['Produit',row.name],['Marché',code],['En vente',exposure(row.commercial_exposure)],
+            ['Unités physiques',row.qty_physical]
           ]}));
         }));
         rows=pages.flat();

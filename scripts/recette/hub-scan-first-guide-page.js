@@ -27,7 +27,7 @@ function gestures(lot, { stations, badge }) {
     ['Traiter un doublon', 'Scanner le bac jaune', 'BAC JAUNE', 'Pièce isolée, rien n’est compté deux fois'],
     ['Traiter un défaut', 'Scanner la deuxième pièce', A.labels[1].qr, `Destination ${box1.code}`],
     ['Traiter un défaut', 'Signaler une tache', 'DEFAUT TACHE', 'La caméra s’ouvre, direction BAC ROUGE', 'Sans caméra, le poste doit te dire quoi faire quand même.'],
-    ['Traiter un défaut', 'Prendre la photo', 'PHOTO', 'Photo associée (sans caméra : photo à compléter par le responsable)'],
+    ['Traiter un défaut', 'Prendre la photo', 'PHOTO', 'Photo associée (sans caméra : photo à ajouter dans Entrepôt)'],
     ['Traiter un défaut', 'Scanner le bac rouge', 'BAC ROUGE', 'Pièce isolée, 1 exception de plus'],
     ['KomBox pleine', 'Scanner la troisième pièce', A.labels[2].qr, `Destination ${box1.code}`],
     ['KomBox pleine', 'Dire que la KomBox est pleine', 'PLEIN', '« Scanner le contenant plein »'],
@@ -44,7 +44,7 @@ function gestures(lot, { stations, badge }) {
     ['Fermeture', 'Envoyer un poids', '12.4 KG', '« 12,4 kg » (une balance connectée l’envoie toute seule)'],
     ['Fermeture', 'Scanner l’étiquette collée', box1.qr, 'KomBox fermée, « Porter au départ »'],
     ['Fermeture', 'Fermer une KomBox incomplète', box2.qr, 'Refus : une pièce est encore attendue', 'Comprends-tu pourquoi, et vers qui te tourner ?'],
-    ['Fermeture', 'Autoriser comme responsable', { link: go('hub-responsable'), label: 'Ouvrir l’écran du responsable' }, `« Autoriser la fermeture » de ${box2.alias}, avec un motif`],
+    ['Fermeture', 'Autoriser la fermeture', { link: go('hub-entrepot'), label: 'Ouvrir Entrepôt' }, `« Autoriser la fermeture » de ${box2.alias}, avec un motif`],
     ['Fermeture', 'Rescanner la KomBox', box2.qr, 'Acceptée, le ticket s’imprime'],
     ['Fermeture', 'Scanner son étiquette', box2.qr, 'KomBox fermée sans poids'],
     ['Départ', 'Changer de poste : Départ', post('SHIP'), '« Scanner une expédition »'],
@@ -56,7 +56,7 @@ function gestures(lot, { stations, badge }) {
     ['Départ', 'Présenter le badge du transitaire', badge, 'Son nom s’affiche, rien n’est encore remis'],
     ['Départ', 'Confirmer la prise en charge', 'PRISE EN CHARGE', '« Départ remis »', 'La remise te paraît-elle assez sûre ?'],
     ['Kanban géant', 'Regarder le mural', { link: go('hub-mural'), label: 'Ouvrir le Kanban géant' }, 'Tes KomBox ont quitté l’écran ; le bac rouge et le bac jaune restent à traiter', 'Comprends-tu l’état du Hub en cinq secondes ?'],
-    ['Responsable', 'Décider du défaut', { link: go('hub-responsable'), label: 'Ouvrir l’écran du responsable' }, `Pièce ${A.labels[1].alias} : motif obligatoire, puis « Remplacement attendu »`, 'Les décisions possibles sont-elles claires ?'],
+    ['Responsable', 'Décider du défaut', { link: go('hub-entrepot'), label: 'Ouvrir Entrepôt' }, `Pièce ${A.labels[1].alias} : motif obligatoire, puis « Remplacement attendu »`, 'Les décisions possibles sont-elles claires ?'],
   ];
 }
 

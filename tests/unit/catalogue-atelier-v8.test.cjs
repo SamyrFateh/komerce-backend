@@ -10,7 +10,7 @@ function harness({foreign=false,flag=false}={}){
  './catalog-fr-quality':{frenchLanguageProblems:()=>[],describeFrenchProblems:()=>''},
  './catalog-overrides':{upsertOverrides:record('overrides'),finalizeReviewedManualPreparation:record('finalize')},
  './catalog-product-mutation-service':{assignBoutiqueTaxonomy:record('taxonomy'),saveSimpleSheet:record('facts'),saveEditorial:record('cover')},
- './catalog-media-visual-fr-proof':{inspectOne:()=>({state:'NOT_INSPECTED'})}};
+ './catalog-media-visual-fr-proof':{localVisualReplaySql:()=>'FALSE',inspectOne:()=>({state:'NOT_INSPECTED'})}};
  const m={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(root,'services/catalog-to-validate.js'),'utf8'),{module:m,exports:m.exports,require:n=>mods[n]||{},console});
  return {calls,svc:m.exports};
 }
@@ -38,6 +38,6 @@ test('photo principale signalÃ©e, description vide et pictogramme inconnu bloquÃ
 test('deux routes avec les gardes existants et UI distincte du visa',()=>{
  const admin=fs.readFileSync(path.join(root,'routes/admin-catalog-workspace.js'),'utf8'),market=fs.readFileSync(path.join(root,'routes/market-delegation-supplier.js'),'utf8'),ui=fs.readFileSync(path.join(root,'public/dashboards/v44/bridge/to-validate.js'),'utf8');
  assert.match(admin,/router\.use\(\.\.\.guard, rejectMarketDimension\)/);assert.match(admin,/to-validate\/:productRef\/save/);
- assert.match(market,/review\/:productRef\/save', authenticate, direct/);assert.match(ui,/btn\('Enregistrer',actions/);assert.match(ui,/\/save',editorialPayload\(\)/);
+ assert.match(market,/review\/:productRef\/save', authenticate, direct/);assert.match(ui,/btn\(\['Enregistrer','fiche\.enregistrer'\],actions/);assert.match(ui,/\/save',editorialPayload\(\)/);
  assert.match(ui,/\/validate',\{\.\.\.editorialPayload/);assert.match(ui,/description:description.value/);
 });
