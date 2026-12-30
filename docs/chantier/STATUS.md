@@ -16,7 +16,7 @@ Boutique : menu des rubriques resserré sur téléphone (56 → 46 px).
 ## Ma recette : la recette guidée des responsables de marché — 30/12/2026 (Claude)
 
 **Responsable : Claude.** Remplace le panneau « Jouer ma recette » et les quatre liens « Postes et métiers / Dérouler… » du menu (accord propriétaire du 30/12). 19 missions en 5 chapitres, dans la page de la visite guidée (`commande-360.html?recette=1`, `bridge/manager-recipe.js`) : photo de l'écran, relevé serveur avant / après, constat depuis l'écran natif, bilan à envoyer. Aucune écriture serveur.
-**Visibilité :** inchangée, direction et comptes de recette (décision du 26/12). Ouverture aux responsables réels : arbitrage propriétaire.
+**Visibilité :** ouverte à tous les responsables de marché (décision propriétaire du 30/12) ; la commande de recette et les commandes simulées restent réservées à la direction et aux comptes de recette.
 **Prochaine action :** retirer le code des anciens guides V43 (`records-read.js`, entrées G01, G11, G12), puis photos détourées KPR-000258, 259, 265.
 
 ## Prix d'un produit en vente dans la fiche ; preuves des 44 scénarios — 30/12/2026 (Claude)

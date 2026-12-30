@@ -4,7 +4,7 @@
 const J=window.V44GuidedJourney,R=window.V44ManagerRecipe,$=id=>document.getElementById(id),fetcher=window.fetch.bind(window);
 const PAYS={KM:'Comores',CM:'Cameroun',CG:'Congo'},LANES={pre:'La commande',local:'Stock local',import:'Import par le Hub',end:'La remise'};
 // shown : étape affichée ; null = étape en cours. touring : visite en images, sans commande.
-let caps=null,who='',box=null,state=null,view=null,market='',circuit='hub',busy=false,run=0,shown=null,touring=false;
+let only=false,caps=null,who='',box=null,state=null,view=null,market='',circuit='hub',busy=false,run=0,shown=null,touring=false;
 const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;parent?.append(n);return n;};
 const button=(text,parent,cls,fn)=>{const b=el('button',text,parent,cls);b.type='button';b.addEventListener('click',fn);return b;};
 const fail=e=>{$('error').textContent=e?e.message||String(e):'';};
@@ -12,7 +12,7 @@ const show=id=>{for(const x of ['home','run','recipe'])$(x).hidden=x!==id;const 
 function save(){if(!box.write(state))fail('Ce navigateur ne garde pas votre parcours : notez la référence de la commande.');}
 function pick(value){circuit=value;document.querySelectorAll('[data-circuit]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.circuit===value)));}
 /** Recette du responsable : même page, mêmes écrans réels, constats gardés pour cette personne et ce pays. */
-function recipe(){run++;fail('');show('recipe');R.mountPage({caps,market,place:PAYS[market]||market,owner:who,json:url=>J.json(fetcher,url),host:$('recipe'),quit:home});}
+function recipe(){run++;fail('');show('recipe');R.mountPage({caps,market,place:PAYS[market]||market,owner:who,json:url=>J.json(fetcher,url),host:$('recipe'),quit:only?()=>location.assign($('returnPost').href):home});}
 function country(value){market=value;document.querySelectorAll('[data-market]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.market===value)));}
 function home(){
  run++;touring=false;shown=null;show('home');const kept=box.read(caps);$('resume').hidden=!kept;$('start').classList.toggle('primary',!kept);
@@ -98,7 +98,9 @@ $('follow').addEventListener('submit',e=>{e.preventDefault();try{view=null;void 
 $('quit').addEventListener('click',()=>{if(!touring){state.paused=true;save();}fail('');home();});
 async function init(){
  fail('');$('retry').hidden=true;
- try{caps=await J.json(fetcher,'/api/market-delegation/session/capabilities');const codes=J.markets(caps);
+ try{caps=await J.json(fetcher,'/api/market-delegation/session/capabilities');let codes=J.markets(caps);
+  // Responsable réel : sa recette seule ; la commande de recette reste réservée à la direction et aux comptes de recette.
+  only=!codes.length&&caps.managerRecipe===true&&caps.role==='market_operator';if(only)codes=J.markets({...caps,guidedRecipe:true});
   if(!codes.length)throw Error('Aucun marché ouvert à la recette guidée avec votre compte.');
   // Un agent suit une commande qu'on lui confie ; il ne démarre pas de recette de marché.
   $('startCard').hidden=J.AGENTS.includes(caps.role);$('ownCard').hidden=!['admin','market_operator'].includes(caps.role);
@@ -107,7 +109,7 @@ async function init(){
   $('market').replaceChildren();for(const m of codes){const b=button(null,$('market'),'',()=>{country(m);void recent();});b.dataset.market=m;const flag=el('img',null,b);flag.src='/dashboards/canonical/assets/flags/'+m+'.svg';flag.alt='';flag.addEventListener('error',()=>flag.remove());b.append(PAYS[m]||m);}
   country(asked||codes[0]);pick('hub');home();void recent();
   if(asked)$('returnPost').href='/admin#page=pilot&market='+encodeURIComponent(asked);
-  if(query.get('recette')==='1'&&!$('ownCard').hidden){recipe();return;}
+  if(only||query.get('recette')==='1'&&!$('ownCard').hidden){recipe();return;}
   const kept=box.read(caps);if(query.get('reprendre')==='1'&&kept)await begin(kept,false);
  }catch(e){fail(e);$('retry').hidden=false;}
 }
