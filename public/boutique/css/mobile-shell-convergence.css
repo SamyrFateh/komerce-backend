@@ -142,7 +142,7 @@
 
   .k-bnav-btn.active,
   .k-bnav-item.active {
-    color: var(--ocean-dark-deep);
+    color: var(--text);
     font-weight: 800;
   }
 

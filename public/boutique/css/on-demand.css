@@ -1,5 +1,5 @@
 /* On Demand — one responsive conversation surface, scoped to the boutique. */
-.k-od-fab{background:var(--cta-green);color:var(--white);border:0;animation:none;box-shadow:var(--shadow-lg);cursor:pointer}
+.k-od-fab{background:var(--white);color:var(--text);border:0;animation:none;box-shadow:var(--shadow-lg);cursor:pointer}
 .k-on-demand{box-sizing:border-box;position:fixed;inset:auto 16px 16px auto;width:min(420px,calc(100% - 32px));height:min(720px,calc(100dvh - 32px));max-width:none;max-height:none;min-height:0;margin:0;padding:0;border:1px solid var(--border-text-15);border-radius:20px;background:var(--white);color:var(--text);box-shadow:var(--shadow-lg);overflow:hidden;z-index:1040;overscroll-behavior:contain}
 .k-on-demand[open]{display:flex;flex-direction:column}
 .k-on-demand::backdrop{background:var(--overlay-black-22)}

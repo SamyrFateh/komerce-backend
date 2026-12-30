@@ -45,7 +45,7 @@
 /* Rubrique ouverte : fond coloré et nom en gras, un seul signe. */
 .k-shelf-rail .k-cat-cutout.active {
   border: 0;
-  background: var(--green-alpha-14);
+  background: var(--sand-warm);
   box-shadow: none;
 }
 

@@ -17,6 +17,14 @@ test('la charte du hero est définie une seule fois, pour tous les marchés', ()
   expect(tokens).not.toContain('data-market-code');
 });
 
-test('le liseré du hero est aux couleurs Komerce, pas d’un drapeau', () => {
-  expect(tokens).toContain('--hero-stripe: linear-gradient(90deg, #15945b 0 66.67%, var(--orange) 66.67%);');
+test('le hero est blanc et son liseré neutre, dans tous les marchés', () => {
+  expect(tokens).toContain('--hero-band: var(--page-bg);');
+  expect(tokens).toContain('--hero-stripe: var(--border);');
+});
+
+test('boutique blanche, une seule couleur d’achat : la mangue lumineuse', () => {
+  expect(tokens).toMatch(/--sand:\s*#FFFFFF;/);
+  expect(tokens).toMatch(/--page-bg:\s*var\(--sand\);/);
+  expect(tokens).toMatch(/--commerce-yellow:\s*#FFC91F;/);
+  expect(tokens).not.toMatch(/253,\s*250,\s*245|200,\s*92,\s*45|#FDFAF5|#C85C2D/i);
 });
