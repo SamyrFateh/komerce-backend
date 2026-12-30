@@ -7,7 +7,6 @@
    PALETTE-FIX-01 (2026-05-17) : tous les rgba(31,48,36,…) rgba(42,62,44,…)
    rgba(47,107,63,…) remplacés par tokens de marque :
      --ocean #64AF5A → rgba(100,175,90,…)
-     --coral #C85C2D → rgba(200,92,45,…)
    ══════════════════════════════════════════════════════════════════ */
 
 
@@ -381,7 +380,7 @@
     background: var(--coral);
     color: var(--white);
     border-color: var(--coral);
-    box-shadow: 0 2px 8px rgba(200,92,45,.25);
+    box-shadow: 0 2px 8px rgba(23,35,28,.25);
   }
   .k-sec-subchip.active:hover {
     background: var(--coral);

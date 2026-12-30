@@ -42,9 +42,9 @@
   container: product-card / inline-size;
   background: var(--sand);
   border-radius: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   overflow: hidden;
-  box-shadow: var(--elev-1);
+  box-shadow: none;
   cursor: pointer;
   transition: box-shadow .3s ease, transform .3s ease, border-color .3s ease;
   position: relative;
@@ -133,8 +133,8 @@
   align-items: center;
   justify-content: center;
   font-size: 15px;
-  color: var(--ocean-dark);
-  box-shadow: var(--elev-1);
+  color: var(--text);
+  box-shadow: none;
   transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s var(--ease);
   cursor: pointer;
   z-index: 3;
@@ -840,9 +840,9 @@
   /* PALETTE-FIX-01 : ocean au lieu de rgba(42,62,44,…) / rgba(31,48,36,…) */
   .k-card {
     border-radius: 18px;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     background: var(--sand);
-    box-shadow: 0 1px 0 var(--border-text-06);
+    box-shadow: none;
   }
 
   .k-card:hover {
@@ -930,7 +930,7 @@
   }
   html.k-mobile-premium-v1 .k-card {
     overflow: hidden;
-    box-shadow: 0 12px 30px var(--border-text-06);
+    box-shadow: none;
   }
   html.k-mobile-premium-v1 .k-card-title {
     font-size: 16px;

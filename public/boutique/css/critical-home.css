@@ -182,7 +182,7 @@
   .k-cats-wrap-fade-left, .k-cats-wrap-fade-right { display: none; } }
 .k-sec-header {
   padding: 10px 0 6px;
-  border-bottom: 1.5px solid rgba(200, 92, 45, .72);
+  border-bottom: 0;
 }
 
 .k-sec-header-name {
@@ -435,7 +435,7 @@
     color: var(--white);
     font-weight: 900;
     text-shadow:
-      0 1px 6px rgba(200,92,45,.65),
+      0 1px 6px rgba(23,35,28,.65),
       0 1px 3px rgba(0,0,0,.55);
   }
   .k-chip[data-cat="all"] .k-chip-photo img {
@@ -574,7 +574,7 @@
 /* Rubrique ouverte : fond coloré et nom en gras, un seul signe. */
 .k-shelf-rail .k-cat-cutout.active {
   border: 0;
-  background: var(--green-alpha-14);
+  background: var(--sand-warm);
   box-shadow: none;
 }
 
@@ -828,9 +828,9 @@
 .k-card {
   background: var(--sand);
   border-radius: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   overflow: hidden;
-  box-shadow: var(--elev-1);
+  box-shadow: none;
   cursor: pointer;
   transition: box-shadow .3s ease, transform .3s ease, border-color .3s ease;
   position: relative;
@@ -855,8 +855,8 @@
   align-items: center;
   justify-content: center;
   font-size: 15px;
-  color: var(--ocean-dark);
-  box-shadow: var(--elev-1);
+  color: var(--text);
+  box-shadow: none;
   transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s var(--ease);
   cursor: pointer;
   z-index: 3;
@@ -1272,13 +1272,13 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--whatsapp);
-  color: var(--white);
+  background: var(--white);
+  color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 88;
-  box-shadow: 0 4px 14px rgba(37,211,102,.28);
+  box-shadow: var(--elev-3);
   transition: transform .2s var(--ease), opacity .2s var(--ease), box-shadow .2s var(--ease);
   animation: waPulse 3.5s ease-in-out infinite;
   text-decoration: none;

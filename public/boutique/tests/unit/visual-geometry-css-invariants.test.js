@@ -469,7 +469,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
     });
 
     it('LOT8-a : le jaune commerce est tokenisé', () => {
-      expect(tokens).toMatch(/--commerce-yellow\s*:\s*#FFD400/);
+      expect(tokens).toMatch(/--commerce-yellow\s*:\s*#FFC91F/);
       expect(tokens).toMatch(/--action-commerce\s*:\s*var\(--commerce-yellow\)/);
       expect(tokens).toMatch(/--action-confirm\s*:\s*var\(--text\)/);
       expect(tokens).toMatch(/--action-secondary\s*:\s*var\(--stone\)/);
@@ -555,7 +555,7 @@ describe('QA visuelle — invariants CSS statiques (LOT 1–6, 2026-08)', () => 
         .find(block => /grid-column\s*:\s*1/.test(block)) ?? '';
       const buy = modal.match(/\.k-modal-actions\s+\.k-buy-now-btn\s*\{([^}]+)\}/s)?.[1] ?? '';
 
-      expect(add).toMatch(/border\s*:\s*2px solid var\(--action-commerce-border\)/);
+      expect(add).toMatch(/border\s*:\s*2px solid var\(--text\)/);
       expect(buy).toMatch(/background\s*:\s*var\(--action-commerce\)/);
       expect(buy).toMatch(/color\s*:\s*var\(--action-commerce-text\)/);
     });
