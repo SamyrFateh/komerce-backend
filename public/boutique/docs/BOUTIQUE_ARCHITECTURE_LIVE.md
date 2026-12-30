@@ -51,7 +51,7 @@
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 102 | components.css |
-| `products.css` | 1079 | components.css |
+| `products.css` | 1077 | components.css |
 | `reset.css` | 85 | base.css |
 | `responsive-desktop-matrix.css` | 80 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
@@ -69,10 +69,10 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=305
- 2. /boutique/css/dist/critical-home.css?v=16
- 3. /boutique/css/dist/components.css?v=744
- 4. /boutique/css/dist/components.css?v=744
+ 1. /boutique/css/dist/base.css?v=306
+ 2. /boutique/css/dist/critical-home.css?v=17
+ 3. /boutique/css/dist/components.css?v=745
+ 4. /boutique/css/dist/components.css?v=745
  5. /boutique/css/dist/desktop.css?v=170
 ```
 
