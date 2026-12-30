@@ -179,19 +179,15 @@ test.describe('Hub live · cockpit maquette C — desktop 1440', () => {
     expect(posts).toHaveLength(0);
   });
 
-  test('rôles : agent et admin voient l’engagement désactivé avec une raison courte, un seul primaire actif', async ({ page }) => {
-    for (const key of ['agent', 'admin']) {
-      await mount(page, { source: snapshot('draft', ROLES[key]) });
-      await selectPo(page);
-      const button = page.locator('[data-hlc-action="authorize-commitment"]');
-      await expect(button).toBeDisabled();
-      const reason = (await button.locator('xpath=following-sibling::*[1]').innerText()).trim();
-      expect(reason.split(/\s+/).length).toBeLessThanOrEqual(8);
-      expect(await enabledPrimaries(page).count()).toBeLessThanOrEqual(1);
-      // Le cockpit relit en continu : on quitte la page avant de changer ses réponses, sinon une lecture reçoit deux réponses.
-      await page.goto('about:blank');
-      await page.unrouteAll({ behavior: 'wait' });
-    }
+  // Une page neuve par rôle : changer les réponses d'une page qui relit en continu rendait ce test instable.
+  for (const key of ['agent', 'admin']) test(`rôle ${key} : l’engagement est désactivé avec une raison courte, un seul primaire actif`, async ({ page }) => {
+    await mount(page, { source: snapshot('draft', ROLES[key]) });
+    await selectPo(page);
+    const button = page.locator('[data-hlc-action="authorize-commitment"]');
+    await expect(button).toBeDisabled();
+    const reason = (await button.locator('xpath=following-sibling::*[1]').innerText()).trim();
+    expect(reason.split(/\s+/).length).toBeLessThanOrEqual(8);
+    expect(await enabledPrimaries(page).count()).toBeLessThanOrEqual(1);
   });
 
   test('responsable : valider l’engagement poste la pièce une seule fois malgré le double clic', async ({ page }) => {
