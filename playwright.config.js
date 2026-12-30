@@ -44,6 +44,7 @@ const DASHBOARD_SPECS = [
   'purchasing-workspace',
   'pricing-atelier-mock',
   'pricing-atelier-views',
+  'v44-finance-canon',
   'hub-live-execution',
   'hub-global-board',
   'hub-v42-direction-form',

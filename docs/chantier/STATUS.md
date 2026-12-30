@@ -15,7 +15,10 @@
 - **Livré avant :** fiche universelle (#5967) et Atelier V12d (#5968), servis sur le staging.
 - **Vérifié :** les comptes de recette `finance` et `sourcing` n'ont pas le droit d'agir sur leur poste ; ce n'est pas un défaut.
 - **Relais :** « Suivi Hub (lecture) » menait à un refus. Décision propriétaire : le relais doit savoir ce qui part bientôt. Son comptoir affiche « Bientôt en départ » (tout est au Hub), l'entrée fermée disparaît.
-- **Suite :** Finance (huit onglets), Marchés, Sourcing et fournisseurs, puis registres commerciaux. Hub, relais et transitaire gardent leurs postes dédiés.
+- **Finance (30/12) :** trois onglets canoniques en supervision (Situation, Trésorerie, Journal & rapprochement). Les huit onglets, le menu « Autres actions » et le formulaire de politique de caisse répété sont remplacés par des rubriques ; les contrôleurs d'écriture sont inchangés. Postes finance et relais conservés.
+- **Assistant unique :** `scripts/v43-front/assistant.js`, sans écriture ni service. Prochain écran : le brancher, ne pas en créer un autre.
+- **Empreintes :** `data-geste`, registre `governance/gestes-interface.json`, contrôlé par `gestes-interface.test.js`. Toute nouvelle surface y déclare ses gestes ; les nouveaux tests Chromium s'en servent pour agir et vérifient toujours ce que voit l'utilisateur.
+- **Suite :** Marchés, Sourcing et fournisseurs, puis registres commerciaux. Hub, relais et transitaire gardent leurs postes dédiés.
 
 ## Fiche universelle V3g et Atelier économique V12d — 30/12/2026 (Claude)
 

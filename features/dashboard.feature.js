@@ -697,6 +697,7 @@ module.exports = {
       'dashboards/v43/v43-tokens.css',
       'dashboards/v43/v43-compact.css',
       'dashboards/v43/canon-navigation.css',
+      'dashboards/v43/v43-assistant.js',
       'dashboards/v43/v43-compact.js',
       'dashboards/v43/v43.css',
       'dashboards/v43/v43-render.js',

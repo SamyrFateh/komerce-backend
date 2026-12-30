@@ -257,11 +257,6 @@
       if (hero) {
         if (!hero.classList.contains('km-compact-return')) {
           hero.classList.add('km-compact-hero');
-          const shortcuts = hero.nextElementSibling;
-          if (shortcuts?.matches('.tabs') && !hero.querySelector('.km-compact-shortcuts')) {
-            shortcuts.classList.add('km-compact-shortcuts');
-            hero.append(shortcuts);
-          }
         }
         addContext(hero, main);
       }
