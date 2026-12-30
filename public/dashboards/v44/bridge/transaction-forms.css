@@ -1991,9 +1991,9 @@ html:has(dialog.tv-sheet-dialog[open]),body:has(dialog.tv-sheet-dialog[open]){ov
 [data-v44-to-validate] .tv-sheet-dialog:has(.tv-preview[data-fullscreen=true]) :is(.tv-sheet-header,.tv-sheet-footer,.tv-v3a-editor){visibility:hidden!important}
 
 /* Fiche universelle : « Voir » (page client en grand) et « Modifier » (saisie étroite, effet à droite). */
-[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-card{grid-template-columns:minmax(340px,420px) minmax(0,1fr)}
-[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-rubriques{gap:2px;margin:4px 0 0}
-html body [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-rubriques>button{min-height:36px;padding:4px 9px;border-color:transparent;border-radius:6px 6px 0 0;background:transparent;font-size:13px}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-card{grid-template-columns:minmax(340px,460px) minmax(0,1fr)}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-rubriques{gap:0;margin:4px 0 0}
+html body [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-rubriques>button{min-height:36px;padding:4px 7px;white-space:nowrap;border-color:transparent;border-radius:6px 6px 0 0;background:transparent;font-size:13px}
 html body [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-rubriques>button[aria-pressed=true]{background:var(--kmc-n2-wash);border-color:var(--kmc-n2-line);border-bottom:2px solid var(--kmc-n2-gold)}
 html body [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-card .tv-v3a-editor>.tv-rubrique-off{display:none}
 [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-rubriques+.tv-v3a-line,[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-rubrique-off+.tv-v3a-line{margin-top:4px;padding-top:0;border-top:0}
@@ -2041,4 +2041,24 @@ html body [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-media-bar>
  [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-v3a-editor textarea{min-height:52px;height:52px}
  [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-v3a-editor .tv-alert{padding:6px 10px;font-size:12px}
  [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] :is(.tv-fiche-review,.tv-fiche-publication) .tv-v3a-gallery .tv-v3a-thumb{height:50px;max-height:50px;min-height:50px!important}
+}
+
+/* Onglet Fournisseur : mêmes blocs à la création et sur une fiche existante ; libellé au-dessus, valeur dessous. */
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-blocs{display:grid;gap:4px}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-blocs>.tv-bloc:first-of-type{margin-top:0;padding-top:0;border-top:0}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc .tv-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc .tv-field-grid>.tv-data-field{padding:8px 11px;gap:3px}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc .tv-field-grid>.is-wide{grid-column:1/-1}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc .tv-field-grid>.is-missing{background:#fff8e8;border-color:#f0dcae}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc .is-missing .tv-field-value{color:#8a5708}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc dt{font-size:12px;font-weight:500;color:var(--tv-muted)}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc dd{margin:0;gap:2px}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc[data-bloc=references] .tv-field-grid{gap:0}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc[data-bloc=references] .tv-data-field{padding:7px 0;border:0;border-bottom:1px solid var(--tv-line);border-radius:0;background:transparent}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc[data-bloc=references] .tv-field-value{font-size:12.5px;font-weight:500}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-file-tag{display:inline-flex;align-items:center;gap:8px;font-size:12px}
+@media(min-width:980px){[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc .tv-two{gap:10px}}
+@media(min-width:980px) and (min-height:860px){
+ [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc{gap:9px}
+ [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-bloc :is(input:not([type=file]),select){min-height:38px}
 }

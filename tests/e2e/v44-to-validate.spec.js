@@ -52,7 +52,7 @@ test('Direction : photo retirée, rayon et vérification exigés, prix seulement
   await expect(page.locator('.tv-media-panel').getByText(/1 \/ 2 sélectionnées/)).toBeVisible();
   await expect(page.locator('.tv-prices input')).toHaveCount(0);
   await rubrique(page, 'Fournisseur');
-  await expect(page.getByText('Données techniques · à compléter (1)')).toBeVisible();
+  await expect(page.locator('.tv-gaps')).toHaveText(/^À compléter : /);
   await expect(page.locator('.tv-sheet-dialog details')).toHaveCount(0);
   await page.getByRole('button', { name: 'Valider la fiche' }).click();
   await expect(page.locator('.tv-sheet-dialog .tv-status')).toHaveText('Cochez la vérification des photos.');
@@ -337,4 +337,18 @@ test('À valider : photo déposée dans la fiche, un seul bouton d’édition, c
  await page.getByRole('button',{name:'Retirer photo 15'}).click();await expect(page.locator('.tv-media-tile.is-out')).toHaveCount(1);
  for(const pane of ['.tv-sheet-content','.tv-v3a-editor','.tv-v3a-preview'])expect(await page.locator(pane).evaluate(n=>n.scrollHeight-n.clientHeight)).toBeLessThanOrEqual(1);
  const toggle=page.locator('[data-geste="fiche.modifier"]');await expect(toggle).toHaveCount(1);await expect(toggle).toHaveText('Revenir à la fiche');await toggle.click();await expect(toggle).toHaveText('Modifier');await expect(page.locator('.tv-v3a-editor')).toBeHidden();
+});
+
+test('Fournisseur : mêmes blocs à la création Hub et locale, préremplis avec ce que Komerce sait déjà',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ const shelves=[{category:'maison',category_label:'Maison',subcategory:'deco',label:'Déco',customs_label:'Décoration',estimated_weight_kg:0.4}];
+ await open(page,{'/product-sheet/form':{currencies:['AED','EUR'],shelves,suppliers:[{id:'s1',name:'Deira',phone:'+971 1',used:true,currency:'EUR'},{id:'s2',name:'Nouveau',phone:null,used:false,currency:null}]},'/to-validate?view=todo':{counts:{todo:0,done:0},items:[]}},'mount');
+ await page.locator('[data-geste="fiche.creer"]').first().click();await rubrique(page,'Fournisseur');
+ const money=page.getByLabel('Monnaie');await expect(money).toHaveValue('EUR');await expect(page.getByText('+971 1 · dernier achat en EUR')).toBeVisible();
+ // Une monnaie choisie à la main n'est plus remplacée.
+ await money.selectOption('AED');await page.getByLabel('Acheté à').selectOption('s2');await page.getByLabel('Acheté à').selectOption('s1');await expect(money).toHaveValue('AED');
+ await expect(page.locator('.tv-bloc:visible h2')).toHaveText(['Fournisseur','Achat','Références']);
+ await rubrique(page,'Produit');await page.locator('select[name=shelf]').selectOption('maison|deco');await rubrique(page,'Logistique');
+ // Le poids moyen est une indication : le champ reste vide.
+ await expect(page.getByText('Laissé vide, le poids sera estimé à 400 g · Douane proposée : Décoration')).toBeVisible();await expect(page.locator('[name=weight_g]')).toHaveValue('');
 });

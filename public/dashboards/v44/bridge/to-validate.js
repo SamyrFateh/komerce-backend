@@ -52,7 +52,7 @@
  function focusSheet(card,win){win.requestAnimationFrame(()=>{const dialog=card.closest('.tv-sheet-dialog');if(!dialog?.isConnected)return;if(!dialog.open)dialog.showModal();dialog.querySelector('.tv-sheet-content').scrollTop=0;dialog.querySelector('.tv-back').focus({preventScroll:true});});}
  function mirrorStatus(body,status,text,bad){status.textContent=text;status.classList.toggle('is-error',bad);const n=body.querySelector('.tv-sheet-dialog .tv-status');if(n){n.textContent=text;n.classList.toggle('is-error',bad);}}
  // Rubriques de la saisie : une à la fois, sans dépliant. Un bloc '*' reste toujours visible.
- const RUBRIQUES={produit:['Produit','fiche.rubrique-produit'],photos:['Photos','fiche.rubrique-photos'],variantes:['Variantes','fiche.rubrique-variantes'],prix:['Prix','fiche.rubrique-prix'],fournisseur:['Fournisseur','fiche.rubrique-fournisseur']};
+ const RUBRIQUES={produit:['Produit','fiche.rubrique-produit'],photos:['Photos','fiche.rubrique-photos'],variantes:['Variantes','fiche.rubrique-variantes'],prix:['Prix','fiche.rubrique-prix'],fournisseur:['Fournisseur','fiche.rubrique-fournisseur'],logistique:['Logistique','fiche.rubrique-logistique']};
  function rubriques(editor,{el,btn}){
   const nav=el('div',null,null,'tabs tv-rubriques');nav.setAttribute('role','group');nav.setAttribute('aria-label','Rubriques de la fiche');let current='produit';
   // Tout bloc ajouté depuis l'appel précédent appartient à cette rubrique.
@@ -67,6 +67,10 @@
   const get=()=>sheet.dialog.dataset.ficheMode,toggle=btn(['Modifier','fiche.modifier'],null,()=>set(get()==='modifier'?'voir':'modifier'),'tv-mode');
   sheet.cross.before(toggle);set(initial);return {set,get};
  }
+ /** Onglet Fournisseur : les mêmes blocs, dans le même ordre, à la création (Hub ou locale) et sur une fiche existante. */
+ const BLOCS={fournisseur:'Fournisseur',achat:'Achat',logistique:'Logistique et douane',references:'Références'};
+ function bloc(parent,key,{el}){const s=el('section',null,parent,'tv-v3a-line tv-bloc');s.dataset.bloc=key;el('h2',BLOCS[key],s);const grid=el('dl',null,s,'tv-field-grid');
+  return {s,grid,tile:(label,value,{note='',tone='',wide=false}={})=>{const t=el('div',null,grid,'tv-data-field'+(wide?' is-wide':'')+(tone?' is-'+tone:''));el('dt',label,t);const d=el('dd',null,t);if(value!=null)el('span',value,d,'tv-field-value');if(note)el('small',note,d,'tv-field-subtle');return d;}};}
  /** Dépôt de fichiers : glisser, ou cliquer pour choisir. Même zone à la création, à la validation et après. */
  function dropZone(parent,{label,hint,accept,geste,name,onFiles},{el,btn}){
   const zone=el('div',null,parent,'tv-v3a-drop tv-drop'),input=el('input',null,zone);input.type='file';input.multiple=true;input.accept=accept;input.hidden=true;if(name)input.dataset.files=name;
@@ -195,8 +199,8 @@
   const groups={};for(const x of form.shelves){const g=groups[x.category]||(groups[x.category]=Object.assign(el('optgroup',null,shelf),{label:x.category_label}));el('option',x.label,g).value=x.category+'|'+x.subcategory;}
   const description=el('textarea',null,el('label','Description',editor));description.name='description';description.rows=3;description.maxLength=4000;
   const characteristic=section('Caractéristiques'),drawn=el('div',null,characteristic.s,'tv-facts');el('small','Suggestions Komerce ; sélection manuelle lors de la validation de la fiche.',characteristic.s,'tv-note');
-  let chosen=false,turn=0,timer=null;let currentFacts=[];shelf.addEventListener('change',()=>{chosen=true;shelfNote.hidden=true;});
-  const suggest=async()=>{const mine=++turn,text=name.value.trim();let out=null;try{if(text.length>=3)out=await call(base+'/suggest?name='+encodeURIComponent(text));}catch{}if(mine!==turn||!card.isConnected)return;currentFacts=out?.facts||[];drawn.replaceChildren();for(const f of currentFacts){const n=el('div',null,drawn);icon(f.icon,n);el('span',f.label,n);}if(!chosen){shelf.value=out?.shelf?out.shelf.category+'|'+out.shelf.subcategory:'';if(shelf.selectedIndex<0)shelf.value='';shelfNote.hidden=!shelf.value;shelfNote.textContent=shelf.value?'Rayon proposé par Komerce ('+out.shelf.origin+'). Changez-le s’il est faux.':'';}refreshPreview();};
+  let chosen=false,turn=0,timer=null,shelfHint=()=>{};let currentFacts=[];shelf.addEventListener('change',()=>{chosen=true;shelfNote.hidden=true;});
+  const suggest=async()=>{const mine=++turn,text=name.value.trim();let out=null;try{if(text.length>=3)out=await call(base+'/suggest?name='+encodeURIComponent(text));}catch{}if(mine!==turn||!card.isConnected)return;currentFacts=out?.facts||[];drawn.replaceChildren();for(const f of currentFacts){const n=el('div',null,drawn);icon(f.icon,n);el('span',f.label,n);}if(!chosen){shelf.value=out?.shelf?out.shelf.category+'|'+out.shelf.subcategory:'';if(shelf.selectedIndex<0)shelf.value='';shelfNote.hidden=!shelf.value;shelfNote.textContent=shelf.value?'Rayon proposé par Komerce ('+out.shelf.origin+'). Changez-le s’il est faux.':'';shelfHint();}refreshPreview();};
   name.addEventListener('input',()=>{turn++;win.clearTimeout(timer);timer=win.setTimeout(suggest,400);});
   parts.take('produit');
   const variant=section('Variantes'),list=el('div',null,variant.s,'tv-variants'),variants=[];let count=null;
@@ -224,13 +228,25 @@
   el('h3','Vidéo du produit',media.s);const videoActions=el('div',null,media.s,'tv-v3a-row');const videoImport=btn('Importer une vidéo',videoActions,()=>{});videoImport.disabled=true;videoImport.title='Service d’import vidéo non disponible';const link=btn('Lien externe',videoActions,()=>video.focus());const video=field(media.s,'Lien vidéo HTTPS','video_url',{hint:'https://…'});video.type='url';const watch=btn('Visionner la vidéo',media.s,()=>showMedia(media.s,{kind:'video',url:video.value.trim()},{el,btn,win}));watch.hidden=true;video.addEventListener('input',()=>{watch.hidden=!/^https:\/\//i.test(video.value.trim())||!safeMediaUrl(video.value.trim(),win);});el('small','Import direct non raccordé ; le lien HTTPS est enregistré par le serveur.',media.s,'tv-note');
   parts.take('photos');
   const checks=el('p','',editor,'tv-note tv-reste');checks.setAttribute('role','status');parts.take('*');heading.after(checks);
-  const supplier=section('Fournisseur');const seller=form.suppliers.length?field(supplier.s,'Acheté à','supplier_id',{options:[...form.suppliers.map(x=>[x.id,x.name]),['','+ Nouveau vendeur…']]}):null;
-  const fresh=el('div',null,supplier.s,'tv-two'),vendor=field(fresh,'Nom du vendeur','supplier_name',{max:120}),phone=field(fresh,'Téléphone (facultatif)','supplier_phone',{max:40});phone.type='tel';const swap=()=>{fresh.hidden=Boolean(seller&&seller.value);};if(seller)seller.addEventListener('change',swap);swap();const supplierRef=field(supplier.s,'Référence produit fournisseur (facultative)','reference',{max:120});
-  const purchase=el('section',null,editor,'tv-v3a-line');el('h2','Achat et justificatifs · facultatifs pour un brouillon',purchase);const two=el('div',null,purchase,'tv-two'),buy=field(two,form.currencies.length===1?'Prix d’achat, une pièce ('+form.currencies[0]+')':'Prix d’achat, une pièce','price',{number:true}),money=form.currencies.length>1?field(two,'Monnaie','currency',{options:form.currencies.map(c=>[c,c])}):null;count=field(two,'Nombre de pièces achetées','quantity',{number:true});syncVariants();const ref=field(purchase,'Facture ou reçu : numéro, ou photo ci-dessous','proof',{max:200});
-  const proofInput=el('input',null,purchase);proofInput.type='file';proofInput.multiple=true;proofInput.accept='image/jpeg,image/png,image/webp';proofInput.dataset.files='proofs';proofInput.setAttribute('aria-label','Photo de facture ou de reçu');const proofList=el('div',null,purchase,'tv-v3a-row');const paintProof=()=>{proofList.replaceChildren();for(const f of proofs){const tile=el('span',f.name,proofList);btn('Retirer',tile,()=>{proofs.splice(proofs.indexOf(f),1);paintProof();});}};proofInput.addEventListener('change',()=>{for(const f of proofInput.files)if(proofs.length<5&&f.size<=5*1024*1024&&['image/jpeg','image/png','image/webp'].includes(f.type))proofs.push(f);proofInput.value='';paintProof();});
-  if(!local){field(purchase,'Poids d’une pièce en grammes (facultatif)','weight_g',{number:true});const dims=el('div',null,purchase,'tv-two');for(const [k,l] of [['l_cm','Longueur (cm)'],['w_cm','Largeur (cm)'],['h_cm','Hauteur (cm)']])field(dims,l,k,{number:true});}
+  const vendorBloc=bloc(editor,'fournisseur',{el});vendorBloc.grid.remove();const supplier={s:vendorBloc.s};const seller=form.suppliers.length?field(supplier.s,'Acheté à','supplier_id',{options:[...form.suppliers.map(x=>[x.id,x.name]),['','+ Nouveau vendeur…']]}):null;
+  const sellerNote=el('small','',supplier.s,'tv-note');
+  const fresh=el('div',null,supplier.s,'tv-two'),vendor=field(fresh,'Nom du vendeur','supplier_name',{max:120}),phone=field(fresh,'Téléphone (facultatif)','supplier_phone',{max:40});phone.type='tel';
+  const purchase=bloc(editor,'achat',{el}).s;purchase.querySelector('dl').remove();el('small','Facultatif pour un brouillon.',purchase,'tv-note');const two=el('div',null,purchase,'tv-two'),buy=field(two,form.currencies.length===1?'Prix d’achat, une pièce ('+form.currencies[0]+')':'Prix d’achat, une pièce','price',{number:true}),money=form.currencies.length>1?field(two,'Monnaie','currency',{options:form.currencies.map(c=>[c,c])}):null;
+  const pieces=el('div',null,purchase,'tv-two');count=field(pieces,'Nombre de pièces achetées','quantity',{number:true});syncVariants();const ref=field(pieces,'N° de facture ou de reçu','proof',{max:200});
+  // Ce que Komerce sait déjà du vendeur choisi ; une monnaie choisie à la main n'est plus remplacée.
+  let moneyTouched=false;money?.addEventListener('change',()=>{moneyTouched=true;});
+  const swap=()=>{const known=form.suppliers.find(x=>x.id===seller?.value);fresh.hidden=Boolean(known);sellerNote.textContent=known?[known.phone,known.used?(known.currency?'dernier achat en '+known.currency:'déjà utilisé'):'premier produit chez ce vendeur'].filter(Boolean).join(' · '):'';sellerNote.hidden=!known;if(money&&!moneyTouched&&known?.currency)money.value=known.currency;};if(seller)seller.addEventListener('change',swap);swap();
+  const proofList=el('div',null,null,'tv-v3a-row'),paintProof=()=>{proofList.replaceChildren();for(const f of proofs){const tile=el('span',f.name+' ',proofList,'tv-file-tag');btn('Retirer',tile,()=>{proofs.splice(proofs.indexOf(f),1);paintProof();sync();});}};
+  dropZone(purchase,{label:'Ajouter la facture ou le reçu',hint:'Photo, 5 au plus',accept:'image/jpeg,image/png,image/webp',geste:'fiche.justificatifs',name:'proofs',onFiles:files=>{const refused=[];for(const f of files){if(proofs.length>=5)refused.push(f.name+' : cinq au plus');else if(!['image/jpeg','image/png','image/webp'].includes(f.type))refused.push(f.name+' : photo JPG, PNG ou WebP');else if(f.size>5*1024*1024)refused.push(f.name+' : 5 Mo au plus');else proofs.push(f);}if(refused.length)say(refused.join(' · '),true);paintProof();dirty=true;sync();}},{el,btn});purchase.append(proofList);
+  const refs=bloc(editor,'references',{el});refs.grid.remove();const supplierRef=field(refs.s,'Référence du produit chez le vendeur (facultatif)','reference',{max:120,hint:'Laissé vide, Komerce en crée une'});
+  parts.take('fournisseur');
+  const logistic=bloc(editor,'logistique',{el});
+  if(local)logistic.tile('Poids, dimensions et douane','Sans objet',{note:'inutile pour un achat sur place',wide:true});
+  else{logistic.grid.remove();const weight=field(logistic.s,'Poids d’une pièce, en grammes','weight_g',{number:true}),estimate=el('small','',logistic.s,'tv-note'),dims=el('div',null,logistic.s,'tv-two');for(const [k,l] of [['l_cm','Longueur (cm)'],['w_cm','Largeur (cm)'],['h_cm','Hauteur (cm)']])field(dims,l,k,{number:true});
+   // Une moyenne reste une estimation : elle s'affiche en indication, jamais comme une valeur saisie.
+   const hint=()=>{const x=form.shelves.find(v=>v.category+'|'+v.subcategory===shelf.value),grams=Math.round(Number(x?.estimated_weight_kg||0)*1000);weight.placeholder=grams?'Estimé : '+grams:'';estimate.textContent=!x?'Choisissez le rayon : Komerce propose le poids moyen et la douane.':[grams?'Laissé vide, le poids sera estimé à '+grams+' g':null,x.customs_label?'Douane proposée : '+x.customs_label:'Douane à choisir à la validation'].filter(Boolean).join(' · ');};shelfHint=hint;shelf.addEventListener('change',hint);hint();}
   const photoMap=el('div',null,variant.s);btn('Associer les photos aux variantes',photoMap,()=>{photoMap.querySelectorAll('label').forEach(x=>x.remove());for(const entry of photos){const pick=el('select',null,el('label',entry.original,photoMap));el('option','Toutes les variantes',pick).value='';for(const v of variants)if(v.label.value.trim())el('option',v.label.value.trim(),pick).value=v.label.value.trim();pick.value=photoChoices.get(entry)||'';pick.addEventListener('change',()=>{photoChoices.set(entry,pick.value);refreshPreview();});}});
-  parts.take('fournisseur');parts.ready(checks);
+  parts.take('logistique');parts.ready(checks);
   refreshPreview=previewSheet(preview,()=>({name:name.value,description:description.value,category:shelf.value?shelf.selectedOptions[0]?.textContent:'',images:photos.map(x=>({url:imageUrls.get(x),choice:photoChoices.get(x)||''})),choices:variants.length?[{axis:'',values:variants.map(v=>v.label.value.trim()).filter(Boolean)}]:[],facts:currentFacts,video:video.value.trim()}),{el,btn,win});
   const purchaseEntered=()=>Boolean(buy.value.trim()||(!variants.length&&count.value.trim())||variants.some(v=>v.pieces.value.trim()||v.unitPrice.value.trim())||ref.value.trim()||proofs.length);
   const actions=el('div',null,sheet.footer,'tv-actions');send=el('button','Enregistrer le brouillon',actions,'is-primary');send.type='submit';send.dataset.geste='fiche.creer-enregistrer';send.setAttribute('form',card.id);
@@ -269,7 +285,7 @@
   const previous=Array.from(list.children).find(n=>n.dataset.productRef===state.ref);if(previous?.tagName==='BUTTON')previous.focus({preventScroll:true});
  }
  function drawPurchase(parent,{el,btn,call,market=false,url,run,say,before=null}){
-    const purchase=el('section',null,parent,'tv-media-panel');if(before)parent.insertBefore(purchase,before);el('h3','Offre fournisseur',purchase);
+    const purchase=el('div',null,parent,'tv-purchase');if(before)before.after(purchase);
     const fields=el('div',null,purchase,'tv-two'),inputs=[];const field=(parent,label)=>{const l=el('label',label,parent),i=el('input',null,l);inputs.push(i);return i;};
     const amount=field(fields,'Prix d’achat de base');amount.inputMode='decimal';const proof=field(fields,'Référence du devis, bon ou reçu');proof.maxLength=200;
     let currencyInput=null;const rows=el('div',null,purchase),lines=[];const saveOffer=btn(market?'Confirmer et approuver l’offre':'Enregistrer l’offre Hub',purchase,()=>run(async()=>{
@@ -382,16 +398,16 @@
      pick.addEventListener('change',()=>{const o=p.fact_options.find(x=>x.key===pick.value);if(o){facts=[...facts,o];paintFacts();}});}refreshPreview();};
    paintFacts();
    // Rayon, fournisseur, choix
-   const source=el('section',null,null,'tv-v3a-line');el('h2','Fournisseur et circuit',source);const rows=el('dl',null,source,'tv-rows'),row=label=>{const r=el('div',null,rows,'tv-data-field');el('dt',label,r);return el('dd',null,r);};
+   const source=el('div',null,null,'tv-blocs'),blocs=Object.fromEntries(Object.keys(BLOCS).map(k=>[k,bloc(source,k,{el})]));
    const shelfLabel=el('label','Rayon',null),shelf=el('select',null,shelfLabel);right.insertBefore(shelfLabel,pictograms);right.insertBefore(descLabel,pictograms);shelf.name='shelf';shelf.setAttribute('aria-label','Rayon');el('option','Choisir…',shelf).value='';
    for(const c of p.categories){const g=el('optgroup',null,shelf);g.label=c.label;for(const s of c.subcategories)el('option',s.label,g).value=c.key+'|'+s.key;}
    shelf.value=p.category&&p.subcategory?p.category+'|'+p.subcategory:'';if(shelf.selectedIndex<0)shelf.value='';if(p.shelf_origin)el('small','proposé : '+p.shelf_origin,shelfLabel);
-   let customs=null;if(p.customs){customs=el('select',null,row('Douane'));customs.setAttribute('aria-label','Catégorie de douane');el('option','Choisir…',customs).value='';for(const c of p.customs.options)el('option',c.label,customs).value=c.key;customs.value=p.customs.value;if(customs.selectedIndex<0)customs.value='';}
-   const supplierField=row('Fournisseur');el('strong',p.supplier.name||'Non renseigné',supplierField,'tv-field-value');
-   if(p.supplier.automatic)el('small','Rattachement proposé',supplierField,'tv-field-subtle');
-   else if(!p.supplier.linked)el('small','À rattacher',supplierField,'tv-field-warning');
-   const circuitField=row('Origine / circuit'),circuits=[p.origin||meta.origin,p.circuit||meta.circuit,p.only_market].filter(x=>x&&x!=='Non renseigné');
-   if(circuits.length){const tags=el('div',null,circuitField,'tv-circuit-tags');for(const [i,value] of circuits.entries())el('span',value,tags,i===0?'tv-origin-tag':'tv-circuit-tag');}else el('span','Non renseigné',circuitField);
+   let customs=null;if(p.customs){customs=el('select',null,blocs.logistique.tile('Douane',null,{note:p.customs.value?'proposée d’après le rayon':'à choisir',tone:p.customs.value?'':'missing'}));customs.setAttribute('aria-label','Catégorie de douane');el('option','Choisir…',customs).value='';for(const c of p.customs.options)el('option',c.label,customs).value=c.key;customs.value=p.customs.value;if(customs.selectedIndex<0)customs.value='';}
+   const link=p.supplier.automatic?'Rattachement proposé':p.supplier.linked?'':'À rattacher';
+   blocs.fournisseur.tile('Fournisseur',p.supplier.name||'Non renseigné',{note:[p.supplier.phone,link].filter(Boolean).join(' · '),tone:p.supplier.name&&link!=='À rattacher'?'':'missing'});
+   const circuits=[...new Set([p.origin||meta.origin,p.circuit||meta.circuit,p.only_market].filter(x=>x&&x!=='Non renseigné'))];
+   const circuitField=blocs.fournisseur.tile('Origine / circuit',circuits.length?null:'Non renseigné');
+   if(circuits.length){const tags=el('div',null,circuitField,'tv-circuit-tags');for(const [i,value] of circuits.entries())el('span',value,tags,i===0?'tv-origin-tag':'tv-circuit-tag');}
    parts.take('produit');
    const variantField=el('div',null,right,'tv-v3a-line');el('h2','Variantes',variantField);
    const choiceNode=el('div',p.choices.length?'Chargement des libellés…':'Modèle unique',variantField,'tv-choice-values');
@@ -480,11 +496,14 @@
 
    if(p.checks.length){const assistant=el('section',null,right,'tv-v3a-line');el('h2','À vérifier avant validation',assistant);const ul=el('ul',null,assistant);p.checks.forEach(c=>el('li',c,ul));parts.take('produit');}right.append(source);
    // Tout ce que Komerce a rempli : visible, avec son origine, jamais demandé.
-   const auto=el('section',null,right,'tv-v3a-line tv-auto'),gaps=p.technical.filter(t=>t.status==='MISSING').map(t=>t.label.toLowerCase());
-   el('h2','Données techniques'+(gaps.length?' · à compléter ('+gaps.length+')':' · complètes'),auto);const autoRows=el('dl',null,auto,'tv-rows');
-   if(p.source_title!==p.name){const rr=el('div',null,autoRows);el('dt','Titre fournisseur',rr);el('dd',p.source_title,rr);}if(p.choices.length){const rr=el('div',null,autoRows);el('dt','Valeurs fournisseur (inchangées)',rr);el('dd',p.choices.map(c=>c.axis+' : '+c.values.join(', ')).join(' · '),rr);}
-   for(const t of p.technical){const r=el('div',null,autoRows);el('dt',t.label,r);const d=el('dd',t.value||(t.status==='NOT_NEEDED'?'Sans objet':'Inconnu'),r,t.status==='MISSING'?'is-warning':'');el('small',STATUS[t.status]+(t.origin?' · '+t.origin:''),d);}
-   if(p.proofs){const files=p.proofs.files||[],r=el('div',null,autoRows);el('dt','Justificatifs',r);const d=el('dd',p.proofs.reference||'',r);files.forEach((f,n)=>{const a=el('a',(n||p.proofs.reference?' ':'')+'Pièce '+(n+1),d);if(f.private){a.removeAttribute('href');a.textContent='Justificatif privé reçu';}else{a.href=f.url;a.target='_blank';a.rel='noopener noreferrer';}});}
+   const auto=blocs.achat.s,shown=p.technical.filter(t=>!(p.customs&&t.label==='Douane')&&!(p.purchase_pending&&['Prix d’achat','Annoncé par le vendeur','Disponible chez le fournisseur'].includes(t.label))),gaps=shown.filter(t=>t.status==='MISSING').map(t=>t.label);
+   source.prepend(el('p',gaps.length?'À compléter : '+gaps.join(' · '):'Tout est renseigné.',null,'tv-note tv-gaps'));
+   // Réel : la valeur seule. Estimé, calculé ou manquant : c'est écrit sous la valeur.
+   for(const t of shown){const target=blocs[t.group]||blocs.references,missing=t.status==='MISSING';target.tile(t.label,t.value||(t.status==='NOT_NEEDED'?'Sans objet':'Inconnu'),{note:missing?'':t.status==='REAL'||t.status==='NOT_NEEDED'?t.origin&&t.origin!=='fournisseur'?t.origin:'':STATUS[t.status]+(t.origin?' · '+t.origin:''),tone:missing?'missing':'',wide:t.group==='references'});}
+   right.append(blocs.logistique.s);blocs.logistique.s.dataset.rubrique='logistique';
+   if(p.source_title!==p.name)blocs.references.tile('Titre d’origine',p.source_title,{wide:true});
+   if(p.choices.length)blocs.references.tile('Valeurs d’origine',p.choices.map(c=>c.axis+' : '+c.values.join(', ')).join(' · '),{wide:true});
+   if(p.proofs){const files=p.proofs.files||[],d=blocs.achat.tile('Justificatifs',p.proofs.reference||null,{wide:true});files.forEach((f,n)=>{const a=el('a',(n||p.proofs.reference?' ':'')+'Pièce '+(n+1),d);if(f.private){a.removeAttribute('href');a.textContent='Justificatif privé reçu';}else{a.href=f.url;a.target='_blank';a.rel='noopener noreferrer';}});}
    if(p.only_market)el('p','Produit local, vendu seulement dans ce pays : '+p.only_market+'. ',right,'tv-note');
    // Prix : un conseil. Chaque responsable décide du sien sur son marché.
    parts.take('fournisseur');
@@ -500,7 +519,7 @@
    if(editing&&p.photos.some(f=>f.staged)){const label=el('label',null,sheet.footer,'tv-confirm');newPhotoConsent=el('input',null,label);newPhotoConsent.type='checkbox';el('span','Les nouvelles photos conservées montrent ce produit et ne comportent aucun texte client à qualifier.',label);}
    const actions=el('div',null,sheet.footer,'tv-actions');
    const run=async work=>{if(busy)return;busy=true;for(const b of actions.children)b.disabled=true;try{await work();}catch(error){say(error.message,true);}finally{busy=false;for(const b of actions.children)b.disabled=false;}};
-   if(p.purchase_pending)drawPurchase(right,{el,btn,call,market,url:reviewBase+'/'+encodeURIComponent(p.product_ref)+'/purchase',run,say,before:auto});
+   if(p.purchase_pending)drawPurchase(auto,{el,btn,call,market,url:reviewBase+'/'+encodeURIComponent(p.product_ref)+'/purchase',run,say,before:auto.querySelector('h2')});
    {const offer=right.querySelector(':scope > section:not([data-rubrique])');if(offer)offer.dataset.rubrique='fournisseur';}
    parts.take('*');parts.ready(heading);if(meta.rubrique)parts.show(meta.rubrique);
    // Un contrôle manquant ouvre la rubrique où il se règle.

@@ -32,5 +32,5 @@ test('Hub : liste et dossier derrière le droit responsable existant, un seul é
  const route=fs.readFileSync(path.join(root,'routes/hub-station.js'),'utf8'), ui=fs.readFileSync(path.join(root,'public/dashboards/v44/bridge/to-validate.js'),'utf8');
  assert.match(route,/router.get\('\/product-sheet\/purchases', responsible, sheetHandler/);
  assert.match(route,/router.post\('\/product-sheet\/:productRef\/purchase', responsible, sheetHandler/);
- assert.equal((ui.match(/function drawPurchase\(/g)||[]).length,1);assert.match(ui,/drawPurchase\(sheet.content,/);assert.match(ui,/drawPurchase\(right,/);
+ assert.equal((ui.match(/function drawPurchase\(/g)||[]).length,1);assert.match(ui,/drawPurchase\(sheet.content,/);assert.match(ui,/drawPurchase\(auto,/);
 });
