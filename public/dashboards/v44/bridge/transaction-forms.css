@@ -673,7 +673,7 @@ html[data-v44-physical-post="hub"] body:has(#app[data-v44-hub-reading]) #scanDoc
  margin:0;padding:8px 0;
 }
 [data-v44-shipping-reader] .v44-logistics-secondary > summary {cursor:pointer;font-size:13px;font-weight:600;}
-[data-v44-shipping-reader] .v44-logistics-secondary:not([open]) > :not(summary){display:none!important;}
+[data-v44-shipping-reader] details.v44-logistics-secondary:not([open]) > :not(summary){display:none!important;}
 [data-v44-shipping-reader] [data-v44-journey-search-status]:empty{display:none;}
 [data-v44-shipping-reader] .v44-journey-queue > section[hidden]{display:none!important;}
 [data-v44-shipping-reader] .v44-journey-row[aria-current="true"] {outline:2px solid #1d5b2a;outline-offset:-2px;background:#f7f4ee;}

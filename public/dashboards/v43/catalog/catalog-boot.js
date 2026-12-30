@@ -363,7 +363,8 @@
   async function appendPriceEntry(current,market){
     if(!scope||scope==='ALL'||scope!==market||!others.innerHTML)return;
     const details=others.querySelector('details');
-    if(!details)return;
+    // Dans le back-office V44, le prix se décide dans la fiche : onglets « À publier » et « En vente ».
+    if(!details||new URLSearchParams(window.location.search).has('v44_shell'))return;
     let caps;
     try{caps=await fetchJson('/api/market-delegation/session/capabilities');}catch{return;}
     if(current!==generation||scope!==market||!details.isConnected)return;

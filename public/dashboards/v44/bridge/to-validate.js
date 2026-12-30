@@ -580,21 +580,25 @@
  async function mountMarket(host,{market,win=root,onCatalogue=()=>{}}={}){
   const {el,btn,icon,call}=kit(host,win),MARKET='/api/market-delegation/markets/'+encodeURIComponent(market)+'/catalog/exposure';
   const LOCAL='/api/market-delegation/markets/'+encodeURIComponent(market)+'/local-products';
-  let data=null,form=null,skipped=[],full=false,revision=0,listed=false;const state={query:'',scroll:0};
+  let data=null,form=null,skipped=[],full=false,revision=0,listed=false;const state={query:'',scroll:0},counts={};
+  // full : false = à publier, 'sale' = en vente, 'review' = à valider, null = création, true = catalogue complet.
+  const onSale=()=>full==='sale';
   const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),body=el('div',null,host);status.setAttribute('role','status');
   const say=(text,bad=false)=>mirrorStatus(body,status,text,bad);
   function drawBar(){
-   bar.replaceChildren();el('h2','Nouveaux produits',bar);const group=el('div',null,bar,'tv-tabs');
-   btn('À publier · '+(data?.pagination?.total??'…'),group,()=>{full=false;say('');void load();}).setAttribute('aria-pressed',String(full===false));
+   bar.replaceChildren();el('h2','Produits',bar);const group=el('div',null,bar,'tv-tabs');
+   const open=mode=>()=>{full=mode;data=null;state.query='';state.filters={};state.scroll=0;state.ref=null;say('');void load();};
+   btn('À publier · '+(counts.undecided??'…'),group,open(false)).setAttribute('aria-pressed',String(full===false));
+   btn('En vente'+(counts.decided==null?'':' · '+counts.decided),group,open('sale')).setAttribute('aria-pressed',String(onSale()));
    if(form)btn('À valider localement',group,()=>{++revision;full='review';drawBar();body.replaceChildren();void mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});});
    if(form)btn(['+ Produit local','fiche.creer'],group,()=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet();},'is-create').setAttribute('aria-pressed',String(full===null));
    btn('Catalogue complet',group,()=>{++revision;full=true;drawBar();body.replaceChildren();say('');onCatalogue(true);}).setAttribute('aria-pressed',String(full));
   }
   /** Première page aussitôt affichée ; les suivantes complètent la liste sans fermer une fiche ouverte. */
   async function load(){
-   const mine=++revision,page=async n=>(await call(MARKET+'?price_state=undecided&price_page='+n)).ready_to_sell;onCatalogue(false);drawBar();if(!data)body.replaceChildren(el('p','Chargement…'));
+   const mine=++revision,kind=onSale()?'decided':'undecided',page=async n=>(await call(MARKET+'?price_state='+kind+'&price_page='+n)).ready_to_sell;onCatalogue(false);drawBar();if(!data)body.replaceChildren(el('p','Chargement…'));
    // Remplacée par un clic plus récent : l'écran reste en place, ce n'est pas un échec de chargement.
-   try{const out=await page(1);if(mine!==revision)return true;data=out;}
+   try{const out=await page(1);if(mine!==revision)return true;data=out;counts[kind]=out.pagination?.total;}
    catch(error){if(mine!==revision)return true;body.replaceChildren(el('p',error.message));return false;}
    drawBar();list();if(data.pagination?.has_more)void more(mine,page);return true;
   }
@@ -603,14 +607,16 @@
      data={...next,items:[...data.items,...fresh]};if(listed)list();}}
    catch(error){if(mine===revision)say('Liste incomplète : '+error.message,true);}
   }
+  /** État de vente d'un produit déjà décidé dans ce pays. */
+  const saleStatus=i=>i.exposure_enabled?(i.local_price_active?'En vente':'Sans prix actif'):'Retiré de la vente';
   function list(){
    listed=true;const items=data.items.filter(i=>!skipped.includes(i.product_id));
-   compact(body,{el,btn,items,state,total:data.pagination?.total,describe:i=>({name:i.product_name,ref:i.product_ref,meta:i.proposed_price?.amount==null?null:money(i.proposed_price.amount,i.proposed_price.currency),status:i.decision_state?.key==='BLOCKED'?'À vérifier':i.proposed_price?.amount==null?'Prix à définir':'À publier',tone:i.decision_state?.key==='BLOCKED'?'is-negative':''}),choose:i=>{say('');draw(i);}});
-   if(!items.length)el('p',data.items.length?'Les autres sont gardés pour plus tard':'Tout est publié',body);
+   compact(body,{el,btn,items,state,total:data.pagination?.total,describe:i=>({name:i.product_name,ref:i.product_ref,meta:i.proposed_price?.amount==null?null:money(i.proposed_price.amount,i.proposed_price.currency)+(onSale()&&i.contribution_at_proposed_local!=null?' · reste '+money(i.contribution_at_proposed_local,i.proposed_price.currency)+' par pièce':''),status:onSale()?saleStatus(i):i.decision_state?.key==='BLOCKED'?'À vérifier':i.proposed_price?.amount==null?'Prix à définir':'À publier',tone:onSale()?(i.exposure_enabled&&i.local_price_active?'is-positive':'is-negative'):i.decision_state?.key==='BLOCKED'?'is-negative':''}),choose:i=>{say('');draw(i);}});
+   if(!items.length)el('p',onSale()?'Aucun produit en vente.':data.items.length?'Les autres sont gardés pour plus tard':'Tout est publié',body);
    if(skipped.length)btn('Les reprendre',body,()=>{skipped=[];list();});
   }
   function draw(item){
-   listed=false;body.replaceChildren();const sheet=sheetHeader(body,'À publier',item.product_ref,()=>{if(!busy){++turn;win.clearTimeout(timer);list();say('');}},{el,btn});const card=el('div',null,sheet.content,'tv-card tv-fiche-v3a tv-fiche-publication'),right=el('section',null,card,'tv-sheet tv-v3a-editor'),left=el('section',null,card,'tv-photos tv-v3a-preview'),currency=item.proposed_price.currency;right.dataset.fichePane='editor';left.dataset.fichePane='preview';
+   listed=false;body.replaceChildren();const active=item.local_price_active===true,decided=onSale(),shown=item.exposure_enabled===true;const sheet=sheetHeader(body,decided?saleStatus(item):'À publier',item.product_ref,()=>{if(!busy){++turn;win.clearTimeout(timer);list();say('');}},{el,btn});const card=el('div',null,sheet.content,'tv-card tv-fiche-v3a tv-fiche-publication'),right=el('section',null,card,'tv-sheet tv-v3a-editor'),left=el('section',null,card,'tv-photos tv-v3a-preview'),currency=item.proposed_price.currency;right.dataset.fichePane='editor';left.dataset.fichePane='preview';
 
    markFiche(sheet,el,{mobile:true});focusSheet(card,win);el('strong',item.product_name,right,'tv-name');if(item.description)el('p',item.description,right,'tv-note');if(item.supplier||item.origin||item.circuit)el('small',[item.supplier,item.origin,item.circuit].filter(Boolean).join(' · '),right,'tv-note');
    const stock=el('p','Disponible chez le fournisseur : '+Number(item.stock||0).toLocaleString('fr-FR')+' pièces',right,'tv-note'),pieces=el('div',null,right,'tv-pieces');pieces.hidden=true;
@@ -620,26 +626,34 @@
    const galleryPhotos=(item.photos?.length?[...item.photos]:(item.image_url?[{id:'cover',url:item.image_url}]:[]));const coverIndex=galleryPhotos.findIndex(f=>f.url===item.image_url);if(coverIndex>0)galleryPhotos.unshift(galleryPhotos.splice(coverIndex,1)[0]);
    const refreshPreview=previewSheet(left,()=>({name:item.product_name,ref:item.product_ref,description:item.description,category:item.category,images:galleryPhotos.map(f=>f.url),price:amountOf(price.value)?money(amountOf(price.value),currency):''}),{el,btn,win});price.addEventListener('input',refreshPreview);refreshPreview();
    mediaGallery(right,{photos:galleryPhotos,video:item.video||null,readOnly:true,onSelect:url=>refreshPreview.select(url),el,btn,win});
-   el('span',advised==null?'Pas de prix conseillé pour ce produit.':'Prix conseillé : '+money(advised,currency),right,'tv-note');
+   el('span',active?'Prix actuel : '+money(advised,currency):advised==null?'Pas de prix conseillé pour ce produit.':'Prix conseillé : '+money(advised,currency),right,'tv-note');
    const answer=el('p','',right,'tv-verdict');answer.setAttribute('role','status');
    const rival=el('span','',right,'tv-note');rival.hidden=true;
    const actions=el('div',null,sheet.footer,'tv-actions'),base=PRICE+encodeURIComponent(market)+'/products/'+encodeURIComponent(item.product_ref)+'/local-price';
    let checked=null,busy=false,held=true,turn=0,timer=null;
    const run=async work=>{if(busy)return;busy=true;for(const b of actions.children)b.disabled=true;try{await work();}catch(error){say(error.message,true);}finally{busy=false;for(const b of actions.children)b.disabled=false;publish.disabled=!checked||held;}};
-   const publish=btn(['Publier','fiche.publier'],actions,()=>run(async()=>{
+   // Produit déjà en vente : même fiche, le prix change sans interrompre la vente ; un prix atypique demande un second clic.
+   let warned=null,risky=false;
+   const publish=active?btn(['Enregistrer le prix','fiche.prix'],actions,()=>run(async()=>{
+    if(risky&&warned!==checked){warned=checked;publish.textContent='Confirmer ce prix';say('Prix inhabituel par rapport au marché ou au prix actuel : confirmez pour l’enregistrer.');return;}
+    await call(base+'/change-active',{amount:checked,expected_amount:item.proposed_price.amount,acknowledged_risk:risky});
+    const text=item.product_name+' : nouveau prix '+money(checked,currency)+'.';await load();say(text);
+   }),'is-primary'):btn(['Publier','fiche.publier'],actions,()=>run(async()=>{
     const reason='Prix décidé par le responsable du marché';
     await call(base,{amount:checked,reason});await call(base+'/activate',{reason});
     const text=item.product_name+' : en vente à '+money(checked,currency)+'.';await load();say(text);
    }),'is-primary');
-   btn(['Plus tard','fiche.plus-tard'],actions,()=>{skipped.push(item.product_id);say('Gardé pour plus tard.');void load();});
-   btn(['Pas dans mon pays','fiche.refuser-marche'],actions,()=>run(async()=>{if(!win.confirm('Ne pas vendre « '+item.product_name+' » dans votre pays ?'))return;
+   if(decided&&(active||shown))btn(shown?['Retirer de la vente','fiche.retirer']:['Remettre en vente','fiche.remettre'],actions,()=>run(async()=>{if(shown&&!win.confirm('Retirer « '+item.product_name+' » de la vente dans votre pays ?'))return;
+    await call(MARKET+'/'+encodeURIComponent(item.product_id),{commercial_exposure:shown?'DISABLED':'ENABLED'},'PUT');await load();say(item.product_name+(shown?' est retiré de la vente.':' est de nouveau en vente.'));}),shown?'is-danger':'');
+   if(!decided)btn(['Plus tard','fiche.plus-tard'],actions,()=>{skipped.push(item.product_id);say('Gardé pour plus tard.');void load();});
+   if(!decided)btn(['Pas dans mon pays','fiche.refuser-marche'],actions,()=>run(async()=>{if(!win.confirm('Ne pas vendre « '+item.product_name+' » dans votre pays ?'))return;
     await call(MARKET+'/'+encodeURIComponent(item.product_id),{commercial_exposure:'DISABLED'},'PUT');await load();say(item.product_name+' ne sera pas vendu dans votre pays.');}),'is-danger');
    const check=async()=>{
-    const mine=++turn,amount=amountOf(price.value);checked=null;publish.disabled=true;answer.className='tv-verdict';answer.textContent=amount?'Calcul…':'Indiquez votre prix.';rival.hidden=true;if(!amount)return;
+    const mine=++turn,amount=amountOf(price.value);checked=null;risky=false;warned=null;if(active)publish.textContent='Enregistrer le prix';publish.disabled=true;answer.className='tv-verdict';answer.textContent=amount?'Calcul…':'Indiquez votre prix.';rival.hidden=true;if(!amount)return;
     try{const v=await call(base+'/price-preview',{amount});if(mine!==turn)return;const r=verdict(v);answer.textContent=r.text;answer.classList.add(r.tone);
      if(v.market_low&&v.market_high){rival.hidden=false;rival.textContent='Chez les autres : de '+money(v.market_low,currency)+' à '+money(v.market_high,currency)+'.';}
-     if(v.can_proceed&&item.can_approve){checked=amount;publish.disabled=busy||held;}
-     if(!item.can_approve)answer.textContent+=' Vous n’avez pas le droit de publier.';
+     risky=v.requires_acknowledgement===true;if(v.can_proceed&&item.can_approve&&!(active&&amount===item.proposed_price.amount)){checked=amount;publish.disabled=busy||held;}
+     if(!item.can_approve)answer.textContent+=active?' Vous n’avez pas le droit de changer ce prix.':' Vous n’avez pas le droit de publier.';
     }catch(error){if(mine===turn){answer.textContent=error.message;answer.classList.add('is-bad');}}
    };
    price.addEventListener('input',()=>{checked=null;publish.disabled=true;win.clearTimeout(timer);timer=win.setTimeout(check,350);});

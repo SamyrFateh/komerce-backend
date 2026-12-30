@@ -210,3 +210,20 @@ test('la lecture des prix ne charge les décisions que pour la page sélectionn�
  const priceCall=db.query.mock.calls.find(([sql])=>sql.includes('FROM product_market_price_drafts'));
  expect(priceCall[1]).toEqual(['mkt-km',['p100']]);
 });
+
+  test('liste des produits décidés : en vente d’abord, retirés ensuite, jamais un produit sans décision', async () => {
+    const product = id => ({ id, product_ref: id.toUpperCase(), name: id, category: 'phones', price_kmf: 18000, cost_kmf: 9000, is_active: true });
+    const db = executor([{ product_id: 'p1', amount: 19000, currency: 'KMF', status: 'LOCAL_ACTIVE' }], ['p1', 'p2', 'p3'].map(product));
+    mockBuildCorridor.mockImplementation(async () => corridorFor('P', true));
+    const row = (id, extra) => ({ product_id: id, product_name: id, product_ref: id.toUpperCase(), ...extra });
+    const out = await projection.buildReadyToSell({
+      executor: db, market: { id: 'mkt-km', code: 'KM', currency: 'KMF' }, decidedOnly: true,
+      exposure: [
+        row('p2', { decision_recorded: true, commercial_exposure: 'DISABLED' }),
+        row('p3', { decision_recorded: false, commercial_exposure: 'DISABLED' }),
+        row('p1', { decision_recorded: true, commercial_exposure: 'ENABLED' }),
+      ],
+    });
+    expect(out.items.map(i => [i.product_id, i.exposure_enabled])).toEqual([['p1', true], ['p2', false]]);
+    expect(out.pagination.total).toBe(2);
+  });

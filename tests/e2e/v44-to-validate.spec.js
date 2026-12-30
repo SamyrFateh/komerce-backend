@@ -199,6 +199,23 @@ test('À publier : la première page s’affiche aussitôt, les suivantes compl�
  expect(replaced).toBe(true);
 });
 
+test('En vente : même fiche pour changer un prix, second clic si le prix est inhabituel, puis retrait de la vente', async ({page})=>{
+ const item={product_id:'p1',product_ref:'KPR-1',product_name:'Gourde',can_approve:true,local_price_active:true,exposure_enabled:true,contribution_at_proposed_local:11200,decision_state:{key:'READY'},proposed_price:{amount:15000,currency:'XAF'}};
+ await open(page,{'price_state=undecided':{ready_to_sell:{pagination:{total:0},items:[]}},'price_state=decided':{ready_to_sell:{pagination:{total:1},items:[item]}}},'mountMarket');
+ await page.getByRole('button',{name:/^En vente/}).click();await expect(page.getByRole('button',{name:'En vente · 1'})).toHaveAttribute('aria-pressed','true');
+ const row=page.locator('.tv-compact-row');await expect(row).toContainText('reste 11');await expect(row).toContainText('En vente');await row.click();
+ const save=page.locator('[data-geste="fiche.prix"]');await expect(save).toBeDisabled();await expect(page.locator('[data-geste="fiche.publier"]')).toHaveCount(0);await expect(page.locator('body')).not.toContainText(/rendu relais/i);
+ await page.locator('[name="price"]').fill('16000');await expect(save).toBeEnabled();await save.click();
+ await expect.poll(()=>page.evaluate(()=>window.writes.length)).toBe(1);
+ expect(await page.evaluate(()=>window.writes[0])).toEqual(['POST','admin/workspaces/pricing/market/CM/products/KPR-1/local-price/change-active',{amount:16000,expected_amount:15000,acknowledged_risk:false}]);
+ await page.evaluate(()=>{const real=window.fetch;window.fetch=async(u,o)=>{const r=await real(u,o);if(!u.endsWith('price-preview'))return r;const v=await r.json();return {...r,json:async()=>({...v,requires_acknowledgement:true})};};});
+ await page.locator('.tv-compact-row').click();await page.locator('[name="price"]').fill('9000');await expect(save).toBeEnabled();await save.click();await expect(save).toHaveText('Confirmer ce prix');
+ expect(await page.evaluate(()=>window.writes.length)).toBe(1);await save.click();await expect.poll(()=>page.evaluate(()=>window.writes.length)).toBe(2);
+ expect(await page.evaluate(()=>window.writes[1][2])).toEqual({amount:9000,expected_amount:15000,acknowledged_risk:true});
+ page.once('dialog',d=>d.accept());await page.locator('.tv-compact-row').click();await page.locator('[data-geste="fiche.retirer"]').click();await expect.poll(()=>page.evaluate(()=>window.writes.length)).toBe(3);
+ expect(await page.evaluate(()=>window.writes[2])).toEqual(['PUT','market-delegation/markets/CM/catalog/exposure/p1',{commercial_exposure:'DISABLED'}]);
+});
+
 test('Responsable Hub : reprise directe de l’offre, même référence, un seul geste sans visa', async ({page})=>{
  const offers={currency:'AED',currencies:['AED','EUR'],sourcing_decision:'WATCH',offers:[{id:'k',label:'Rouge'}]};
  await open(page,{'/product-sheet/form':{...FORM,currencies:['AED','EUR']},'/product-sheet/purchases':{items:[{product_ref:'KPR-HUB',name:'Panier',supplier:'Atelier Baba'}]},'/product-sheet/KPR-HUB/purchase':offers,after:{items:[],sourcing_decision:'WATCH'}},'mountHub');
