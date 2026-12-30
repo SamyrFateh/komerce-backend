@@ -13,7 +13,10 @@ Responsable : Claude. Périmètre : `to-validate.js`, liste `price_state=decided
 - Défaut corrigé : « Retenues en douane » invisible depuis #5981, trouvé par N18.
 - Staging, par gestes : commande complète Cameroun CM-EX01-BA3X800 (run 52821925274) et Congo CG-EX01-BW3R700 (run 52823541845), 14 étapes sur 14, achat fournisseur simulé.
 - Preuves serveur : 151 tests PostgreSQL verts sur base neuve.
-- Prochaine action : finir les cas à l'écran sur le banc, puis page de preuves.
+- Staging après fusion de #5984 : commande complète Comores KM-EX01-BS3Y200 (run 52833039029), 14 étapes sur 14.
+- 44 scénarios (marché KM, sans M04 et M05) : 31 joués à l'écran sur le banc local (M01, M02, M03, M06, N01-N04, N06-N09, N11, N12, N17-N21, N23-N30, N32, N35, N37, N39), 13 prouvés côté serveur sur base neuve (N05, N10, N13-N16, N22, N31, N33, N34, N36, N38, N40). 176 tests PostgreSQL verts. Cette ligne remplace le relevé du 26/12.
+- Limites : fournisseur, paiement et transport simulés ; cas particuliers non joués sur staging ; N13 et N40 bloqués à l'écran par la garde du mode recette ; matériel réel non essayé.
+- Prochaine action : douchette, imprimante et balance réelles ; convergence des anciens guides, accord du propriétaire requis.
 
 ## Visite guidée remise à neuf — 30/12/2026 (Claude)
 
