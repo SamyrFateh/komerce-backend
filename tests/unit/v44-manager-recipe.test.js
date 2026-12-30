@@ -42,3 +42,7 @@ test('aucune écriture serveur, et un seul guide au menu du responsable',()=>{
  const src=read('public/dashboards/v44/bridge/manager-recipe.js');expect(src).not.toMatch(/method:|fetch\(/);
  const nav=read('public/dashboards/v44/bridge/post-navigation.js');expect(nav).toContain('Ma recette');expect(nav).not.toMatch(/Jouer ma recette|Dérouler|Postes et métiers/);
 });
+test('le responsable réel voit « Ma recette », jamais la Commande 360° de recette',()=>{
+ const nav=read('public/dashboards/v44/bridge/post-navigation.js');expect(nav).toMatch(/managerRecipe===true\?guidedRecipeUrl/);
+ expect(nav).toMatch(/key==='orders'&&recipe\)/);expect(read('routes/market-delegation-session.js')).toMatch(/managerRecipe = guidedRecipe \|\| projection\.role === 'market_operator'/);
+});
