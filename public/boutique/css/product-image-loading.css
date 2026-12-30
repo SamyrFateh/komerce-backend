@@ -85,9 +85,11 @@
   --photo-w: calc(100cqw - 2 * var(--photo-pad));
   --photo-h: calc(100cqh - 2 * var(--photo-pad));
   --photo-trim: 3px;
+  /* Photo agrandie dans son cadre : ce qui en sort est coupé, sinon la suivante montre un bord. */
+  --photo-out: calc((1 - 1 / var(--photo-zoom, var(--k-modal-subject-scale, 1))) / 2);
   clip-path: inset(
-    calc(var(--photo-pad) + max(0px, (var(--photo-h) - var(--photo-w) / var(--photo-ratio)) / 2) + var(--photo-trim))
-    calc(var(--photo-pad) + max(0px, (var(--photo-w) - var(--photo-h) * var(--photo-ratio)) / 2) + var(--photo-trim))
+    max(calc(var(--photo-pad) + max(0px, (var(--photo-h) - var(--photo-w) / var(--photo-ratio)) / 2) + var(--photo-trim)), calc(100cqh * var(--photo-out)))
+    max(calc(var(--photo-pad) + max(0px, (var(--photo-w) - var(--photo-h) * var(--photo-ratio)) / 2) + var(--photo-trim)), calc(100cqw * var(--photo-out)))
     round 14px);
 }
 .k-card-slide-img.is-framed { --photo-pad: 8px; --photo-trim: 2px; }

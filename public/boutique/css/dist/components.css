@@ -1300,8 +1300,8 @@ html.k-mobile-premium-v1 .k-chip-label {
     width: auto;
     min-width: 56px;
     max-width: none;
-    min-height: 56px;
-    height: 56px;
+    min-height: 62px;
+    height: 62px;
     gap: 1px;
     padding: 0 1px 2px;
     border: 0;
@@ -1376,7 +1376,8 @@ html.k-mobile-premium-v1 .k-chip-label {
   .k-cat-cutout[data-cat] .k-chip-photo,
   .k-cat-cutout.active[data-cat] .k-chip-photo {
     width: 46px;
-    height: 30px;
+    height: 40px;
+    grid-template-rows: 40px;
     isolation: isolate;
   }
 
@@ -2676,9 +2677,11 @@ html.k-mobile-premium-v1 .k-chip-label {
   --photo-w: calc(100cqw - 2 * var(--photo-pad));
   --photo-h: calc(100cqh - 2 * var(--photo-pad));
   --photo-trim: 3px;
+  /* Photo agrandie dans son cadre : ce qui en sort est coupé, sinon la suivante montre un bord. */
+  --photo-out: calc((1 - 1 / var(--photo-zoom, var(--k-modal-subject-scale, 1))) / 2);
   clip-path: inset(
-    calc(var(--photo-pad) + max(0px, (var(--photo-h) - var(--photo-w) / var(--photo-ratio)) / 2) + var(--photo-trim))
-    calc(var(--photo-pad) + max(0px, (var(--photo-w) - var(--photo-h) * var(--photo-ratio)) / 2) + var(--photo-trim))
+    max(calc(var(--photo-pad) + max(0px, (var(--photo-h) - var(--photo-w) / var(--photo-ratio)) / 2) + var(--photo-trim)), calc(100cqh * var(--photo-out)))
+    max(calc(var(--photo-pad) + max(0px, (var(--photo-w) - var(--photo-h) * var(--photo-ratio)) / 2) + var(--photo-trim)), calc(100cqw * var(--photo-out)))
     round 14px);
 }
 .k-card-slide-img.is-framed { --photo-pad: 8px; --photo-trim: 2px; }
@@ -7319,7 +7322,8 @@ html.k-mobile-premium-v1 .k-chip-label {
      Un zoom optique léger rend le produit plus présent sans modifier le DOM
      ni le comportement du carousel. Overflow reste borné par img-wrap. */
   #k-modal .k-modal-product-zone .k-modal-slide {
-    transform: scale(1.08);
+    --photo-zoom: 1.08;
+    transform: scale(var(--photo-zoom));
     transform-origin: center center;
   }
 }
@@ -8430,12 +8434,14 @@ html.k-mobile-premium-v1 .k-chip-label {
 
 @media (min-width: 900px) {
 
+  /* Même cadre que « Détails du produit », juste au-dessus. */
   .k-modal-enriched-content {
     display: block;
-    max-width: 920px;
-    margin: 0 auto;
-    padding: 12px 0 8px;
-    border-top: 0;
+    margin: 0 18px;
+    padding: 4px 20px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--page-bg);
   }
 
   .k-modal-enriched-content[hidden] { display: none; }
@@ -14450,6 +14456,8 @@ body.k-id-scroll-lock { overflow: hidden; }
 /* ── Desktop 2 colonnes (≥ 900 px) ─────────────────────────────── */
 @media (min-width: 900px) {
   .k-komerce-view {
+    flex: 1 1 auto;
+    min-width: 0;
     padding: 0 24px calc(40px);
   }
   .k-kmc-header { padding: 28px 4px 22px; }
@@ -14461,6 +14469,8 @@ body.k-id-scroll-lock { overflow: hidden; }
     gap: 24px;
   }
 
+  /* Visiteur non identifié : la seconde colonne est vide, les cartes prennent toute la largeur. */
+  .k-kmc-col-secondary:not(:has(> .k-kmc-block:not([hidden], .u-hidden, [style*="none"]))) { display: none; }
   .k-kmc-col-primary   { flex: 1.2; }
   .k-kmc-col-secondary { flex: 1; }
 
