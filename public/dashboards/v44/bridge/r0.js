@@ -502,7 +502,7 @@
           '<script src="/dashboards/v44/bridge/logistics-presentation.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub-post.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
-      const documentHtml = live ? decodeModule(source).replace('Repères de tri facultatifs (démo)', 'Repères de tri facultatifs').replace('</head>',
+      const documentHtml = live ? decodeModule(source).replace('</head>',
         '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
         '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css?v=261230-fiche-v3c-fullscreen"></head>') : decodeModule(source);
       return documentHtml.replace('<script>', dependencies +

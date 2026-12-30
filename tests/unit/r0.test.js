@@ -208,3 +208,8 @@ test('Atelier économique : aucun profil hors Direction et responsable n’ouvre
   expect(src).toMatch(/\.filter\(atelierOnly\);/);
   expect(src).toContain("eco: { directory: 'eco', localScope: true, pricingAtelier: ['market_operator','admin'].includes(caps.role) }");
 });
+test('Hub : le script figé, signé par la politique de sécurité, n’est jamais réécrit', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  const targets = [...src.matchAll(/decodeModule\(source\)\s*\.replace\('([^']*)'/g)].map(match => match[1]);
+  expect(targets).toEqual(['</head>', '</head>']);
+});
