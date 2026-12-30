@@ -36,11 +36,16 @@
 }
 
 .k-shelf-rail .k-cat-cutout:hover,
-.k-shelf-rail .k-cat-cutout:active,
+.k-shelf-rail .k-cat-cutout:active {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Rubrique ouverte : fond coloré et nom en gras, un seul signe. */
 .k-shelf-rail .k-cat-cutout.active {
   border: 0;
-  border-radius: 0;
-  background: transparent;
+  background: var(--green-alpha-14);
   box-shadow: none;
 }
 
@@ -178,18 +183,6 @@
   font-weight: 800;
 }
 
-.k-cat-cutout.active .k-chip-label::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 24px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--ocean-dark);
-  transform: translateX(-50%);
-}
-
 .k-category-scroll-cue {
   display: none;
 }
@@ -222,8 +215,7 @@
     display: block;
     width: 54px;
     height: 3px;
-    /* Remonte dans le bas vide des vignettes, qui gardent leurs 56 px à toucher. */
-    margin: -7px auto 2px;
+    margin: 1px auto 2px;
     border-radius: 999px;
     background: var(--green-alpha-14);
     pointer-events: none;
@@ -256,35 +248,8 @@
   }
 
   .k-cats-can-scroll-forward .k-cats-wrap-fade-right {
-    width: 36px;
+    width: 24px;
     background: linear-gradient(to left, var(--page-bg), transparent);
-  }
-
-  /* Keep the direction cue inside the viewport even when only a sliver of
-     the next category is visible. The overlay leaves the native swipe free. */
-  .k-cats-can-scroll-forward .k-cats-wrap-fade-right::before {
-    content: '';
-    position: absolute;
-    top: 14px;
-    right: 4px;
-    width: 22px;
-    height: 22px;
-    border: 1px solid var(--green-alpha-28);
-    border-radius: 50%;
-    background: var(--white);
-    box-shadow: 0 0 9px var(--green-valid);
-  }
-
-  .k-cats-can-scroll-forward .k-cats-wrap-fade-right::after {
-    content: '';
-    position: absolute;
-    top: 21px;
-    right: 13px;
-    width: 7px;
-    height: 7px;
-    border-top: 2px solid var(--green-text-sett);
-    border-right: 2px solid var(--green-text-sett);
-    transform: rotate(45deg);
   }
 
   .k-shelf-rail::-webkit-scrollbar {
@@ -299,19 +264,17 @@
     --k-optical-active-y: -2px;
     --k-optical-active-scale: 1.01;
     --k-optical-saturation: 1;
-    /* Sur téléphone, cinq vignettes puis un aperçu de la suivante. */
-    flex: 0 0 clamp(56px, calc(18.5% - 3px), 86px);
+    /* Chaque rubrique prend la largeur de son nom ; la dernière visible, coupée, invite à glisser. */
+    flex: 0 0 auto;
     width: auto;
-    min-width: 56px;
+    min-width: 62px;
     max-width: none;
-    min-height: 62px;
-    height: 62px;
-    gap: 1px;
-    padding: 0 1px 2px;
+    min-height: 56px;
+    height: 56px;
+    gap: 0;
+    padding: 1px 8px 2px;
     border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+    border-radius: 12px;
     scroll-snap-align: start;
   }
 
@@ -380,8 +343,8 @@
   .k-cat-cutout[data-cat] .k-chip-photo,
   .k-cat-cutout.active[data-cat] .k-chip-photo {
     width: 46px;
-    height: 40px;
-    grid-template-rows: 40px;
+    height: 38px;
+    grid-template-rows: 38px;
     isolation: isolate;
   }
 
@@ -400,33 +363,6 @@
     filter: blur(5px);
     transform: translateX(-50%);
     pointer-events: none;
-  }
-
-  /* Voyant de position : un LED fixe, discret et lumineux indique sans ambiguïté
-   * l'univers actuellement sélectionné. Le soulignement historique reste présent. */
-  .k-shelf-rail .k-cat-cutout .k-chip-photo::after {
-    content: '';
-    position: absolute;
-    right: 2px;
-    bottom: 1px;
-    width: 8px;
-    height: 8px;
-    border: 1.5px solid var(--white);
-    border-radius: 50%;
-    background: radial-gradient(
-      circle at 35% 30%,
-      var(--white) 0 18%,
-      var(--ocean) 42% 100%
-    );
-    box-shadow:
-      0 0 0 1px var(--white),
-      0 0 5px var(--ocean),
-      0 0 10px var(--ocean-dark);
-    opacity: 0;
-    transform: scale(.72);
-    transition: opacity .16s var(--ease), transform .16s var(--ease);
-    pointer-events: none;
-    z-index: 3;
   }
 
   .k-shelf-rail .k-cat-cutout .k-shelf-object {
@@ -450,49 +386,11 @@
       contrast(1.13);
   }
 
-  .k-shelf-rail .k-cat-cutout.active .k-chip-photo::before {
-    bottom: -3px;
-    width: 58px;
-    height: 38px;
-    background: radial-gradient(ellipse, var(--coral) 0%, var(--coral) 25%, transparent 73%);
-    filter: blur(2px);
-    opacity: .68;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .k-shelf-rail .k-cat-cutout.active::after {
-      content: '';
-      position: absolute;
-      inset: 1px calc((100% - 46px) / 2) auto;
-      height: 32px;
-      z-index: 2;
-      border-radius: 50%;
-      background-image: linear-gradient(112deg, transparent 37%, var(--cream-peach) 50%, transparent 63%);
-      background-size: 240% 100%;
-      background-repeat: no-repeat;
-      pointer-events: none;
-      animation: k-category-selection-shine .68s ease-out both;
-    }
-  }
-
-  @keyframes k-category-selection-shine {
-    0% { background-position: 100% 0; opacity: 0; }
-    35%, 65% { opacity: .77; }
-    100% { background-position: 0 0; opacity: 0; }
-  }
-
-  .k-shelf-rail .k-cat-cutout.active .k-chip-photo::after {
-    opacity: 1;
-    transform: scale(1);
-  }
-
   .k-cat-cutout .k-chip-label,
   .k-cat-cutout.active .k-chip-label {
-    max-width: 74px;
-    z-index: 2;
+    max-width: none;
     margin-top: 1px;
-    padding: 0 2px 2px;
-    background: var(--page-bg);
+    padding: 0 0 1px;
     color: var(--catalog-nav-muted);
     font-size: 12px;
     font-weight: 620;
@@ -503,10 +401,5 @@
   .k-shelf-rail .k-cat-cutout.active .k-chip-label {
     color: var(--catalog-nav-strong);
     font-weight: 780;
-  }
-
-  .k-cat-cutout.active .k-chip-label::after {
-    width: 16px;
-    height: 2px;
   }
 }

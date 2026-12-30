@@ -170,6 +170,7 @@ describe('home-controller', () => {
       ]);
       state.activeSubcat = 'chaussures';
       state.products = [
+        { id: 'p-sac', category: 'mode', subcategory: 'sacs' },
         { id: 'p-photo', product_ref: 'PHOTO-001', category: 'mode', subcategory: 'chaussures', image_url: 'https://cdn.example.test/chaussure.webp', sort_order: 1, is_shelf_curated: true },
       ];
 
@@ -187,6 +188,24 @@ describe('home-controller', () => {
       expect(activeChip.textContent).toContain('Chaussures');
       expect(activeChip.dataset.shelfMedia).toBe('product');
       expect(activeChip.querySelector('img.k-shelf-product-photo')?.getAttribute('src')).toBe('https://cdn.example.test/chaussure.webp');
+    });
+
+    it('masque un rayon sans produit en vente, sauf celui déjà ouvert ; nom entier et repli d’icône', () => {
+      setViewport(1200);
+      mountFixture('<div id="k-subcats-wrap"></div>');
+      getSubcategories.mockReturnValue([
+        { key: 'rangement', label: 'Rangement', shortLabel: 'Rangem.', icon: '??' },
+        { key: 'cuisine', label: 'Cuisine', shortLabel: 'Cuisine' },
+        { key: 'confort', label: 'Confort', shortLabel: 'Confort' },
+      ]);
+      state.activeSubcat = 'confort';
+      state.products = [{ id: 'p', category: 'maison', subcategory: 'rangement' }];
+
+      renderSubcatRail('maison', { count: 1 });
+
+      const text = document.getElementById('k-subcats-wrap').textContent;
+      expect(text).toMatch(/Rangement[\s\S]*Confort/);
+      expect(text).not.toMatch(/Cuisine|Rangem\.|\?\?/);
     });
 
     it('réutilise le compteur en cache (dataset.catCount) si opts.count absent', () => {
@@ -228,6 +247,7 @@ describe('home-controller', () => {
       mountFixture('<div id="k-subcats-wrap"></div>');
       getSubcategories.mockReturnValue([{ key: 'chaussures', label: 'Chaussures' }]);
       state.activeSubcat = null;
+      state.products = [{ id: 'p', category: 'mode', subcategory: 'chaussures' }];
       renderSubcatRail('mode');
       document.querySelector('.k-subcutout[data-subcat="chaussures"]')
         .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));

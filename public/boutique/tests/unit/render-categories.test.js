@@ -94,12 +94,21 @@ describe('render-categories — renderCategoryRailMarkup', () => {
     });
   });
 
-  it('chip-label utilise shortLabel si présent, sinon label', () => {
+  it('une rubrique sans produit en vente n’est pas proposée ; inconnue tant que le catalogue n’est pas lu', () => {
+    const { setStockedCategories } = require('../../js/shop-schema.js');
+    setStockedCategories(['Maison', 'Sur-mesure']);
+    const html = renderCategoryRailMarkup('all');
+    setStockedCategories(null);
+    ['all', 'Maison', 'Créations personnelles'].forEach((key) => expect(html).toContain(`data-cat="${key}"`));
+    ['Bricolage', 'Tech', 'Auto'].forEach((key) => expect(html).not.toContain(`data-cat="${key}"`));
+    expect(renderCategoryRailMarkup('all')).toContain('data-cat="Bricolage"');
+  });
+
+  it('chip-label affiche le nom entier, jamais l’abrégé', () => {
     const rail = getRailCategories();
     const html = renderCategoryRailMarkup(null);
     rail.forEach((cat) => {
-      const expectedLabel = cat.shortLabel || cat.label;
-      expect(html).toContain(`<span class="k-chip-label">${expectedLabel}</span>`);
+      expect(html).toContain(`<span class="k-chip-label">${esc(cat.label)}</span>`);
     });
   });
 

@@ -40,7 +40,7 @@ import {
   renderShelfProductPhoto,
   renderShelfUse,
 } from '../render/category-shelf-visuals.js';
-import { getSubcategories, getRailCategories, getCategorySectionEmoji, getCategoryLabel } from '../shop-schema.js';
+import { getSubcategories, getRailCategories, getCategorySectionEmoji, getCategoryLabel, normalizeCategoryKey, matchesSubcategory } from '../shop-schema.js';
 import { renderGrid, setActiveCat } from '../b-catalog.js';
 import { scrollPageToTop, scrollPageToElement } from '../b-scroll-owner.js';
 
@@ -126,8 +126,11 @@ export function renderSubcatRail(catKey, opts = {}) {
 
   const label = getCategoryLabel(catKey) || catKey;
   const emoji = getCategorySectionEmoji(catKey) || '';
-  const subcats = getSubcategories(catKey) || [];
   const activeSubcat = state.activeSubcat || '';
+  const inSale = state.products.filter(p => normalizeCategoryKey(p.category) === catKey);
+  // Même règle que les rubriques : un rayon sans produit en vente n'est pas proposé.
+  const subcats = (getSubcategories(catKey) || [])
+    .filter(sub => sub.key === activeSubcat || inSale.some(p => matchesSubcategory(catKey, sub.key, p.subcategory)));
 
   const header = `
     <div class="k-subcats-context k-subcutout-context" data-cat-label="${escapeHtml(catKey)}">
@@ -158,8 +161,8 @@ export function renderSubcatRail(catKey, opts = {}) {
       </button>`,
       ...subcats.map((sub) => {
         const key = escapeHtml(sub.key);
-        const lbl = escapeHtml(sub.shortLabel || sub.label || sub.key);
-        const icon = escapeHtml(sub.icon || '✨');
+        const lbl = escapeHtml(/\.$/.test(sub.shortLabel || '') ? sub.label : sub.shortLabel || sub.label || sub.key);
+        const icon = escapeHtml(/^\?+$/.test(sub.icon || '?') ? '✨' : sub.icon);
         const canonicalImage = sub.imageUrl || null;
         const photo = canonicalImage ? null : getShelfSubcategoryProductImage(state.products, catKey, sub.key);
         const visual = getShelfSubcategoryVisual(catKey, sub.key);

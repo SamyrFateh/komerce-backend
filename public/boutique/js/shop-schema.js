@@ -319,7 +319,14 @@ export async function loadShopSchema() {
 // Un filtre commercial (Soldes) n'existe en rayon que s'il a des produits.
 let _hasPromoProducts = false;
 export function setPromoAvailability(available) { _hasPromoProducts = Boolean(available); }
-function _isBrowsable(c) { return c.filterType !== 'promo' || _hasPromoProducts; }
+// Une rubrique sans produit en vente n'est pas proposée ; elle revient dès le premier. null = catalogue pas encore lu en entier.
+let _stockedDbKeys = null;
+export function setStockedCategories(rawCategories) { _stockedDbKeys = rawCategories ? new Set(rawCategories) : null; }
+function _isBrowsable(c) {
+  if (c.filterType === 'promo') return _hasPromoProducts;
+  if (!_stockedDbKeys || c.type !== NAV_TYPES.UNIVERSE) return true;
+  return [c.key, ...(Array.isArray(c.dbKeys) ? c.dbKeys : [])].some(key => _stockedDbKeys.has(key));
+}
 
 export function getRawCategories() { return _categories || _FALLBACK_CATEGORIES; }
 function _cats() { return _categories || _FALLBACK_CATEGORIES; }

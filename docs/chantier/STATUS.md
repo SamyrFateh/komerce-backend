@@ -11,6 +11,7 @@ Responsable : Claude. Périmètre : styles de la boutique uniquement.
 
 - Téléphone : icônes de rayon entières (elles étaient coupées en bas), logo entier sur les sous-pages.
 - Ordinateur : la fiche ne laisse plus voir un bord de la photo suivante ; « Composition » a le même cadre que « Détails du produit » ; « Mon Komerce » prend toute la largeur.
+- Menu des catégories (accord du propriétaire) : noms entiers, rubrique ou rayon sans produit en vente masqué et rétabli dès le premier produit, rubrique ouverte sur fond coloré, une seule ligne sur ordinateur, flèche retirée sur téléphone. Anciennes règles supprimées, pas de couche ajoutée.
 - Vu sous Chromium avec les produits de staging (390 et 1440 px), styles corrigés servis localement. Pas une certification.
 - Reste : trois photos avec un vrai décor (deux robes, combinaison dinosaure) ; « Plastic » est la donnée du fournisseur.
 
