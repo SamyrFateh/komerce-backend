@@ -7628,7 +7628,7 @@
             ]
           },
           "dash": {
-            "count": 365,
+            "count": 366,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9253,6 +9253,11 @@
               {
                 "declared": "dashboards/v43/users/provenance.json",
                 "resolvedPath": "public/dashboards/v43/users/provenance.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/v43-assistant.js",
+                "resolvedPath": "public/dashboards/v43/v43-assistant.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11448,7 +11453,7 @@
             ]
           }
         },
-        "totalFiles": 772,
+        "totalFiles": 773,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

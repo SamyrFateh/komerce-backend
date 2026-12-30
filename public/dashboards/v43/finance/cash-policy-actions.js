@@ -26,10 +26,10 @@
     const draw = async () => {
       const r = await call(fetchFn, url), p = r.ok && r.data.policy;
       if (!p || typeof p.cash_enabled !== 'boolean') { host.innerHTML = '<section class="panel" data-rm-error><h2>Politique de caisse</h2><p class="muted">Lecture impossible : ' + esc(fail(r)) + ' Aucune modification n’est proposée.</p></section>'; return null; }
-      host.innerHTML = '<section class="panel" data-rm-cash-policy><h2>Politique de caisse · ' + esc(market) + '</h2><form data-rm-cash-form><label>Encaissement en espèces <select name="cash_enabled"><option value="true"' + (p.cash_enabled ? ' selected' : '') + '>Activé</option><option value="false"' + (p.cash_enabled ? '' : ' selected') + '>Désactivé</option></select></label>'
+      host.innerHTML = '<section class="panel" data-rm-cash-policy><h2>Politique de caisse · ' + esc(market) + '</h2><form class="v4-form" data-rm-cash-form><label>Encaissement en espèces <select name="cash_enabled"><option value="true"' + (p.cash_enabled ? ' selected' : '') + '>Activé</option><option value="false"' + (p.cash_enabled ? '' : ' selected') + '>Désactivé</option></select></label>'
         + '<label>Confirmation <select name="confirmation_mode">' + MODES.map(m => '<option value="' + m[0] + '"' + (p.confirmation_mode === m[0] ? ' selected' : '') + '>' + esc(m[1]) + '</option>').join('') + '</select></label>'
         + '<label>Délai de garde maximal (jours) <input name="custody_max_days" type="number" min="1" max="365" step="1" value="' + esc(p.custody_max_days == null ? '' : p.custody_max_days) + '" placeholder="' + (p.custody_max_days == null ? 'Défaut central' : '') + '"></label>'
-        + '<label><input name="custody_default" type="checkbox"> Revenir au délai central par défaut</label><button type="submit">Enregistrer la politique</button></form><p class="muted" data-rm-msg role="status" data-state="' + (bad ? 'error' : 'ok') + '">' + esc(msg) + '</p></section>';
+        + '<label><input name="custody_default" type="checkbox"> Revenir au délai central par défaut</label><button type="submit" class="primary" data-geste="finance.politique.enregistrer">Enregistrer la politique</button></form><p class="muted" data-rm-msg role="status" data-state="' + (bad ? 'error' : 'ok') + '">' + esc(msg) + '</p></section>';
       return p;
     };
     await draw();

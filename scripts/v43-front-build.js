@@ -165,7 +165,7 @@ for (const [id, row] of Object.entries(coverage)) {
 // ---- Finance & comptabilité : page propre (tokens + feuille du shell V43), rendu et lectures propres à V43 : aucun calcul. ----
 const financePage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Finance &amp; comptabilité V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
-  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-invoice-actions.js"></script><script src="/dashboards/v43/finance/market-settlement-actions.js"></script><script src="/dashboards/v43/finance/custody-reversal-actions.js"></script><script src="/dashboards/v43/finance/cash-policy-actions.js"></script><script src="/js/g8-remboursements.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
+  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/v43-assistant.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-invoice-actions.js"></script><script src="/dashboards/v43/finance/market-settlement-actions.js"></script><script src="/dashboards/v43/finance/custody-reversal-actions.js"></script><script src="/dashboards/v43/finance/cash-policy-actions.js"></script><script src="/js/g8-remboursements.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
 
 // ---- Finance : rendu extrait de la référence (statements repris par nom + transformations bornées, manifeste de provenance). ----
 const { extractFinanceReference, extractFinanceFrame } = require('./lib/v43-finance-reference');
@@ -392,6 +392,7 @@ for (const [id, row] of Object.entries(coverage)) {
   const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'pilot' || id === 'commerce' ? id + '-reference.js' : id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : id === 'action' ? 'action-reference.js' : id === 'ops' ? 'ops-reference.js' : id === 'shipping' ? 'shipping-reference.js' : 'finance-reference.js')];
   if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
 }
+writes['v43-assistant.js'] = fs.readFileSync(path.join(__dirname,'v43-front','assistant.js'));
 writes['canon-navigation.css'] = fs.readFileSync(path.join(__dirname,'v43-front','canon-navigation.css'));
 writes['v43-compact.css'] = compactSource('compact.css');
 writes['v43-compact.js'] = compactSource('compact.js');

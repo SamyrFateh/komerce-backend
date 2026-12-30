@@ -587,9 +587,10 @@ test('RM07-02 cash.custody.receive DÉPENDANCE : aucune remise déclarée', asyn
 });
 test('RM07-03 cash_control.policy.manage ACTION : politique de caisse (écran Finance, vrai clic)', async () => {
   const f = await openV43('cash');
+  await f.locator('[data-geste="finance.onglet.tresorerie"]').click();
+  await f.locator('[data-geste="finance.politique"]').click();
   const form = f.locator('[data-rm-cash-form]');
   await expect(form).toHaveCount(1, { timeout: 20000 });
-  await f.locator('summary', { hasText: 'Autres actions' }).first().click().catch(() => {});
   await fillByName(form, { cash_enabled: 'true', confirmation_mode: 'SINGLE', custody_max_days: 7 });
   const r = await clickWrite(form.locator('button[type="submit"]'), /cash-control-policy/);
   expect(r.status()).toBeLessThan(400);

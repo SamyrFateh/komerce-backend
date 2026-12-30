@@ -141,16 +141,6 @@ body:has(> header #km-global-navigation) > header .profile { display: inline; co
 @media (max-width: 1100px) {
   #km-global-navigation { order: 1; flex-basis: 100%; }
 }
-.km-compact-hero:has(.km-compact-shortcuts) > .grow { flex: 0 1 auto; }
-.km-compact-hero .km-compact-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  order: 1;
-}
-.km-compact-hero:has(.km-compact-shortcuts) > :is(.pill, .km-compact-context) { order: 2; }
-.km-compact-hero:has(.km-compact-shortcuts) > .pill:nth-of-type(2) { margin-inline-start: auto; }
 .km-compact-hero [data-compact-period-label] { display: none; }
 
 /* V43 — formulaires historiques du poste Expéditions. */

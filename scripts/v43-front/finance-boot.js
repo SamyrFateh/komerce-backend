@@ -48,19 +48,16 @@
     if(panel.open)void open();
     // Closing a panel must not cancel an in-flight write or its readback.
   }
-  /** RM07 : politique de caisse du responsable de marché, offerte selon la capability détenue sur le marché courant (remontée une fois par marché). */
-  const mountCashPolicy = () => {
-    const A = window.V44CashPolicyActions; if (!A || !state) return;
-    let h = document.getElementById('rm-cash-policy');
-    if (!h) { h = document.createElement('div'); h.id = 'rm-cash-policy'; document.body.appendChild(h); }
-    const key = String(state.market); if (h.dataset.rmMarket === key) return; h.dataset.rmMarket = key;
-    A.mount({ host: h, fetchFn: fetch.bind(window), caps: state.caps, market: state.market }).catch(() => { h.textContent = 'Politique de caisse non disponible.'; });
-  };
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
     if(window.parent!==window&&state.scopes?.includes(state.market))window.parent.postMessage({type:'km-v43-finance-market',market:state.market},location.origin);
-    mountCashPolicy();
+    // RM07 : la politique de caisse a sa rubrique, au lieu d'un formulaire répété sous chaque onglet.
+    if (tab === 'Politique de caisse') {
+      const host = main.querySelector('#rm-cash-policy');
+      if (host && window.V44CashPolicyActions) window.V44CashPolicyActions.mount({ host, fetchFn: fetch.bind(window), caps: state.caps, market: state.market }).catch(() => { host.textContent = 'Politique de caisse non disponible.'; });
+      return;
+    }
     if (tab === 'Contre-écritures de garde') {
       const host=main.querySelector('#v43-custody-reversal-actions'),actions=window.V43CustodyReversalActions;
       if(host && actions?.eligible(state)) {

@@ -39,11 +39,12 @@ test('RM04 : sans partners.*, aucun registre', async ({ page }) => {
 });
 test('RM07 : politique de caisse modifiée et relue sur le marché courant', async ({ page }) => {
   const writes = []; await open(page, 'finance', ['finance.read', 'cash_control.policy.manage'], writes);
+  await page.locator('#other-actions summary').click(); await page.locator('#other-actions [data-tab="Politique de caisse"]').click();
   const host = page.locator('#rm-cash-policy');
   await host.locator('select[name="confirmation_mode"]').selectOption('DUAL_ALWAYS'); await host.locator('button[type="submit"]').click();
   await expect(host.locator('[data-rm-msg]')).toContainText('relue');
   expect(writes[0]).toContain('/api/market-delegation/markets/KM/cash-control-policy');
 });
 test('RM07 : sans cash_control.policy.manage, aucune politique', async ({ page }) => {
-  await open(page, 'finance', ['finance.read'], []); await expect(page.locator('main')).not.toBeEmpty(); await expect(page.locator('#rm-cash-policy [data-rm-cash-form]')).toHaveCount(0);
+  await open(page, 'finance', ['finance.read'], []); await expect(page.locator('main')).not.toBeEmpty(); await expect(page.locator('#rm-cash-policy, [data-tab="Politique de caisse"]')).toHaveCount(0);
 });

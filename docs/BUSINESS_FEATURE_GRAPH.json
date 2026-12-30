@@ -6634,6 +6634,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/v43-assistant.js",
+        "resolvedPath": "public/dashboards/v43/v43-assistant.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/v43-compact.js",
         "resolvedPath": "public/dashboards/v43/v43-compact.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -63173,7 +63180,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2893
+        "filesObserved": 2894
       },
       "boutique": {
         "filesObserved": 231,
