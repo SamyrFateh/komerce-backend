@@ -24,6 +24,10 @@
     "finance.onglet.journal",
     "finance.politique.enregistrer"
   ],
+  "stock": [
+    "stock.onglet.stock",
+    "stock.onglet.fournisseurs"
+  ],
   "fiche": [
     "fiche.compter",
     "fiche.creer",

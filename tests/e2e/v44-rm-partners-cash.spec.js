@@ -29,6 +29,7 @@ test('RM04 : partenaires listés et créés avec les capabilities, relecture con
   const writes = []; await open(page, 'providers', ['network.read', 'partners.read', 'partners.manage'], writes);
   const host = page.locator('#rm-partners-actions');
   await expect(host.locator('[data-rm-empty]')).toBeVisible();
+  await host.locator('[data-rm-partner-entry] > summary').click();
   await host.locator('input[name="name"]').fill('Relais Itsandra'); await host.locator('select[name="partner_type"]').selectOption('relais_simple');
   await host.locator('button[type="submit"]').click();
   await expect(host.locator('[data-rm-msg]')).toContainText('relu'); await expect(host.locator('table')).toContainText('Relais Itsandra');

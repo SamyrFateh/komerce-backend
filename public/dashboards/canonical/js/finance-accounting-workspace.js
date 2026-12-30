@@ -601,6 +601,7 @@
     slot.appendChild(wrap);
   }
 
+  const ROLE_LABELS = { admin: 'Direction', market_operator: 'Équipe du marché', agent_relais: 'Agent relais', finance: 'Finance' };
   const DESTINATION_KIND_LABELS = { BANK: 'Banque', MOBILE_MONEY: 'Mobile Money' };
   const DESTINATION_STATUS_LABELS = { PROPOSED: 'À activer (second acteur)', ACTIVE: 'Active', SUSPENDED: 'Suspendue', CLOSED: 'Clôturée' };
 
@@ -784,7 +785,7 @@
         { key: 'role', label: 'Rôle' },
         { key: 'holding_limit_kmf', label: 'Plafond de détention' },
       ],
-      rows: cashRows(custody.recipients, 'holding_limit_kmf'),
+      rows: cashRows(custody.recipients, 'holding_limit_kmf').map(row => ({ ...row, role: ROLE_LABELS[row.role] || row.role })),
       emptyText: 'Aucune personne habilitée à recevoir des fonds : aucune remise ne peut être acceptée.',
     });
     ui.DataTable.render(part(), {

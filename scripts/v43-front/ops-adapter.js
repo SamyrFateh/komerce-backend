@@ -18,6 +18,8 @@
         && ($mk.capabilities || []).includes('operations.read')))
       .map($mk => $mk.market_code);
   }
+  // Étapes serveur par phase : copie contrôlée de PHASE_STAGES (services/logistics-control-chain-projection.js).
+  const PHASE_STAGES = { ORDER: ['ORDER'], PURCHASING: ['PURCHASING', 'SUPPLIER'], HUB: ['HUB_RECEIVING', 'HUB_CONTROL'], CUSTOMS: ['FORWARDER', 'TRANSPORT', 'CUSTOMS'], RELAY: ['RELAY'] };
   // « Groupe » est une lecture serveur distincte, jamais une somme faite à l'écran.
   const viewScopes = caps => {
     const scopes = scopesFor(caps);
@@ -63,7 +65,9 @@
     if (!rs || rs.denied || !rs.chain || !rs.chain.census || !rs.chain.census.token) return { ...rs, drill: null };
     const base = urlOf(rs.market) + '?chain_drill=';
     const token = '&token=' + encodeURIComponent(rs.chain.census.token);
-    const keys = phase ? [phase] : phases;
+    // Une étape que le recensement donne à zéro est vide : le serveur refuse de paginer une sélection sans ligne.
+    const count = k => { const c = rs.chain.census.cells; return (PHASE_STAGES[k] || []).reduce((n, stage) => n + Object.entries(c[stage] || {}).reduce((m, [h, v]) => m + (!health || h === health ? v : 0), 0), 0); };
+    const keys = (phase ? [phase] : phases).filter(k => !PHASE_STAGES[k] || count(k) > 0);
     const rows = [];
     let total = 0, failed = false;
     for (const k of keys) {
@@ -75,6 +79,6 @@
     const drill = failed ? { phase, health, rows: [], total: null } : { phase, health, rows, total };
     return { ...rs, drill, data: { ...rs.data, drill } };
   }
-  const api = { build, load, loadDrill, scopesFor };
+  const api = { build, load, loadDrill, scopesFor, PHASE_STAGES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43OpsAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -30,8 +30,11 @@ test('Atelier économique : chaque action du poste est déclarée, clôture comp
   expect(registry.eco.filter(name => !name.startsWith('eco.onglet.') && !['eco.costs', 'eco.activity', 'eco.profit'].includes(name))).toEqual(unique(actions));
   expect(registry.eco).toContain('eco.evidence');
 });
+test('Stock du responsable : un onglet par registre, déclaré', () => {
+  expect(found('public/dashboards/v44/bridge/r0.js', /'(stock\.onglet\.[a-z-]+)'/g)).toEqual(unique(registry.stock));
+});
 test('empreintes uniques et bien formées', () => {
-  const all = ['commun', 'finance', 'fiche', 'eco'].flatMap(key => registry[key]);
+  const all = ['commun', 'finance', 'stock', 'fiche', 'eco'].flatMap(key => registry[key]);
   expect(new Set(all).size).toBe(all.length);
-  for (const name of all) expect(name).toMatch(/^(commun|finance|fiche|eco)(\.[a-z-]+)+$/);
+  for (const name of all) expect(name).toMatch(/^(commun|finance|stock|fiche|eco)(\.[a-z-]+)+$/);
 });
