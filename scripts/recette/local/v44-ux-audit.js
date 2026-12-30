@@ -131,7 +131,7 @@ async function run({env,identity,attest}){
       // page entry. Sidebar navigation of direction remains a separate proof.
       const navigate=async key=>{
        check(caps.destinations.includes(key),'LOCAL_AUDIT_HUB_NOT_AUTHORIZED');
-       if(key==="hub"){const group=sidebar.locator("[data-v44-direction-group=posts]");if(!await group.evaluate(n=>n.open))await group.locator("summary").click();await group.locator("[data-km-click=\"changePage('hub')\"]").click();}else if(key==="ops"){await sidebar.locator("[data-v44-mock-entry=chain]").click();}else throw Error("LOCAL_AUDIT_UNKNOWN_DESTINATION");
+       if(key==="hub"){const group=sidebar.locator("[data-v44-direction-group=logistics]");if(!await group.isVisible())await page.locator("[data-v44-domain=logistics]").click();await group.locator("[data-km-click=\"changePage('hub')\"]").click();}else if(key==="ops"){await sidebar.locator("[data-v44-mock-entry=chain]").click();}else throw Error("LOCAL_AUDIT_UNKNOWN_DESTINATION");
        await page.locator('#v44-r0-curtain').waitFor({state:'detached'});
        await sidebar.waitFor({state:'visible'});
       };
@@ -326,8 +326,8 @@ async function run({env,identity,attest}){
         await page.setViewportSize(sizes[0]);
         const atelier=role==='market_operator'&&entry.page==='eco';
         if(['douane','expeditions'].includes(entry.id)&&role==='admin'){
-          const group=sidebar.locator('[data-v44-direction-group="posts"]');
-          if(!await group.evaluate(n=>n.open))await group.locator('summary').click();
+          const group=sidebar.locator('[data-v44-direction-group="logistics"]');
+          if(!await group.isVisible())await page.locator('[data-v44-domain="logistics"]').click();
           const station=entry.id==='douane'?'customs':'transport';
           await group.locator('[data-v44-shipping-entry="'+station+'"]').click();
           check(await group.locator('[data-v44-shipping-entry][aria-current="page"]').count()===1,'LOCAL_AUDIT_SHIPPING_ACTIVE_AMBIGUOUS');

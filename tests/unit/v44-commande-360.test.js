@@ -18,7 +18,7 @@ const staticGuard = fs.readFileSync(path.resolve(__dirname,'../../middleware/int
 describe('V44 Commande 360 — staged read-only entry',()=>{
  test('menu is mounted only behind the existing guide authorization',()=>{
   expect(menu).toContain("const recipe=guidedRecipeUrl(role,destinations,contract.caps,contract.market?.())");
-  expect(menu).toMatch(/if \(recipe\) \{[\s\S]*?data?set\.v44Order360/);
+  expect(menu).toContain("if(key==='orders'&&recipe)");
   expect(menu).toContain('/dashboards/v44/bridge/commande-360.html');
   const op={markets:[{market_code:'KM',capabilities:['operations.read']}]};
   expect(guidedRecipeUrl('market_operator',['orders'],op,'KM')).toBeTruthy();

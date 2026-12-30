@@ -48,7 +48,7 @@ describe('V44 functional workspaces', () => {
   test.each(['admin','market_operator'])('mock supervision opens the actual operational load reader when granted (%s)', role => {
     const model=compose(role,['pilot','ops','action','docs']);
     expect(model.home).toBe('pilot');
-    expect(model.groups[0].keys).toEqual(['pilot','ops','action']);
+    expect(model.groups[0].keys).toEqual(['pilot','action','ops']);
     expect(model.labels.ops).toBe(role==='admin'?'Charge par poste':'Chaîne opérationnelle');
     expect(compose(role,['pilot','docs']).home).toBe('pilot');
   });
@@ -200,5 +200,5 @@ test('Découvrir Komerce : chaque parcours du menu partenaire existe dans le gui
 
 test('Le menu ouvre les écrans Hub Scan First ; l’ancien lecteur ne sert plus qu’aux achats et dossiers', () => {
   const { hubScreens } = require('../../public/dashboards/v44/bridge/post-navigation');
-  expect(hubScreens.map(([, label, url]) => [label, url])).toEqual([['Écran mural', '/admin/hub-mural'], ['Entrepôt', '/admin/hub-entrepot'], ['Poste de scan', '/admin/hub-poste']]);
+  expect(hubScreens.map(([, label, url]) => [label, url])).toEqual([['Entrepôt', '/admin/hub-entrepot'], ['Écran mural', '/admin/hub-mural'], ['Poste de scan', '/admin/hub-poste']]);
 });
