@@ -7628,7 +7628,7 @@
             ]
           },
           "dash": {
-            "count": 364,
+            "count": 365,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8678,6 +8678,11 @@
               {
                 "declared": "dashboards/v43/b5-legacy-frame.js",
                 "resolvedPath": "public/dashboards/v43/b5-legacy-frame.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/canon-navigation.css",
+                "resolvedPath": "public/dashboards/v43/canon-navigation.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11443,7 +11448,7 @@
             ]
           }
         },
-        "totalFiles": 771,
+        "totalFiles": 772,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

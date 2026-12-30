@@ -1,3 +1,4 @@
+@import url("/dashboards/v43/canon-navigation.css");
 /* V44 bridge: presentation of existing canonical transaction controls only.
  * No hidden state, field attributes, handlers, or request contracts are changed.
  * Keep the frozen mockup and standalone V43 workspaces untouched. */
@@ -1353,13 +1354,11 @@ html[data-v44-physical-post="relay"] #app .v44-relay-work-queue .relay-order-car
    Composition avec T1/T3, aucun contrôle supprimé. */
 #main[data-v44-finance] {min-width:0;gap:8px}
 #main[data-v44-finance] :is(h1,h2,h3) {overflow-wrap:anywhere;margin-block:6px}
-#main[data-v44-finance] :is(.tabs,.toolbar) {gap:6px;flex-wrap:wrap}
-#main[data-v44-finance] :is(.tabs,.toolbar) button {min-height:var(--v44-u-control,40px);padding:6px 10px;white-space:normal}
+#main[data-v44-finance] .toolbar {gap:6px;flex-wrap:wrap}
+#main[data-v44-finance] .toolbar button {min-height:var(--v44-u-control,40px);padding:6px 10px;white-space:normal}
 #main[data-v44-finance] .v44-business-table :is(th,td) {padding:8px 12px;vertical-align:middle}
 [data-v44-sourcing-post] {padding:8px 10px;gap:4px;line-height:1.35}
 [data-v44-sourcing] {min-width:0;gap:8px}
-[data-v44-sourcing] .tabs[aria-label="Actions du poste Sourcing"] {display:flex;flex-wrap:wrap;gap:6px;margin-block:6px}
-[data-v44-sourcing] .tabs[aria-label="Actions du poste Sourcing"] button {min-height:var(--v44-u-control,40px);padding:6px 10px;white-space:normal}
 [data-v44-sourcing] :is([data-human-supplier-qualification],[data-v44-supplier-registry]) {min-width:0;max-width:100%}
 [data-v44-sourcing] :is(.v44-human-qualification-form,.v44-qualification-form,.v44-context-form) {gap:8px;max-width:var(--v44-u-form-width,720px)}
 [data-v44-sourcing] .v44-business-table :is(th,td) {padding:8px 12px}
@@ -1375,8 +1374,7 @@ html[data-v44-physical-post="relay"] #app .v44-relay-work-queue .relay-order-car
 .kmc-economic-cockpit .kmc-cockpit-page-header-right {gap:6px;flex-wrap:wrap;min-width:0}
 .kmc-economic-cockpit .kmc-cockpit-period-select {min-height:var(--v44-u-control,40px);max-width:100%}
 @media (max-width:767px) {
- #main[data-v44-finance] :is(.tabs,.toolbar) button,[data-v44-sourcing] .tabs[aria-label="Actions du poste Sourcing"] button {flex:1 1 130px;min-height:44px}
- [data-v44-sourcing-post] {padding:6px 8px}
+ #main[data-v44-finance] .toolbar button, [data-v44-sourcing-post] {padding:6px 8px}
  [data-v44-sourcing] :is(.v44-human-qualification-form,.v44-qualification-form,.v44-context-form) {max-width:100%;min-width:0}
  .v44-customs-supervision details[name="v44-customs-supervision"] > summary {min-height:44px}
  .kmc-economic-cockpit .kmc-cockpit-page-header-right {width:100%;justify-content:flex-start}
@@ -1581,10 +1579,9 @@ body > header > [data-v44-logout]{
 [data-v44-to-validate] :is(h2,h3,p,dl,dd){margin:0}
 [data-v44-to-validate] h2{font-size:22px}
 [data-v44-to-validate] h3{font-size:14px;color:#4d5d6e}
-[data-v44-to-validate] :is(.tv-bar,.tv-tabs,.tv-head,.tv-actions){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[data-v44-to-validate] :is(.tv-bar,.tv-head,.tv-actions){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 [data-v44-to-validate] :is(.tv-bar,.tv-head){justify-content:space-between}
 [data-v44-to-validate] button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border:1px solid #b9c6d4;border-radius:8px;background:#fff;color:inherit;cursor:pointer}
-[data-v44-to-validate] .tv-tabs [aria-pressed=true]{background:#17324d;border-color:#17324d;color:#fff}
 [data-v44-to-validate] button:disabled{opacity:.55;cursor:progress}
 [data-v44-to-validate] :focus-visible{outline:3px solid #2f7dc4;outline-offset:2px}
 [data-v44-to-validate] .tv-status{font-weight:600;color:#126957}

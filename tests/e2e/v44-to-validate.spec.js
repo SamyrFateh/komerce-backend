@@ -6,11 +6,14 @@
 'use strict';
 const { test, expect } = require('@playwright/test');
 const { join } = require('node:path');
+const { readFileSync } = require('node:fs');
 const base = join(__dirname, '../../public/dashboards/v44/bridge');
 
 async function open(page, answers, mount) {
   await page.setContent('<main><div id="host"></div></main>');
-  await page.addStyleTag({ path: join(base, 'transaction-forms.css') });
+  // L'import du socle n'a pas d'adresse dans une page sans URL : on injecte les deux feuilles.
+  const css = file => readFileSync(join(base, file), 'utf8').replace(/^@import[^\n]*\n/, '');
+  await page.addStyleTag({ content: css('../../v43/canon-navigation.css') + css('transaction-forms.css') });
   await page.addScriptTag({ path: join(base, 'to-validate.js') });
   await page.evaluate(async ({ answers, mount }) => {
     window.writes = []; window.catalogue = [];

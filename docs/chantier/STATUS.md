@@ -5,6 +5,17 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Convergence canonique du back-office — 30/12/2026 (Claude)
+
+**Responsable : Claude.** Mandat propriétaire du 30/12 : remplacer, raccorder, ne pas empiler. Branche `claude/canon-socle`. Zones réservées : `scripts/v43-front/`, `public/dashboards/v43/`, `transaction-forms.css`.
+
+- **Reconnaissance :** 21 destinations en Direction, 19 en responsable Cameroun, 4 comptes terrain et 2 comptes de poste ouverts en Chromium authentifié local. Aucune exception JavaScript.
+- **Méthode :** les sept maquettes V3 suivent la même grammaire. Elle est posée une fois dans le socle, puis chaque écran est traité pour son métier propre.
+- **Lot socle :** onglets en une seule définition (`canon-navigation.css`), règles par écran supprimées ; titre et contexte en double retirés (Achats, Stock, Utilisateurs, Documents) ; Achats fournisseurs réécrit en registre sur le même service.
+- **Livré avant :** fiche universelle (#5967) et Atelier V12d (#5968), servis sur le staging.
+- **À vérifier :** les comptes de recette `finance` et `sourcing` ne reçoivent que Hub et Aide.
+- **Suite :** Finance (huit onglets), Marchés, Sourcing et fournisseurs, puis registres commerciaux. Hub, relais et transitaire gardent leurs postes dédiés.
+
 ## Fiche universelle V3g et Atelier économique V12d — 30/12/2026 (Claude)
 
 **Responsable : Claude.** Branches `claude/fiche-v3g` puis `claude/eco-v12d`. Mandat propriétaire du 30/12. Zones réservées : `public/dashboards/v44/bridge/to-validate.js`, `transaction-forms.css`, `public/boutique/js/b-pdp-draft-preview.js`, `v43/catalog/catalog-boot.js`, puis `pricing-economic-cockpit.*`.

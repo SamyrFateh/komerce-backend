@@ -6627,6 +6627,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/canon-navigation.css",
+        "resolvedPath": "public/dashboards/v43/canon-navigation.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/v43-compact.js",
         "resolvedPath": "public/dashboards/v43/v43-compact.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
