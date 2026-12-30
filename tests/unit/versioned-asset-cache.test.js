@@ -113,3 +113,27 @@ describe('Comportement HTTP réel (supertest, fichiers réels sur disque)', () =
     expect(res.headers['cache-control']).toBe('no-cache, no-store, must-revalidate');
   });
 });
+
+describe('back-office : une mise en ligne change toujours la version', () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const { versionDashboardAssets, dashboardHtml, serveDashboardHtml, BUILD_ID } = require('../../middleware/versioned-asset-cache');
+
+  test('le numéro écrit à la main est remplacé ; la boutique et les liens extérieurs ne bougent pas', () => {
+    const html = '<script src="/dashboards/v43/b5-boot.js?v=vieux"></script><link href="/dashboards/canonical/css/tokens.css" rel="stylesheet"><script src="/boutique/js/main.js?v=365"></script><script src="https://js.stripe.com/v3/"></script>';
+    expect(versionDashboardAssets(html, 'abc')).toBe('<script src="/dashboards/v43/b5-boot.js?v=abc"></script><link href="/dashboards/canonical/css/tokens.css?v=abc" rel="stylesheet"><script src="/boutique/js/main.js?v=365"></script><script src="https://js.stripe.com/v3/"></script>');
+  });
+  test('une page demandée directement est versionnée et jamais gardée ; hors du dossier, rien', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'km-')); fs.mkdirSync(path.join(dir, 'dashboards', 'v43'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'dashboards', 'v43', 'x.html'), '<script src="/dashboards/v43/a.js?v=1"></script>'); fs.writeFileSync(path.join(dir, 'secret.html'), 'secret');
+    const app = express().use(dashboardHtml(dir)).get('/admin', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(dir, 'dashboards', 'v43', 'x.html')); }).use(serveDashboardHtml).use((_req, res) => res.status(404).end());
+    const page = await request(app).get('/dashboards/v43/x.html');
+    expect(page.text).toBe(`<script src="/dashboards/v43/a.js?v=${BUILD_ID}"></script>`); expect(page.headers['cache-control']).toBe('no-cache, no-store, must-revalidate');
+    const route = await request(app).get('/admin'); expect(route.text).toBe(page.text); expect(route.headers['cache-control']).toBe('no-cache'); expect(route.headers['content-type']).toMatch(/text\/html/);
+    for (const url of ['/dashboards/v43/absent.html', '/dashboards/..%2fsecret.html', '/secret.html']) expect((await request(app).get(url)).status).toBe(404);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  test('aucun numéro de version tenu à la main dans les chargements du back-office V44', () => {
+    const dir = path.join(__dirname, '../../public/dashboards/v44/bridge');
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) expect([file, /\.(?:js|css)\?v=/.test(fs.readFileSync(path.join(dir, file), 'utf8'))]).toEqual([file, false]);
+  });
+});

@@ -162,8 +162,9 @@ app.get('/*.html', (req, res, next) => {
 
 // GAP-F4 (docs/gaps/GAP_BOUTIQUE_FRONTEND_CORRECTIONS.md) — cf.
 // middleware/versioned-asset-cache.js pour le détail et les tests.
-const { markVersionedRequest, staticSetHeaders } = require('./middleware/versioned-asset-cache');
+const { markVersionedRequest, staticSetHeaders, dashboardHtml, serveDashboardHtml } = require('./middleware/versioned-asset-cache');
 app.use(markVersionedRequest);
+app.use(dashboardHtml(path.join(__dirname, 'public')));
 
 // A defer script keeps the existing synchronous boutique consumers compatible,
 // but the payload is always generated from the canonical ACTIVE markets in DB.
@@ -206,6 +207,7 @@ app.get(['/', '/boutique', '/boutique/', '/boutique/index.html'], async (req, re
 
 require('./bootstrap/html-routes').mountCanonicalMarketCompatibilityRoutes(app);
 
+app.use(serveDashboardHtml);
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: staticSetHeaders,
 }));
