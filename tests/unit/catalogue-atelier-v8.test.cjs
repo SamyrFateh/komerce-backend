@@ -38,6 +38,6 @@ test('photo principale signalÃ©e, description vide et pictogramme inconnu bloquÃ
 test('deux routes avec les gardes existants et UI distincte du visa',()=>{
  const admin=fs.readFileSync(path.join(root,'routes/admin-catalog-workspace.js'),'utf8'),market=fs.readFileSync(path.join(root,'routes/market-delegation-supplier.js'),'utf8'),ui=fs.readFileSync(path.join(root,'public/dashboards/v44/bridge/to-validate.js'),'utf8');
  assert.match(admin,/router\.use\(\.\.\.guard, rejectMarketDimension\)/);assert.match(admin,/to-validate\/:productRef\/save/);
- assert.match(market,/review\/:productRef\/save', authenticate, direct/);assert.match(ui,/btn\('Enregistrer',actions/);assert.match(ui,/\/save',editorialPayload\(\)/);
+ assert.match(market,/review\/:productRef\/save', authenticate, direct/);assert.match(ui,/btn\(\['Enregistrer','fiche\.enregistrer'\],actions/);assert.match(ui,/\/save',editorialPayload\(\)/);
  assert.match(ui,/\/validate',\{\.\.\.editorialPayload/);assert.match(ui,/description:description.value/);
 });

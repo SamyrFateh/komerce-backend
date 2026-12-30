@@ -51,6 +51,23 @@
  function markFiche(sheet,el,{mobile=false}={}){sheet.dialog.dataset.ficheV3a='';if(mobile){sheet.dialog.dataset.ficheMobile='';return;}const gate=el('p','La fiche universelle est disponible dans le back-office sur ordinateur.',sheet.dialog,'tv-v3a-desktop-only');gate.setAttribute('role','status');sheet.dialog.insertBefore(gate,sheet.content);}
  function focusSheet(card,win){win.requestAnimationFrame(()=>{const dialog=card.closest('.tv-sheet-dialog');if(!dialog?.isConnected)return;if(!dialog.open)dialog.showModal();dialog.querySelector('.tv-sheet-content').scrollTop=0;dialog.querySelector('.tv-back').focus({preventScroll:true});});}
  function mirrorStatus(body,status,text,bad){status.textContent=text;status.classList.toggle('is-error',bad);const n=body.querySelector('.tv-sheet-dialog .tv-status');if(n){n.textContent=text;n.classList.toggle('is-error',bad);}}
+ // Rubriques de la saisie : une à la fois, sans dépliant. Un bloc '*' reste toujours visible.
+ const RUBRIQUES={produit:['Produit','fiche.rubrique-produit'],photos:['Photos','fiche.rubrique-photos'],variantes:['Variantes','fiche.rubrique-variantes'],prix:['Prix','fiche.rubrique-prix'],fournisseur:['Fournisseur','fiche.rubrique-fournisseur']};
+ function rubriques(editor,{el,btn}){
+  const nav=el('div',null,null,'tabs tv-rubriques');nav.setAttribute('role','group');nav.setAttribute('aria-label','Rubriques de la fiche');let current='produit';
+  // Tout bloc ajouté depuis l'appel précédent appartient à cette rubrique.
+  const take=key=>{for(const node of editor.children)if(node!==nav&&!node.dataset.rubrique)node.dataset.rubrique=key;};
+  const show=key=>{if(![...nav.children].some(b=>b.dataset.rubriqueCible===key))return;current=key;for(const node of editor.children)if(node!==nav)node.classList.toggle('tv-rubrique-off',node.dataset.rubrique!=='*'&&node.dataset.rubrique!==key);for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.rubriqueCible===key));};
+  const ready=before=>{for(const [key,label] of Object.entries(RUBRIQUES))if([...editor.children].some(node=>node.dataset.rubrique===key)){const b=btn(label,nav,()=>show(key));b.dataset.rubriqueCible=key;}if(before)before.after(nav);else editor.prepend(nav);show(current);};
+  return {take,show,ready,refresh:()=>show(current)};
+ }
+ /** « Voir » : la vraie page client, en grand. « Modifier » : la saisie à gauche, son effet à droite. */
+ function sheetMode(sheet,initial,{el,btn}){
+  const box=el('div',null,null,'tv-mode');box.setAttribute('role','group');box.setAttribute('aria-label','Mode de la fiche');
+  const set=mode=>{sheet.dialog.dataset.ficheMode=mode;view.setAttribute('aria-pressed',String(mode==='voir'));edit.setAttribute('aria-pressed',String(mode==='modifier'));};
+  const view=btn(['Voir','fiche.mode-voir'],box,()=>set('voir')),edit=btn(['Modifier','fiche.mode-modifier'],box,()=>set('modifier'));
+  sheet.cross.before(box);set(initial);return {set,get:()=>sheet.dialog.dataset.ficheMode};
+ }
  // Same source of truth as the real boutique, never translate SKU keys/values sent to business services.
  let optionDisplayPromise;
  function optionLabels(win){if(!optionDisplayPromise)optionDisplayPromise=import('/boutique/js/modal-option-display.js').catch(()=>{optionDisplayPromise=null;return null;});return optionDisplayPromise;}
@@ -88,7 +105,7 @@
   let mode=win.innerWidth<980?'mobile':'desktop',frame=null,last='',observer=null,failed=false,ready=false,selected=null,full=false;const buttons={};
   const stage=el('div',null,host,'tv-preview-stage'),notice=el('p','Chargement du moteur PDP…',stage,'tv-note');
   el('small','Brouillon · prix, stock et publication non certifiés.',host,'tv-note');
-  const fit=()=>{if(!frame?.isConnected)return;const available=stage.clientWidth||host.clientWidth;if(!available)return;const w=mode==='desktop'?(full?Math.max(1024,Math.min(1440,available)):1280):390,h=full?Math.max(500,Math.min(mode==='desktop'?1000:844,win.innerHeight-110)):(mode==='desktop'?900:844);const scale=Math.min(1,available/w);stage.style.setProperty('--pdp-width',w+'px');stage.style.setProperty('--pdp-height',h+'px');stage.style.setProperty('--pdp-scale',String(scale));stage.style.height=Math.ceil(h*scale)+'px';};
+  const fit=()=>{if(!frame?.isConnected)return;const available=stage.clientWidth||host.clientWidth;if(!available)return;const w=mode==='desktop'?(full?Math.max(1024,Math.min(1440,available)):Math.max(1280,Math.min(1440,available))):390,h=full?Math.max(500,Math.min(mode==='desktop'?1000:844,win.innerHeight-110)):(mode==='desktop'?900:844);const scale=Math.min(1,available/w);stage.style.setProperty('--pdp-width',w+'px');stage.style.setProperty('--pdp-height',h+'px');stage.style.setProperty('--pdp-scale',String(scale));stage.style.height=Math.ceil(h*scale)+'px';};
   for(const [k,l] of [['desktop','Desktop'],['mobile','Mobile']]){const b=btn(l,toolbar,()=>{mode=k;host.dataset.previewMode=mode;for(const [key,n] of Object.entries(buttons))n.setAttribute('aria-pressed',String(key===mode));fit();});buttons[k]=b;b.setAttribute('aria-pressed',String(k===mode));}
   host.dataset.previewMode=mode;
   const expand=btn('Voir en taille réelle',toolbar,()=>{full=!full;host.dataset.fullscreen=String(full);expand.textContent=full?'Réduire':'Voir en taille réelle';expand.setAttribute('aria-pressed',String(full));fit();});
@@ -118,7 +135,10 @@
      if(!editor)return;
      for(const b of editor.querySelectorAll('[data-pdp-choice-axis]'))b.setAttribute('aria-pressed',String(choices[b.dataset.pdpChoiceAxis]===b.dataset.pdpChoiceValue));
      for(const t of editor.querySelectorAll('[data-media-id]'))t.classList.toggle('is-preview-related',Object.keys(choices).length>0&&mediaIds.includes(t.dataset.mediaId));
-    });paint();if(selected)frame.contentWindow.KomercePdpDraftPreview.selectPhoto(selected);fit();}else if(++n<100)win.setTimeout(wait,100);else fail(Error('PDP module absent'));};wait();},{once:true});
+    });
+    // Toucher un élément de la page client ouvre sa rubrique dans la saisie.
+    frame.contentDocument?.addEventListener('click',e=>{const zone=[['#k-modal-variants','variantes'],['.k-modal-price-row,#k-modal-price','prix'],['#k-modal-carousel,[class*=thumb]','photos'],['#k-modal-name,#k-modal-desc,#k-modal-details,#k-modal-long-details,#k-modal-sku,[class*=fact]','produit']].find(([css])=>e.target.closest?.(css));if(zone)host.dispatchEvent(new win.CustomEvent('tv-rubrique',{bubbles:true,detail:zone[1]}));},true);
+    paint();if(selected)frame.contentWindow.KomercePdpDraftPreview.selectPhoto(selected);fit();}else if(++n<100)win.setTimeout(wait,100);else fail(Error('PDP module absent'));};wait();},{once:true});
    const origin=win.location.origin;frame.srcdoc='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src '+origin+'; style-src '+origin+' https://fonts.googleapis.com \'unsafe-inline\'; img-src '+origin+' https: blob: data:; font-src '+origin+' https://fonts.gstatic.com data:; media-src '+origin+' https: blob:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">'+css+'<style>'+shell+'</style></head><body class="modal-open"><div id="k-modal-overlay" class="k-modal-overlay open">'+markup+'</div><script type="module" src="/boutique/js/b-pdp-draft-preview.js?v=261230-v3e-media"><\/script></body></html>';
    if(win.ResizeObserver){observer=new win.ResizeObserver(()=>{if(!host.isConnected){observer.disconnect();return;}fit();});observer.observe(stage);}
   }).catch(fail);
@@ -136,7 +156,7 @@
   const card=el('form',null,sheet.content,'tv-card tv-fiche-v3a');card.id='tv-new-sheet-form';card.noValidate=true;markFiche(sheet,el,{mobile:local});
   const editor=el('section',null,card,'tv-sheet tv-v3a-editor'),preview=el('section',null,card,'tv-photos tv-v3a-preview');
   editor.dataset.fichePane='editor';preview.dataset.fichePane='preview';
-  el('h1','Nouveau produit',editor);
+  const heading=el('h1','Nouveau produit',editor),parts=rubriques(editor,{el,btn});heading.dataset.rubrique='*';card.addEventListener('tv-rubrique',e=>parts.show(e.detail));
   const doc=editor.ownerDocument,field=(parent,label,name,more={})=>{const l=el('label',label,parent),i=el(more.options?'select':'input',null,l);i.name=name;if(more.options)for(const [v,t] of more.options)el('option',t,i).value=v;if(more.number)i.inputMode='decimal';if(more.max)i.maxLength=more.max;if(more.hint)i.placeholder=more.hint;return i;};
   const section=(title,parent=editor)=>{const s=el('div',null,parent,'tv-v3a-line');const row=el('div',null,s,'tv-v3a-row');el('h2',title,row);return {s,row};};
   const name=field(editor,'Nom commercial','name',{max:40,hint:'Ex. Casque sans fil'});
@@ -147,10 +167,12 @@
   let chosen=false,turn=0,timer=null;let currentFacts=[];shelf.addEventListener('change',()=>{chosen=true;shelfNote.hidden=true;});
   const suggest=async()=>{const mine=++turn,text=name.value.trim();let out=null;try{if(text.length>=3)out=await call(base+'/suggest?name='+encodeURIComponent(text));}catch{}if(mine!==turn||!card.isConnected)return;currentFacts=out?.facts||[];drawn.replaceChildren();for(const f of currentFacts){const n=el('div',null,drawn);icon(f.icon,n);el('span',f.label,n);}if(!chosen){shelf.value=out?.shelf?out.shelf.category+'|'+out.shelf.subcategory:'';if(shelf.selectedIndex<0)shelf.value='';shelfNote.hidden=!shelf.value;shelfNote.textContent=shelf.value?'Rayon proposé par Komerce ('+out.shelf.origin+'). Changez-le s’il est faux.':'';}refreshPreview();};
   name.addEventListener('input',()=>{turn++;win.clearTimeout(timer);timer=win.setTimeout(suggest,400);});
+  parts.take('produit');
   const variant=section('Variantes'),list=el('div',null,variant.s,'tv-variants'),variants=[];let count=null;
   const syncVariants=()=>{if(count)count.parentNode.hidden=variants.length>0;refreshPreview();};
-  btn('+ Variante',variant.row,()=>{const row=el('div',null,list,'tv-v3a-variant');const label=field(row,'Taille, couleur ou modèle','',{max:40,hint:'Ex. Rouge'}),extra=el('details',null,row);el('summary','Données d’achat (facultatives pour un brouillon)',extra);const pieces=field(extra,'Pièces','',{number:true}),unitPrice=field(extra,'Prix d’achat variante','',{number:true}),unitRef=field(extra,'Référence fournisseur variante','',{max:120}),item={label,pieces,unitPrice,unitRef};for(const i of [label,pieces,unitPrice,unitRef])i.removeAttribute('name');btn('Retirer',row,()=>{variants.splice(variants.indexOf(item),1);row.remove();syncVariants();});variants.push(item);syncVariants();label.focus();});
+  btn('+ Variante',variant.row,()=>{const row=el('div',null,list,'tv-v3a-variant');const label=field(row,'Taille, couleur ou modèle','',{max:40,hint:'Ex. Rouge'}),extra=el('div',null,row,'tv-two');const pieces=field(extra,'Pièces','',{number:true}),unitPrice=field(extra,'Prix d’achat variante','',{number:true}),unitRef=field(extra,'Référence fournisseur variante','',{max:120}),item={label,pieces,unitPrice,unitRef};for(const i of [label,pieces,unitPrice,unitRef])i.removeAttribute('name');btn('Retirer',row,()=>{variants.splice(variants.indexOf(item),1);row.remove();syncVariants();});variants.push(item);syncVariants();label.focus();});
   el('small','Un axe déduit par le serveur (taille, couleur ou modèle).',variant.s,'tv-note');
+  parts.take('variantes');
   const media=section('Photos et vidéos');let serial=0;
   const photoStatus=el('p','',media.s,'tv-status');photoStatus.setAttribute('role','status');
   // The actual admin CSP authorizes data: raster images, not blob:. Keep uploads as File objects; only transient previews are data URLs.
@@ -169,13 +191,15 @@
   const addNow=async incoming=>{if(disposed)return;busy(1);try{const rejected=[];for(const f of incoming){const key=f.name+'|'+f.size+'|'+f.lastModified;if(photos.length>=5){rejected.push(f.name+' : limite de 5 photos');continue;}if(!['image/jpeg','image/png','image/webp'].includes(f.type)){rejected.push(f.name+' : format non accepté ('+(f.type||'inconnu')+')');continue;}if(f.size>20*1024*1024){rejected.push(f.name+' : plus de 20 Mo');continue;}if(origKeys.has(key))continue;try{const file=await optimize(f);if(file.size>5*1024*1024)throw Error('photo optimisée supérieure à 5 Mo');const previewUrl=await urlFor(file);if(!card.isConnected||disposed)return;const entry={file,key,original:f.name};photos.push(entry);origKeys.add(key);imageUrls.set(entry,previewUrl);dirty=true;}catch(error){rejected.push(f.name+' : '+(error?.message||'photo illisible'));}}photoStatus.textContent=rejected.length?rejected.join(' · '):'';paintPhotos();sync();}finally{busy(-1);}};
   photoFile.addEventListener('change',()=>{const incoming=[...photoFile.files];photoFile.value='';void add(incoming);});drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('is-dragover');});drop.addEventListener('dragleave',()=>drop.classList.remove('is-dragover'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('is-dragover');void add([...e.dataTransfer.files]);});
   el('h3','Vidéo du produit',media.s);const videoActions=el('div',null,media.s,'tv-v3a-row');const videoImport=btn('Importer une vidéo',videoActions,()=>{});videoImport.disabled=true;videoImport.title='Service d’import vidéo non disponible';const link=btn('Lien externe',videoActions,()=>video.focus());const video=field(media.s,'Lien vidéo HTTPS','video_url',{hint:'https://…'});video.type='url';const watch=btn('Visionner la vidéo',media.s,()=>showMedia(media.s,{kind:'video',url:video.value.trim()},{el,btn,win}));watch.hidden=true;video.addEventListener('input',()=>{watch.hidden=!/^https:\/\//i.test(video.value.trim())||!safeMediaUrl(video.value.trim(),win);});el('small','Import direct non raccordé ; le lien HTTPS est enregistré par le serveur.',media.s,'tv-note');
-  const assistant=el('details',null,editor,'tv-v3a-line');el('summary','Assistant — contrôle de fiche',assistant);const checks=el('p','',assistant,'tv-note');
+  parts.take('photos');
+  const checks=el('p','',editor,'tv-note tv-reste');checks.setAttribute('role','status');parts.take('*');heading.after(checks);
   const supplier=section('Fournisseur');const seller=form.suppliers.length?field(supplier.s,'Acheté à','supplier_id',{options:[...form.suppliers.map(x=>[x.id,x.name]),['','+ Nouveau vendeur…']]}):null;
   const fresh=el('div',null,supplier.s,'tv-two'),vendor=field(fresh,'Nom du vendeur','supplier_name',{max:120}),phone=field(fresh,'Téléphone (facultatif)','supplier_phone',{max:40});phone.type='tel';const swap=()=>{fresh.hidden=Boolean(seller&&seller.value);};if(seller)seller.addEventListener('change',swap);swap();const supplierRef=field(supplier.s,'Référence produit fournisseur (facultative)','reference',{max:120});
-  const purchase=el('details',null,editor,'tv-v3a-line');el('summary','Données d’achat et justificatifs · facultatifs pour un brouillon',purchase);const two=el('div',null,purchase,'tv-two'),buy=field(two,form.currencies.length===1?'Prix d’achat, une pièce ('+form.currencies[0]+')':'Prix d’achat, une pièce','price',{number:true}),money=form.currencies.length>1?field(two,'Monnaie','currency',{options:form.currencies.map(c=>[c,c])}):null;count=field(two,'Nombre de pièces achetées','quantity',{number:true});syncVariants();const ref=field(purchase,'Facture ou reçu : numéro, ou photo ci-dessous','proof',{max:200});
+  const purchase=el('section',null,editor,'tv-v3a-line');el('h2','Achat et justificatifs · facultatifs pour un brouillon',purchase);const two=el('div',null,purchase,'tv-two'),buy=field(two,form.currencies.length===1?'Prix d’achat, une pièce ('+form.currencies[0]+')':'Prix d’achat, une pièce','price',{number:true}),money=form.currencies.length>1?field(two,'Monnaie','currency',{options:form.currencies.map(c=>[c,c])}):null;count=field(two,'Nombre de pièces achetées','quantity',{number:true});syncVariants();const ref=field(purchase,'Facture ou reçu : numéro, ou photo ci-dessous','proof',{max:200});
   const proofInput=el('input',null,purchase);proofInput.type='file';proofInput.multiple=true;proofInput.accept='image/jpeg,image/png,image/webp';proofInput.dataset.files='proofs';proofInput.setAttribute('aria-label','Photo de facture ou de reçu');const proofList=el('div',null,purchase,'tv-v3a-row');const paintProof=()=>{proofList.replaceChildren();for(const f of proofs){const tile=el('span',f.name,proofList);btn('Retirer',tile,()=>{proofs.splice(proofs.indexOf(f),1);paintProof();});}};proofInput.addEventListener('change',()=>{for(const f of proofInput.files)if(proofs.length<5&&f.size<=5*1024*1024&&['image/jpeg','image/png','image/webp'].includes(f.type))proofs.push(f);proofInput.value='';paintProof();});
   if(!local){field(purchase,'Poids d’une pièce en grammes (facultatif)','weight_g',{number:true});const dims=el('div',null,purchase,'tv-two');for(const [k,l] of [['l_cm','Longueur (cm)'],['w_cm','Largeur (cm)'],['h_cm','Hauteur (cm)']])field(dims,l,k,{number:true});}
   const photoMap=el('div',null,variant.s);btn('Associer les photos aux variantes',photoMap,()=>{photoMap.querySelectorAll('label').forEach(x=>x.remove());for(const entry of photos){const pick=el('select',null,el('label',entry.original,photoMap));el('option','Toutes les variantes',pick).value='';for(const v of variants)if(v.label.value.trim())el('option',v.label.value.trim(),pick).value=v.label.value.trim();pick.value=photoChoices.get(entry)||'';pick.addEventListener('change',()=>{photoChoices.set(entry,pick.value);refreshPreview();});}});
+  parts.take('fournisseur');parts.ready(checks);
   refreshPreview=previewSheet(preview,()=>({name:name.value,description:description.value,category:shelf.value?shelf.selectedOptions[0]?.textContent:'',images:photos.map(x=>({url:imageUrls.get(x),choice:photoChoices.get(x)||''})),choices:variants.length?[{axis:'',values:variants.map(v=>v.label.value.trim()).filter(Boolean)}]:[],facts:currentFacts,video:video.value.trim()}),{el,btn,win});
   const purchaseEntered=()=>Boolean(buy.value.trim()||(!variants.length&&count.value.trim())||variants.some(v=>v.pieces.value.trim()||v.unitPrice.value.trim())||ref.value.trim()||proofs.length);
   const actions=el('div',null,sheet.footer,'tv-actions');send=el('button','Enregistrer le brouillon',actions,'is-primary');send.type='submit';send.dataset.geste='fiche.creer-enregistrer';send.setAttribute('form',card.id);
@@ -276,7 +300,7 @@
    field('Rayon',shelf);field('Description',description);const vf=el('div',null,editor,'tv-v3a-line');el('h2','Variantes',vf);if(choices.length){optionLabels(win).then(fmt=>{for(const c of formatChoices(choices,fmt)){const row=el('div',null,vf,'tv-choice-group');el('span',c.axis,row);for(const value of c.values)el('span',value,row,'tv-choice-chip');}});}else el('span',a.has_variants?'Variantes non renseignées':'Modèle unique',vf);
    let refresh=()=>{};mediaGallery(editor,{photos,video,readOnly:true,onSelect:url=>refresh.select?.(url),el,btn,win});
    if(d.media?.gallery_truncated)el('p','Galerie partielle : consulter le dossier technique pour les autres médias.',editor,'tv-note');
-   const technical=el('details',null,editor,'tv-v3a-line');el('summary','Fournisseur et données techniques',technical);field('Fournisseur',supplier.name||supplier.internal_source_label,technical);field('Référence fournisseur',supplier.reference,technical);field('Poids',a.weight_kg==null?null:a.weight_kg+' kg',technical);if(a.stock_is_authoritative===true&&a.stock!=null)field('Stock exact',a.stock,technical);
+   const technical=el('section',null,editor,'tv-v3a-line');el('h2','Fournisseur et données techniques',technical);field('Fournisseur',supplier.name||supplier.internal_source_label,technical);field('Référence fournisseur',supplier.reference,technical);field('Poids',a.weight_kg==null?null:a.weight_kg+' kg',technical);if(a.stock_is_authoritative===true&&a.stock!=null)field('Stock exact',a.stock,technical);
    refresh=previewSheet(left,()=>({name:title,ref:d.product_ref,category:shelf,description,images:photos,choices,facts:[],video}),{el,btn,win});refresh();focusSheet(card,win);
    const actions=el('div',null,sheet.footer,'tv-actions');btn('Dossier technique',actions,()=>leaveRegistry(true));btn('Fermer',actions,()=>leaveRegistry(),'is-primary');
   }
@@ -304,8 +328,10 @@
   }
   function draw(p,meta={}){
    const editing=!!p.revision;body.replaceChildren();const sheet=sheetHeader(body,editing?'Modifier la fiche':'À valider',p.product_ref,()=>{if(!busy){if(registryEntry)leaveRegistry();else{++revision;list();say('');}}},{el,btn});const card=el('div',null,sheet.content,'tv-card tv-fiche-v3a tv-fiche-review'),right=el('section',null,card,'tv-sheet tv-v3a-editor'),left=el('section',null,card,'tv-photos tv-v3a-preview');right.dataset.fichePane='editor';left.dataset.fichePane='preview';el('h1',editing?'Modifier le produit':'Vérifier le produit',right);
-   const removed=new Set(editing&&p.revision.removed_photos?p.revision.removed_photos:p.photos.filter(f=>f.text).map(f=>f.id));let facts=p.facts.slice(0,FACT_MAX),busy=false,refreshPreview=()=>{};let coverMediaId=p.revision?.cover_media_id||null;
+   const removed=new Set(editing&&p.revision.removed_photos?p.revision.removed_photos:p.photos.filter(f=>f.text).map(f=>f.id));let facts=p.facts.slice(0,FACT_MAX),busy=false,refreshPreview=()=>{};let coverMediaId=p.revision?.cover_media_id||null,previewPrice='',shownPrice='';
    markFiche(sheet,el);focusSheet(card,win);let videoDecision='';
+   const parts=rubriques(right,{el,btn}),heading=right.firstElementChild;heading.dataset.rubrique='*';const mode=sheetMode(sheet,meta.mode||(editing?'voir':'modifier'),{el,btn});
+   card.addEventListener('tv-rubrique',e=>{if(mode.get()==='modifier')parts.show(e.detail);});
    // Nom
    const identityFields=right;
    const nameLabel=el('label','Nom commercial',identityFields,'tv-product-name-field'),name=el('input',null,nameLabel);name.value=p.name;name.maxLength=40;name.name='name';
@@ -325,7 +351,7 @@
      pick.addEventListener('change',()=>{const o=p.fact_options.find(x=>x.key===pick.value);if(o){facts=[...facts,o];paintFacts();}});}refreshPreview();};
    paintFacts();
    // Rayon, fournisseur, choix
-   const source=el('details',null,null,'tv-v3a-line');el('summary','Fournisseur et circuit',source);const rows=el('dl',null,source,'tv-rows'),row=label=>{const r=el('div',null,rows,'tv-data-field');el('dt',label,r);return el('dd',null,r);};
+   const source=el('section',null,null,'tv-v3a-line');el('h2','Fournisseur et circuit',source);const rows=el('dl',null,source,'tv-rows'),row=label=>{const r=el('div',null,rows,'tv-data-field');el('dt',label,r);return el('dd',null,r);};
    const shelfLabel=el('label','Rayon',null),shelf=el('select',null,shelfLabel);right.insertBefore(shelfLabel,pictograms);right.insertBefore(descLabel,pictograms);shelf.name='shelf';shelf.setAttribute('aria-label','Rayon');el('option','Choisir…',shelf).value='';
    for(const c of p.categories){const g=el('optgroup',null,shelf);g.label=c.label;for(const s of c.subcategories)el('option',s.label,g).value=c.key+'|'+s.key;}
    shelf.value=p.category&&p.subcategory?p.category+'|'+p.subcategory:'';if(shelf.selectedIndex<0)shelf.value='';if(p.shelf_origin)el('small','proposé : '+p.shelf_origin,shelfLabel);
@@ -335,6 +361,7 @@
    else if(!p.supplier.linked)el('small','À rattacher',supplierField,'tv-field-warning');
    const circuitField=row('Origine / circuit'),circuits=[p.origin||meta.origin,p.circuit||meta.circuit,p.only_market].filter(x=>x&&x!=='Non renseigné');
    if(circuits.length){const tags=el('div',null,circuitField,'tv-circuit-tags');for(const [i,value] of circuits.entries())el('span',value,tags,i===0?'tv-origin-tag':'tv-circuit-tag');}else el('span','Non renseigné',circuitField);
+   parts.take('produit');
    const variantField=el('div',null,right,'tv-v3a-line');el('h2','Variantes',variantField);
    const choiceNode=el('div',p.choices.length?'Chargement des libellés…':'Modèle unique',variantField,'tv-choice-values');
    optionLabels(win).then(f=>{choiceNode.replaceChildren();if(!p.choices.length){el('span','Modèle unique',choiceNode);return;}for(const c of p.choices){const formatted=formatChoices([{...c,display_name:p.preview_axes?.find(a=>a.key===c.axis)?.display_name}],f)[0],group=el('div',null,choiceNode,'tv-choice-group');el('span',formatted.axis||'Variantes',group,'tv-choice-axis');for(const [i,value] of c.values.entries()){const b=btn(formatted.values[i],group,()=>{refreshPreview.choose?.(c.axis,value);for(const n of group.querySelectorAll('button'))n.setAttribute('aria-pressed',String(n===b));},'tv-choice-chip');b.dataset.pdpChoiceAxis=c.axis;b.dataset.pdpChoiceValue=value;b.setAttribute('aria-pressed','false');}}if(!f)choiceNode.title='Libellés source non traduits';});
@@ -374,6 +401,7 @@
     if(!variantData)toggle.hidden=true;
     paintVariants();
    }
+   parts.take('variantes');
    mediaGallery(right,{photos:p.photos,video:p.video,removed,onChange:()=>{ok.checked=false;if(newPhotoConsent)newPhotoConsent.checked=false;if(removed.has(coverMediaId))coverMediaId=null;refreshPreview();},onSelect:url=>refreshPreview.select?.(url),
     onCover:id=>{const i=p.photos.findIndex(x=>x.id===id);if(i<0||removed.has(id))return;coverMediaId=id;p.photos.unshift(p.photos.splice(i,1)[0]);ok.checked=false;if(newPhotoConsent)newPhotoConsent.checked=false;refreshPreview();},
     onVideo:editing?null:v=>{videoDecision=v;refreshPreview();},el,btn,win});
@@ -388,7 +416,7 @@
         const formData=new win.FormData();formData.set('image',file.files[0]);formData.set('base_token',p.revision.base_token);formData.set('version',String(p.revision.version));if(sku?.value)formData.set('sku_id',sku.value);
         const res=await win.fetch(revisionUrl+'/photos',{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:formData});const answer=await res.json().catch(()=>null);
         if(!res.ok)throw Error(answer?.error||'Photo refusée ('+res.status+').');
-        p.revision.version=answer.version;await open(p.product_ref,++revision,meta);say('Photo ajoutée au brouillon privé, sans publication.');
+        p.revision.version=answer.version;await open(p.product_ref,++revision,{...meta,mode:'modifier',rubrique:'photos'});say('Photo ajoutée au brouillon privé, sans publication.');
       }finally{addPhoto.disabled=false;}
     }),'tv-save-draft');
    }
@@ -405,26 +433,35 @@
     const refresh=()=>{panel.hidden=action.value!=='REPLACE';videoAttest.checked=false;};refresh();action.addEventListener('change',()=>{refresh();refreshPreview();});url.addEventListener('input',()=>{videoAttest.checked=false;refreshPreview();});
    }
    el('p',editing?(p.revision.stale?'Brouillon obsolète : les données qualifiées actuelles sont affichées.':'Le brouillon reste privé. Seule la revalidation remplace la fiche qualifiée.'):'Retraits de photos et décisions vidéo enregistrés uniquement à la validation.',right,'tv-note tv-save-scope');
+   parts.take('photos');
 
-   const assistant=el('details',null,right,'tv-v3a-line');el('summary','Assistant — contrôle de fiche',assistant);el('p',p.checks.length?'Points à vérifier avant validation.':'Aucun contrôle éditorial supplémentaire signalé.',assistant,'tv-note');if(p.checks.length){const ul=el('ul',null,assistant);p.checks.forEach(c=>el('li',c,ul));assistant.open=true;}right.append(source);
+   if(p.checks.length){const assistant=el('section',null,right,'tv-v3a-line');el('h2','À vérifier avant validation',assistant);const ul=el('ul',null,assistant);p.checks.forEach(c=>el('li',c,ul));parts.take('produit');}right.append(source);
    // Tout ce que Komerce a rempli : visible, avec son origine, jamais demandé.
-   const auto=el('details',null,right,'tv-auto tv-detail-secondary tv-designed-details'),gaps=p.technical.filter(t=>t.status==='MISSING').map(t=>t.label.toLowerCase());
-   el('summary','Données techniques'+(gaps.length?' · à compléter ('+gaps.length+')':' · complètes')+' / références fournisseur',auto);const autoRows=el('dl',null,auto,'tv-rows');
+   const auto=el('section',null,right,'tv-v3a-line tv-auto'),gaps=p.technical.filter(t=>t.status==='MISSING').map(t=>t.label.toLowerCase());
+   el('h2','Données techniques'+(gaps.length?' · à compléter ('+gaps.length+')':' · complètes'),auto);const autoRows=el('dl',null,auto,'tv-rows');
    if(p.source_title!==p.name){const rr=el('div',null,autoRows);el('dt','Titre fournisseur',rr);el('dd',p.source_title,rr);}if(p.choices.length){const rr=el('div',null,autoRows);el('dt','Valeurs fournisseur (inchangées)',rr);el('dd',p.choices.map(c=>c.axis+' : '+c.values.join(', ')).join(' · '),rr);}
    for(const t of p.technical){const r=el('div',null,autoRows);el('dt',t.label,r);const d=el('dd',t.value||(t.status==='NOT_NEEDED'?'Sans objet':'Inconnu'),r,t.status==='MISSING'?'is-warning':'');el('small',STATUS[t.status]+(t.origin?' · '+t.origin:''),d);}
    if(p.proofs){const files=p.proofs.files||[],r=el('div',null,autoRows);el('dt','Justificatifs',r);const d=el('dd',p.proofs.reference||'',r);files.forEach((f,n)=>{const a=el('a',(n||p.proofs.reference?' ':'')+'Pièce '+(n+1),d);if(f.private){a.removeAttribute('href');a.textContent='Justificatif privé reçu';}else{a.href=f.url;a.target='_blank';a.rel='noopener noreferrer';}});}
    if(p.only_market)el('p','Produit local, vendu seulement dans ce pays : '+p.only_market+'. ',right,'tv-note');
    // Prix : un conseil. Chaque responsable décide du sien sur son marché.
-   {const marketPrices=el('details',null,right,'tv-v3a-line');el('summary',p.only_market?'Prix conseillé':'Prix conseillés aux marchés',marketPrices);const prices=el('div',null,marketPrices,'tv-prices');
-   const {live,technical}=marketGroups(p.prices),show=(parent,items)=>{for(const m of items){const box=el('div',null,parent);el('span',m.name,box);el('strong',m.amount==null?'À calculer':money(m.amount,m.currency),box);}};show(prices,live);
-   if(technical.length){const more=el('details',null,marketPrices,'tv-auto');el('summary','Marchés de test ('+technical.length+')',more);show(el('div',null,more,'tv-prices'),technical);}
+   parts.take('fournisseur');
+   {const marketPrices=el('section',null,right,'tv-v3a-line');el('h2',p.only_market?'Prix conseillé':'Prix conseillés aux marchés',marketPrices);const prices=el('div',null,marketPrices,'tv-prices');
+   const {live,technical}=marketGroups(p.prices),show=(parent,items)=>{for(const m of items){const text=m.amount==null?null:money(m.amount,m.currency);
+    // Toucher un pays montre son prix conseillé dans la page client. Rien n'est enregistré : le responsable décide.
+    const box=text?btn(null,parent,()=>{shownPrice=shownPrice===text+m.name?'':text+m.name;for(const n of marketPrices.querySelectorAll('.tv-prices>button'))n.setAttribute('aria-pressed',String(n===box&&!!shownPrice));previewPrice=shownPrice?text:'';refreshPreview();}):el('div',null,parent);if(text)box.setAttribute('aria-pressed','false');el('span',m.name,box);el('strong',text||'À calculer',box);}};show(prices,live);
+   if(technical.length){const more=el('div',null,marketPrices,'tv-auto');el('h3','Marchés de test ('+technical.length+')',more);show(el('div',null,more,'tv-prices'),technical);}
    }
+   parts.take('prix');
    if(p.blockers.length)el('p',(editing?'Contrôles de requalification : ':'Pas encore vendable : ')+p.blockers.join(' ; ')+'.',right,'tv-alert');
    const okLabel=el('label',null,sheet.footer,'tv-confirm'),ok=el('input',null,okLabel);ok.type='checkbox';el('span',editing?'J’ai vérifié les photos du produit, les choix et leur présentation française.':'J’ai vérifié toutes les photos sélectionnées : bon produit, sans texte étranger',okLabel);
    if(editing&&p.photos.some(f=>f.staged)){const label=el('label',null,sheet.footer,'tv-confirm');newPhotoConsent=el('input',null,label);newPhotoConsent.type='checkbox';el('span','Les nouvelles photos conservées montrent ce produit et ne comportent aucun texte client à qualifier.',label);}
    const actions=el('div',null,sheet.footer,'tv-actions');
    const run=async work=>{if(busy)return;busy=true;for(const b of actions.children)b.disabled=true;try{await work();}catch(error){say(error.message,true);}finally{busy=false;for(const b of actions.children)b.disabled=false;}};
    if(p.purchase_pending)drawPurchase(right,{el,btn,call,market,url:reviewBase+'/'+encodeURIComponent(p.product_ref)+'/purchase',run,say,before:auto});
+   {const offer=right.querySelector(':scope > section:not([data-rubrique])');if(offer)offer.dataset.rubrique='fournisseur';}
+   parts.take('*');parts.ready(heading);if(meta.rubrique)parts.show(meta.rubrique);
+   // Un contrôle manquant ouvre la rubrique où il se règle.
+   const stop=(key,text)=>{mode.set('modifier');parts.show(key);throw Error(text);};
    const editorialPayload=()=>{const [category,subcategory]=shelf.value.split('|');return {name:name.value,description:description.value,category,subcategory,facts:facts.map(f=>f.key),...(coverMediaId?{cover_media_id:coverMediaId}:{})};};
    const revisionUrl=reviewBase+'/'+encodeURIComponent(p.product_ref)+'/revision';
    const revisionPayload=()=>{if(p.revision.variant_changes_stale&&!variantDiscard)throw Error('Abandonnez les anciennes décisions de variantes.');return {...editorialPayload(),base_token:p.revision.base_token,version:p.revision.version,removed_photos:[...removed],...(videoAction?{video_action:videoAction.value,...(videoAction.value==='REPLACE'?{video_url:videoUrl.value}: {})}:{}),...(variantData||variantDiscard?{variant_changes:variantChanges,variant_token:variantData?.token}: {})};};
@@ -434,9 +471,9 @@
    }),'tv-save-draft');
    const valid=btn([editing?'Revalider la fiche':'Valider la fiche','fiche.valider'],actions,()=>run(async()=>{
     const [category,subcategory]=shelf.value.split('|');
-    if(!ok.checked)throw Error('Cochez la vérification des photos.');if(!p.photos.some(f=>!removed.has(f.id)))throw Error('Gardez au moins une photo.');
+    if(!ok.checked)stop('photos','Cochez la vérification des photos.');if(!p.photos.some(f=>!removed.has(f.id)))stop('photos','Gardez au moins une photo.');
     say('Validation…');
-    if(editing){if(variantChanges.length&&!variantAttest?.checked)throw Error('Confirmez les changements de variantes.');if(p.revision.variant_changes_stale&&!variantDiscard)throw Error('Abandonnez les anciennes décisions de variantes.');if(videoAction?.value==='REPLACE'&&!videoAttest?.checked)throw Error('Regardez et confirmez la vidéo.');if(p.photos.some(f=>f.staged&&!removed.has(f.id))&&!newPhotoConsent?.checked)throw Error('Confirmez les nouvelles photos.');await call(revisionUrl+'/validate',{...revisionPayload(),photos_without_text:true,...(variantChanges.length?{variants_confirmed:variantAttest.checked}:{}),...(newPhotoConsent?{new_photos_without_text:newPhotoConsent.checked}:{}),...(videoAction?.value==='REPLACE'?{video_confirmed:videoAttest.checked}:{})});await load();say(variantChanges.length?'Fiche requalifiée. Variantes enregistrées, identités existantes conservées.':'Fiche requalifiée. Identité, prix, stock et exposition conservés.');return;}
+    if(editing){if(variantChanges.length&&!variantAttest?.checked)stop('variantes','Confirmez les changements de variantes.');if(p.revision.variant_changes_stale&&!variantDiscard)throw Error('Abandonnez les anciennes décisions de variantes.');if(videoAction?.value==='REPLACE'&&!videoAttest?.checked)stop('photos','Regardez et confirmez la vidéo.');if(p.photos.some(f=>f.staged&&!removed.has(f.id))&&!newPhotoConsent?.checked)stop('photos','Confirmez les nouvelles photos.');await call(revisionUrl+'/validate',{...revisionPayload(),photos_without_text:true,...(variantChanges.length?{variants_confirmed:variantAttest.checked}:{}),...(newPhotoConsent?{new_photos_without_text:newPhotoConsent.checked}:{}),...(videoAction?.value==='REPLACE'?{video_confirmed:videoAttest.checked}:{})});await load();say(variantChanges.length?'Fiche requalifiée. Variantes enregistrées, identités existantes conservées.':'Fiche requalifiée. Identité, prix, stock et exposition conservés.');return;}
     await call(reviewBase+'/'+encodeURIComponent(p.product_ref)+'/validate',{...editorialPayload(),...(description.value.trim()?{}:{description:undefined}),removed_photos:[...removed],photos_without_text:true,...(videoDecision?{video_decision:videoDecision,video_url:p.video.url,...(videoDecision==='APPROVED'?{video_confirmed:true}:{})}:{}),...(customs?{customs_category:customs.value}:{}),...(!learn.hidden&&term.value.trim()?{learn_term:term.value.trim()}:{})});
     const text=name.value.trim()+' : validé. '+(market?'Comptez les pièces puis décidez du prix.':'Les responsables de marché peuvent décider de leur prix.');
     await load();say(text);
@@ -449,7 +486,7 @@
      for(const [axis,value] of Object.entries(combo||{})){if(!axes.has(axis))axes.set(axis,new Set());axes.get(axis).add(String(value));}
     return [...axes].map(([axis,values])=>({axis,values:[...values]}));
    }
-   refreshPreview=previewSheet(left,()=>({name:name.value,ref:p.product_ref,category:shelf.value?shelf.selectedOptions[0]?.textContent:'',description:description.value,images:p.photos.filter(f=>!removed.has(f.id)).map(f=>({id:String(f.id),url:f.preview_url||f.url,source_url:f.url,option_values:f.option_values,presentation_fr:f.presentation_fr})),choices:previewChoices().map(c=>({...c,display_name:p.preview_axes?.find(a=>a.key===c.axis)?.display_name,options:p.preview_axes?.find(a=>a.key===c.axis)?.values})),combinations:editing&&variantChanges.length?[]:p.preview_combinations,facts,video:editing?(videoAction?.value==='REMOVE'?'':videoAction?.value==='REPLACE'?videoUrl?.value||'':p.video?.url||''):(videoDecision==='REJECTED'?'':p.video?{...p.video,state:videoDecision==='APPROVED'?'APPROVED':p.video.state}:'')}),{el,btn,win});
+   refreshPreview=previewSheet(left,()=>({name:name.value,ref:p.product_ref,...(previewPrice?{price:previewPrice}:{}),category:shelf.value?shelf.selectedOptions[0]?.textContent:'',description:description.value,images:p.photos.filter(f=>!removed.has(f.id)).map(f=>({id:String(f.id),url:f.preview_url||f.url,source_url:f.url,option_values:f.option_values,presentation_fr:f.presentation_fr})),choices:previewChoices().map(c=>({...c,display_name:p.preview_axes?.find(a=>a.key===c.axis)?.display_name,options:p.preview_axes?.find(a=>a.key===c.axis)?.values})),combinations:editing&&variantChanges.length?[]:p.preview_combinations,facts,video:editing?(videoAction?.value==='REMOVE'?'':videoAction?.value==='REPLACE'?videoUrl?.value||'':p.video?.url||''):(videoDecision==='REJECTED'?'':p.video?{...p.video,state:videoDecision==='APPROVED'?'APPROVED':p.video.state}:'')}),{el,btn,win});
    const publicMarkets=marketGroups(p.prices).live.filter(m=>/^[A-Z]{2}$/.test(m.market||''));
    if(publicMarkets.length&&/^[A-Za-z0-9-]{3,60}$/.test(p.product_ref||'')){
     const row=el('div',null,left.querySelector('.tv-preview'),'tv-v3a-row'),market=el('select',null,row);market.setAttribute('aria-label','Marché de comparaison boutique');for(const m of publicMarkets)el('option',m.name,market).value=m.market;
