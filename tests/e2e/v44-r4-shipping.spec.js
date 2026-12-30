@@ -109,7 +109,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
 
     if (admin) {
       await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
-      const posts = page.locator('[data-v44-direction-group=posts]');
+      const posts = page.locator('[data-v44-direction-group=logistics]');
       await expect(posts).toBeVisible();
       await expect(posts.locator('[data-v44-shipping-entry=customs]')).toBeVisible();
       await posts.locator('[data-v44-shipping-entry=customs]').click();

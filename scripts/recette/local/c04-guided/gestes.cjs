@@ -40,10 +40,10 @@ module.exports=function gestures({open,fresh,db,gate}){
   if(await host.evaluate(e=>e.tagName==='DETAILS'&&!e.open)){await host.locator('summary').first().click();await p.waitForTimeout(300);}
   for(const [k,x] of Object.entries(v)){const e=host.locator('[name="'+k+'"]').first();if(await e.evaluate(n=>n.tagName)==='SELECT')await e.selectOption(x);else await e.fill(x);}
   await host.getByRole('button',{name:'Enregistrer'}).last().click();await p.waitForTimeout(3500);};
- /** Menu latéral hiérarchisé (CM/CG) ou plat (KM) : la famille est dépliée si nécessaire. */
+ /** Menu horizontal : la rubrique est ouverte d'abord si l'entrée n'est pas affichée. */
  const menu=(p,id)=>unfold(p,p.locator('[data-v44-mock-entry="'+id+'"]').first());
  const unfold=async(p,e)=>{await e.waitFor({state:'attached',timeout:20000});
-  if(!await e.isVisible()){const s=e.locator('xpath=ancestor::details[1]/summary');if(await s.count())await s.click();await p.waitForTimeout(500);}await e.click();await p.waitForTimeout(4000);};
+  if(!await e.isVisible()){const g=await e.evaluate(n=>n.closest('[data-v44-direction-group]')?.dataset.v44DirectionGroup),d=p.locator('[data-v44-domain="'+g+'"]');if(g&&await d.count()){await d.click();await p.waitForTimeout(2500);}}await e.click();await p.waitForTimeout(4000);};
  // ---- gestes par étape
  const facts=async(c,p)=>p.product_id?{ok:true,facts:p}:O.product(db,p,gate).then(r=>{need(r.facts,'PRODUIT_NON_ADMIS');return r;});
  const doing=(c,k)=>one(`SELECT l.purchase_order_id IS NOT NULL po,EXISTS(SELECT 1 FROM purchase_order_authorizations a WHERE a.purchase_order_id=o.id AND a.authorization_type='purchase_commitment') c,EXISTS(SELECT 1 FROM manual_purchase_executions e WHERE e.purchase_order_id=o.id) x,

@@ -297,6 +297,12 @@ jobs:
                 :entry.station?sidebar.locator('[data-v44-shipping-entry="'+entry.station+'"]')
                 :sidebar.locator('button[data-km-click="changePage(\''+key+'\')"]');
               assert.equal(await item.count(),1,'DESKTOP_POST_ENTRY_MISSING_OR_DUPLICATED');
+              // Menu horizontal : la rubrique s'ouvre d'abord quand son entrée n'est pas affichée.
+              if(!await item.isVisible()){
+                const group=await item.evaluate(node=>node.closest('[data-v44-direction-group]').dataset.v44DirectionGroup);
+                await page.locator('[data-v44-domain="'+group+'"]').click();
+                await item.waitFor({state:'visible',timeout:15000});
+              }
               await item.click();
             }
             // Same page is not proof of the requested native subview.

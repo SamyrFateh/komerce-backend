@@ -75,7 +75,6 @@
   let data=null,busy=false,tab=null;const view={achats:{q:'',f:''},suivi:{q:'',f:''},histo:{q:''}};
 
   const head=el('header',null,host,'hd-head'),title=el('div',null,head);el('h1','Hub',title);el('p',full?'Achats, suivi et historique · l’entrepôt est géré par les agents':'Suivi de vos commandes au Hub',title);
-  if(full){const links=el('div',null,head,'hd-links');for(const [text,url] of [['Entrepôt','/admin/hub-entrepot'],['Écran mural','/admin/hub-mural']]){const a=el('a',text,links,'hd-btn');a.href=url;}}
   const bar=el('div',null,host,'tabs hd-tabs');bar.setAttribute('role','group');bar.setAttribute('aria-label','Rubriques du Hub');
   const status=el('p','',host,'hd-status');status.setAttribute('role','status');const body=el('div',null,host,'hd-body');
   const say=(text,bad=false)=>{const live=doc.querySelector('.hd-dialog[open] .hd-status')||status;live.textContent=text;live.classList.toggle('is-bad',bad);};

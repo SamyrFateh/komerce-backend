@@ -20,21 +20,15 @@
   // destinations, ordered by the work they support, not by technical routes.
   function supervision(role, keys) {
     const market = role === 'market_operator';
-    const sections = market ? [
-      ['decision','Pilotage',['pilot','ops','action']],
-      ['economy','Atelier économique',['eco']],
-      ['commerce','Commerce',['commerce','orders','clients','communications','catalog']],
-      ['finance','Finance & caisse',['cash']],
-      ['posts','Supervision du marché',['hub','relay','shipping','stock','sourcing']],
-      ['team','Équipe & réseau',['markets','users','providers']],
-      ['administration','Paramètres & aide',['settings','docs']],
-    ] : [
-      ['decision','Pilotage',['pilot','ops','action']],
-      ['commerce','Activité commerciale',['commerce','orders','clients','communications','catalog','stock']],
-      ['finance','Finance',['cash','eco']],
-      ['markets','Marchés',['markets']],
-      ['posts','Postes métier',['sourcing','hub','shipping','relay']],
-      ['administration','Administration',['users','providers','settings','docs']],
+    // Sept rubriques, les mêmes pour la Direction et le responsable de marché.
+    const sections = [
+      ['home','Accueil',['pilot','action','ops']],
+      ['orders','Commandes',['orders','clients','commerce','communications']],
+      ['products','Produits',['catalog','sourcing','stock']],
+      ['logistics','Logistique',['hub','shipping','relay']],
+      ['money','Argent',['cash','eco']],
+      ['network','Réseau',['markets','users','providers']],
+      ['settings','Réglages & aide',['settings','docs']],
     ];
     const claimed = new Set();
     const groups = sections.map(([id,label,order]) => {
@@ -47,7 +41,7 @@
     if (extra.length) groups.push({id:'other',label:'Autres fonctions',keys:extra});
     const labels = {
       pilot: market ? 'Pilotage marché' : 'Pilotage global',
-      action:'Alertes & exceptions', ops:'Charge par poste', hub:'Hub : achats & suivi',
+      action:'Alertes & exceptions', ops:'Charge par poste', hub:'Hub', commerce:'Ventes',
       shipping:market ? 'Douane' : 'Expéditions internationales',
       relay:market ? 'Suivi des relais' : 'Relais',
       markets:market ? 'Organisation du marché' : 'Marchés',
@@ -172,8 +166,8 @@
   // order. Route only to a real existing reader; unavailable is NOT an empty queue.
   function mockMenu(role, destinations, caps = {}) {
     const allowed = new Set(destinations);
-    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Commerce & clients','commerce'],['suppliers','Fournisseurs & stock local','stock'],['finance','Finance & caisse','cash'],['customs','Douane','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
-    if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Commerce','commerce'],['finance','Atelier économique',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='market_operator')return [['post','Mon marché','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['economy','Atelier économique','eco'],['commerce','Ventes','commerce'],['suppliers','Fournisseurs & stock local','stock'],['finance','Finance & caisse','cash'],['customs','Douane','shipping']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
+    if(role==='admin')return [['post','Pilotage global','pilot'],['chain','Chaîne opérationnelle','ops'],['exceptions','Alertes & exceptions','action'],['commerce','Ventes','commerce'],['finance','Atelier économique',allowed.has('eco')?'eco':'cash'],['markets','Marchés','markets']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='agent_relais')return [
       ['post','Comptoir client','relay-tracking'],
       ['receipt','Réception & tri','relay-tri'],
@@ -215,190 +209,91 @@
         view:target&&allowed.has(target[0])?target[1]:null};
     }).filter(entry=>role==='agent_transitaire'?['post','history'].includes(entry.id):true);
   }
-  // Preserve user disclosure choices across render cycles without persisting grants.
-  const sidebarGroupState = new Map();
   // One authenticated workspace: the sidebar calls the existing navigation
   // function, without changing its authorization or constructing new routes.
   // Hub Scan First remplace l'ancien Kanban : « Kanban Hub » ouvre le mural. Le bureau (achats, suivi, historique) reste dans ce back-office.
-  const hubScreens=Object.freeze([['mural','Écran mural','/admin/hub-mural'],['supervision','Entrepôt','/admin/hub-entrepot'],['poste','Poste de scan','/admin/hub-poste']]);
+  const hubScreens=Object.freeze([['supervision','Entrepôt','/admin/hub-entrepot'],['mural','Écran mural','/admin/hub-mural'],['poste','Poste de scan','/admin/hub-poste']]);
   function hubControls(doc,dossiers,open=url=>doc.defaultView.location.assign(url)){
     const controls=hubScreens.map(([id,text,url])=>{
       const control=doc.createElement('button');control.type='button';control.textContent=text;control.dataset.v44HubScreen=id;
       control.addEventListener('click',()=>open(url));return control;
     });
-    if(dossiers){dossiers.textContent='Hub : achats & suivi';controls.push(dossiers);}
+    if(dossiers)controls.unshift(dossiers);
     return controls;
   }
+  /** Menu horizontal. Rubriques dans l'en-tête, entrées de la rubrique ouverte dessous ; un poste d'exécution n'a que ses entrées. */
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
-    const doc = nav.ownerDocument;
-    const allowed = new Set(destinations);
-    const primaryPages=new Set(mockMenu(role,destinations,contract.caps).map(entry=>entry.page).filter(Boolean));
-    const groups = model.groups.map(g => ({...g,keys:g.keys.filter(k=>allowed.has(k) && !primaryPages.has(k))})).filter(g=>g.keys.length);
-    const sidebar = doc.createElement('section');
-    sidebar.dataset.v44PostSidebar = '';
-    sidebar.dataset.v44SidebarRole = role;
-    sidebar.setAttribute('aria-label','Menu du poste métier');
-    const heading = doc.createElement('div');
-    heading.className = 'v44-post-sidebar-title';
-    heading.textContent = postNames[role] || 'Poste métier';
-    heading.dataset.v44SidebarIdentity = '';
-    if (['admin','market_operator'].includes(role)) {
-      const currentMarket = contract.market?.();
-      if (typeof currentMarket === 'string' && /^[A-Z]{2}$/.test(currentMarket)) {
-        const scope = doc.createElement('span');
-        scope.dataset.v44SidebarMarket = '';
-        scope.textContent = 'Marché ' + currentMarket;
-        heading.append(scope);
-      }
-    }
-    const mainMenu = doc.createElement('div');
-    mainMenu.dataset.v44MockMenu='';
-    mainMenu.setAttribute('role','navigation');
-    mainMenu.setAttribute('aria-label','Navigation métier');
-    const status = doc.createElement('p');
-    status.dataset.v44MockMenuStatus='';
-    status.setAttribute('role','status');
-    const entries = mockMenu(role,destinations,contract.caps);
+    const doc=nav.ownerDocument,allowed=new Set(destinations),supervisor=['admin','market_operator'].includes(role);
+    const make=(tag,text)=>{const node=doc.createElement(tag);if(text!=null)node.textContent=text;return node;};
+    const button=(text,current,action)=>{const node=make('button',text);node.type='button';if(current)node.setAttribute('aria-current','page');node.addEventListener('click',action);return node;};
+    const go=key=>{const node=button(label(key),key===page,()=>{if(allowed.has(key))navigate(key);});node.dataset.kmClick="changePage('"+key+"')";return node;};
+    // Entrées du poste : le lecteur demandé reste celui du contrat, jamais un droit supplémentaire.
+    const entries=mockMenu(role,destinations,contract.caps),primary=new Map();
     for(const entry of entries){
-      if(role==='sourcing'&&entry.id==='suppliers'){
-        const heading=doc.createElement('div');heading.className='v44-post-sidebar-title';
-        heading.textContent='Référentiels';mainMenu.append(heading);
-      }
-      const control=doc.createElement('button');
-      control.type='button';control.textContent=entry.label;control.dataset.v44MockEntry=entry.id;control.dataset.v44MockPage=entry.page||'';
-      if(entry.page===null){
-        continue;
-      }else{
-        if((contract.active===entry.id||(!entry.view&&entries.filter(e=>e.page===entry.page).length===1))&&page===entry.page)control.setAttribute('aria-current','page');
-        control.addEventListener('click',()=>contract.open?.(entry));
-      }
-      mainMenu.append(control);
+      if(!entry.page)continue;
+      const alone=!entry.view&&entries.filter(e=>e.page===entry.page).length===1;
+      const node=button(entry.label,page===entry.page&&(contract.active===entry.id||alone),()=>contract.open?.(entry));
+      node.dataset.v44MockEntry=entry.id;node.dataset.v44MockPage=entry.page;
+      primary.set(entry.page,[...(primary.get(entry.page)||[]),node]);
     }
-    const missing=entries.filter(entry=>!entry.page).map(entry=>entry.label);
-    status.textContent=contract.message || (missing.length?'Votre compte n’est encore rattaché à aucun marché pour ce métier. Demandez à l’administrateur de vous donner l’accès : '+missing.join(', ')+'.':'');
-    const button = (text,handler,current,action) => {
-      const node=doc.createElement('button');
-      node.type='button'; node.textContent=text; node.dataset.kmClick=handler;
-      if(current)node.setAttribute('aria-current',current);
-      node.addEventListener('click',action);
-      return node;
-    };
-    if (['admin','market_operator'].includes(role)) {
-      // One visible menu organized by functional domain, including the primary entries.
-      // Keep the original entry callbacks, and expose only server-authorized destinations.
-      const primaryButtons = new Map([...mainMenu.querySelectorAll('button[data-v44-mock-page]')]
-        .map(control => [control.dataset.v44MockPage, control]));
-      mainMenu.replaceChildren();
-      mainMenu.setAttribute('aria-label','Fonctions métier');
-      for (const group of model.groups) {
-        const controls = [];
-        for (const key of group.keys.filter(k=>allowed.has(k))) {
-          if (primaryButtons.has(key)) {
-            controls.push(primaryButtons.get(key));
-          } else if (role==='admin' && key==='hub') {
-            controls.push(...hubControls(doc,button(label(key),"changePage('hub')",key===page?'page':null,()=>navigate(key))));
-          } else if (role==='admin' && key==='shipping') {
-            for (const station of shippingStations(role,destinations)) {
-              const control=button(station.label,"shippingStation('"+station.id+"')",page==='shipping'&&contract.shippingStation===station.id?'page':null,()=>contract.openShipping?.(station.id));
-              control.dataset.v44ShippingEntry=station.id;
-              controls.push(control);
-            }
-          } else {
-            controls.push(button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
-          }
-        }
-        if (!controls.length) continue;
-        const section=doc.createElement('details');
-        section.dataset.v44DirectionGroup=group.id;
-        section.setAttribute('aria-label',group.label);
-        const stateKey=role+':'+group.id;
-        const isCurrent=controls.some(control=>control.hasAttribute('aria-current'));
-        section.open=isCurrent || (sidebarGroupState.has(stateKey) ? sidebarGroupState.get(stateKey) : group.id==='decision' || (role==='market_operator' && ['commerce','posts'].includes(group.id)));
-        const caption=doc.createElement('summary');
-        caption.className='v44-post-sidebar-title';
-        caption.textContent=group.label;
-        section.append(caption);
-        const links=doc.createElement('div');
-        links.dataset.v44DirectionLinks='';
-        links.append(...controls);
-        section.append(links);
-        section.addEventListener('toggle',()=>sidebarGroupState.set(stateKey,section.open));
-        mainMenu.append(section);
-      }
+    const order360=href=>{const node=make('a','Commande 360°');node.dataset.v44Order360='';node.href=href;return node;};
+    const rows=[];
+    if(supervisor){
       const recipe=guidedRecipeUrl(role,destinations,contract.caps,contract.market?.());
-      if (recipe) {
-        // Existing read-only guide; opened apart so the working post stays in place.
-        // Trades first, then the flows that cross them.
-        const section=doc.createElement('div');
-        section.dataset.v44PartnerJourneys='';
-        section.setAttribute('role','group');section.setAttribute('aria-label','Découvrir Komerce');
-        // Entrée unique de la recette guidée ; même condition d'accès serveur que les lecteurs de découverte.
-        const order360=doc.createElement('a');
-        order360.dataset.v44Order360='';
-        const guided=new URLSearchParams(recipe.split('?')[1]);
-        order360.href='/dashboards/v44/bridge/commande-360.html'+(guided.has('market')?'?market='+encodeURIComponent(guided.get('market')):'');
-        order360.textContent='Commande 360°';
-        section.append(order360);
-        const more=doc.createElement('details');
-        more.dataset.v44SidebarGuides='';
-        const moreLabel=doc.createElement('summary');
-        moreLabel.textContent='Autres parcours de découverte';
-        more.append(moreLabel);
-        if (role==='market_operator' && contract.openAssistant) {
-          const play=doc.createElement('button');
-          play.type='button';play.dataset.v44PlayRecipe='';play.textContent='Jouer ma recette';
-          play.addEventListener('click',()=>contract.openAssistant());
-          more.append(play);
+      for(const group of model.groups){
+        const controls=[];
+        for(const key of group.keys.filter(k=>allowed.has(k))){
+          if(primary.has(key))controls.push(...primary.get(key));
+          else if(role==='admin'&&key==='hub')controls.push(...hubControls(doc,go(key)));
+          else if(role==='admin'&&key==='shipping')for(const station of shippingStations(role,destinations)){
+            const node=button(station.label,page==='shipping'&&contract.shippingStation===station.id,()=>contract.openShipping?.(station.id));
+            node.dataset.v44ShippingEntry=station.id;controls.push(node);
+          }
+          else controls.push(go(key));
+          // Même condition d'accès serveur que les lecteurs de découverte.
+          if(key==='orders'&&recipe){const market=new URLSearchParams(recipe.split('?')[1]).get('market');controls.push(order360('/dashboards/v44/bridge/commande-360.html'+(market?'?market='+encodeURIComponent(market):'')));}
         }
-        for (const [id,text] of partnerJourneys) {
-          const link=doc.createElement('a');
-          link.dataset.v44GuidedRecipe=id;
-          link.href=recipe.replace('parcours=postes','parcours='+id);link.target='_blank';link.rel='noopener';
-          link.textContent=text+' ↗';
-          more.append(link);
-        }
-        section.append(more);
-        // Juste sous l'identité du poste, avant les rubriques métier.
-        mainMenu.prepend(section);
+        if(controls.length)rows.push({...group,controls});
       }
-      sidebar.append(heading,mainMenu,status);
-    } else {
-      const wrapGroup = (id, caption, controls, defaultOpen = false) => {
-        if (!controls.length) return;
-        const section = doc.createElement('details');
-        section.dataset.v44DirectionGroup = id;
-        section.setAttribute('aria-label', caption);
-        const stateKey = role + ':' + id;
-        section.open = controls.some(c => c.hasAttribute('aria-current')) ||
-          (sidebarGroupState.has(stateKey) ? sidebarGroupState.get(stateKey) : defaultOpen);
-        const summary = doc.createElement('summary');
-        summary.className = 'v44-post-sidebar-title'; summary.textContent = caption;
-        const links = doc.createElement('div'); links.dataset.v44DirectionLinks = '';
-        links.append(...controls); section.append(summary, links);
-        section.addEventListener('toggle', () => sidebarGroupState.set(stateKey, section.open));
-        mainMenu.append(section);
-      };
-      const primary = [...mainMenu.children];
-      mainMenu.replaceChildren();
-      if (role==='agent_hub') wrapGroup('hub-live', 'Hub en direct', hubControls(doc), true);
-      wrapGroup('native-post', role==='agent_hub' ? 'Achats & suivi' : 'Mon espace métier', primary, true);
-      for (const group of groups) {
-        const controls = group.keys.map(key => button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
-        wrapGroup(group.id, group.label, controls);
+      if(recipe&&rows.length){
+        // Lecture seule, ouverte à part : le poste de travail reste en place.
+        const guides=rows.at(-1).controls;
+        if(role==='market_operator'&&contract.openAssistant){const play=button('Jouer ma recette',false,()=>contract.openAssistant());play.dataset.v44PlayRecipe='';guides.push(play);}
+        for(const [id,text] of partnerJourneys){const link=make('a',text+' ↗');link.dataset.v44GuidedRecipe=id;link.href=recipe.replace('parcours=postes','parcours='+id);link.target='_blank';link.rel='noopener';guides.push(link);}
       }
-      // Agents d'exécution : suivre la commande qu'on leur confie. La lecture de chaque commande reste décidée par le serveur.
-      if(['agent_hub','agent_relais','agent_transitaire'].includes(role)&&(contract.caps?.markets||[]).length){
-        const section=doc.createElement('div');section.dataset.v44PartnerJourneys='';
-        const link=doc.createElement('a');link.dataset.v44Order360='';link.href='/dashboards/v44/bridge/commande-360.html';link.textContent='Commande 360°';
-        section.append(link);mainMenu.prepend(section);
-      }
-      sidebar.append(heading,mainMenu,status);
+    }else{
+      const place=node=>entries.findIndex(entry=>entry.id===node.dataset.v44MockEntry),controls=[...primary.values()].flat().sort((a,b)=>place(a)-place(b));
+      if(role==='agent_hub')controls.push(...hubControls(doc));
+      // Agents d'exécution : suivre la commande qu'on leur confie. Le serveur décide de chaque lecture.
+      if(['agent_hub','agent_relais','agent_transitaire'].includes(role)&&(contract.caps?.markets||[]).length)controls.push(order360('/dashboards/v44/bridge/commande-360.html'));
+      for(const group of model.groups)for(const key of group.keys)if(allowed.has(key)&&!primary.has(key))controls.push(go(key));
+      rows.push({id:'post',label:'Mon poste',controls});
     }
-    nav.replaceChildren(sidebar);
-    nav.setAttribute('aria-label','Navigation principale');
+    const current=rows.find(row=>row.controls.some(node=>node.hasAttribute('aria-current')))||rows.find(row=>row.keys?.includes(page))||(supervisor?null:rows[0]);
+    const shell=make('section');shell.dataset.v44PostSidebar='';shell.dataset.v44SidebarRole=role;
+    const menu=make('div');menu.dataset.v44MockMenu='';
+    for(const row of rows){
+      const line=make('div');line.dataset.v44DirectionGroup=row.id;line.dataset.v44DirectionLinks='';
+      line.setAttribute('role','group');line.setAttribute('aria-label',row.label);line.hidden=row!==current||row.controls.length<2;
+      line.append(...row.controls);menu.append(line);
+    }
+    const missing=entries.filter(entry=>!entry.page).map(entry=>entry.label),status=make('p');
+    status.dataset.v44MockMenuStatus='';status.setAttribute('role','status');
+    status.textContent=contract.message||(missing.length?'Votre compte n’est encore rattaché à aucun marché pour ce métier. Demandez à l’administrateur de vous donner l’accès : '+missing.join(', ')+'.':'');
+    shell.append(menu,status);nav.replaceChildren(shell);nav.setAttribute('aria-label','Navigation principale');
+    const header=doc.querySelector('body > header');header?.querySelector('[data-v44-domains]')?.remove();
+    if(supervisor&&header){
+      const domains=make('nav');domains.dataset.v44Domains='';domains.setAttribute('aria-label','Rubriques');
+      for(const row of rows){const node=button(row.label,false,()=>row.controls[0].click());node.dataset.v44Domain=row.id;if(row===current)node.setAttribute('aria-current','true');domains.append(node);}
+      header.querySelector('.grow')?.before(domains);
+    }
     doc.body.classList.add('v44-post-shell');
-    // Chain supervision is already a real authorized destination (ops).
-    // No persistent reference strip above the work surface.
+    // L'en-tête passe sur deux lignes quand la place manque : le détail reste collé dessous.
+    if(header&&!header.dataset.v44Measured&&typeof ResizeObserver==='function'){
+      header.dataset.v44Measured='';
+      new ResizeObserver(()=>doc.documentElement.style.setProperty('--v44-header-height',header.getBoundingClientRect().height+'px')).observe(header);
+    }
+    nav.querySelector('[aria-current]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
   }
   // The canonical Atelier owns the cost-center writers and market selection.
   // Never infer write rights from the role or silently choose another market.
