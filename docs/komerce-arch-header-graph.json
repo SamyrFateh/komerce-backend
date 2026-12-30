@@ -13,15 +13,15 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 926,
+    "scannedCodeFiles": 927,
     "filesWithFullHeaders": 835,
-    "filesWithLiteHeaders": 91,
-    "filesWithAnyHeaders": 926,
+    "filesWithLiteHeaders": 92,
+    "filesWithAnyHeaders": 927,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2614,
-    "edges": 12714,
+    "graphNodes": 2615,
+    "edges": 12717,
     "dbTables": 296,
     "doctrines": 941,
     "impactAreas": 219,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 157,
+    "catalog": 158,
     "notification": 22,
     "auth": 15,
     "market-delegation": 50,
@@ -88,7 +88,7 @@
     "cron": 1,
     "composition-root": 1,
     "manual-test": 1,
-    "middleware": 30,
+    "middleware": 31,
     "ui-bootstrap": 4,
     "ui-component": 44,
     "ui-enhancer": 4,
@@ -132,7 +132,7 @@
     "critical": 135,
     "medium": 167,
     "high": 520,
-    "low": 102,
+    "low": 103,
     "unknown": 2
   },
   "nodes": [
@@ -1147,6 +1147,32 @@
       "criticality": "low",
       "owner": "catalog",
       "purpose": "Photos et justificatifs d'une fiche produit : contrôlés, téléversés par le serveur, effacés si la création échoue.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "version": null
+    },
+    {
+      "id": "middleware/product-video-upload.js",
+      "file": "middleware/product-video-upload.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "product-video-upload",
+      "domain": "catalog",
+      "layer": "middleware",
+      "criticality": "low",
+      "owner": "catalog",
+      "purpose": "Vidéo déposée dans la fiche produit : une seule, 40 Mo au plus, type lu dans le fichier et jamais dans son nom.",
       "inputs": [],
       "outputs": [],
       "depends": [],
@@ -56404,6 +56430,24 @@
     },
     {
       "from": "middleware/product-sheet-upload.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "middleware/product-video-upload.js",
+      "to": "feature:catalog",
+      "type": "owned-by",
+      "label": "catalog"
+    },
+    {
+      "from": "middleware/product-video-upload.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "middleware/product-video-upload.js",
       "to": "impact:market-delegation",
       "type": "impact",
       "label": "market-delegation"
@@ -132354,6 +132398,30 @@
         "impact:market-delegation",
         "routes/admin-catalog-workspace.js",
         "routes/market-delegation-supplier.js"
+      ]
+    },
+    "middleware/product-video-upload.js": {
+      "role": "product-video-upload",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "feature:catalog",
+      "purpose": "Vidéo déposée dans la fiche produit : une seule, 40 Mo au plus, type lu dans le fichier et jamais dans son nom.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "mustCheck": [
+        "feature:catalog",
+        "impact:catalog",
+        "impact:market-delegation"
       ]
     },
     "middleware/rate-limit.js": {

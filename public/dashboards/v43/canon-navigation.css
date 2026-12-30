@@ -77,3 +77,19 @@ html body .tv-tabs > .is-create { order: 1; margin: 0 0 6px auto; }
 .km-assistant > :is(p, ol) { margin: 0; line-height: 1.5; }
 .km-assistant > ol { padding-inline-start: 20px; }
 @media (max-width: 979px) { .km-work:has(> .km-assistant:not([hidden])) { grid-template-columns: minmax(0, 1fr); } .km-work > .km-assistant { order: -1; } }
+
+/* Registre canonique : une ligne d'outils, un en-tête de tableau, une pastille d'état. */
+html body table thead th { background: #f1f5f9; color: #475569; font-size: 11.5px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
+html body .km-business-table tbody tr:hover > td,
+html body .v44-business-table tbody tr:hover > td { background: #f8fafc; }
+.km-etat { display: inline-block; padding: 2px 10px; border-radius: 12px; background: #e8f1fb; color: #1e4e8c; font-size: 12px; font-weight: 650; line-height: 1.6; white-space: nowrap; }
+.km-etat[data-etat="ok"] { background: #e3f4ea; color: #14693a; }
+.km-etat[data-etat="attente"] { background: #fdf0d5; color: #8a4f00; }
+.km-etat[data-etat="alerte"] { background: #fbe9e8; color: #9d2f2b; }
+.km-etat[data-etat="clos"] { background: #eef1f5; color: #475569; }
+html body.km-compact-module main > .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+html body.km-compact-module main > .toolbar > input { flex: 0 1 420px; min-width: 220px; width: auto; }
+html body.km-compact-module main > .toolbar > :is(#match-count, .primary) { margin-inline-start: auto; }
+html body.km-compact-module .km-communication-register td:last-child { white-space: nowrap; }
+html body .v44-candidate-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 8px; }
+html body .v44-candidate-toolbar > p { margin: 0 0 0 auto; }

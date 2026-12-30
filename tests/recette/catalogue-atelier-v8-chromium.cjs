@@ -62,7 +62,7 @@ async function main(){
      if(geometry.scroll>geometry.client+3)console.error('DESKTOP_BLOCKS '+JSON.stringify(await page.locator('.tv-review-card>section').evaluateAll(sections=>sections.map(section=>({section:section.className, height:section.getBoundingClientRect().height, blocks:[...section.children].filter(e=>!e.hidden&&getComputedStyle(e).display!=='none').map(e=>({class:e.className,height:Math.round(e.getBoundingClientRect().height)}))})))));
      assert(geometry.scroll<=geometry.client+3,'DESKTOP_SHEET_SCROLLS');
    }
-   await page.getByRole('button',{name:'Agrandir photo 8'}).click();
+   await page.getByRole('button',{name:'Sélectionner photo 8'}).click();await page.getByRole('button',{name:'Agrandir photo 8'}).click();
    await page.locator('.tv-media-dialog[open] img').waitFor();
    await page.getByRole('button',{name:'Fermer le média'}).click();
    await page.getByRole('button',{name:'Définir principale'}).click();

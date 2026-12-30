@@ -37,7 +37,7 @@
       return '<tr><td data-label="Produit">'+identity+'</td><td data-label="Marché">'+esc(entry.market??'Non disponible')+'</td><td data-label="'+cols[2]+'">'+esc(label)+'</td><td data-label="'+cols[3]+'"'+(available?' class="km-number"':'')+'>'+esc(available?entry.quantity??'Non disponible':entry.cells[2])+'</td></tr>';
     }).join('')+(rows.length?'':'<tr><td colspan="4">Aucun produit dans ce périmètre.</td></tr>')+'</tbody></table></div>';
   }
-  function renderList(){const rows=filtered();main.innerHTML=view(rows).list();renderBusinessRows(rows);}
+  function renderList(){const rows=filtered();main.innerHTML=view(rows).list();main.querySelector('.tabs')?.after(main.querySelector('.toolbar')||'');renderBusinessRows(rows);}
   async function draw(){
     pending?.abort();
     pending=new AbortController();

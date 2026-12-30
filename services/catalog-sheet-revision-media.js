@@ -64,6 +64,12 @@ async function publish(q,{productId,draftId,photos,name,actorId,uploaded}){
     await q.query('UPDATE catalog_sheet_revision_media SET published_media_id=$2 WHERE revision_id=$1 AND id=$2',[draftId,p.id]);
   }
 }
+/** Photo d'une fiche encore inactive : média ordinaire, à relire comme les autres avant la validation. */
+async function attachToDraft(q,{productId,sourceId,url,alt}){
+  const {rows:[media]}=await q.query(`INSERT INTO catalog_media (product_id,source_media_id,url,role,alt,option_values,display_order)
+    VALUES ($1,$2,$3,'PRODUCT',$4,'{}'::jsonb,COALESCE((SELECT MAX(display_order)+1 FROM catalog_media WHERE product_id=$1),0)) RETURNING id`,[productId,sourceId,url,alt]);
+  return media.id;
+}
 async function finish(q,draftId){if(draftId)await q.query('UPDATE catalog_sheet_revision_media SET content=NULL WHERE revision_id=$1',[draftId]);}
 async function cleanup(uploaded){
   for(const item of uploaded)if(item.fileId)try{await storage.deleteProductImage(item.fileId);}catch(err){console.warn('Nettoyage média de révision impossible',item.fileId,err.message);}
@@ -77,4 +83,4 @@ async function purgeLocalFactoryRevisionMedia(q,{mode,actor}={}){
     throw fail('LOCAL_FACTORY_RESET_REQUIRED','Remise à zéro locale uniquement',403);
   return (await q.query('DELETE FROM catalog_sheet_revision_media')).rowCount;
 }
-module.exports={list,stage,read,publish,finish,cleanup,purgeLocalFactoryRevisionMedia};
+module.exports={attachToDraft,list,stage,read,publish,finish,cleanup,purgeLocalFactoryRevisionMedia};

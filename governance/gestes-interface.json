@@ -29,8 +29,7 @@
     "stock.onglet.fournisseurs"
   ],
   "fiche": [
-    "fiche.mode-voir",
-    "fiche.mode-modifier",
+    "fiche.modifier",
     "fiche.rubrique-produit",
     "fiche.rubrique-photos",
     "fiche.rubrique-variantes",

@@ -51,6 +51,54 @@ suite('À valider : une fiche, un geste (PostgreSQL)', () => {
     await db.pool?.end?.();
   });
 
+  describe('photos et vidéo déposées dans la fiche', () => {
+    const png = seed => ({ buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(seed)]), originalname: 'photo.png', mimetype: 'image/png', detectedMimeType: 'image/png' });
+    const mp4 = () => ({ buffer: Buffer.from('0000ftypisom0000'), originalname: 'demo.mp4', mimetype: 'video/mp4', detectedMimeType: 'video/mp4' });
+    // Seul le stockage externe est simulé ; la base et les règles métier sont réelles.
+    let storage; let sent; let erased;
+    beforeEach(() => {
+      storage = require('../../services/product-media-storage'); sent = []; erased = [];
+      const put = async file => { sent.push(file.originalname); return { url: `https://ik.imagekit.io/bench/${randomUUID()}`, fileId: `f${sent.length}` }; };
+      jest.spyOn(storage, 'uploadProductImage').mockImplementation(put);
+      jest.spyOn(storage, 'uploadProductVideo').mockImplementation(put);
+      jest.spyOn(storage, 'deleteProductImage').mockImplementation(async id => { erased.push(id); return true; });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    test('la photo rejoint la fiche, puis suit la même validation humaine', async () => {
+      const p = await seed(); const { photo } = await service.addDraftPhoto(p.product_ref, png('a'));
+      const view = await service.readProduct(p.product_ref);
+      expect(view.photos).toHaveLength(3); expect(view.photos.at(-1)).toMatchObject({ id: photo.id, text: false });
+      await service.validateProduct(p.product_ref, gesture(view), actor);
+      expect((await db.query('SELECT text_presence FROM catalog_media_visual_fr_reviews WHERE media_id=$1', [photo.id])).rows).toHaveLength(1);
+      await expect(service.addDraftPhoto(p.product_ref, png('b'))).rejects.toMatchObject({ status: 404 });
+      expect(sent).toHaveLength(1);
+    });
+
+    test('même photo refusée avant tout envoi, et vingt photos au plus', async () => {
+      const p = await seed(); await service.addDraftPhoto(p.product_ref, png('a'));
+      await expect(service.addDraftPhoto(p.product_ref, png('a'))).rejects.toMatchObject({ code: 'sheet_photo_duplicate' });
+      expect(sent).toHaveLength(1);
+      for (let n = 4; n <= 20; n += 1) await db.query("INSERT INTO catalog_media (product_id, source_media_id, url, role, display_order) VALUES ($1,$2,$3,'PRODUCT',$4)", [p.id, `x-${n}-${p.id}`, `https://img.test/x-${n}-${p.id}.jpg`, n]);
+      await expect(service.addDraftPhoto(p.product_ref, png('z'))).rejects.toMatchObject({ code: 'sheet_photo_limit' });
+      expect(sent).toHaveLength(1);
+    });
+
+    test('deux dépôts simultanés de la même photo : une seule ligne, le fichier perdant est effacé', async () => {
+      const p = await seed(); const done = await Promise.allSettled([service.addDraftPhoto(p.product_ref, png('a')), service.addDraftPhoto(p.product_ref, png('a'))]);
+      expect(done.filter(d => d.status === 'fulfilled')).toHaveLength(1);
+      expect((await service.readProduct(p.product_ref)).photos).toHaveLength(3);
+      expect(erased).toHaveLength(sent.length - 1);
+    });
+
+    test('la vidéo reste à vérifier et n’est jamais publique toute seule', async () => {
+      const p = await seed(); const { video } = await service.addSheetVideo(p.product_ref, mp4());
+      expect(video).toMatchObject({ state: 'PENDING', url: expect.stringContaining('ik.imagekit.io') });
+      const view = await service.readProduct(p.product_ref);
+      expect(view.video.url).toBe(video.url); expect(view.photos).toHaveLength(2);
+    });
+  });
+
   test('propose, valide en un geste, rattache CJ, retire une photo et n’expose aucun pays', async () => {
     const p = await seed();
     const view = await service.readProduct(p.product_ref);

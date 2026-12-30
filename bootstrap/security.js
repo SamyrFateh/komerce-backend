@@ -80,7 +80,8 @@ function buildHelmetOptions() {
         // Autoriser uniquement l'hôte utilisé par l'URL d'embed, sans élargir
         // frame-src à un wildcard externe.
         frameSrc:    ["'self'", "https://js.stripe.com", "https://hooks.stripe.com", "https://www.paypal.com", "https://www.sandbox.paypal.com", "https://www.google.com"],
-        mediaSrc:    ["'self'", ...SUPPLIER_VIDEO_HOSTS.map((host) => `https://${host}`)],
+        // ik.imagekit.io : stockage Komerce, déjà admis pour les photos ; y vont aussi les vidéos déposées dans la fiche.
+        mediaSrc:    ["'self'", 'https://ik.imagekit.io', ...SUPPLIER_VIDEO_HOSTS.map((host) => `https://${host}`)],
         objectSrc:   ["'none'"],
         frameAncestors: ["'none'"],
         baseUri:     ["'self'"],

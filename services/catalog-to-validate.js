@@ -23,6 +23,7 @@ const db = require('../db');
 const { createHash } = require('node:crypto');
 const revisionMedia = require('./catalog-sheet-revision-media');
 const revisionVideo = require('./catalog-supplier-video');
+const mediaStorage = require('./product-media-storage');
 const revisionVariants = require('./catalog-sheet-revision-variants');
 const { _buildOptionAxes, _buildCanonicalMedia } = require('./catalog-product-detail');
 const { localVisualReplaySql } = require('./catalog-media-visual-fr-proof');
@@ -507,6 +508,43 @@ async function writeSheetRevision(productRef,body={},actor,marketActor=null,appl
     return {product_ref:row.product_ref,version:apply?0:version,saved:true,requalified:apply,market_exposure_changed:false,stock_changed:false,variants_changed:apply&&Boolean(variantPlan)};
   });}catch(error){if(uploaded.length)await revisionMedia.cleanup(uploaded);throw error;}
 }
+/**
+ * Photo ou vidéo déposée sur une fiche à valider. Le produit est encore inactif : rien n'est visible des clients,
+ * et la validation demande toujours le contrôle humain. Un refus après l'envoi efface le fichier stocké.
+ */
+const DRAFT_PHOTO_MAX=20;
+async function assertDraftMediaAccess(productRef,marketActor=null){await loadPending(productRef,marketActor);}
+async function addDraftPhoto(productRef,file,marketActor=null){
+  const row=await loadPending(productRef,marketActor),sourceId='manual-sheet:'+createHash('sha256').update(file.buffer).digest('hex');
+  const check=media=>{
+    if(media.some(m=>m.source_media_id===sourceId))throw fail('sheet_photo_duplicate','Cette photo est déjà dans la fiche',409);
+    if(media.length>=DRAFT_PHOTO_MAX)throw fail('sheet_photo_limit',`${DRAFT_PHOTO_MAX} photos au plus : retirez-en une d’abord`,409);
+  };
+  check(await activeMedia(db,row.id));
+  const stored=await mediaStorage.uploadProductImage(file,row.id);
+  try{
+    return await db.withTransaction(async q=>{
+      const locked=await loadPending(productRef,marketActor,q,true);
+      check(await activeMedia(q,locked.id));
+      return {photo:{id:await revisionMedia.attachToDraft(q,{productId:locked.id,sourceId,url:stored.url,alt:locked.name}),url:stored.url,text:false,review_state:'NOT_INSPECTED'}};
+    });
+  }catch(error){await revisionMedia.cleanup([stored]);throw error;}
+}
+/** `revision` : la vidéo d'une fiche déjà validée reste une adresse du brouillon privé, jamais posée sur la fiche qualifiée. */
+async function addSheetVideo(productRef,file,marketActor=null,revision=false){
+  const row=await loadPending(productRef,marketActor,db,false,revision);
+  const poster=(await activeMedia(db,row.id)).find(m=>/^https:/.test(m.url||''))?.url;
+  if(!poster)throw fail('sheet_video_photo_first','Ajoutez d’abord une photo : elle sert d’image à la vidéo',409);
+  const stored=await mediaStorage.uploadProductVideo(file,row.id);
+  if(revision)return {video:{url:stored.url,poster_url:poster,state:'PENDING'}};
+  try{
+    return await db.withTransaction(async q=>{
+      const locked=await loadPending(productRef,marketActor,q,true);
+      await revisionVideo.promoteVideo(q,locked.id,{supplier_media_id:'manual-sheet',url:stored.url,poster_url:poster});
+      return {video:await revisionVideo.videoForReview(q,locked.id)};
+    });
+  }catch(error){await revisionMedia.cleanup([stored]);throw error;}
+}
 async function assertRevisionPhotoAccess(productRef,marketActor=null){await loadPending(productRef,marketActor,db,false,true);}
 async function stageRevisionPhoto(productRef,body={},file,actor,marketActor=null){
   if(!actor?.id||(marketActor&&String(actor.id)!==String(marketActor.actorUserId)))throw fail('revision_actor_required','Acteur habilité requis',403);
@@ -532,4 +570,4 @@ async function purgeLocalFactoryRevisions(q, options) {
   return { catalog_sheet_revision_media: media, catalog_sheet_revisions: revisions };
 }
 
-module.exports = { purgeLocalFactoryRevisions, listQueue, readProduct, saveDraftProduct, validateProduct, writeSheetRevision, assertRevisionPhotoAccess, stageRevisionPhoto, readRevisionPhoto, explain };
+module.exports = { purgeLocalFactoryRevisions, listQueue, readProduct, saveDraftProduct, validateProduct, writeSheetRevision, assertDraftMediaAccess, addDraftPhoto, addSheetVideo, assertRevisionPhotoAccess, stageRevisionPhoto, readRevisionPhoto, explain };

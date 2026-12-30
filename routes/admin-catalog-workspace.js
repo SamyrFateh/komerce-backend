@@ -32,6 +32,7 @@ const upload = require('../middleware/upload');
 const toValidate = require('../services/catalog-to-validate');
 const productSheet = require('../services/product-sheet-service');
 const sheetUpload = require('../middleware/product-sheet-upload');
+const sheetVideo = require('../middleware/product-video-upload');
 const productMediaStorage = require('../services/product-media-storage');
 
 const router = express.Router();
@@ -263,6 +264,18 @@ router.post('/to-validate/:productRef/revision', async (req,res,next)=>{
 });
 router.post('/to-validate/:productRef/revision/validate', async (req,res,next)=>{
   try {res.json(await toValidate.writeSheetRevision(req.params.productRef,req.body||{},req.user,null,true));}catch(err){sendError(err,res,next);}
+});
+// Photos et vidéo déposées dans la fiche à valider ; l'accès est contrôlé avant de recevoir le fichier.
+const draftMediaAccess = async (req,res,next)=>{try {await toValidate.assertDraftMediaAccess(req.params.productRef);next();}catch(err){sendError(err,res,next);}};
+const revisionMediaAccess = async (req,res,next)=>{try {await toValidate.assertRevisionPhotoAccess(req.params.productRef);next();}catch(err){sendError(err,res,next);}};
+router.post('/to-validate/:productRef/photos',draftMediaAccess,upload.single('image'),upload.validateMagicBytes,async(req,res,next)=>{
+  try {if(!req.file)return res.status(400).json({code:'sheet_photo_missing',error:'Choisissez une photo.'});res.status(201).json(await toValidate.addDraftPhoto(req.params.productRef,req.file));}catch(err){sendError(err,res,next);}
+});
+router.post('/to-validate/:productRef/video',draftMediaAccess,sheetVideo.accept,async(req,res,next)=>{
+  try {res.status(201).json(await toValidate.addSheetVideo(req.params.productRef,req.file));}catch(err){sendError(err,res,next);}
+});
+router.post('/to-validate/:productRef/revision/video',revisionMediaAccess,sheetVideo.accept,async(req,res,next)=>{
+  try {res.status(201).json(await toValidate.addSheetVideo(req.params.productRef,req.file,null,true));}catch(err){sendError(err,res,next);}
 });
 router.post('/to-validate/:productRef/revision/photos',
   async (req,res,next)=>{try {await toValidate.assertRevisionPhotoAccess(req.params.productRef);next();}catch(err){sendError(err,res,next);}},

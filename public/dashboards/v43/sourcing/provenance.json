@@ -70,9 +70,10 @@
   "slSourcesView:s.on?'ON · Arrêter':'OFF · Activer'": 1,
   "slSourceDetail:['État',slStatus[s.state]]": 1,
   "slSourceDetail:s.on?'ON':'OFF'": 1,
-  "slSourceDetail:aucune capacité fournisseur réelle n’est présumée dans cette maquette.": 1
+  "slSourceDetail:aucune capacité fournisseur réelle n’est présumée dans cette maquette.": 1,
+  "slKV:entries.map(([a,b])=>": 1
  },
- "generatedSha256": "3b76dafdee3f1b301c705e8b25fec0938d6e8bf0e640ef73035f88663547acce",
+ "generatedSha256": "c79b833d59be8c9bbd2039c238e6b465cbcdec6e85d805a889380bd84d697482",
  "readerSha256": "7ac720f1b4062b285053f496ab33b4bc3428545c7848ece58a71aac938fefb4d",
  "pageSha256": "eef5ad5f2c90248052073b0fa0a61d62be61d7737a6c4aecad940d88f931e2db",
  "toolsPageSha256": "eef5ad5f2c90248052073b0fa0a61d62be61d7737a6c4aecad940d88f931e2db",
