@@ -140,13 +140,15 @@ async function main() {
       await step(`${marketCode} · interruption : page rechargée, pièce en main et instruction retrouvées`, async () => {
         const label = all.find((l) => l.order_id === po.orders[1].id && l.product_sku_id === po.skus[1].id);
         await scan(post, label.qr_value); await post.reload(); await post.waitForFunction((c) => instruction.textContent === c, sea.code);
-        await scan(post, 'PLEIN'); const s = await scan(post, sea.qr); assert.equal(s.instruction, 'Attendre une destination');
+        await scan(post, 'PLEIN'); const s = await scan(post, sea.qr); assert.equal(s.instruction, 'Prendre un carton vide');
         if (marketCode === 'KM') { await wall.waitForFunction(() => /en attente : ouvrir une KomBox KM/i.test(alerts.textContent)); await shot(wall, '5-mural-blocage'); }
-        // La KomBox qui manque s'ouvre au poste : destination prise sur la pièce, étiquette imprimée aussitôt.
-        const prints = await post.evaluate(() => window.__prints); assert.match(await post.locator('#open-box').innerText(), /^Ouvrir une KomBox · .*Maritime/);
-        if (marketCode === 'KM') await shot(post, '5b-poste-ouvrir-kombox');
-        // Au scan comme le reste (KM, CM) ; le bouton reste un secours (CG).
-        if (marketCode === 'CG') await post.click('#open-box'); else { await post.keyboard.type('OUVRIR KOMBOX'); await post.keyboard.press('Enter'); }
+        // Règle : scanner l'étiquette d'un carton vide l'ouvre et y dépose la pièce (KM, CM). Sans étiquette sous la main, le bouton en imprime une (CG).
+        if (marketCode !== 'CG') {
+          const blank = require('../../services/hub-opaque-labels').newBlankBoxLabel(); if (marketCode === 'KM') await shot(post, '5b-poste-carton-vide');
+          const done = await scan(post, blank.qr_value); assert.equal(done.signal, 'good'); assert.match(done.feedback, new RegExp(blank.short_alias)); return;
+        }
+        const prints = await post.evaluate(() => window.__prints); assert.match(await post.locator('#open-box').innerText(), /^Aucun carton étiqueté \? Imprimer une étiquette · .*Maritime/);
+        await post.click('#open-box');
         await post.waitForFunction((n) => window.__prints === n + 1, prints);
         const alias = await post.locator('#ticket code').textContent(); assert.equal((await say(post)).instruction, `KOMBOX ${alias}`); assert.equal(await post.locator('#open-box').isVisible(), false);
         assert.equal((await scan(post, alias)).signal, 'good');

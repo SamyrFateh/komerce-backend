@@ -163,11 +163,34 @@ async function openShipment(q, reference, marketIds, lock = false) {
       WHERE upper(s.reference) = $1 AND s.market_id = ANY($2::uuid[]) ${lock ? 'FOR UPDATE OF s' : ''}`, [String(reference).toUpperCase(), marketIds]);
   return row || null;
 }
+/** Une KomBox fermée connaît son pays et son transport : la scanner ouvre l'expédition, ou reprend celle qui attend. */
+async function shipmentForBox(q, { box, actorId, role }, refuse) {
+  if (box.shipment_reference) return { reference: box.shipment_reference, created: false };
+  if (box.state !== 'PACKED') refuse(isOpen(box) ? 'KomBox non fermée · la porter au poste Fermeture' : 'KomBox déjà partie');
+  if (!box.rail) refuse('Transports mélangés · corriger dans Entrepôt');
+  const { rows } = await q.query(
+    `SELECT s.id, s.reference FROM international_shipments s WHERE s.market_id = $1 AND s.stage = 'hub_ready' AND s.hub_draft ORDER BY s.created_at FOR UPDATE OF s`, [box.market_id]);
+  const same = [];
+  for (const row of rows) { const [first] = await shipmentBoxes(q, row.id); if (!first || first.rail === box.rail) same.push(row); }
+  if (same.length > 1) refuse(`${same.length} expéditions ouvertes pour ${box.market_code} · scanner la feuille de la bonne`);
+  if (same.length) return { reference: same[0].reference, created: false };
+  const made = await createShipment(q, { market: { id: box.market_id, code: box.market_code }, actor: { id: actorId, role } });
+  return { reference: made.reference, created: true };
+}
 async function interpretShip(q, ctx, code, refuse) {
   const { station, marketIds, actorId } = ctx; const { pending, mode } = station;
   if (!mode.shipment) {
+    const first = await boxByCode(q, code, marketIds);
+    if (first) {
+      const { reference, created } = await shipmentForBox(q, { ...ctx, box: first }, refuse);
+      const start = await openShipment(q, reference, marketIds, true);
+      if (!start || start.stage !== 'hub_ready') refuse('Expédition déjà partie');
+      await lease(q, { marketId: start.market_id, kind: 'shipping', key: start.reference, actorId });
+      const outcome = await interpretShip(q, { ...ctx, station: { ...station, mode: { shipment: start.reference } } }, code, refuse);
+      return { ...outcome, mode: { shipment: start.reference }, message: `${created ? 'Expédition ouverte' : 'Expédition reprise'} · ${start.reference} · ${outcome.message}` };
+    }
     const shipment = await openShipment(q, code, marketIds, true);
-    if (!shipment) refuse('Scanner une expédition');
+    if (!shipment) refuse('Scanner une KomBox fermée, ou la feuille d’une expédition');
     if (shipment.stage !== 'hub_ready') refuse('Expédition déjà partie');
     await lease(q, { marketId: shipment.market_id, kind: 'shipping', key: shipment.reference, actorId });
     return { signal: 'good', message: 'Expédition ouverte · charger les KomBox', mode: { shipment: shipment.reference } };
@@ -267,7 +290,7 @@ async function view(q, s) {
   const last = loaded.length ? loaded[loaded.length - 1] : null;
   const step = pending?.kind === 'handover' ? (pending.user_id ? 'confirm' : 'badge') : mode.unload ? 'unload' : shipment ? 'load' : 'shipment';
   const text = {
-    shipment: mode.departed ? ['Départ remis', `${mode.departed.reference} · ${mode.departed.count} KomBox · ${mode.departed.name}`] : ['Scanner une expédition', 'Feuille imprimée depuis Entrepôt, onglet Départs'],
+    shipment: mode.departed ? ['Départ remis', `${mode.departed.reference} · ${mode.departed.count} KomBox · ${mode.departed.name}`] : ['Scanner une KomBox', 'La première ouvre l’expédition de son pays'],
     load: ['Scanner une KomBox', waiting.length ? `À charger : ${waiting.slice(0, 4).map((b) => b.short_alias).join(' · ')}${waiting.length > 4 ? ` · +${waiting.length - 4}` : ''}` : loaded.length ? 'Plus rien à quai · scanner TERMINE' : 'Aucune KomBox prête à quai'],
     unload: ['Scanner la KomBox à décharger', 'ANNULER pour continuer le chargement'],
     badge: ['Badge du transitaire', `${loaded.length} KomBox chargée(s) · le transitaire présente son badge`],

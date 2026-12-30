@@ -69,7 +69,7 @@
     // Photo illisible : le cadre le dit, il ne montre jamais une image cassée.
     $('product').querySelector('img')?.addEventListener('error', (e) => { const none = document.createElement('div'); none.className = 'nophoto'; none.textContent = 'Photo indisponible'; e.target.replaceWith(none); }, { once: true });
     showPhotos(b ? [] : p?.image_urls || []);
-    $('open-box').hidden = !view.open_box; if (view.open_box) $('open-box').textContent = `Ouvrir une KomBox · ${view.open_box.place}`;
+    $('open-box').hidden = !view.open_box; if (view.open_box) $('open-box').textContent = `Aucun carton étiqueté ? Imprimer une étiquette · ${view.open_box.place}`;
     document.querySelector('.scanmark').hidden = !['article', 'parcel', 'transfer', 'box', 'shipment', 'load', 'badge'].includes(view.phase);
     $('statok').textContent = view.stats ? view.stats.ok : '–'; $('statex').textContent = view.stats ? view.stats.exceptions : '–'; $('statleft').textContent = view.stats ? view.stats.left : '–';
     const names = view.labels || ['Conformes', 'Exceptions', 'Restants attendus']; $('labok').textContent = names[0]; $('labex').textContent = names[1]; $('lableft').textContent = names[2];
@@ -163,8 +163,6 @@
     if (!code) return;
     if (!stationId) return void chooseStation(code);
     if (offline) return beep('bad');
-    // Tout se fait au scan : ce code vaut le bouton, et ne sert que si une KomBox manque pour la pièce en main.
-    if (code.toUpperCase() === 'OUVRIR KOMBOX') return current?.open_box ? void openMissingBox() : feedback('Aucune KomBox à ouvrir pour cette pièce', 'bad');
     queue.push({ code, key: crypto.randomUUID() }); pump();
   }
   let known = [];
@@ -262,13 +260,14 @@
 
     // Une voie n'a d'intérêt que si le réglage l'autorise : sinon, elle n'encombre pas l'écran.
     $('lanes').innerHTML = `<div class="ligne"><select id="lane-relay" aria-label="Relais">${d.relays.map((r) => `<option value="${esc(r.id)}">${esc(r.market)} · ${esc(r.short_code)} · ${esc(r.name)}</option>`).join('')}</select><select id="lane-rail" aria-label="Transport"><option value="AIR_EXPRESS">Aérien</option><option value="SEA_STANDARD">Maritime</option></select><button type="button" class="principal" data-do="box">Ouvrir une KomBox</button>${d.settings.lanes_allowed ? '<button type="button" data-do="lane">Ajouter une voie</button>' : ''}</div>
+      <p class="aide">Au poste de tri, scanner un carton vide étiqueté ouvre sa KomBox : rien à faire ici.</p><p>${link('/boxes/blank-sheet', 'Imprimer 24 étiquettes vierges')}</p>
       ${d.settings.lanes_allowed && d.lanes.length ? table(['Voie', 'Destination', 'Pièces', 'Action'], d.lanes.map((l) => `<tr><td><strong>${esc(l.code)}</strong></td><td>${esc([l.market, l.relay, l.rail].filter(Boolean).join(' · '))}</td><td>${l.pieces}</td><td><div class="ligne">${l.active ? `<button type="button" data-full="lane/${esc(l.id)}" data-value="${!l.full}">${l.full ? 'Rouvrir au dépôt' : 'Marquer pleine'}</button>` : ''}<button type="button" data-lane="${esc(l.id)}" data-active="${!l.active}">${l.active ? 'Fermer la voie' : 'Rouvrir la voie'}</button></div></td></tr>`), '') : ''}`;
     $('containers').innerHTML = table(['KomBox', 'Destination', 'Pièces', 'État', 'Action'], d.boxes.map((c) => `<tr><td><strong>${esc(c.code)}</strong></td><td>${esc([c.relay, c.rail].filter(Boolean).join(' · ') || 'À destiner')}</td><td>${c.pieces}</td><td>${c.full ? etat('Pleine, à fermer', 'attente') : etat('Ouverte')}</td><td><button type="button" data-full="box/${esc(c.id)}" data-value="${!c.full}">${c.full ? 'Rouvrir au dépôt' : 'Marquer pleine'}</button></td></tr>`), 'Aucune KomBox ouverte.') + (d.boxes.length ? `<p>${link('/boxes/sheet', 'Imprimer les codes des KomBox ouvertes')}</p>` : '');
     $('early').innerHTML = table(['KomBox', 'Pièces', 'Autoriser'], d.boxes.filter((b) => b.pieces && !b.full).map((b) => `<tr><td><strong>${esc(b.code)}</strong><small>${esc([b.relay, b.rail].filter(Boolean).join(' · '))}</small></td><td>${b.pieces}</td><td><div class="ligne">${reason(`b-${b.id}`)}<button type="button" data-approve="${esc(b.id)}">Autoriser la fermeture</button></div></td></tr>`), 'Aucune KomBox entamée.');
 
     const markets = [...new Set(d.relays.map((r) => r.market))];
     $('shipments').innerHTML = `<div class="ligne"><select id="ship-market" aria-label="Marché de l’expédition">${markets.map((m) => `<option>${esc(m)}</option>`).join('')}</select><button type="button" class="principal" data-do="shipment">Ouvrir une expédition</button></div>${table(['Expédition', 'Marché', 'KomBox chargées', 'Ouverte le'], d.shipments.map((s) => `<tr><td><strong>${esc(s.reference)}</strong></td><td>${esc(s.market)}</td><td>${s.boxes}</td><td>${when(s.created_at)}</td></tr>`), 'Aucune expédition ouverte.')}
-      <p class="aide">Le chargement et la remise au transitaire se font au poste de scan, activité « Départ ».</p><p>${link('/shipments/sheet', 'Imprimer les feuilles d’expédition')} ${link('/forwarders/sheet', 'Imprimer les badges des transitaires')}</p>`;
+      <p class="aide">Au poste « Départ », la première KomBox scannée ouvre l’expédition de son pays. Rien n’est obligatoire ici.</p><p>${link('/shipments/sheet', 'Imprimer les feuilles d’expédition')} ${link('/forwarders/sheet', 'Imprimer les badges des transitaires')}</p>`;
 
     const jobs = (s) => `<select data-activity="${esc(s.id)}" aria-label="Activité du ${esc(s.code)}" ${s.parcel || s.pending ? 'disabled' : ''}>${Object.entries(ACTIVITY).map(([k, v]) => `<option value="${k}" ${k === s.activity ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
     $('parcels').innerHTML = `<div class="ligne"><button type="button" class="principal" data-do="station">Ouvrir un nouveau poste</button>${link('/commands/sheet', 'Imprimer les codes de commande et des bacs')}</div>${table(['Poste', 'Activité', 'En ce moment', 'Libérer'], d.stations.map((s) => `<tr class="row"><td><strong>${esc(s.code)}</strong><small>${s.pieces_last_hour} pièce(s) sur la dernière heure</small></td><td>${jobs(s)}</td><td>${s.parcel ? etat(`Colis ${s.parcel.slice(0, 14)}`) : s.shipment ? etat(`Charge ${s.shipment}`) : s.pending ? etat('Travail en cours') : etat('Libre', 'ok')}${s.pending && s.activity === 'SORT' ? '<small>Pièce en main</small>' : ''}</td><td>${s.parcel || s.pending || s.shipment ? `<div class="ligne">${reason(`s-${s.id}`)}<button type="button" data-release="${esc(s.id)}">Libérer le poste</button></div>` : ''}</td></tr>`), 'Aucun poste ouvert.')}`;

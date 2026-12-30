@@ -148,6 +148,7 @@ router.post('/boxes', handle(async (req, res) => {
   const label = await db.withTransaction((q) => hubLabels.issueBoxLabel(q, { boxId: out.body.physical_unit.id, marketId: relay.market_id, actorId: req.user.id }));
   return res.status(201).json({ id: out.body.physical_unit.id, code: `KOMBOX ${label.short_alias}` });
 }));
+router.get('/boxes/blank-sheet', handle(async (_req, res) => { res.type('html').send(await supervision.blankBoxSheet()); }));
 router.get('/boxes/sheet', handle(async (req, res) => { res.type('html').send(await supervision.boxSheet(db, scope(req))); }));
 router.patch('/stations/:id', gesture((q, ctx, body) => supervision.setActivity(q, { stationId: ctx.id, activity: body.activity })));
 router.post('/boxes/:id/approve-close', gesture((q, ctx, body) => supervision.approveClose(q, { ...ctx, boxId: ctx.id, reason: body.reason })));
