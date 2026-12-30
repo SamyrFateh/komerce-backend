@@ -88,6 +88,9 @@ test('entrée prix restaurée seulement pour acteur capable et contexte courant'
  expect(await mount(caps,2)).not.toHaveBeenCalled();
  expect(await mount(caps,1,'CM')).not.toHaveBeenCalled();
  expect(await mount(caps,1,'KM',true)).not.toHaveBeenCalled();
+ // Back-office V44 : le prix se décide dans la fiche, l'ancienne entrée n'est pas proposée.
+ globalThis.location={search:'?v44_shell=1'};
+ try{expect(await mount(caps)).not.toHaveBeenCalled();}finally{delete globalThis.location;}
 });
 
 test('rattachement fournisseur : routes existantes, aucune ligne réécrite, relecture obligatoire',()=>{
