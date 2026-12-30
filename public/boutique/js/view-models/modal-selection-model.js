@@ -157,6 +157,30 @@ function unavailableMessage(detail, state, axisKey, value, optionState) {
  * - une seule combinaison vendable résout immédiatement son SKU.
  * Aucun choix fondé sur le premier SKU, le titre ou la photo du produit.
  */
+// Preview-only capability: no SKU or stock is invented, no purchase can resolve.
+const draftDetails = new WeakSet();
+function deriveDraftState(detail, selectedOptions = {}) {
+  const combos = Array.isArray(detail.draft_combinations) ? detail.draft_combinations : [];
+  const states = Object.fromEntries(detail.option_axes.map(axis => [axis.key,
+    axis.values.map(option => ({ value: option.value, state: !combos.length || combos.some(unit =>
+      unit.option_values[axis.key] === option.value &&
+      unitMatches(unit, Object.fromEntries(Object.entries(selectedOptions).filter(([key]) => key !== axis.key))))
+      ? OPTION_STATE.AVAILABLE : OPTION_STATE.INCOMPATIBLE }))]));
+  const keys = axisKeys(detail);
+  const known = keys.length && keys.every(key => Object.hasOwn(selectedOptions,key)) ?
+    combos.find(unit => unitMatches(unit, selectedOptions)) : null;
+  return { inventory_model: null, selection_supported: detail.option_axes.length > 0,
+    selected_options: selectedOptions, selected_sku_id: null,
+    selected_media: deriveSelectedMedia(detail, selectedOptions, known),
+    option_states: states, selection_message: null };
+}
+export function createDraftPreviewSelection(detail) {
+  if (!detail || detail.inventory_model !== null || detail.sellable_units.length !== 0)
+    throw selectionError('DRAFT_PREVIEW_ONLY', 'Aperçu de brouillon uniquement');
+  draftDetails.add(detail);
+  return deriveDraftState(detail);
+}
+
 export function createModalSelection(detail) {
   if (!detail || detail.inventory_model !== 'SKU') return deriveLegacyState(detail);
   const availableUnits = detail.sellable_units.filter(isOrderableUnit);
@@ -198,5 +222,5 @@ export function selectModalOption(detail, state, axisKey, value) {
   const selectedOptions = Object.fromEntries(detail.option_axes
     .filter((axis) => Object.prototype.hasOwnProperty.call(values, axis.key))
     .map((axis) => [axis.key, values[axis.key]]));
-  return deriveSkuState(detail, selectedOptions);
+  return draftDetails.has(detail) ? deriveDraftState(detail, selectedOptions) : deriveSkuState(detail, selectedOptions);
 }

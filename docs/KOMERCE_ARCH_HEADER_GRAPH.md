@@ -6,15 +6,15 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 924
+- Scanned code files: 925
 - Files with full headers: 834
-- Files with lite headers: 90
-- Files with any headers: 924
+- Files with lite headers: 91
+- Files with any headers: 925
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2610
-- Edges: 12688
+- Graph nodes: 2612
+- Edges: 12695
 - DB tables: 296
 - Doctrines: 940
 - Impact areas: 219
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 25
 - business-rules: 1
-- catalog: 156
+- catalog: 157
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -106,7 +106,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-behavior: 1
 - ui-bootstrap: 4
 - ui-boundary: 2
-- ui-component: 43
+- ui-component: 44
 - ui-controller: 3
 - ui-enhancer: 4
 - ui-helper: 1
@@ -801,6 +801,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/b-on-demand.js -> owner public/boutique/js/b-on-demand.js (boutique-on-demand)
 - public/boutique/js/b-paypal.js -> owner public/boutique/js/b-checkout.js (payment-b-paypal)
 - public/boutique/js/b-pdp-curation-suggestions.js -> owner public/boutique/js/b-modal-suggestions.js (recommendations-b-pdp-curation-suggestions)
+- public/boutique/js/b-pdp-draft-preview.js -> owner public/dashboards/v44/bridge/to-validate.js (product-detail-b-pdp-draft-preview)
 - public/boutique/js/b-product-open-contract.js -> owner public/boutique/js/b-modal-core.js (catalog-b-product-open-contract)
 - public/boutique/js/b-share-phone-guard.js -> owner public/boutique/js/b-share-cart.js (boutique-b-share-phone-guard)
 - public/boutique/js/b-withdrawals.js -> owner backend-core (boutique-withdrawals)

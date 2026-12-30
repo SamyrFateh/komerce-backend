@@ -60,7 +60,7 @@
   };
   const transactionStyles = document.createElement('link');
   transactionStyles.rel = 'stylesheet';
-  transactionStyles.href = '/dashboards/v44/bridge/transaction-forms.css';
+  transactionStyles.href = '/dashboards/v44/bridge/transaction-forms.css?v=261230-fiche-v3c-fullscreen';
   document.head.append(transactionStyles);
   const curtain = document.getElementById('v44-r0-curtain');
   const main = document.getElementById('main');
@@ -483,7 +483,7 @@
           .map(name => '<script src="/dashboards/v43/relay/' + name + '.js"></script>').join('');
         return decodeModule(source)
           .replace('</head>', '<link rel="stylesheet" href="/dashboards/canonical/css/operations-workspace.css?v=261221-canon-final-1">' +
-            '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css?v=261221-canon-final-1"></head>')
+            '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css?v=261230-fiche-v3c-fullscreen"></head>')
           .replace('<script>', '<script src="/dashboards/v44/bridge/r0.js" data-live-relay="true"></script><script>')
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
             '<script src="/dashboards/canonical/js/primitives.js"></script>' +
@@ -502,7 +502,7 @@
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       const documentHtml = live ? decodeModule(source).replace('</head>',
         '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
-        '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css?v=261221-canon-final-1"></head>') : decodeModule(source);
+        '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css?v=261230-fiche-v3c-fullscreen"></head>') : decodeModule(source);
       return documentHtml.replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
@@ -1012,17 +1012,24 @@
         ? caps.markets?.find(row => (market === 'ALL' || row.market_code === market) && row.capabilities?.includes('pricing.decide'))?.market_code : null;
       if (page === 'hub' && caps.role === 'agent_hub') {
         const hubSheetHost = document.createElement('div'); host.before(hubSheetHost);
-        loadScript('/dashboards/v44/bridge/to-validate.js').then(()=>window.V44ToValidate.mountHub(hubSheetHost)).then(ok=>{if(!ok)hubSheetHost.remove();}).catch(()=>hubSheetHost.remove());
+        loadScript('/dashboards/v44/bridge/to-validate.js?v=261230-fiche-v3g-miniatures').then(()=>window.V44ToValidate.mountHub(hubSheetHost)).then(ok=>{if(!ok)hubSheetHost.remove();}).catch(()=>hubSheetHost.remove());
       }
       if (page === 'catalog' && (caps.role === 'admin' || sellingMarket)) {
         // « À valider » d'abord ; le Catalogue complet reste à un clic. Sans autorité Catalogue, l'écran historique s'affiche seul.
         const validateHost = document.createElement('div');
+        delete frame.__v44OpenCatalogueProduct;
         host.before(validateHost);
         const showCatalogue = visible => { host.hidden = !visible; };
-        loadScript('/dashboards/v44/bridge/to-validate.js')
-          .then(() => !validateHost.isConnected ? true : sellingMarket ? window.V44ToValidate.mountMarket(validateHost, { market: sellingMarket, onCatalogue: showCatalogue }) : window.V44ToValidate.mount(validateHost, { onCatalogue: showCatalogue }))
+        loadScript('/dashboards/v44/bridge/to-validate.js?v=261230-fiche-v3g-miniatures')
+          .then(() => !validateHost.isConnected ? true : sellingMarket ? window.V44ToValidate.mountMarket(validateHost, { market: sellingMarket, onCatalogue: showCatalogue }) : window.V44ToValidate.mount(validateHost, { onCatalogue: showCatalogue, onRegistryReady: open => { if (validateHost.isConnected && caps.role === 'admin') frame.__v44OpenCatalogueProduct = (ref, callbacks) => page === 'catalog' && caps.role === 'admin' && workspaceFrame() === frame && frame.isConnected && validateHost.isConnected && !host.hidden && open(ref, callbacks); } }))
           .then(ready => { if (!ready) { validateHost.remove(); showCatalogue(true); } })
-          .catch(() => { validateHost.remove(); showCatalogue(true); });
+          .catch(error => {
+            // Une vraie panne se voit : le registre reste utilisable, la cause est affichée et journalisée.
+            console.error('[Fiche produit]', error);
+            const alert = document.createElement('p'); alert.setAttribute('role', 'alert'); alert.className = 'v44-sheet-failure';
+            alert.textContent = 'La fiche produit n’a pas démarré (' + (error?.message || 'erreur inconnue') + '). Rechargez la page ; le registre reste disponible.';
+            validateHost.replaceWith(alert); showCatalogue(true);
+          });
       }
       if (page === 'users' && caps.role === 'admin') {
         // Accès global (5 domaines) : action admin sous la liste des identités (liste de choix, motif, relecture serveur).

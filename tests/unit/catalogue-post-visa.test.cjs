@@ -23,7 +23,7 @@ function harness({foreign=false,badCert=false,badMedia=false,fault=false,draft=n
  './catalog-simple-sheet':{NAME_MAX:40,FACT_MAX:3,loadRules:async()=>({facts:[{icon:'sun',label:'Soleil'}]})},
  './catalog-fr-quality':{frenchLanguageProblems:()=>[]},'./catalog-overrides':{upsertOverrides:record('overrides')},
  './catalog-product-mutation-service':{assignBoutiqueTaxonomy:record('taxonomy'),saveSimpleSheet:record('facts'),saveEditorial:record('cover')},
- './catalog-media-visual-fr-proof':{inspectOne:()=>({state:badMedia?'NOT_INSPECTED':'NO_RELEVANT_TEXT_REVIEWED'})},
+ './catalog-media-visual-fr-proof':{localVisualReplaySql:()=>'FALSE',inspectOne:()=>({state:badMedia?'NOT_INSPECTED':'NO_RELEVANT_TEXT_REVIEWED'})},
  './catalog-sheet-revision-media':{list:async()=>staged,stage:async(q,p)=>{calls.push(['stage',p]);return {id:'newPhoto'};},publish:async(q,p)=>{calls.push(['publish',p]);p.uploaded.push({fileId:'new'});},finish:record('finish'),cleanup:record('cleanup')},
  './catalog-sheet-revision-variants':variantMock?{state:async()=>({token:'vt'}),plan:()=>({next:{schema_version:2}}),checkRetirements:record('variantCheck'),apply:record('variantApply')}: {},
  './catalog-promotion':{validateForPromotion:()=>{}},

@@ -10,7 +10,7 @@ function harness({foreign=false,flag=false}={}){
  './catalog-fr-quality':{frenchLanguageProblems:()=>[],describeFrenchProblems:()=>''},
  './catalog-overrides':{upsertOverrides:record('overrides'),finalizeReviewedManualPreparation:record('finalize')},
  './catalog-product-mutation-service':{assignBoutiqueTaxonomy:record('taxonomy'),saveSimpleSheet:record('facts'),saveEditorial:record('cover')},
- './catalog-media-visual-fr-proof':{inspectOne:()=>({state:'NOT_INSPECTED'})}};
+ './catalog-media-visual-fr-proof':{localVisualReplaySql:()=>'FALSE',inspectOne:()=>({state:'NOT_INSPECTED'})}};
  const m={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(root,'services/catalog-to-validate.js'),'utf8'),{module:m,exports:m.exports,require:n=>mods[n]||{},console});
  return {calls,svc:m.exports};
 }
