@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-29T02:15:29.573Z",
+  "generatedAt": "2026-12-30T13:42:39.720Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1105,
+  "count": 1111,
   "routes": [
     {
       "method": "GET",
@@ -3454,6 +3454,16 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/photos",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/photos",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/purchase",
       "mountPrefix": "/api/admin/workspaces/catalog",
@@ -3525,6 +3535,16 @@
     },
     {
       "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/revision/video",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/revision/video",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
       "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/save",
       "mountPrefix": "/api/admin/workspaces/catalog",
       "localPath": "/to-validate/:productRef/save",
@@ -3538,6 +3558,16 @@
       "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/validate",
       "mountPrefix": "/api/admin/workspaces/catalog",
       "localPath": "/to-validate/:productRef/validate",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/to-validate/:productRef/video",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/to-validate/:productRef/video",
       "routeFile": "routes/admin-catalog-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -7760,6 +7790,16 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/photos",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/photos",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/purchase",
       "mountPrefix": "/api/market-delegation",
@@ -7831,6 +7871,16 @@
     },
     {
       "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/revision/video",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/revision/video",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
       "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/save",
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/local-products/review/:productRef/save",
@@ -7844,6 +7894,16 @@
       "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/validate",
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/local-products/review/:productRef/validate",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/local-products/review/:productRef/video",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/local-products/review/:productRef/video",
       "routeFile": "routes/market-delegation-supplier.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
