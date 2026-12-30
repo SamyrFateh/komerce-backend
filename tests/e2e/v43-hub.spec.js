@@ -41,7 +41,7 @@ test('agent Hub : un geste non relié répond « Indisponible », rien n\'est mo
   expect(await page.locator('#app').innerHTML()).toBe(before);
   expect(writes).toEqual([]);
 });
-for (const role of ['agent_relais', 'support']) test(role + ' : tableau Hub en consultation seule, aucune lecture de dossier fournisseur ni écriture', async ({ page }) => {
+for (const role of ['support']) test(role + ' : tableau Hub en consultation seule, aucune lecture de dossier fournisseur ni écriture', async ({ page }) => {
   const reads = [], writes = [];
   await mountHub(page, { role, seed, reads, writes, patch: api => {
     api.board.orders = [{ reference: 'KTEST01', market: 'KM', current_phase: 'Hub', current_status: 'En cours', current_expected: 'Départ', stage_notes: { reception: 'Réception attestée' } }];
@@ -56,9 +56,9 @@ for (const role of ['agent_relais', 'support']) test(role + ' : tableau Hub en c
   expect(writes).toEqual([]);
 });
 
-test('agent transitaire sans destination Hub : refus sans lecture du tableau', async ({ page }) => {
+for (const role of ['agent_transitaire', 'agent_relais']) test(role + ' sans destination Hub : refus sans lecture du tableau', async ({ page }) => {
   const reads = [], writes = [];
-  await mountHub(page, { role: 'agent_transitaire', seed, reads, writes });
+  await mountHub(page, { role, seed, reads, writes });
   await expect(page.locator('#app')).toContainText('Poste non disponible');
   expect(reads.filter(u => u.startsWith('/api/hub/'))).toEqual([]);
   expect(writes).toEqual([]);
