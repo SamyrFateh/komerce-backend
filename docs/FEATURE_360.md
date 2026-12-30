@@ -2089,7 +2089,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 47 fichier(s) déclaré(s), boutique: 28 fichier(s)
+**Implementation** : 47 fichier(s) déclaré(s), boutique: 29 fichier(s)
   - bootstrap : 1
   - boutique : 6
   - compositionRoots : 3

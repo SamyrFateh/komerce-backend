@@ -310,6 +310,21 @@ describe('b-catalog — rendu et pagination', () => {
     expect(mockDom.pageScroll.classList.contains('k-pager-active')).toBe(true);
   });
 
+  it('mobile : un rendu différé ne remet pas la cage du catalogue sur un autre onglet', () => {
+    mockIsDesktop.mockReturnValue(false);
+    mockDom.pageScroll.classList.remove('k-pager-active');
+    for (const view of ['k-view-fav', 'k-view-track', 'k-view-komerce']) {
+      document.body.classList.add(view);
+      catalog.renderGrid();
+      expect(mockDom.pageScroll.classList.contains('k-pager-active')).toBe(false);
+      document.body.classList.remove(view);
+    }
+    document.body.classList.add('k-view-shop');
+    catalog.renderGrid();
+    expect(mockDom.pageScroll.classList.contains('k-pager-active')).toBe(true);
+    document.body.classList.remove('k-view-shop');
+  });
+
   test('ajoute la page suivante et libère le spinner', () => {
     mockState.activeCat = 'Tech';
     mockState.filtered = [product(1), product(2), product(3)];

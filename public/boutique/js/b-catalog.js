@@ -535,6 +535,10 @@ function renderGrid() {
   state.page = 0;
   const _isMobile = !isDesktop();
 
+  // Un rendu différé (ouverture de Mon Komerce, prix rafraîchis) ne doit pas remettre la cage
+  // du catalogue sur un autre onglet : elle y bloquait le défilement. Revenir en Boutique redessine.
+  if (_isMobile && document.body.matches('.k-view-fav, .k-view-track, .k-view-group, .k-view-komerce')) return;
+
   // PATCH #227 step 2 — Desktop must never keep the mobile Temu pager cage.
   // Factored: clearInlinePagerStyles() (b-scroll-owner) remplace les resets inline manuels.
   // Timing intentionnel : reset pré-rendu, avant innerHTML — ne pas déplacer après.
