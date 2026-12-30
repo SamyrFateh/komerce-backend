@@ -41303,6 +41303,14 @@
       {
         "boutiqueManifest": "modal-product",
         "category": "boutique",
+        "declared": "../js/b-pdp-draft-preview.js",
+        "resolvedPath": "public/boutique/js/b-pdp-draft-preview.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "modal-product",
+        "category": "boutique",
         "declared": "../js/b-modal-buybox-shared.js",
         "resolvedPath": "public/boutique/js/b-modal-buybox-shared.js",
         "exists": true,
@@ -44972,6 +44980,18 @@
                 "targetFile": "public/boutique/js/b-store.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-pdp-draft-preview.js",
+                "targetFile": "public/boutique/js/b-store.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-draft-preview.js",
+                "targetFile": "public/boutique/js/b-scroll-owner.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-draft-preview.js",
+                "targetFile": "public/boutique/js/b-bus.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-modal-buybox-shared.js",
                 "targetFile": "public/boutique/js/b-utils.js"
               },
@@ -45211,6 +45231,10 @@
               {
                 "sourceFileId": "public/boutique/tests/unit/b-favs.test.js",
                 "targetFile": "public/boutique/js/b-modal.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-draft-preview.js",
+                "targetFile": "public/boutique/js/b-modal-product.js"
               },
               {
                 "sourceFileId": "public/boutique/tests/unit/b-modal-desktop-product.test.js",
@@ -63145,7 +63169,7 @@
         "filesObserved": 2893
       },
       "boutique": {
-        "filesObserved": 230,
+        "filesObserved": 231,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -67982,8 +68006,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 116,
-        "technicalNodesOwned": 116,
+        "technicalNodesTotal": 117,
+        "technicalNodesOwned": 117,
         "technicalOrphans": 0
       }
     },

@@ -5486,7 +5486,7 @@
         "totalFiles": 557,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
-          "count": 35,
+          "count": 36,
           "files": [
             {
               "declared": "../css/dist/components.css",
@@ -5603,6 +5603,13 @@
             {
               "declared": "../js/b-modal-product-fields.js",
               "resolvedPath": "public/boutique/js/b-modal-product-fields.js",
+              "category": "boutique",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../js/b-pdp-draft-preview.js",
+              "resolvedPath": "public/boutique/js/b-pdp-draft-preview.js",
               "category": "boutique",
               "exists": true,
               "status": "resolved-on-disk"

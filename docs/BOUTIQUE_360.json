@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-27T17:17:09.827Z",
+  "generatedAt": "2026-12-30T09:37:37.853Z",
   "summary": {
-    "modules": 115,
-    "withHeader": 115,
+    "modules": 116,
+    "withHeader": 116,
     "events": 27,
     "declaredActive": 44,
     "declaredDead": 9,
@@ -1934,6 +1934,33 @@
         "b-bus",
         "b-store",
         "b-scroll-owner"
+      ],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
+      "file": "public/boutique/js/b-pdp-draft-preview.js",
+      "id": "b-pdp-draft-preview",
+      "hasHeader": true,
+      "role": "product-detail-b-pdp-draft-preview",
+      "domain": "catalog",
+      "layer": "ui-component",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [
+        "modal:selection-rendered"
+      ],
+      "imports": [
+        "b-store",
+        "b-modal-desktop-product",
+        "b-modal-mobile-product",
+        "modal-selection-model",
+        "b-modal-product",
+        "b-scroll-owner",
+        "b-bus"
       ],
       "bodyClasses": [],
       "emitCalls": []
@@ -3998,7 +4025,8 @@
       "listeners": [
         "b-modal-cart",
         "b-modal-product",
-        "b-modal-product-detail-bootstrap"
+        "b-modal-product-detail-bootstrap",
+        "b-pdp-draft-preview"
       ]
     },
     "modal:discovery-opened": {
