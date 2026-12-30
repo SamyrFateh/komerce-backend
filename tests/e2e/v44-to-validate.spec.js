@@ -80,7 +80,9 @@ test('Responsable : à perte interdit, prix risqué signalé, puis publié', asy
 });
 
 const FORM = { currencies: ['XAF'], suppliers: [{ id: 's1', name: 'Atelier Baba' }], shelves: [{ category: 'maison', category_label: 'Maison', subcategory: 'deco', label: 'Déco' }, { category: 'mode', category_label: 'Mode', subcategory: 'femme', label: 'Femme' }] };
-const image = name => ({ name, mimeType: 'image/png', buffer: Buffer.from(name) });
+// Vraie image : la fiche la décode et l'optimise en WebP avant l'envoi.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const image = name => ({ name, mimeType: 'image/png', buffer: PNG });
 
 test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, plusieurs photos et justificatifs', async ({ page }) => {
   await open(page, {
@@ -95,28 +97,30 @@ test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, pl
   await page.locator('[data-files=photos]').setInputFiles([image('c.png')]);
   await page.getByRole('button', { name: 'Retirer b.png' }).click();
   await page.locator('[data-files=proofs]').setInputFiles([image('recu.png')]);
-  await page.getByLabel('Nom pour le client').fill('Lampe solaire');
+  await page.getByLabel('Nom commercial').fill('Lampe solaire');
   await expect(page.getByText(/Rayon proposé par Komerce \(glossaire\)/)).toBeVisible();
   await expect(page.locator('.tv-facts').getByText('Marche au soleil')).toBeVisible();
   await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
-  await page.getByLabel(/Prix d’achat/).fill('4 000');
-  await page.getByRole('button', { name: '+ Plusieurs tailles ou couleurs' }).click();
+  await page.getByText('Données d’achat et justificatifs · facultatifs pour un brouillon').click();
+  await page.getByLabel(/Prix d’achat, une pièce/).fill('4 000');
+  await page.getByRole('button', { name: '+ Variante' }).click();
   await expect(page.getByLabel('Nombre de pièces achetées')).toBeHidden();
-  await page.getByLabel('Taille ou couleur').fill('Rouge');
+  await page.getByLabel('Taille, couleur ou modèle').fill('Rouge');
+  await page.getByText('Données d’achat (facultatives pour un brouillon)').click();
   await page.getByLabel('Pièces', { exact: true }).fill('6');
   await expect(page.getByLabel('Nom du vendeur')).toBeHidden();
   await page.getByLabel('Acheté à').selectOption('');
   await page.getByLabel('Nom du vendeur').fill('Marché central');
   await page.getByRole('button', { name: 'Créer le produit local' }).click();
   await expect(page.getByText(/Fiche créée. Validez-la ici/)).toBeVisible();
-  expect(await page.evaluate(() => window.sent)).toEqual({ photos: ['a.png', 'c.png'], proofs: ['recu.png'], name: ['Lampe solaire'], price: ['4000'], supplier_name: ['Marché central'], category: ['maison'], subcategory: ['deco'], photo_variants: ['["",""]'], variants: ['[{"label":"Rouge","quantity":6,"price":null,"reference":""}]'] });
+  expect(await page.evaluate(() => window.sent)).toEqual({ photos: ['photo-1.webp', 'photo-3.webp'], proofs: ['recu.png'], name: ['Lampe solaire'], price: ['4000'], currency: ['XAF'], supplier_name: ['Marché central'], category: ['maison'], subcategory: ['deco'], photo_variants: ['["",""]'], variants: ['[{"label":"Rouge","quantity":6,"price":null,"reference":""}]'] });
 });
 
 test('Brouillon local : même fiche, sans achat ni facture', async ({page})=>{
   await open(page,{'local-products/form':FORM,'local-products/suggest':{shelf:{category:'maison',subcategory:'deco',origin:'glossaire'},facts:[pic]},'price_state=undecided':{ready_to_sell:{pagination:{total:0},items:[]}},'local-products/review':{counts:{todo:1},items:[{product_ref:'KPR-DRAFT',name:'Panier'}]},'local-products':{ok:true,result:{status:'TO_APPROVE',draft_only:true,product_ref:'KPR-DRAFT'}}},'mountMarket');
   await page.getByRole('button',{name:'+ Produit local'}).click();
   await page.locator('[data-files=photos]').setInputFiles([image('draft.png')]);
-  await page.getByLabel('Nom pour le client').fill('Panier');
+  await page.getByLabel('Nom commercial').fill('Panier');
   await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
   await page.getByRole('button',{name:'Enregistrer le brouillon'}).click();
   await expect(page.getByText(/Brouillon enregistré/)).toBeVisible();
@@ -181,7 +185,7 @@ test('Responsable Hub : reprise directe de l’offre, même référence, un seul
 });
 test('Responsable Hub : création brouillon et accès direct à son offre, aucun achat forcé',async({page})=>{
  await open(page,{'/product-sheet/form':{...FORM,currencies:['AED','EUR']},'/product-sheet/suggest':{shelf:{category:'maison',subcategory:'deco',origin:'glossaire'},facts:[pic]},'/product-sheet/KPR-NEW/purchase':{currency:'AED',currencies:['AED','EUR'],offers:[{id:'k',label:'Modèle unique'}]},'/product-sheet':{result:{status:'TO_APPROVE',draft_only:true,product_ref:'KPR-NEW'}}},'mountHub');
- await page.getByRole('button',{name:'+ Produit Hub'}).click();await page.locator('[data-files=photos]').setInputFiles([image('draft.png')]);await page.getByLabel('Nom pour le client').fill('Panier');await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
+ await page.getByRole('button',{name:'+ Produit Hub'}).click();await page.locator('[data-files=photos]').setInputFiles([image('draft.png')]);await page.getByLabel('Nom commercial').fill('Panier');await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
  await page.getByRole('button',{name:'Enregistrer le brouillon'}).click();await expect(page.getByRole('dialog')).toContainText('KPR-NEW');await expect(page.getByRole('button',{name:'Enregistrer l’offre Hub'})).toBeEnabled();
  expect(await page.evaluate(()=>window.writes)).toEqual([]);const sent=await page.evaluate(()=>window.sent);expect(sent.draft_only).toEqual(['true']);expect(sent.price).toBeUndefined();
 });
@@ -190,7 +194,7 @@ test('Fiche validée : édition privée puis revalidation dans le même gabarit'
  const d={product_ref:'KPR-ACTIF',source_title:'Panier',name:'Panier',description:'Panier en fibres naturelles.',already_french:true,sure:true,facts:[],fact_options:[pic],photos:[{id:'a',url:'data:,',text:false,review_state:'NO_RELEVANT_TEXT_REVIEWED'}],category:'maison',subcategory:'deco',categories:[{key:'maison',label:'Maison',subcategories:[{key:'deco',label:'Déco'}]}],supplier:{name:'Atelier Baba',linked:true},choices:[],blockers:[],only_market:null,checks:[],proofs:null,shelf_origin:null,technical:[],prices:[],revision:{base_token:'base',version:0}};
  await open(page,{'/to-validate?view=todo':{counts:{todo:0,done:1},items:[]},'/to-validate?view=done':{counts:{todo:0,done:1},items:[{product_ref:'KPR-ACTIF',name:'Panier',markets:['CM']}]},'/to-validate/KPR-ACTIF/revision':d,'POST /to-validate/KPR-ACTIF/revision':{version:1},'/to-validate/KPR-ACTIF/revision/validate':{requalified:true}},'mount');
  await page.getByRole('button',{name:'Validés · 1'}).click();await page.getByRole('button',{name:/KPR-ACTIF/}).click();await expect(page.getByRole('dialog')).toContainText('Modifier la fiche');
- await page.getByLabel('Nom pour le client').fill('Panier tressé');await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await page.getByLabel('Nom commercial').fill('Panier tressé');await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
  await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Fiche qualifiée inchangée');
  await page.getByRole('button',{name:'Revalider la fiche'}).click();await expect(page.locator('.tv-sheet-dialog .tv-status')).toContainText('Cochez');
  await page.getByLabel(/J’ai vérifié les photos du produit/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();
@@ -233,3 +237,42 @@ test('Post-visa : variantes dans la même fiche, brouillon puis attestation sép
  await page.getByLabel(/Je confirme les références/).check();await page.getByRole('button',{name:'Revalider la fiche'}).click();
  const writes=await page.evaluate(()=>window.writes);expect(writes).toHaveLength(2);expect(writes[0][2]).toMatchObject({variant_token:'vt',variant_changes:[{action:'ADD',combo:{Couleur:'Bleu'},reference:'BLUE',proof:'Devis B'},{action:'RETIRE',sku_id:'red'}]});expect(writes[1][2]).toMatchObject({version:1,variants_confirmed:true});
 });
+
+const row = { product_id: 'p1', product_ref: 'KPR-1', product_name: 'Lampe solaire', image_url: '/miniature.png', can_approve: true, decision_state: { key: 'REVIEW' }, proposed_price: { amount: 6653.3, currency: 'XAF' } };
+
+test('Responsable au téléphone : miniature réelle, brouillon local enregistré sans ordinateur', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/miniature.png', r => r.fulfill({ contentType: 'image/png', body: PNG }));
+  await page.route('http://fiche.test/', r => r.fulfill({ contentType: 'text/html', body: '<main></main>' }));
+  await page.goto('http://fiche.test/');
+  await open(page, { 'local-products/form': FORM, 'local-products/suggest': { shelf: null, facts: [] }, 'local-products/review': { counts: { todo: 0 }, items: [] },
+    'price_state=undecided': { ready_to_sell: { pagination: { total: 2 }, items: [row, { ...row, product_id: 'p2', product_ref: 'KPR-2', image_url: null }] } },
+    'local-products': { result: { status: 'TO_APPROVE', draft_only: true, product_ref: 'KPR-N' } } }, 'mountMarket');
+  await expect(page.locator('.tv-compact-row')).toHaveCount(2);
+  await expect.poll(() => page.locator('[data-product-ref="KPR-1"] .tv-thumb img').evaluate(n => n.naturalWidth)).toBe(1);
+  await expect(page.locator('[data-product-ref="KPR-2"] .tv-thumb')).toHaveAttribute('data-missing', '');
+  await page.getByRole('button', { name: '+ Produit local' }).click();
+  await page.getByLabel('Nom commercial').fill('Panier');
+  await page.getByLabel('Rayon').selectOption('maison|deco');
+  await page.locator('[data-files=photos]').setInputFiles([image('a.png')]);
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText(/Brouillon enregistré/)).toBeVisible();
+  expect((await page.evaluate(() => window.sent)).photos).toEqual(['photo-1.webp']);
+});
+
+for (const [name, css, ok] of [['source', '/boutique/css/dist/components.css', true], ['construite (staging)', '/boutique/build/dist/components-982c6b54f3dd.css', true], ['étrangère', 'https://ailleurs.test/components.css', false]])
+  test('Aperçu boutique : feuille ' + name, async ({ page }) => {
+    await page.route('http://fiche.test/', r => r.fulfill({ contentType: 'text/html', body: '<main></main>' }));
+    await page.goto('http://fiche.test/');
+    await open(page, { 'price_state=undecided': { ready_to_sell: { pagination: { total: 1 }, items: [row] } } }, 'mountMarket');
+    await page.evaluate(css => {
+      const api = window.fetch;
+      window.fetch = async (url, o) => url === '/boutique/' ? new Response('<link rel="stylesheet" href="' + css + '"><div id="k-modal"><div class="k-modal-topbar"></div><div id="k-modal-carousel-track"></div><div id="k-modal-variants"></div><div class="k-modal-actions"></div><div id="k-modal-cart-slot"></div></div><aside id="k-side-cart"></aside>', { headers: { 'content-type': 'text/html' } }) : api(url, o);
+    }, css);
+    await page.getByRole('button', { name: /KPR-1/ }).click();
+    if (ok) {
+      const srcdoc = await page.locator('.tv-preview-frame').getAttribute('srcdoc');
+      expect(srcdoc).toContain('href="' + css + '"');
+      expect(srcdoc).toContain("connect-src 'none'");
+    } else await expect(page.getByText('Moteur PDP indisponible : aperçu non certifiable.')).toBeVisible();
+  });

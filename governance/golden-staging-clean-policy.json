@@ -23,6 +23,8 @@
       "catalog_product_quality_notes",
       "catalog_product_sale_holds",
       "catalog_publication_decision_audit",
+      "catalog_sheet_revision_media",
+      "catalog_sheet_revisions",
       "catalog_stock_sync_state",
       "catalog_taxonomy_audit",
       "catalog_terminology_reference",

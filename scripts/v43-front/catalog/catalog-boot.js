@@ -673,7 +673,17 @@
       else if(action==='search')search();
       else if(action==='reset')void show(scope,{tab:'registry',q:'',status:'all'});
       else if(action==='status')setStatus(el.dataset.catalogStatus);
-      else if(action==='product'){const ref=el.getAttribute('data-catalog-ref');if(ref){registryScroll=window.scrollY||0;void show(scope,{...view,tab:'registry',productRef:ref});}}
+      else if(action==='product'){
+        const ref=el.getAttribute('data-catalog-ref');if(!ref)return;registryScroll=window.scrollY||0;
+        let open=null;try{if(window.parent!==window&&new URLSearchParams(location.search).get('v44_shell')==='1')open=window.frameElement?.__v44OpenCatalogueProduct;}catch{}
+        if(typeof open==='function'){
+          const captured=generation,previous={...view,tab:'registry',productRef:null};
+          const unchanged=()=>generation===captured&&scope==='ALL';
+          // A denied or stale V44 opening never silently routes to the old dossier.
+          open(ref,{onReturn:()=>{if(unchanged())void show('ALL',{...previous,restoreRegistryScroll:true});},onTechnical:()=>{if(unchanged())void show('ALL',{...previous,productRef:ref});}});return;
+        }
+        void show(scope,{...view,tab:'registry',productRef:ref});
+      }
     }else if(action==='market-tab'){
       const tab=el.getAttribute('data-catalog-tab');
       if(!deciding&&['Assortiment','Marchés & prix','Produits entrants','À revoir','Masqués','Suspendus'].includes(tab))void show(scope,{...view,tab,assortmentPage:1});

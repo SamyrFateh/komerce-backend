@@ -13,15 +13,15 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 924,
+    "scannedCodeFiles": 925,
     "filesWithFullHeaders": 834,
-    "filesWithLiteHeaders": 90,
-    "filesWithAnyHeaders": 924,
+    "filesWithLiteHeaders": 91,
+    "filesWithAnyHeaders": 925,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2610,
-    "edges": 12688,
+    "graphNodes": 2612,
+    "edges": 12695,
     "dbTables": 296,
     "doctrines": 940,
     "impactAreas": 219,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 156,
+    "catalog": 157,
     "notification": 22,
     "auth": 15,
     "market-delegation": 50,
@@ -90,7 +90,7 @@
     "manual-test": 1,
     "middleware": 30,
     "ui-bootstrap": 4,
-    "ui-component": 43,
+    "ui-component": 44,
     "ui-enhancer": 4,
     "ui-renderer": 12,
     "ui-page": 5,
@@ -132,7 +132,7 @@
     "critical": 134,
     "medium": 167,
     "high": 520,
-    "low": 101,
+    "low": 102,
     "unknown": 2
   },
   "nodes": [
@@ -4199,6 +4199,32 @@
         "recommendations"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "public/boutique/js/b-pdp-draft-preview.js",
+      "file": "public/boutique/js/b-pdp-draft-preview.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "product-detail-b-pdp-draft-preview",
+      "domain": "catalog",
+      "layer": "ui-component",
+      "criticality": "low",
+      "owner": "public/dashboards/v44/bridge/to-validate.js",
+      "purpose": "rend une fiche brouillon avec la vraie PDP client, sans achat ni appel réseau",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/b-phone.js",
@@ -17567,7 +17593,9 @@
         "services/pricing-market-corridor.js",
         "utils/currency.js",
         "services/catalog-supplier-video.js",
-        "services/catalog-sheet-revision-media.js"
+        "services/catalog-sheet-revision-media.js",
+        "services/catalog-product-detail.js",
+        "services/catalog-media-visual-fr-proof.js"
       ],
       "usedBy": [
         "routes/admin-catalog-workspace.js",
@@ -17582,7 +17610,9 @@
         "markets",
         "product_market_exposure",
         "product_skus",
+        "product_sku_media",
         "product_suppliers",
+        "product_variants",
         "products",
         "sourcing_candidate_events",
         "catalog_sheet_revisions",
@@ -53116,6 +53146,11 @@
       "file": "public/boutique/tests/unit/b-mini-cart.test.js"
     },
     {
+      "id": "public/dashboards/v44/bridge/to-validate.js",
+      "type": "repo-file",
+      "file": "public/dashboards/v44/bridge/to-validate.js"
+    },
+    {
       "id": "public/boutique/tests/unit/b-cart-mobile-drawer.test.js",
       "type": "repo-file",
       "file": "public/boutique/tests/unit/b-cart-mobile-drawer.test.js"
@@ -60525,6 +60560,24 @@
       "to": "impact:recommendations",
       "type": "impact",
       "label": "recommendations"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-draft-preview.js",
+      "to": "public/dashboards/v44/bridge/to-validate.js",
+      "type": "owned-by",
+      "label": "public/dashboards/v44/bridge/to-validate.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-draft-preview.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-draft-preview.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
     },
     {
       "from": "public/boutique/js/b-checkout.js",
@@ -82542,6 +82595,18 @@
       "label": "services/catalog-sheet-revision-media.js"
     },
     {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-product-detail.js",
+      "type": "depends",
+      "label": "services/catalog-product-detail.js"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "services/catalog-media-visual-fr-proof.js",
+      "type": "depends",
+      "label": "services/catalog-media-visual-fr-proof.js"
+    },
+    {
       "from": "routes/admin-catalog-workspace.js",
       "to": "services/catalog-to-validate.js",
       "type": "uses",
@@ -82603,9 +82668,21 @@
     },
     {
       "from": "services/catalog-to-validate.js",
+      "to": "db:product_sku_media",
+      "type": "db-read",
+      "label": "product_sku_media"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
       "to": "db:product_suppliers",
       "type": "db-read",
       "label": "product_suppliers"
+    },
+    {
+      "from": "services/catalog-to-validate.js",
+      "to": "db:product_variants",
+      "type": "db-read",
+      "label": "product_variants"
     },
     {
       "from": "services/catalog-to-validate.js",
@@ -135301,6 +135378,30 @@
         "public/boutique/js/b-store.js"
       ]
     },
+    "public/boutique/js/b-pdp-draft-preview.js": {
+      "role": "product-detail-b-pdp-draft-preview",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/dashboards/v44/bridge/to-validate.js",
+      "purpose": "rend une fiche brouillon avec la vraie PDP client, sans achat ni appel réseau",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "mustCheck": [
+        "impact:boutique",
+        "impact:catalog",
+        "public/dashboards/v44/bridge/to-validate.js"
+      ]
+    },
     "public/boutique/js/b-phone.js": {
       "role": "phone-normalization-ui",
       "domain": "auth",
@@ -148129,7 +148230,8 @@
         "db:sourcing_candidates",
         "feature:catalog",
         "impact:catalog",
-        "impact:sourcing"
+        "impact:sourcing",
+        "services/catalog-to-validate.js"
       ]
     },
     "services/catalog-overrides.js": {
@@ -148260,6 +148362,7 @@
         "impact:product-detail",
         "routes/catalog-product-detail.js",
         "schemas/catalog/product-detail.v1.schema.json",
+        "services/catalog-to-validate.js",
         "services/central-hub-on-order.js",
         "services/transport-pricing.js",
         "services/transport-rails.js",
@@ -149410,7 +149513,9 @@
         "services/pricing-market-corridor.js",
         "utils/currency.js",
         "services/catalog-supplier-video.js",
-        "services/catalog-sheet-revision-media.js"
+        "services/catalog-sheet-revision-media.js",
+        "services/catalog-product-detail.js",
+        "services/catalog-media-visual-fr-proof.js"
       ],
       "directUsedBy": [
         "routes/admin-catalog-workspace.js",
@@ -149426,7 +149531,9 @@
         "markets",
         "product_market_exposure",
         "product_skus",
+        "product_sku_media",
         "product_suppliers",
+        "product_variants",
         "products",
         "sourcing_candidate_events",
         "catalog_sheet_revisions",
@@ -149471,8 +149578,10 @@
         "db:markets",
         "db:product_attributes",
         "db:product_market_exposure",
+        "db:product_sku_media",
         "db:product_skus",
         "db:product_suppliers",
+        "db:product_variants",
         "db:products",
         "db:sourcing_candidate_events",
         "db:sourcing_candidates",
@@ -149489,7 +149598,9 @@
         "services/boutique-taxonomy-admin.js",
         "services/catalog-certification.js",
         "services/catalog-fr-quality.js",
+        "services/catalog-media-visual-fr-proof.js",
         "services/catalog-overrides.js",
+        "services/catalog-product-detail.js",
         "services/catalog-product-mutation-service.js",
         "services/catalog-sheet-revision-media.js",
         "services/catalog-simple-sheet.js",

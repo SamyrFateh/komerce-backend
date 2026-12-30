@@ -5,6 +5,16 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Fiche universelle V3g et Atelier économique V12d — 30/12/2026 (Claude)
+
+**Responsable : Claude.** Branches `claude/fiche-v3g` puis `claude/eco-v12d`. Mandat propriétaire du 30/12. Zones réservées : `public/dashboards/v44/bridge/to-validate.js`, `transaction-forms.css`, `public/boutique/js/b-pdp-draft-preview.js`, `v43/catalog/catalog-boot.js`, puis `pricing-economic-cockpit.*`.
+
+- **Lot fiche :** liste compacte, saisie à gauche et vraie fiche client à droite (ordinateur, mobile, taille réelle), ouverture depuis « Catalogue complet ». Le dossier technique reste un choix explicite.
+- **Défauts trouvés dans le kit et corrigés :** aperçu refusé quand la boutique est construite (noms de feuilles à empreinte, cas du staging) ; fiche du responsable qui plantait (`editing` absent) ; enregistrement muet au téléphone ; photo ajoutée pendant l'optimisation perdue sans message ; phrase « : modèle présenté en photo » sans nom.
+- **Non repris du kit :** simulation d'images H05, régressions sur les révisions (`::uuid`, nettoyage de recette).
+- **Non prouvé :** envoi réel d'une photo et validation d'une fiche sur le staging.
+- **Prochaine action :** lot Atelier, puis visa visuel du propriétaire. Production hors périmètre.
+
 ## Une fiche par produit : Direction, responsable de marché, client — 27/12/2026 (Claude)
 
 **Responsable : Claude.** Branche `claude/fiches-simples`. Accord propriétaire du 27/12 (ergonomie des fiches validée, mise en ligne staging autorisée si tout est vert). Zone réservée : `services/catalog-to-validate.js`, `services/product-sheet-service.js`, `services/catalog-simple-sheet.js`, `public/dashboards/v44/bridge/to-validate.js`, `public/boutique/js/b-simple-facts.js`.

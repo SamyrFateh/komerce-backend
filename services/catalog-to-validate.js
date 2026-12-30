@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        product_ref, décision humaine en un geste (nom, dessins, photos gardées, rayon)
  * @outputs       file « À valider », fiche proposée, produit approuvé ou motifs en clair
- * @depends       db.js, config/catalog-fact-icons.js, services/catalog-simple-sheet.js, services/catalog-workspace.js, services/catalog-certification.js, services/catalog-fr-quality.js, services/catalog-overrides.js, services/product-sku-service.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/sourcing-candidate-actions.js, services/supplier-registry-service.js, services/boutique-taxonomy-admin.js, services/pricing-market-corridor.js, utils/currency.js, services/catalog-supplier-video.js, services/catalog-sheet-revision-media.js
+ * @depends       db.js, config/catalog-fact-icons.js, services/catalog-simple-sheet.js, services/catalog-workspace.js, services/catalog-certification.js, services/catalog-fr-quality.js, services/catalog-overrides.js, services/product-sku-service.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/sourcing-candidate-actions.js, services/supplier-registry-service.js, services/boutique-taxonomy-admin.js, services/pricing-market-corridor.js, utils/currency.js, services/catalog-supplier-video.js, services/catalog-sheet-revision-media.js, services/catalog-product-detail.js, services/catalog-media-visual-fr-proof.js
  * @used-by       routes/admin-catalog-workspace.js, routes/admin/system.js
- * @db-read       boutique_subcategories, catalog_media, catalog_media_visual_fr_reviews, customs_categories, local_stock, markets, product_market_exposure, product_skus, product_suppliers, products, sourcing_candidate_events, catalog_sheet_revisions, sourcing_candidates, supplier_local_offers, suppliers, catalog_field_overrides, product_attributes
+ * @db-read       boutique_subcategories, catalog_media, catalog_media_visual_fr_reviews, customs_categories, local_stock, markets, product_market_exposure, product_skus, product_sku_media, product_suppliers, product_variants, products, sourcing_candidate_events, catalog_sheet_revisions, sourcing_candidates, supplier_local_offers, suppliers, catalog_field_overrides, product_attributes
  * @db-write      catalog_sheet_revisions
  * @db-write-via  services/catalog-workspace.js, services/catalog-product-mutation-service.js, services/catalog-visual-fr-human-review-write.js, services/supplier-registry-service.js, services/catalog-supplier-video.js
  * @db-write-via:catalog-sheet-revision-media catalog_sheet_revision_media
@@ -24,6 +24,8 @@ const { createHash } = require('node:crypto');
 const revisionMedia = require('./catalog-sheet-revision-media');
 const revisionVideo = require('./catalog-supplier-video');
 const revisionVariants = require('./catalog-sheet-revision-variants');
+const { _buildOptionAxes, _buildCanonicalMedia } = require('./catalog-product-detail');
+const { localVisualReplaySql } = require('./catalog-media-visual-fr-proof');
 const workspace = require('./catalog-workspace');
 const sheet = require('./catalog-simple-sheet');
 const { certifyCatalogProduct } = require('./catalog-certification');
@@ -148,7 +150,8 @@ async function resolveSupplier(q, row) {
 }
 
 const activeMedia = async (q, productId) => (await q.query(
-  `SELECT cm.id, cm.url, cm.source_media_id, cm.option_values, vr.text_presence, vr.source_url AS reviewed_url,
+  `SELECT cm.id, cm.url, cm.source_media_id, cm.option_values, cm.role, cm.alt,
+          ${localVisualReplaySql('cm.product_id')} AS local_visual_replay_eligible, vr.text_presence, vr.source_url AS reviewed_url,
           vr.source_media_id AS review_source_media_id, vr.option_values AS review_option_values,
           vr.reviewed_by, vr.reviewed_at, vr.source_transcription, vr.french_translation, vr.french_presentation
      FROM catalog_media cm LEFT JOIN catalog_media_visual_fr_reviews vr ON vr.media_id = cm.id
@@ -211,6 +214,12 @@ async function readProduct(productRef, marketActor = null, revision = false) {
     certifyCatalogProduct(db, row.id, revision?{requalification:true}:{}), resolveSupplier(db, row),
     customsUnknown(row) && !row.only_market ? db.query('SELECT key, label FROM customs_categories WHERE is_active = TRUE ORDER BY display_order, label') : { rows: [] },
   ]);
+  const [axisRows,skuMedia] = await Promise.all([
+    db.query('SELECT variant_type, variant_value, display_name, image_url, images, display_order FROM product_variants WHERE product_id=$1 ORDER BY variant_type, display_order ASC, variant_value ASC',[row.id]),
+    skus.rows.length ? db.query('SELECT sku_id, media_id FROM product_sku_media WHERE sku_id=ANY($1::uuid[])',[skus.rows.map(k=>k.id)]) : {rows:[]}
+  ]);
+  const previewAxes = _buildOptionAxes(axisRows.rows);
+  const draftCombinations = skus.rows.map(k=>({option_values:k.variant_combo||{}, media_ids:skuMedia.rows.filter(m=>m.sku_id===k.id).map(m=>m.media_id)}));
   const title = row.name_source || row.name;
   const french = revision || readyFrench(row) || row.french_source;
   const proposal = sheet.proposeSimpleSheet({ title, description: row.description_source || '' }, rules);
@@ -233,7 +242,13 @@ async function readProduct(productRef, marketActor = null, revision = false) {
     name: french ? row.name : proposal.name || '', description, learn_term: proposal.term, already_french: french,
     sure: french || proposal.sure, facts: shownFacts.map(drawn),
     fact_options: [...new Map(rules.facts.map(f => [f.icon, drawn({ key: f.icon, label: f.label })])).values()],
-    photos: media.map(m => ({ id: m.id, url: m.url, ...photoReview(m), ...(revision&&isReviewedPhoto(m)?{text:false}:{} ) })),
+    photos: media.map(m => {
+      const shown = _buildCanonicalMedia([{...m,review_source_url:m.reviewed_url}],true)?.[0];
+      return {id:m.id,url:m.url,...photoReview(m),...(revision&&isReviewedPhoto(m)?{text:false}:{}),
+        option_values:m.option_values||{},preview_url:shown?.url||m.url,
+        ...(shown?.presentation_fr?{presentation_fr:shown.presentation_fr}:{})};
+    }),
+    preview_axes:previewAxes, preview_combinations:draftCombinations,
     category: row.boutique_category_key || shelf?.category || null, subcategory: row.boutique_subcategory_key || shelf?.subcategory || null, shelf_origin: shelf?.origin || null,
     checks: sheet.checkCoherence({ name: french ? row.name : proposal.name || title, title: french ? '' : title, description: row.description_source || row.description || '', facts: french ? [] : shownFacts,
       variants: skus.rows.map(k => ({ combo: k.variant_combo })), photos: media, sharedPhotos: row.shared_photos, twin: row.twin }, rules),
@@ -269,7 +284,7 @@ async function readProduct(productRef, marketActor = null, revision = false) {
     const staged=draft?await revisionMedia.list(db,draft.id):[];
     const mediaBase=marketActor?'/api/market-delegation/markets/'+encodeURIComponent(marketActor.marketCode)+'/local-products/review':'/api/admin/workspaces/catalog/to-validate';
     result.revision.media_options=skus.rows.filter(k=>Object.keys(k.variant_combo||{}).length).map(k=>({id:k.id,label:Object.values(k.variant_combo).join(' · ')}));
-    for(const m of staged)result.photos.push({id:m.id,url:mediaBase+'/'+encodeURIComponent(row.product_ref)+'/revision/photos/'+m.id,text:false,staged:true,review_state:'NOT_INSPECTED'});
+    for(const m of staged)result.photos.push({id:m.id,url:mediaBase+'/'+encodeURIComponent(row.product_ref)+'/revision/photos/'+m.id,text:false,staged:true,review_state:'NOT_INSPECTED',option_values:m.option_values||{}});
     if(result.revision.cover_media_id){const i=result.photos.findIndex(m=>m.id===result.revision.cover_media_id);if(i>0)result.photos.unshift(result.photos.splice(i,1)[0]);}
     result.purchase_pending=false;
   }

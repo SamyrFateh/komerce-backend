@@ -84,7 +84,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 |---|---|---|---|---|---|
 | backend | 36 | 36 | 808 | 808 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
-| boutique | 16 | 16 | 116 | 116 | 0 |
+| boutique | 16 | 16 | 117 | 117 | 0 |
 
 _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipeline — non scanné par arch:gen backend, couverture non mesurable ici (SCOPE, pas un gap)
 
@@ -2797,7 +2797,7 @@ Meta Graph monté : oui.
 ### Coverage par scope
 
 - backend : 2893 fichier(s) `.js`/`.mjs` observés (canal A)
-- boutique : 230 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
+- boutique : 231 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
   - _dash interface channel: consumer file resolution câblée via docs/DASHBOARDS_360.json (bridge vue -> fileId basé sur les entrées "views/" déjà gouvernées par implementedByEdges) — les modules dashboards référencés par META_GRAPH mais absents des vues gouvernées (ou ambigus) restent INTERFACE-CONSUMER-FILE-UNRESOLVED, jamais devinés_
@@ -2852,9 +2852,9 @@ Meta Graph monté : oui.
 | catalog | market-delegation | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
-| catalog | platform-ops | static-code | 80 | **DECLARED_AND_OBSERVED** |
+| catalog | platform-ops | static-code | 83 | **DECLARED_AND_OBSERVED** |
 | catalog | purchasing | static-code, data-read | 22 | **DECLARED_AND_OBSERVED** |
-| catalog | shared-cart | static-code, interface | 15 | **DECLARED_AND_OBSERVED** |
+| catalog | shared-cart | static-code, interface | 16 | **DECLARED_AND_OBSERVED** |
 | catalog | sourcing | static-code, data-read | 44 | **DECLARED_AND_OBSERVED** |
 | catalog | supplier-connectivity | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | customs | auth | static-code | 3 | **DECLARED_AND_OBSERVED** |
