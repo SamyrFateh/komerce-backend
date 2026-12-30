@@ -5,6 +5,16 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Prix d'un produit en vente dans la fiche ; preuves des 44 scénarios — 30/12/2026 (Claude)
+
+Responsable : Claude. Périmètre : `to-validate.js`, liste `price_state=decided`, `transaction-forms.css`, pilote local.
+
+- Onglet « En vente » : prix changé, produit retiré ou remis en vente depuis la fiche universelle. L'ancienne fenêtre « Décider les prix pays » n'apparaît plus en V44 ; elle reste dans la V43 seule.
+- Défaut corrigé : « Retenues en douane » invisible depuis #5981, trouvé par N18.
+- Staging, par gestes : commande complète Cameroun CM-EX01-BA3X800 (run 52821925274) et Congo CG-EX01-BW3R700 (run 52823541845), 14 étapes sur 14, achat fournisseur simulé.
+- Preuves serveur : 151 tests PostgreSQL verts sur base neuve.
+- Prochaine action : finir les cas à l'écran sur le banc, puis page de preuves.
+
 ## Visite guidée remise à neuf — 30/12/2026 (Claude)
 
 Responsable : Claude. Périmètre : `commande-360`, `guided-journey`, liste « À publier », pilote local.

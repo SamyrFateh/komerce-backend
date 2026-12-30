@@ -44,7 +44,10 @@
     "fiche.photos",
     "fiche.justificatifs",
     "fiche.plus-tard",
+    "fiche.prix",
     "fiche.publier",
+    "fiche.remettre",
+    "fiche.retirer",
     "fiche.refuser-marche",
     "fiche.valider"
   ],
