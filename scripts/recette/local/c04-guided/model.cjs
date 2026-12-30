@@ -9,7 +9,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const MARKETS=Object.freeze({KM:{currency:'KMF',price:10000},CM:{currency:'XAF',price:15000},CG:{currency:'XAF',price:15000}});
-const COST=Object.freeze({amount:20,currency:'AED'}),STOCK=20,BASE_PRICE_KMF=10000;
+const COST=Object.freeze({amount:5,currency:'EUR'}),STOCK=20,BASE_PRICE_KMF=10000;
 const ITEMS=Object.freeze({KM:[['LAMP','Lampe de bureau pliable'],['BACKPACK','Sac à dos en toile'],['KETTLE','Bouilloire électrique']],
  CM:[['CLOCK','Horloge murale en bois'],['UMBRELLA','Parapluie automatique'],['MAT','Tapis de sport']],
  CG:[['TRAY','Plateau de service en bambou'],['CUSHION','Coussin de voyage'],['TOOLBOX','Boîte à outils compacte']]});

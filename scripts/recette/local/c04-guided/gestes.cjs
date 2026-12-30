@@ -78,12 +78,12 @@ module.exports=function gestures({open,fresh,db,gate}){
  /** Pièces attendues de la commande chez ce fournisseur : PO, étiquette imprimée, rail. */
  const piece=async(c,k)=>(await db.query("SELECT l.purchase_order_id po,h.qr_value qr,COALESCE(i.requested_transport_rail::text,'SEA_STANDARD') rail FROM purchase_lines l JOIN suppliers s ON s.id=l.supplier_id JOIN order_items i ON i.id=l.order_item_id JOIN hub_scan_labels h ON h.purchase_line_id=l.id WHERE s.name=$1 AND l.cancelled_at IS NULL AND i.order_id=$2 ORDER BY h.unit_number",[k.supplier,c.orderId])).rows;
  const G={
-  PRICE_PUBLICATION:async c=>{const p=await go(c.market,'responsable');await prices(p);
-   for(const x of c.products){const r=await facts(c,x);if(r.ok)continue;const ref=r.facts.product_ref;let row=await priceRow(p,ref);
-    if(!r.facts.price_status||Number(r.facts.amount)!==x.price){await row.locator('[data-autonomy-field=amount]').fill(String(x.price));await row.locator('[data-autonomy-field=reason]').fill('RECETTE '+x.tag);await row.locator('[data-autonomy-action=save]').click();await p.waitForTimeout(3000);row=await priceRow(p,ref);}
-    await row.locator('[data-autonomy-action=activate]').click();await p.waitForTimeout(3500);}
-   await priceRow(p,(await facts(c,c.products[0])).facts.product_ref);},
-  LOCAL_STOCK:async c=>{const p=await go(c.market,'responsable');await menu(p,'economy');await btn(p,/Vue d’ensemble/,3000);
+  /** Prix et publication : une fiche par produit, dans « Produits ». */
+  PRICE_PUBLICATION:async c=>{const p=await go(c.market,'responsable');
+   for(const x of c.products){const r=await facts(c,x);if(r.ok)continue;const ref=r.facts.product_ref;
+    await p.locator('[data-v44-domain="products"]').click();await(await find(p,f=>f.getByPlaceholder('Nom ou référence'),60)).fill(ref);
+    await click(p,'button[data-product-ref="'+ref+'"]',1500);await(await find(p,'.tv-fiche-publication [name="price"]')).fill(String(x.price));await p.waitForTimeout(3000);await click(p,'[data-geste="fiche.publier"]',4000);}},
+  LOCAL_STOCK:async c=>{const p=await go(c.market,'responsable');await menu(p,'economy');await btn(p,'Offre locale',3000);
    for(const x of c.products.filter(y=>y.source==='LOCAL_STOCK')){const {product_id:id,product_ref}=(await facts(c,x)).facts,row='[data-local-offer-row="'+id+'"]';
     if(!await one("SELECT 1 ok FROM market_delegation_audit a JOIN markets m ON m.id=a.market_id WHERE m.code=$1 AND a.action='LOCAL_STOCK_RECEIPT' AND a.payload_after->>'proof_ref'=$2",[c.market,'RECETTE-'+x.tag])){
      const f=await find(p,'form[data-local-offer-receipt]');await f.locator('[name=product_search]').fill(product_ref);await f.locator('[name=product_id] option[value="'+id+'"]').waitFor({state:'attached',timeout:15000});await f.locator('[name=product_id]').selectOption(id);await f.locator('[name=relais_id]').selectOption({label:c.relay});await f.locator('[name=qty_received]').fill('3');await f.locator('[name=proof_ref]').fill('RECETTE-'+x.tag);await f.getByRole('button',{name:'Enregistrer la réception'}).click();await p.waitForTimeout(3500);}

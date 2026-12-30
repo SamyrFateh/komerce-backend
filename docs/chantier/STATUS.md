@@ -5,6 +5,15 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Visite guidée remise à neuf — 30/12/2026 (Claude)
+
+Responsable : Claude. Périmètre : `commande-360`, `guided-journey`, liste « À publier », pilote local.
+
+- Visite en images sans commande, étapes toujours visibles, 31 images des écrans actuels.
+- Défaut corrigé : « À publier » restait blanc au-delà de 100 produits (le serveur pagine par `price_page`, l'écran demandait `offset`).
+- Banc local : parcours mixte Cameroun, 17 étapes sur 17, deux fois, par clics et scans. Ce n'est pas une certification ; staging par gestes non joué.
+- Reste : anciens guides (« Jouer ma recette », recette guidée V43) à faire converger, accord du propriétaire requis.
+
 ## Boutique : passe visuelle — 30/12/2026 (Claude)
 
 Responsable : Claude. Périmètre : styles de la boutique uniquement.

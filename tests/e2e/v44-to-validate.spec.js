@@ -188,6 +188,17 @@ for (const width of [1440,390]) test('Liste compacte et retour sans écriture '+
  expect(await page.evaluate(()=>window.writes)).toEqual([]);
 });
 
+test('À publier : la première page s’affiche aussitôt, les suivantes complètent, un clic pendant le chargement ne renvoie pas à l’ancien catalogue', async ({page})=>{
+ const row=i=>({product_id:'p'+i,product_ref:'KPR-'+i,product_name:'Produit '+i,can_approve:true,decision_state:{key:'REVIEW'},proposed_price:{amount:6654,currency:'XAF'}});
+ const pageOf=(from,to,more)=>({ready_to_sell:{pagination:{total:103,has_more:more},items:Array.from({length:to-from},(_,i)=>row(from+i))}});
+ await open(page,{'price_page=1':pageOf(0,100,true),'price_page=2':pageOf(100,103,false)},'mountMarket');
+ await expect(page.locator('.tv-compact-row')).toHaveCount(103);await expect(page.getByRole('button',{name:'À publier · 103'})).toBeVisible();
+ const replaced=await page.evaluate(async()=>{const real=window.fetch,host=document.createElement('div');document.body.append(host);let free;const gate=new Promise(r=>{free=r;});let held=false;
+  window.fetch=async(url,o)=>{if(url.includes('price_page=1')&&!held){held=true;await gate;}return real(url,o);};
+  const ready=window.V44ToValidate.mountMarket(host,{market:'CM'});while(!held)await new Promise(r=>setTimeout(r,10));[...host.querySelectorAll('button')].find(b=>b.textContent.startsWith('À publier')).click();free();return ready;});
+ expect(replaced).toBe(true);
+});
+
 test('Responsable Hub : reprise directe de l’offre, même référence, un seul geste sans visa', async ({page})=>{
  const offers={currency:'AED',currencies:['AED','EUR'],sourcing_decision:'WATCH',offers:[{id:'k',label:'Rouge'}]};
  await open(page,{'/product-sheet/form':{...FORM,currencies:['AED','EUR']},'/product-sheet/purchases':{items:[{product_ref:'KPR-HUB',name:'Panier',supplier:'Atelier Baba'}]},'/product-sheet/KPR-HUB/purchase':offers,after:{items:[],sourcing_decision:'WATCH'}},'mountHub');
