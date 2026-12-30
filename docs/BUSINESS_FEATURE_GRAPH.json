@@ -1153,6 +1153,27 @@
       {
         "feature": "auth-identity",
         "category": "routes",
+        "declared": "public/activate-account.html",
+        "resolvedPath": "public/activate-account.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "routes",
+        "declared": "public/forgot-password.html",
+        "resolvedPath": "public/forgot-password.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "routes",
+        "declared": "public/reset-password.html",
+        "resolvedPath": "public/reset-password.html",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "routes",
         "declared": "routes/otp.js",
         "resolvedPath": "routes/otp.js",
         "status": "resolved-in-technical-graph"
@@ -50434,6 +50455,10 @@
               {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/admin-catalog-workspace.js"
+              },
+              {
+                "sourceFileId": "bootstrap/html-routes.js",
+                "targetFile": "bootstrap/storefront-pages.js"
               },
               {
                 "sourceFileId": "bootstrap/security.js",

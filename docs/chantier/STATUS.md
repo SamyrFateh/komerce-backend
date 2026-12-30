@@ -5,6 +5,14 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Un seul habillage pour tous les écrans du personnel — 30/12/2026 (Claude)
+
+**Responsable : Claude.** Signalé par le propriétaire sur l'Entrepôt (bandeau noir, hors menu). Poste de scan, Entrepôt et écran mural : même menu que le back-office (`mountShell` partagé), mêmes couleurs, titres et onglets ; un simple agent n'y voit que ses écrans.
+Alignés aussi : connexion, mot de passe oublié / nouveau / activation (protection stricte des pages à jeton conservée), scanner, relais mobile, remboursements, SAV, « Marché indisponible ».
+Ateliers et anciennes pages ouverts seuls à leur adresse nue (prix, catalogue, comptabilité, finance, documentation, invendus) : ils rejoignent `/admin`. Expéditions, Hub Live et Relais Live gardent leur ancienne page isolée : les recettes de certification s'en servent.
+Boutique : menu des rubriques resserré sur téléphone (56 → 46 px).
+**Prochaine action :** recette guidée des responsables de marché, puis retrait des anciens guides (accord propriétaire du 30/12), puis photos détourées KPR-000258, 259, 265.
+
 ## Prix d'un produit en vente dans la fiche ; preuves des 44 scénarios — 30/12/2026 (Claude)
 
 Responsable : Claude. Périmètre : `to-validate.js`, liste `price_state=decided`, `transaction-forms.css`, pilote local.

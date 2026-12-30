@@ -19,6 +19,7 @@
 'use strict';
 
 const path = require('path');
+const { marketUnavailable, storefrontDown } = require('./storefront-pages');
 const { v44Enabled, sendV44Admin } = require('./v44-front');
 const log  = require('../utils/logger').child({ module: 'html-routes' });
 // Ne pas charger auth/db pendant l'enregistrement des routes HTML publiques :
@@ -72,13 +73,13 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
 
   async function serveAuthorizedStorefront(req, res, rawCode) {
     const code = String(rawCode || '').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(code)) return res.status(404).send('Marché introuvable');
+    if (!/^[A-Z]{2}$/.test(code)) return marketUnavailable(res);
     try {
       const activeMarkets = await listPublicMarkets(marketExecutor);
-      if (!activeMarkets.some(m => m.code === code)) return res.status(404).send('Marché indisponible');
+      if (!activeMarkets.some(m => m.code === code)) return marketUnavailable(res);
     } catch (error) {
       log.error({ code, err: error.message }, 'Lecture des marchés actifs impossible');
-      return res.status(503).send('Boutique temporairement indisponible');
+      return storefrontDown(res);
     }
     await sendStorefront(res, path.join(publicDir, 'boutique'));
   }
@@ -140,9 +141,16 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
     '/admin/operations': 'ops', '/admin/orders': 'orders', '/admin/clients': 'clients',
     '/admin/action-center': 'action',
   });
-  for (const [routePath, destination] of Object.entries(v44DashboardEntries)) {
+  // Ateliers lus dans un cadre du back-office : ouverts seuls dans un onglet, ils montraient l'ancien menu latéral.
+  // Seule l'adresse nue ouverte par une personne converge ; le cadre, les lectures et les liens de dossier gardent leur page.
+  const v44WorkspaceEntries = Object.freeze({
+    '/admin/finance': 'cash', '/admin/workspaces/accounting': 'cash', '/admin/workspaces/pricing': 'eco',
+    '/admin/workspaces/catalog': 'catalog', '/admin/documentation': 'docs',
+  });
+  for (const [routePath, destination] of Object.entries({ ...v44DashboardEntries, ...v44WorkspaceEntries })) {
     app.get(routePath, (req, res, next) => {
       if (!v44Enabled() || req.query.legacy === '1' || req.query.canonical === '1') return next();
+      if (Object.hasOwn(v44WorkspaceEntries, routePath) && (req.get('Sec-Fetch-Dest') !== 'document' || Object.keys(req.query).length)) return next();
       // Unsupported contextual query fields stay on the original explicit route.
       if (Object.keys(req.query).some(key => !['market','period'].includes(key))) return next();
       const entry = new URLSearchParams({ page: destination });
@@ -482,9 +490,9 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
     if (req.path !== canonicalPath) {
       try {
         const active = await listPublicMarkets(marketExecutor);
-        if (!active.some(m => m.code === code)) return res.status(404).send('Marché indisponible');
+        if (!active.some(m => m.code === code)) return marketUnavailable(res);
       } catch (error) {
-        return res.status(503).send('Boutique temporairement indisponible');
+        return storefrontDown(res);
       }
       const queryAt = req.originalUrl.indexOf('?');
       const query = queryAt < 0 ? '' : req.originalUrl.slice(queryAt);
@@ -514,6 +522,14 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
 // Mounted before express.static: the old catalogue entry is only a locator.
 // All data and permissions are resolved by the canonical workspace and its APIs.
 function mountCanonicalMarketCompatibilityRoutes(app) {
+  // Anciennes pages ouvertes seules : l'écran du back-office les remplace, dans le menu commun.
+  for (const [page, key] of [['unsold', 'stock'], ['documentation', 'docs'], ['market-catalog', 'catalog']]) {
+    app.get(`/dashboards/canonical/${page}.html`, (req, res, next) => {
+      if (!v44Enabled() || req.get('Sec-Fetch-Dest') !== 'document' || Object.keys(req.query).length) return next();
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.redirect(302, '/admin#page=' + key);
+    });
+  }
   app.get('/dashboards/canonical/market-autonomy.html', (req,res) => {
     const raw=String(req.originalUrl||'');
     const at=raw.indexOf('?');

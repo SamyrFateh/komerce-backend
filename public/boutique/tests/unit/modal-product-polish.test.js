@@ -65,8 +65,8 @@ describe('modal-product-polish — invariants topbar responsive', () => {
 
     expect(cart).toMatch(/width\s*:\s*44px/);
     expect(cart).toMatch(/height\s*:\s*44px/);
-    expect(icon).toMatch(/width\s*:\s*31px/);
-    expect(icon).toMatch(/height\s*:\s*31px/);
+    expect(icon).toMatch(/width\s*:\s*40px/);
+    expect(icon).toMatch(/height\s*:\s*40px/);
   });
 
   test("l'asset panier reste centré dans sa boîte avec ou sans badge", () => {

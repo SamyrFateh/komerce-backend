@@ -105,6 +105,14 @@ describe('V44 staging entry', () => {
     expect(result.headers.location).toBe(target);
     await request(server).get('/admin').expect('X-Admin-Generation','v44-r0');
   });
+  test('un atelier ouvert seul rejoint le menu commun ; le cadre et les liens de dossier gardent leur page', async () => {
+    process.env.V44_FRONT='1';process.env.KOMERCE_ENV='staging';process.env.RAILWAY_ENVIRONMENT_NAME='staging';
+    const open=url=>request(server).get(url).set('Sec-Fetch-Dest','document');
+    for(const [url,page] of [['/admin/workspaces/pricing','eco'],['/admin/workspaces/catalog','catalog'],['/admin/workspaces/accounting','cash'],['/admin/finance','cash']])
+      expect((await open(url).expect(302)).headers.location).toBe('/admin#page='+page);
+    await request(server).get('/admin/workspaces/pricing').set('Sec-Fetch-Dest','iframe').expect('X-Admin-Generation','canonical');
+    await open('/admin/workspaces/pricing?market=KM').expect('X-Admin-Generation','canonical');
+  });
   test('explicit compatibility and deep contextual routes remain accessible', async () => {
     process.env.V44_FRONT='1';process.env.KOMERCE_ENV='staging';process.env.RAILWAY_ENVIRONMENT_NAME='staging';
     await request(server).get('/admin/commerce?canonical=1').expect('X-Admin-Generation','canonical');

@@ -193,7 +193,7 @@ html[data-v44-physical-post] #app .table-wrap {
 [data-v44-relay-tracking] { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 [data-v44-relay-tracking] > form { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 [data-v44-relay-tracking] > form input { flex:1 1 14rem; }
-[data-v44-relay-tracking] :is(input,select,button) { box-sizing:border-box; min-width:0; max-width:100%; min-height:40px; }
+[data-v44-relay-tracking] :is(input,select,button) { box-sizing:border-box; min-width:0; max-width:100%; min-height:45px; }
 [data-v44-relay-tracking] .relay-order-card { margin:10px 0; min-width:0; }
 [data-v44-relay-tracking] .v44-tracking-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; cursor:pointer; }
 [data-v44-relay-tracking] .v44-tracking-heading .relay-order-counts { grid-column:1/-1; margin:4px 0; }

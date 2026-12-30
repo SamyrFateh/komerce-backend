@@ -112,14 +112,10 @@ describe('topbar mobile canonique — oracle REF-2026-07e', () => {
     expect(scrolledRule).not.toMatch(/overlay-black|backdrop-filter|box-shadow\s*:\s*(?!none)/);
   });
 
-  test('le bouton panier est un rond clair, comme la croix, sur mobile', () => {
-    const mobileBlock = mobileMediaBlock;
-    expect(mobileBlock).toMatch(/#k-modal \.k-modal-cart-btn\s*\{[^}]*background\s*:\s*var\(--surface-white-96\)/);
-  });
-
-  test('le bouton panier porte la même bordure fine que la croix sur mobile', () => {
-    const mobileBlock = mobileMediaBlock;
-    expect(mobileBlock).toMatch(/#k-modal \.k-modal-cart-btn\s*\{[^}]*border\s*:\s*1px solid var\(--border\)/);
+  test('le panier est montré sans disque blanc ni liseré sur mobile', () => {
+    const rule = mobileMediaBlock.match(/#k-modal \.k-modal-cart-btn\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/background\s*:\s*transparent/);
+    expect(rule).toMatch(/border\s*:\s*0/);
   });
 
   test('le bouton panier conserve une cible tactile correcte sur mobile (>= 40px)', () => {

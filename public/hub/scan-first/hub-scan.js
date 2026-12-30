@@ -27,10 +27,23 @@
     return data;
   }
 
-  const responsibleTabs = (yes) => { document.querySelector('[data-tab=office]').hidden = !yes; };
+  // Le bureau et les écrans du back-office ne s'ouvrent que pour le responsable : un agent serait ramené au poste de scan.
+  let responsible = false;
+  const responsibleTabs = (yes) => { responsible = yes === true; document.querySelectorAll('[data-tab=office],[data-v44-sidebar-role=agent_hub] :is([data-v44-mock-entry],[data-km-click])').forEach((n) => { n.hidden = !responsible; }); };
+  /** Même menu que le back-office, selon les droits lus au serveur. Sans lui, les liens de secours restent. */
+  async function menu() {
+    const N = window.KomerceV44PostNavigation; if (!N) return;
+    const res = await fetch('/api/market-delegation/session/capabilities', { credentials: 'same-origin', cache: 'no-store' }); if (!res.ok) return;
+    const caps = await res.json(); const seen = caps.destinations.filter((key) => key !== 'eco' || ['admin', 'market_operator'].includes(caps.role));
+    const model = N.compose(caps.role, seen); if (!model) return;
+    const open = (page) => location.assign(page === 'hub' ? '/admin#dossiers-hub' : `/admin#page=${page}`);
+    N.mountShell($('nav'), model, caps.role, seen, '', (key) => model.labels?.[key] || N.screenNames[key] || key, open,
+      { caps, open: (entry) => open(entry.page), openShipping: () => open('shipping'), hubScreen: { wall: 'mural', boss: 'supervision', agent: 'poste' }[VIEW] });
+    if (caps.role === 'agent_hub') responsibleTabs(responsible);
+  }
   document.body.dataset.view = VIEW;
   $(VIEW).hidden = false;
-  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('selected', a.dataset.tab === VIEW));
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('selected', a.dataset.tab === VIEW));
 
   // ── Poste agent ──────────────────────────────────────────────────────────────────────────────────────────
   // Trois signaux : aigu court = accepté, médium = à contrôler ou déjà compté, grave long = refusé (fréquences de la V6).
@@ -215,7 +228,7 @@
         const m = w.metrics;
         $('metrics').innerHTML = tile('Attendus', m.expected) + tile('Reçus attendus', m.received) + tile('Reste attendu', m.remaining) + tile('Photos à compléter', m.photos) + tile('Inconnus / excédents', m.unknown) + (w.dispatch ? tile('KomBox à fermer', w.dispatch.to_close) + tile('KomBox à quai', w.dispatch.dock) + tile('KomBox chargées', w.dispatch.loading) : '');
         $('tiles').innerHTML = w.containers.map((c) => tile(c.code, c.pieces, c.place ? `<small>${esc(c.place)}${c.full ? ' · <span class="full">PLEIN</span>' : ''}</small>` : '')).join('');
-        $('alerts').textContent = w.alerts.map((a) => (a.late ? '⚠ ' : '') + a.text).join(' | ') || 'Aucun blocage signalé';
+        $('alerts').innerHTML = w.alerts.map((a) => `<p${a.late ? ' class="late"' : ''}>${esc(a.text)}</p>`).join('') || '<p>Aucun blocage signalé</p>';
         fitWall();
       } catch { if (Date.now() - last > 10000) { $('stale').hidden = false; $('stale').textContent = last ? `Écran figé depuis ${new Date(last).toLocaleTimeString('fr-FR')} · données non à jour` : 'Hub injoignable'; } }
     };
@@ -315,5 +328,6 @@
     setInterval(() => { if (boss && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName) && ![...document.querySelectorAll('#boss input[type=text]')].some((i) => i.value)) reload().catch(() => {}); }, 6000);
   }
 
+  menu().catch(() => {});
   if (VIEW === 'wall') startWall(); else if (VIEW === 'boss') startBoss(); else startAgent().catch((e) => { $('instruction').textContent = 'Poste indisponible'; $('detail').textContent = e.message; });
 }());
