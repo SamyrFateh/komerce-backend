@@ -7638,7 +7638,7 @@
             ]
           },
           "dash": {
-            "count": 367,
+            "count": 377,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8131,6 +8131,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/canonical/css/komerce-palette.css",
+                "resolvedPath": "public/dashboards/canonical/css/komerce-palette.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/canonical/css/komerce-visual-canon-v1.css",
                 "resolvedPath": "public/dashboards/canonical/css/komerce-visual-canon-v1.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8143,6 +8148,11 @@
               {
                 "declared": "dashboards/canonical/css/live-ops-shell.css",
                 "resolvedPath": "public/dashboards/canonical/css/live-ops-shell.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/css/market-autonomy-business-ui.css",
+                "resolvedPath": "public/dashboards/canonical/css/market-autonomy-business-ui.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -8183,6 +8193,11 @@
               {
                 "declared": "dashboards/canonical/css/pricing-simulation.css",
                 "resolvedPath": "public/dashboards/canonical/css/pricing-simulation.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/css/pricing-structure-event-panel.css",
+                "resolvedPath": "public/dashboards/canonical/css/pricing-structure-event-panel.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -8398,6 +8413,11 @@
               {
                 "declared": "dashboards/canonical/js/international-journey-panel.js",
                 "resolvedPath": "public/dashboards/canonical/js/international-journey-panel.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/js/komerce-pays.js",
+                "resolvedPath": "public/dashboards/canonical/js/komerce-pays.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -8896,6 +8916,21 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/fonts/plus-jakarta-sans-OFL.txt",
+                "resolvedPath": "public/dashboards/v43/fonts/plus-jakarta-sans-OFL.txt",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/fonts/plus-jakarta-sans-latin-ext.woff2",
+                "resolvedPath": "public/dashboards/v43/fonts/plus-jakarta-sans-latin-ext.woff2",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/fonts/plus-jakarta-sans-latin.woff2",
+                "resolvedPath": "public/dashboards/v43/fonts/plus-jakarta-sans-latin.woff2",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/hub/hub-adapter.js",
                 "resolvedPath": "public/dashboards/v43/hub/hub-adapter.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8943,6 +8978,16 @@
               {
                 "declared": "dashboards/v43/index.html",
                 "resolvedPath": "public/dashboards/v43/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/komerce-palette.css",
+                "resolvedPath": "public/dashboards/v43/komerce-palette.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/komerce-pays.js",
+                "resolvedPath": "public/dashboards/v43/komerce-pays.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9428,6 +9473,11 @@
               {
                 "declared": "hub/js/hub.js",
                 "resolvedPath": "public/hub/js/hub.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "images/Logo_Komerce.svg",
+                "resolvedPath": "public/images/Logo_Komerce.svg",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11468,7 +11518,7 @@
             ]
           }
         },
-        "totalFiles": 774,
+        "totalFiles": 784,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

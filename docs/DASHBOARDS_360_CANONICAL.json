@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-27T10:21:10.812Z",
+  "generatedAt": "2026-12-30T18:04:54.944Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
-    "canonicalModules": 94,
+    "canonicalModules": 95,
     "apiEdgesTraced": 397,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
@@ -13,7 +13,7 @@
     "unresolvedFetches": 46,
     "legacyDependencies": 0,
     "clientMarketAuthoritySuspects": 0,
-    "moduleFilesWithoutHeader": 2
+    "moduleFilesWithoutHeader": 3
   },
   "navMatrix": [
     {
@@ -4174,6 +4174,20 @@
       "fetchCount": 2
     },
     {
+      "file": "komerce-pays.js",
+      "hasHeader": false,
+      "isLite": false,
+      "role": null,
+      "domain": null,
+      "layer": null,
+      "criticality": null,
+      "doctrine": [],
+      "exportsGlobals": [
+        "KomercePays"
+      ],
+      "fetchCount": 0
+    },
+    {
       "file": "live-kit.js",
       "hasHeader": true,
       "isLite": false,
@@ -5382,7 +5396,8 @@
     "clientMarketAuthoritySuspects": [],
     "moduleFilesWithoutHeader": [
       "global-task-lease-ui.js",
-      "hub-context-actions.js"
+      "hub-context-actions.js",
+      "komerce-pays.js"
     ]
   }
 }
