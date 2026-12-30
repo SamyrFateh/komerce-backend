@@ -126,7 +126,7 @@ async function loadPending(productRef, marketActor = null, q = db, lock = false,
             (SELECT t.product_ref FROM products t WHERE t.id <> p.id AND t.is_active = TRUE AND lower(btrim(t.name)) = lower(btrim(p.name)) LIMIT 1) AS twin,
             (SELECT COUNT(DISTINCT cm.url)::int FROM catalog_media cm WHERE cm.product_id = p.id AND cm.is_active = TRUE AND EXISTS (SELECT 1 FROM catalog_media o WHERE o.url = cm.url AND o.product_id <> p.id AND o.is_active = TRUE)) AS shared_photos,
             sc.normalized_source_contract #>> '{sellable_units,0,supplier_order_identity,provider}' AS provider,
-            COALESCE(s.name, sc.supplier_name) AS supplier_label, s.platform AS supplier_platform, lower(COALESCE(p.source_locale, '')) LIKE 'fr%' AS french_source,
+            COALESCE(s.name, sc.supplier_name) AS supplier_label, s.contact_phone AS supplier_phone, s.platform AS supplier_platform, lower(COALESCE(p.source_locale, '')) LIKE 'fr%' AS french_source,
             (SELECT mk.code FROM markets mk WHERE mk.id = s.owner_market_id AND s.owner_scope = 'market') AS only_market,
             sub.customs_category_key AS shelf_customs, cus.label AS customs_label, cus.default_weight_kg,
             EXISTS (SELECT 1 FROM product_suppliers ps WHERE ps.product_id = p.id AND ps.is_active = TRUE AND ps.deleted_at IS NULL) AS supplier_linked
@@ -186,21 +186,22 @@ function technicalFacts(row, skus) {
   const reportedUnits = Array.isArray(row.source_units) ? row.source_units.filter(u=>u.is_active!==false) : [];
   const knownQuantity = row.source_stock != null || (reportedUnits.length > 0 && reportedUnits.every(u=>u.stock_available != null));
   const paid = Number(row.local_offer?.price ?? row.purchase_price), currency = row.local_offer?.currency || row.currency || '';
-  const fact = (label, value, status, origin) => ({ label, value: value ?? null, status: value == null && status !== 'NOT_NEEDED' ? 'MISSING' : status, origin });
-  const weight = Number(row.weight_kg) > 0 ? fact('Poids', kg(row.weight_kg), 'REAL', 'fournisseur')
-    : local ? fact('Poids', null, 'NOT_NEEDED', 'inutile pour un achat sur place')
-      : fact('Poids', Number(row.default_weight_kg) > 0 ? kg(row.default_weight_kg) : null, 'ESTIMATED', 'moyenne de la catégorie');
-  const customs = !customsUnknown(row) ? fact('Douane', row.customs_label, 'REAL', 'classement douanier')
-    : row.customs_label ? fact('Douane', row.customs_label, 'ESTIMATED', 'proposée d’après le rayon')
-      : fact('Douane', null, local ? 'NOT_NEEDED' : 'MISSING', local ? 'inutile pour un achat sur place' : null);
+  const fact = (label, value, status, origin, group = 'achat') => ({ label, group, value: value ?? null, status: value == null && status !== 'NOT_NEEDED' ? 'MISSING' : status, origin });
+  const weight = Number(row.weight_kg) > 0 ? fact('Poids', kg(row.weight_kg), 'REAL', 'fournisseur', 'logistique')
+    : local ? fact('Poids', null, 'NOT_NEEDED', 'inutile pour un achat sur place', 'logistique')
+      : fact('Poids', Number(row.default_weight_kg) > 0 ? kg(row.default_weight_kg) : null, 'ESTIMATED', 'moyenne de la catégorie', 'logistique');
+  const customs = !customsUnknown(row) ? fact('Douane', row.customs_label, 'REAL', 'classement douanier', 'logistique')
+    : row.customs_label ? fact('Douane', row.customs_label, 'ESTIMATED', 'proposée d’après le rayon', 'logistique')
+      : fact('Douane', null, local ? 'NOT_NEEDED' : 'MISSING', local ? 'inutile pour un achat sur place' : null, 'logistique');
   return [
-    fact('Codes SKU', !skus.length ? null : skus.every(s => s.sku) ? skus.slice(0, 4).map(s => s.sku).join(', ') + (skus.length > 4 ? ` et ${skus.length - 4} autres` : '') : `${skus.length} à la validation`, 'COMPUTED', 'créés par Komerce'),
+    fact('Codes SKU', !skus.length ? null : skus.every(s => s.sku) ? skus.slice(0, 4).map(s => s.sku).join(', ') + (skus.length > 4 ? ` et ${skus.length - 4} autres` : '') : `${skus.length} à la validation`, 'COMPUTED', 'créés par Komerce', 'references'),
     local ? fact('Annoncé par le vendeur', row.local_offer ? pieces(Number(row.local_offer.quantity || 0)) : null, 'REAL', 'offre locale, pas encore du stock')
       : fact('Disponible chez le fournisseur', knownQuantity && skus.length ? pieces(skus.reduce((sum, s) => sum + Number(s.stock || 0), 0)) : null, 'REAL', 'annoncé, pas dans nos relais'),
     ...(local ? [fact('Compté au relais', pieces(Number(row.counted_pieces || 0)), 'REAL', 'réceptions enregistrées')] : []),
     fact('Prix d’achat', paid > 0 ? `${paid.toLocaleString('fr-FR')} ${currency}`.trim() : null, 'REAL', 'fournisseur'),
     weight, customs,
-    fact('Référence fournisseur', row.supplier_product_id || null, 'REAL', 'fournisseur'),
+    ...(Number(row.volume_m3) > 0 ? [fact('Volume', `${Math.round(Number(row.volume_m3) * 1e6).toLocaleString('fr-FR')} cm³`, 'REAL', 'fournisseur', 'logistique')] : []),
+    fact('Référence fournisseur', row.supplier_product_id || null, 'REAL', 'fournisseur', 'references'),
   ];
 }
 
@@ -257,7 +258,7 @@ async function readProduct(productRef, marketActor = null, revision = false) {
     video: await revisionVideo.videoForReview(db,row.id),
     categories: categories.filter(c => !c.filter_type).map(c => ({ key: c.key, label: c.label,
       subcategories: c.subcategories.filter(x => x.is_active !== false).map(x => ({ key: x.key, label: x.label })) })).filter(c => c.subcategories.length),
-    supplier: { name: (automatic ? supplier.name : row.supplier_label) || null, linked: row.supplier_linked, automatic },
+    supplier: { name: (automatic ? supplier.name : row.supplier_label) || null, phone: row.supplier_phone || null, linked: row.supplier_linked, automatic },
     choices: Object.entries(choices).map(([axis, values]) => ({ axis, values: [...values] })),
     purchase_pending: row.purchase_pending===true,
     only_market: markets.rows.find(m => m.code === row.only_market)?.name || null, technical: technicalFacts(row, skus.rows),

@@ -288,6 +288,10 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     expect(view.only_market).toBeNull();
     expect(view.technical.find(t => t.label === 'Poids')).toMatchObject({ value: '0,7 kg', status: 'ESTIMATED' });
     expect((await one('SELECT weight_kg FROM products WHERE product_ref = $1', [made.product_ref])).weight_kg).toBeNull();
+    // Au produit suivant, le même vendeur est proposé en premier, avec la monnaie de son dernier achat.
+    const next = await local.readForm(direction);
+    expect(next.suppliers[0]).toMatchObject({ name: `Souk ${tag}`, used: true, currency: 'AED' });
+    expect(next.shelves.find(x => x.subcategory === 't-paniers')).toMatchObject({ customs_label: 'Vannerie', estimated_weight_kg: 0.7 });
     await expect(local.create(direction, { ...five(), supplier_name: `Souk ${tag}`, currency: 'AED' }, { photos: ['https://ik.imagekit.io/test/x.png'] })).rejects.toMatchObject({ status: 409 });
   });
 
