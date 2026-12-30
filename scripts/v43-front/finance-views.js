@@ -78,7 +78,7 @@
   /** Une seule valeur par rôle de détenteur (aucune somme côté front) : liste vide = 0 (liste complète du serveur), un détenteur = son solde, plusieurs = non disponible. */
   function holderBalance(w, pred) {
     const hs = w.holders.filter(pred);
-    if (hs.length === 0) return MON_ZERO;
+    if (hs.length === 0) return { ...MON_ZERO, currency: w.summary.held?.currency || MON_ZERO.currency };
     return hs.length === 1 && hs[0].balance ? hs[0].balance : null;
   }
   function cashSnapshot(s) {

@@ -89,6 +89,7 @@ module.exports = {
       'services/payment-paypal-events.js',
       'services/cash-operations.js',
       'services/cash-confirmation-control-service.js',
+      'services/cash-native-amounts.js',
       'services/cash-deposit-service.js',
       'services/cash-custody-service.js',
       'services/cash-operation-closure.js',

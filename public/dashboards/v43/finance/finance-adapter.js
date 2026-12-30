@@ -29,16 +29,19 @@
   function workspace($w) {
     if (!$w) return null;
     const $s = $w.summary || {}, $r = $w.reconciliation || {}, $cu = $w.custody || {};
+    // Devise du marché fournie par le serveur (`*_local`) ; sinon le grand livre KMF, annoncé comme tel.
+    const loc = $w.local_currency && $w.local_currency !== 'KMF' ? $w.local_currency : null;
+    const cash = (row, field) => { const local = loc ? row[field.replace(/_kmf$/, '_local')] : null; return local == null ? money(row[field], 'KMF') : money(local, loc); };
     return {
       market: $w.scope ? nz($w.scope.code) : null, marketName: $w.scope ? nz($w.scope.name) : null, relayScoped: $w.scope?.relay_scoped===true, period: $w.filters ? { from: nz($w.filters.from), to: nz($w.filters.to) } : null,
-      summary: { expected: money($s.expected_kmf, 'KMF'), collected: money($s.collected_kmf, 'KMF'), held: money($s.held_kmf, 'KMF'), closed: money($s.closed_kmf, 'KMF'), uncollected: money($s.uncollected_kmf, 'KMF'),
+      summary: { expected: cash($s, 'expected_kmf'), collected: cash($s, 'collected_kmf'), held: cash($s, 'held_kmf'), closed: cash($s, 'closed_kmf'), uncollected: cash($s, 'uncollected_kmf'),
         transfersToAct: nz($s.transfers_to_act), overCeiling: nz($s.holders_over_ceiling), overdue: nz($s.holders_overdue), legacy: nz($s.legacy_to_regularize), pending: nz($s.pending_deposits), disputed: nz($s.disputed_deposits), uncollectedOrders: nz($s.uncollected_orders), invoices: nz($s.invoices) },
-      reconciliation: { expected: money($r.expected_kmf, 'KMF'), collected: money($r.collected_kmf, 'KMF'), gap: money($r.gap_collection_kmf, 'KMF'), held: money($r.held_kmf, 'KMF'), closed: money($r.closed_kmf, 'KMF'), lost: money($r.lost_kmf, 'KMF'), awaiting: money($r.awaiting_reply_kmf, 'KMF') },
-      holders: ($cu.holders || []).map($h => ({ name: nz($h.full_name), role: nz($h.role), balance: money($h.balance_kmf, 'KMF'), since: nz($h.since), overCeiling: $h.over_ceiling === true, overdue: $h.overdue === true })),
-      transfers: ($cu.transfers || []).map($t => ({ ref: nz($t.deposit_ref), kind: nz($t.movement_kind), status: nz($t.state), amount: money($t.amount_kmf, 'KMF'), received: money($t.received_net_kmf, 'KMF'), controlled: money($t.controlled_net_kmf, 'KMF'), discrepancy: money($t.discrepancy_kmf, 'KMF'), at: nz($t.deposited_at), from: nz($t.remitter_name), to: nz($t.recipient_name), destination: nz($t.destination_label), proof: nz($t.proof_ref), refusal: nz($t.refusal_reason) })),
-      deposits: ($w.deposits || []).map($d => ({ ref: nz($d.deposit_ref), amount: money($d.amount_kmf, 'KMF'), method: nz($d.deposit_method), status: nz($d.status), at: nz($d.deposited_at), relay: nz($d.relais_name), agent: nz($d.agent_name) })),
-      collections: ($w.collections || []).map($c => ({ order: nz($c.order_ref), amount: money($c.amount_kmf, 'KMF'), at: nz($c.confirmed_at), relay: nz($c.relais_name) })),
-      uncollected: ($w.uncollected || []).map($u => ({ order: nz($u.order_ref), amount: money($u.total_kmf, 'KMF'), status: nz($u.status), at: nz($u.created_at), relay: nz($u.relais_name) })),
+      reconciliation: { expected: cash($r, 'expected_kmf'), collected: cash($r, 'collected_kmf'), gap: cash($r, 'gap_collection_kmf'), held: cash($r, 'held_kmf'), closed: cash($r, 'closed_kmf'), lost: cash($r, 'lost_kmf'), awaiting: cash($r, 'awaiting_reply_kmf') },
+      holders: ($cu.holders || []).map($h => ({ name: nz($h.full_name), role: nz($h.role), balance: cash($h, 'balance_kmf'), since: nz($h.since), overCeiling: $h.over_ceiling === true, overdue: $h.overdue === true })),
+      transfers: ($cu.transfers || []).map($t => ({ ref: nz($t.deposit_ref), kind: nz($t.movement_kind), status: nz($t.state), amount: cash($t, 'amount_kmf'), received: cash($t, 'received_net_kmf'), controlled: cash($t, 'controlled_net_kmf'), discrepancy: cash($t, 'discrepancy_kmf'), at: nz($t.deposited_at), from: nz($t.remitter_name), to: nz($t.recipient_name), destination: nz($t.destination_label), proof: nz($t.proof_ref), refusal: nz($t.refusal_reason) })),
+      deposits: ($w.deposits || []).map($d => ({ ref: nz($d.deposit_ref), amount: cash($d, 'amount_kmf'), method: nz($d.deposit_method), status: nz($d.status), at: nz($d.deposited_at), relay: nz($d.relais_name), agent: nz($d.agent_name) })),
+      collections: ($w.collections || []).map($c => ({ order: nz($c.order_ref), amount: cash($c, 'amount_kmf'), at: nz($c.confirmed_at), relay: nz($c.relais_name) })),
+      uncollected: ($w.uncollected || []).map($u => ({ order: nz($u.order_ref), amount: cash($u, 'total_kmf'), status: nz($u.status), at: nz($u.created_at), relay: nz($u.relais_name) })),
       invoices: ($w.invoices || []).map($i => ({ number: nz($i.invoice_number), order: nz($i.order_ref), kmf: money($i.total_kmf, 'KMF'), eur: money($i.total_eur, 'EUR'), mode: nz($i.payment_mode), status: nz($i.payment_status), at: nz($i.created_at) })),
     };
   }

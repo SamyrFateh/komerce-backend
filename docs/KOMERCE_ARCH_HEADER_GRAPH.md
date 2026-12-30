@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 925
-- Files with full headers: 834
+- Scanned code files: 926
+- Files with full headers: 835
 - Files with lite headers: 91
-- Files with any headers: 925
+- Files with any headers: 926
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2612
-- Edges: 12695
+- Graph nodes: 2614
+- Edges: 12714
 - DB tables: 296
-- Doctrines: 940
+- Doctrines: 941
 - Impact areas: 219
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
@@ -58,7 +58,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - notifications: 2
 - operations: 11
 - orders: 49
-- payment: 32
+- payment: 33
 - payments: 1
 - platform-ops: 3
 - providers-services: 7
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 147
 - route-manifest: 1
 - schema: 1
-- service: 575
+- service: 576
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -162,6 +162,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/cart-share-service.js — shared-cart-orders-boundary (shared-cart, critical, full)
 - services/cash-confirmation-control-service.js — cash-confirmation-control-service (payment, critical, full)
 - services/cash-custody-service.js — payment-cash-custody-service (payment, critical, full)
+- services/cash-native-amounts.js — cash-native-amounts (payment, critical, full)
 - services/cash-operations.js — payment-cash-operations (payment, critical, full)
 - services/cash-reminder-service.js — payment-cash-reminder-service (payment, critical, full)
 - services/catalog-field-sync-application.js — catalog-field-sync-application (catalog, critical, full)
