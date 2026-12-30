@@ -727,7 +727,7 @@ module.exports = {
       'dashboards/v44/bridge/guided-journey.js',
       'dashboards/v44/bridge/offer-approval.js',
       'dashboards/v44/bridge/global-access-admin.js',
-      'dashboards/v44/bridge/manager-assistant.js',
+      'dashboards/v44/bridge/manager-recipe.js',
       'dashboards/v44/bridge/human-supplier-qualification.js',
       'dashboards/v44/bridge/sourcing-sources.js',
       'dashboards/v44/bridge/suppliers-cockpit.js',
