@@ -158,8 +158,6 @@
 
 .k-card-fav.liked {
   color: var(--accent-editorial);
-  background: var(--accent-editorial-soft);
-  box-shadow: 0 0 0 2px var(--coral-shadow-25);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -175,10 +173,10 @@
    css/modal-product-polish.css) plutôt que le glyphe plat sans fond. */
 .k-card-add {
   position: absolute;
-  bottom: 6px;
-  right: 6px;
-  width: 36px;
-  height: 36px;
+  bottom: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
   background: var(--action-commerce);
   border-radius: 50%;
   box-shadow: var(--action-commerce-shadow);
@@ -353,7 +351,7 @@
 /* Glyphe "+" du bouton .k-card-add — encre sombre sur jaune commerce
    (cf. harmonisation ci-dessus, plus de fond transparent). */
 .k-card-add-plus {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 900;
   color: var(--text);
   line-height: 1;
