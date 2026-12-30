@@ -14,7 +14,7 @@
 
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
-| `boutique-desktop.css` | 1320 | desktop.css |
+| `boutique-desktop.css` | 1319 | desktop.css |
 | `cart.css` | 2442 | components.css |
 | `categories.css` | 989 | components.css |
 | `category-cutout-navigation.css` | 406 | components.css |
@@ -51,7 +51,7 @@
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 102 | components.css |
-| `products.css` | 1079 | components.css |
+| `products.css` | 1077 | components.css |
 | `reset.css` | 85 | base.css |
 | `responsive-desktop-matrix.css` | 80 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
@@ -61,7 +61,7 @@
 | `shared-list-side-cart-responsive.css` | 91 | components.css |
 | `side-cart-desktop-polish.css` | 323 | desktop.css |
 | `simple-facts.css` | 64 | components.css |
-| `tokens.css` | 606 | base.css |
+| `tokens.css` | 607 | base.css |
 | `wallet.css` | 191 | components.css |
 
 ## 2. Ordre de chargement CSS (index.html)
@@ -69,11 +69,11 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=303
- 2. /boutique/css/dist/critical-home.css?v=15
- 3. /boutique/css/dist/components.css?v=742
- 4. /boutique/css/dist/components.css?v=742
- 5. /boutique/css/dist/desktop.css?v=169
+ 1. /boutique/css/dist/base.css?v=306
+ 2. /boutique/css/dist/critical-home.css?v=17
+ 3. /boutique/css/dist/components.css?v=745
+ 4. /boutique/css/dist/components.css?v=745
+ 5. /boutique/css/dist/desktop.css?v=170
 ```
 
 ## 3. Cartographie des sélecteurs critiques
