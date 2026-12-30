@@ -1881,8 +1881,8 @@ body.v44-post-shell > header:has([data-v44-domains]) > :is(.tag,.profile){displa
 [data-v44-domains] button:hover{color:#2a7a3e}[data-v44-domains] button[aria-current]{color:#2a7a3e;border-block-end-color:#2a7a3e}
 body.v44-post-shell > #nav{position:sticky;top:var(--v44-header-height,56px);z-index:29;background:#fff}
 [data-v44-post-sidebar]{border-block-end:1px solid #e6ded3}
-[data-v44-direction-links]{display:flex;align-items:center;gap:4px;padding:6px 20px;overflow-x:auto;scrollbar-width:thin}[data-v44-direction-links][hidden]{display:none}
-#nav [data-v44-direction-links] :is(button,a){flex:none;min-height:34px;padding:6px 12px;border:0;border-radius:7px;background:transparent;color:#5f6b63;font:inherit;font-size:13.5px;font-weight:550;line-height:22px;text-decoration:none;white-space:nowrap;cursor:pointer}
+[data-v44-direction-links]{display:flex;align-items:center;gap:4px;padding:4px 20px;overflow-x:auto;scrollbar-width:thin}[data-v44-direction-links][hidden]{display:none}
+#nav [data-v44-direction-links] :is(button,a){flex:none;min-height:40px;padding:9px 12px;border:0;border-radius:7px;background:transparent;color:#5f6b63;font:inherit;font-size:13.5px;font-weight:550;line-height:22px;text-decoration:none;white-space:nowrap;cursor:pointer}
 #nav [data-v44-direction-links] :is(button,a):hover{background:#f7f4ee;color:#1f2924}#nav [data-v44-direction-links] [aria-current]{background:#edf7ef;color:#2a7a3e}
 :is([data-v44-domains],[data-v44-direction-links]) :is(button,a):focus-visible{outline:2px solid #2a7a3e;outline-offset:-2px}
 [data-v44-mock-menu-status]{margin:0;padding:4px 20px 10px;color:#5f6b63;font-size:13px}[data-v44-mock-menu-status]:empty{display:none}
