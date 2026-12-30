@@ -32437,7 +32437,7 @@
             ]
           },
           "services": {
-            "count": 25,
+            "count": 26,
             "files": [
               {
                 "declared": "services/cash-confirmation-control-service.js",
@@ -32452,6 +32452,11 @@
               {
                 "declared": "services/cash-deposit-service.js",
                 "resolvedPath": "services/cash-deposit-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/cash-native-amounts.js",
+                "resolvedPath": "services/cash-native-amounts.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -32807,7 +32812,7 @@
             ]
           }
         },
-        "totalFiles": 102,
+        "totalFiles": 103,
         "boutiqueManifest": "payment",
         "boutiqueFiles": {
           "count": 6,

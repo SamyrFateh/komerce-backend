@@ -22566,6 +22566,13 @@
       {
         "feature": "payments",
         "category": "services",
+        "declared": "services/cash-native-amounts.js",
+        "resolvedPath": "services/cash-native-amounts.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "payments",
+        "category": "services",
         "declared": "services/cash-deposit-service.js",
         "resolvedPath": "services/cash-deposit-service.js",
         "status": "resolved-in-technical-graph"
@@ -47691,6 +47698,10 @@
               },
               {
                 "sourceFileId": "services/finance-accounting-workspace.js",
+                "targetFile": "services/cash-native-amounts.js"
+              },
+              {
+                "sourceFileId": "services/finance-accounting-workspace.js",
                 "targetFile": "services/cash-operation-closure.js"
               },
               {
@@ -58021,6 +58032,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/cash-native-amounts.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/cash-deposit-service.js",
                 "targetFile": "utils/currency.js"
               },
@@ -63180,7 +63195,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2894
+        "filesObserved": 2895
       },
       "boutique": {
         "filesObserved": 231,
@@ -68005,8 +68020,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 808,
-        "technicalNodesOwned": 808,
+        "technicalNodesTotal": 809,
+        "technicalNodesOwned": 809,
         "technicalOrphans": 0
       },
       "dash": {
