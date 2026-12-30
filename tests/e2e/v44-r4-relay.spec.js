@@ -233,6 +233,9 @@ test('V44 suivi par commande : données personnelles uniquement après demande e
     expect(await slot.evaluate(node=>node.scrollWidth<=node.clientWidth+2)).toBe(true);
   }
   await page.setViewportSize({width:1440,height:900});
+  await slot.locator('[data-counter-filter=departing]').click();
+  await expect(slot.locator('[data-v44-counter-status]')).toHaveValue('preparation');
+  await expect(slot.locator('[data-v44-counter-status] option:checked')).toHaveText('Bientôt en départ');
   await slot.locator('[data-counter-filter=cash]').click();
   await expect(frame.locator('[data-do="v43-cash-open"]')).toHaveCount(0);
   await expect(frame.locator('#app')).toContainText('Encaissement à la commande');
