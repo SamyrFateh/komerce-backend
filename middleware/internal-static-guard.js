@@ -79,7 +79,7 @@ function internalStaticGuard(req, res, next) {
         '/dashboards/v44/bridge/offer-approval.js', '/dashboards/v44/bridge/offer-continuity.js',
         '/dashboards/v44/bridge/human-supplier-qualification.js', '/dashboards/v44/bridge/sourcing-sources.js', '/dashboards/v44/bridge/suppliers-cockpit.js', '/dashboards/v44/bridge/to-validate.js',
         '/dashboards/v44/bridge/global-access-admin.js',
-        '/dashboards/v44/bridge/manager-assistant.js'].includes(decoded))) {
+        '/dashboards/v44/bridge/manager-recipe.js'].includes(decoded))) {
     return res.status(404).end();
   }
   const v43 = /^\/dashboards\/v43(?:\/|$)/i.test(decoded);

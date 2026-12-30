@@ -24,3 +24,33 @@ for(const width of [1440,390])test('Visite complète sans commande '+width,async
  await page.getByRole('button',{name:'Quitter'}).click();await expect(page.locator('#home')).toBeVisible();await expect(page.getByRole('button',{name:/^Reprendre/})).toBeHidden();
  expect(calls.slice(before)).toEqual([]);
 });
+
+for(const width of [1440,390])test('Recette du responsable : constat, problème expliqué, reprise et bilan '+width,async({page})=>{
+ const writes=[];await page.setViewportSize({width,height:900});let team=2;
+ await page.route('http://visite.test/**',route=>{const req=route.request(),url=new URL(req.url());
+  if(url.pathname.startsWith('/api/')){if(req.method()!=='GET')writes.push(url.pathname);
+   if(url.pathname.endsWith('capabilities'))return route.fulfill({json:{role:'market_operator',destinations:['pilot','markets','catalog'],markets:[{market_code:'CM',capabilities:['operations.read','dashboard.market.read','team.read','catalog.expose']}]}});
+   if(url.pathname.endsWith('/auth/me'))return route.fulfill({json:{id:'u1'}});
+   if(url.pathname.endsWith('/team'))return route.fulfill({json:{members:Array.from({length:team},()=>({status:'active'}))}});
+   return route.fulfill({status:404,json:{}});}
+  const file=path.join(PUBLIC,url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({contentType:TYPES[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)}):route.fulfill({contentType:'text/html; charset=utf-8',body:'<main>écran</main>'});});
+ const url='http://visite.test/dashboards/v44/bridge/commande-360.html?recette=1&market=CM';await page.goto(url);
+ const box=page.locator('#recipe'),card=box.locator('[data-mission]');
+ await expect(page.locator('#title')).toHaveText('Ma recette de responsable');await expect(card.locator('h2')).toHaveText('Lire la situation de mon marché');
+ await expect.poll(()=>card.locator('img').evaluate(e=>{e.scrollIntoView();return e.naturalWidth;})).toBeGreaterThan(0);
+ // « Ça marche » suffit ; la mission suivante s'ouvre avec le relevé du serveur.
+ await card.getByRole('button',{name:'Ça marche'}).click();await expect(card.locator('h2')).toHaveText('Vérifier mon équipe');await expect(card).toContainText('Personnes dans l’équipe : 2');
+ await card.getByRole('button',{name:'Problème'}).click();const keep=card.getByRole('button',{name:'Enregistrer et continuer'});await expect(keep).toBeDisabled();
+ await card.getByRole('textbox').fill('Il manque un agent');await keep.click();
+ // Droit absent : la mission le dit et n'offre aucun geste.
+ await box.locator('nav button').filter({hasText:'Vérifier mes relais'}).click();await expect(card).toContainText('n’a pas ce droit');await expect(card.getByRole('link',{name:'Ouvrir l’écran'})).toHaveCount(0);
+ // Reprise après rechargement, puis bilan.
+ await page.goto(url);await expect(box.locator('nav [data-verdict=ok]')).toHaveCount(1);await box.getByRole('button',{name:'Mon bilan'}).click();
+ await expect(card).toContainText('Il manque un agent');expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+ // La barre suit la mission ouverte dans l'écran natif.
+ await box.locator('nav button').filter({hasText:'Vérifier mon équipe'}).click();await expect(card).toContainText('Personnes dans l’équipe : 2');await card.getByRole('link',{name:'Ouvrir l’écran'}).click();await page.waitForURL('**/admin#page=markets&market=CM');team=3;
+ await page.addScriptTag({url:'/dashboards/v44/bridge/manager-recipe.js'});
+ await page.evaluate(()=>{const json=u=>fetch(u).then(r=>r.json());return json('/api/market-delegation/session/capabilities').then(caps=>window.V44ManagerRecipe.mountBar({caps,json,owner:'u1',page:()=>'markets'}));});
+ const bar=page.locator('[data-v44-guide=marche]');await expect(bar).toContainText('Vérifier mon équipe');await bar.getByRole('button',{name:'Ça marche'}).click();
+ await expect(bar.locator('.v44-guide-said')).toContainText('Personnes dans l’équipe : 2 → 3');expect(writes).toEqual([]);
+});

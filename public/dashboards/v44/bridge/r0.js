@@ -364,13 +364,20 @@
       if (postNavigation) {
         window.KomerceV44PostNavigation.mountShell(document.getElementById('nav'), postNavigation,
           caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) { changePage(key); if(page===key)independentPage(); } },
-          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:station=>{openShippingStation(station);if(page==='shipping')independentPage();},market:()=>market,openAssistant:()=>loadScript('/dashboards/v44/bridge/manager-assistant.js').then(()=>window.V44ManagerAssistant.open({caps,market}))});
+          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:station=>{openShippingStation(station);if(page==='shipping')independentPage();},market:()=>market});
       } else nativeNavRender();
     };
     // Recette guidée en cours : la barre d'accompagnement suit la personne dans ses écrans natifs. Rien n'est chargé sinon.
     try{
-      if(['admin','market_operator','agent_hub','agent_relais','agent_transitaire'].includes(caps.role)&&Object.keys(window.localStorage).some(key=>key.startsWith('km-v44-recette:')))
-        void loadScript('/dashboards/v44/bridge/guided-journey.js').then(()=>window.V44GuidedJourney.mountBar({caps,page:()=>page})).catch(()=>{});
+      const guided=prefix=>Object.keys(window.localStorage).some(key=>key.startsWith(prefix)),lead=['admin','market_operator'].includes(caps.role)&&caps.guidedRecipe!==false&&guided('km-v44-recette-marche:');
+      if(lead||['admin','market_operator','agent_hub','agent_relais','agent_transitaire'].includes(caps.role)&&guided('km-v44-recette:'))
+        void loadScript('/dashboards/v44/bridge/guided-journey.js').then(async()=>{
+          const J=window.V44GuidedJourney,where=()=>page;
+          // Une seule barre à la fois : la mission ouverte du responsable passe devant le suivi de commande.
+          if(lead){await loadScript('/dashboards/v44/bridge/manager-recipe.js');const read=url=>J.json(window.fetch.bind(window),url);
+            if(await window.V44ManagerRecipe.mountBar({caps,page:where,json:read,owner:await J.owner(window.fetch.bind(window))}))return;}
+          await J.mountBar({caps,page:where});
+        }).catch(()=>{});
     }catch{/* Stockage refusé : les écrans restent utilisables sans accompagnement. */}
     // Reflect the confirmed native view when an agent navigates inside a
     // dossier (e.g. pickup from the counter, finance contextual tabs).
