@@ -453,7 +453,7 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post] h2{font-size:19px;margin:0 0 12px}[data-v44-market-post] h3{font-size:16px;margin:8px 0}
  [data-v44-market-post] p{font-size:13px;line-height:1.45;margin:6px 0 12px}[data-v44-market-post] [role=status]{color:#2a7a3e}
  [data-v44-market-post] button{font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #cfc7bc;background:#f7f4ee;color:#1f2924;border-radius:7px;padding:8px 12px;margin:3px 4px 3px 0}
- [data-v44-market-post] button.is-primary,[data-v44-market-post] .kmc-workspace-action:not(.is-secondary){background:#1f2924;color:#fff;border-color:#1f2924}
+ [data-v44-market-post] button.is-primary,[data-v44-market-post] .kmc-workspace-action:not(.is-secondary){background:#2a7a3e;color:#fff;border-color:#2a7a3e}
  [data-v44-market-post] button:disabled{opacity:.5;cursor:default}[data-v44-market-post] .kmc-section{padding:0;margin:12px 0}
  [data-v44-market-post] .kmc-team-summary{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}[data-v44-market-post] .kmc-team-pill{display:inline-block;border-radius:5px;background:#f7f4ee;padding:4px 8px;font-size:12px}
  [data-v44-market-post] .kmc-team-member,[data-v44-market-post] .kmc-team-invite{border:1px solid #e6ded3;border-radius:8px;padding:10px 12px;margin:6px 0;background:#fff;min-width:0}
@@ -481,7 +481,7 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post].km-central-users-dialog[data-mode]{width:100%;max-width:none;padding:0;background:transparent}
  [data-v44-market-post] .km-central-user-content{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box;padding:20px;border:1px solid var(--km-color-line,#e6ded3);border-radius:8px;background:var(--km-color-surface,#fff);overflow-wrap:anywhere}
  [data-v44-market-post] .km-central-user-content h2{margin:0 48px 8px 0}
- [data-v44-market-post] .km-central-user-content h3{margin:20px 0 6px;font-size:14px}
+ [data-v44-market-post] .km-central-user-content h3:not(.km-invite h3){margin:20px 0 6px;font-size:14px}
  [data-v44-market-post] .km-central-user-content .km-user-identity{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--km-color-muted,#5f6b63)}
  [data-v44-market-post] .km-central-user-content .km-user-identity p,[data-v44-market-post] .km-central-user-content .km-user-relay-binding p{margin:0}
  [data-v44-market-post] .km-central-user-content ul{margin:0;padding-left:18px;font-size:13px}
@@ -493,11 +493,11 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post] .km-central-user-content :is(.v4-form,.km-user-action-fields)>:is(p,form,fieldset,button){grid-column:1/-1;margin:0}
  [data-v44-market-post] .km-central-user-content label:has(>:is(input:not([type=checkbox]),select)){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;width:100%;margin:0;font-size:13px}
  [data-v44-market-post] .km-central-user-content label>:is(input:not([type=checkbox]),select){width:100%;font-size:14px}
- [data-v44-market-post] .km-central-user-content fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;min-width:0;padding:8px 14px;border:1px solid var(--km-color-line,#e6ded3);border-radius:8px}
+ [data-v44-market-post] .km-central-user-content fieldset:not(.km-invite-countries){display:flex;flex-wrap:wrap;gap:4px 18px;min-width:0;padding:8px 14px;border:1px solid var(--km-color-line,#e6ded3);border-radius:8px}
  [data-v44-market-post] .km-central-user-content fieldset[hidden]{display:none!important}
  [data-v44-market-post] .km-central-user-content legend{padding:0 6px;font-size:13px;font-weight:600}
- [data-v44-market-post] .km-central-user-content fieldset label{display:flex;align-items:center;gap:6px;font-size:13px}
- [data-v44-market-post] .km-central-user-content button.primary{justify-self:start;border-color:var(--km-color-nav,#1f2924);background:var(--km-color-nav,#1f2924);color:#fff}
+ [data-v44-market-post] .km-central-user-content fieldset:not(.km-invite-countries) label{display:flex;align-items:center;gap:6px;font-size:13px}
+ [data-v44-market-post] .km-central-user-content button.primary{justify-self:start;border-color:var(--km-color-accent,#2a7a3e);background:var(--km-color-accent,#2a7a3e);color:#fff}
  [data-v44-market-post] .km-central-user-content .km-central-user-danger button{justify-self:start;border-color:var(--km-color-danger,#9b302a);background:#fff;color:var(--km-color-danger,#9b302a)}
  @media(max-width:767px){[data-v44-market-post] .km-central-user-content{padding:16px 12px}[data-v44-market-post] .km-central-user-content :is(.v4-form,.km-user-action-fields){grid-template-columns:minmax(0,1fr)}[data-v44-market-post] .km-central-user-content label>:is(input:not([type=checkbox]),select){font-size:16px}}
  [data-v44-market-post] .kmc-team-invite:has(input[type=email]){max-width:560px}
@@ -839,15 +839,50 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
   return response.json();
  };
  if(!selectedUser){
-  add(root,'h2','Inviter un responsable marché');
-  const form=add(root,'form');form.className='v4-form';
-  const name=field(form,'Nom complet','text',120),email=field(form,'Adresse e-mail professionnelle','email',254);
-  name.autocomplete='name';email.autocomplete='email';
-  const group=add(form,'fieldset');add(group,'legend','Marchés autorisés');
-  const boxes=markets.map(m=>{const label=add(group,'label'),input=add(label,'input');input.type='checkbox';input.value=m.code;add(label,'span',m.name?m.name+' · '+m.code:m.code);return input;});
-  const send=add(form,'button','Envoyer une invitation sécurisée');send.type='submit';send.className='primary';send.disabled=!boxes.length;
-  form.addEventListener('submit',e=>{e.preventDefault();const codes=boxes.filter(x=>x.checked).map(x=>x.value);if(!codes.length||!name.value.trim()){msg.textContent='Nom et au moins un marché requis.';return;}
-   void run(async()=>{const result=await write('/api/admin/users','POST',{full_name:name.value.trim(),email:email.value.trim(),role:'market_operator',market_codes:codes,invite:true});if(!current())return;form.remove();msg.textContent=result.invitation_sent?'Compte créé et invitation envoyée, affectations relues.':'Compte créé et affectations relues ; invitation non envoyée.';});
+  const shell=add(root,'div');shell.className='km-invite';
+  const card=add(shell,'section');card.className='km-invite-card';
+  add(card,'h2','Inviter un responsable marché');
+  const lead=add(card,'p','Il gérera son pays : produits, prix, équipe, relais et argent.');lead.className='km-invite-lead';
+  const form=add(card,'form');form.className='km-invite-form';
+  const who=add(form,'div');who.className='km-invite-who';
+  const name=field(who,'Nom complet','text',120),email=field(who,'Adresse e-mail','email',254);
+  name.autocomplete='name';email.autocomplete='email';name.placeholder='Prénom et nom';email.placeholder='nom@exemple.com';
+  const group=add(form,'fieldset');group.className='km-invite-countries';add(group,'legend','Quel pays va-t-il gérer ?');
+  const grid=add(group,'div');grid.className='km-invite-grid';
+  // Les pays créés par les tests automatiques ne se confient à personne.
+  const boxes=markets.filter(m=>!/^E2E(?:[ _-]|$)/i.test(String(m.name||''))).map(m=>{const label=add(grid,'label'),input=add(label,'input');input.type='checkbox';input.value=m.code;input.setAttribute('aria-label',m.name||m.code);const title=add(label,'strong'),flag=add(title,'img');flag.className='km-flag';flag.src='/dashboards/canonical/assets/flags/'+m.code+'.svg';flag.alt='';flag.addEventListener('error',()=>flag.remove());title.append(root.ownerDocument.createTextNode(m.name||m.code));return input;});
+  const hint=add(form,'p','');hint.className='km-invite-hint';hint.setAttribute('role','status');
+  const send=add(form,'button','Créer son accès');send.type='submit';send.className='primary';send.disabled=!boxes.length;
+  const aside=add(shell,'aside');aside.className='km-invite-steps';add(aside,'h3','Et ensuite ?');const steps=add(aside,'ol');
+  for(const text of ['Vous copiez son lien d’activation et le lui envoyez, par WhatsApp ou par e-mail.','Il choisit son mot de passe.','Il se connecte et ne voit que son pays.'])add(steps,'li',text);
+  // Le compte existe : le lien et le message sont prêts sur place, sans rouvrir la fiche.
+  const created=async(user,codes,sent)=>{
+   card.replaceChildren();aside.remove();
+   const places=codes.map(c=>markets.find(m=>m.code===c)?.name||c).join(', ');
+   const head=add(card,'div');head.className='km-invite-done';add(head,'span','✓').setAttribute('aria-hidden','true');const text=add(head,'div');add(text,'h2','L’accès de '+user.full_name+' est créé');add(text,'p',places+' · '+user.email);
+   if(sent)add(card,'p','Le lien d’activation lui a été envoyé par e-mail.');
+   const proof=await guardedFetch('/api/admin/users/'+encodeURIComponent(user.id)+'/market-scopes',options).then(r=>r.ok?r.json():null).catch(()=>null);
+   if(!current())return;
+   const actions=add(card,'div');actions.className='km-invite-actions';
+   if(proof?.activation_link_available===true){
+    const say=add(card,'p','');say.className='km-invite-hint';say.setAttribute('role','status');
+    const out=add(card,'textarea');out.readOnly=true;out.hidden=true;out.rows=13;out.setAttribute('aria-label','Message à envoyer');out.addEventListener('focus',()=>out.select());
+    btn(actions,'Préparer le message à lui envoyer',()=>void run(async()=>{
+     const result=await write('/api/admin/users/'+encodeURIComponent(user.id)+'/resend-invitation','POST',{delivery:'link'});
+     if(!result.activation_link)throw Error('Lien non reçu');
+     out.value='Bonjour '+user.full_name.split(' ')[0]+',\n\nVotre accès Komerce ('+places+') est prêt.\n\n1. Ouvrez ce lien sur votre ordinateur et choisissez votre mot de passe : '+result.activation_link+'\n\n2. Connectez-vous ensuite sur komerce.co/admin avec '+user.email+'.\n\n3. Pour découvrir votre espace : menu « Réglages & aide », puis « Ma recette ».\n\nLe lien est personnel. Il marche une seule fois, pendant 24 heures.';out.hidden=false;
+     let copied=false;try{await navigator.clipboard.writeText(out.value);copied=true;}catch{/* Copie refusée : le message reste sélectionnable. */}
+     say.textContent=copied?'Message copié. Collez-le dans WhatsApp ou dans un e-mail, à '+user.email+' uniquement.':'Message prêt : sélectionnez-le et copiez-le.';
+    })).className='primary';
+   }else if(!sent)add(card,'p','L’e-mail n’est pas parti. Ouvrez sa fiche dans la liste pour renvoyer l’invitation.');
+   btn(actions,'Inviter une autre personne',()=>{if(busy||!current())return;shell.remove();msg.remove();void mountNativeCentralUser(root,{allowed,selectedUser:null,guardedFetch,current,actor});});
+  };
+  form.addEventListener('input',()=>{hint.textContent='';});
+  form.addEventListener('submit',e=>{e.preventDefault();const codes=boxes.filter(x=>x.checked).map(x=>x.value);
+   if(!name.value.trim()){hint.textContent='Indiquez son nom.';name.focus?.();return;}
+   if(!codes.length){hint.textContent='Choisissez au moins un pays.';boxes[0]?.focus?.();return;}
+   send.textContent='Création en cours…';
+   void run(async()=>{let result;try{result=await write('/api/admin/users','POST',{full_name:name.value.trim(),email:email.value.trim(),role:'market_operator',market_codes:codes,invite:true});}finally{send.textContent='Créer son accès';}if(!current())return;await created(result,codes,result.invitation_sent===true);});
   });return;
  }
  const endpoint='/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/market-scopes';
