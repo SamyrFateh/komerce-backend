@@ -33,8 +33,11 @@ test('Atelier économique : chaque action du poste est déclarée, clôture comp
 test('Stock du responsable : un onglet par registre, déclaré', () => {
   expect(found('public/dashboards/v44/bridge/r0.js', /'(stock\.onglet\.[a-z-]+)'/g)).toEqual(unique(registry.stock));
 });
+test('Bureau du responsable Hub : chaque geste est déclaré', () => {
+  expect(found('public/dashboards/v44/bridge/hub-desk.js', /'(hub\.[a-z-]+)'/g)).toEqual(unique(registry.hub));
+});
 test('empreintes uniques et bien formées', () => {
-  const all = ['commun', 'finance', 'stock', 'fiche', 'eco'].flatMap(key => registry[key]);
+  const all = ['commun', 'finance', 'stock', 'fiche', 'eco', 'hub'].flatMap(key => registry[key]);
   expect(new Set(all).size).toBe(all.length);
-  for (const name of all) expect(name).toMatch(/^(commun|finance|stock|fiche|eco)(\.[a-z-]+)+$/);
+  for (const name of all) expect(name).toMatch(/^(commun|finance|stock|fiche|eco|hub)(\.[a-z-]+)+$/);
 });

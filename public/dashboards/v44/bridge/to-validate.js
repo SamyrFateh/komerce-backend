@@ -683,7 +683,7 @@
    if(out.status==='TO_APPROVE'&&out.draft_only){state.query='';state.ref=out.product_ref;openPurchase({product_ref:out.product_ref});say('Brouillon enregistré. Vous pouvez compléter l’offre maintenant ou plus tard.');return;}
    body.replaceChildren();say(out.status==='TO_APPROVE'?'Fiche transmise à la Direction : '+out.product_ref:'Fiche à compléter : '+out.reason,out.status!=='TO_APPROVE');
   }});});
-  btn('Offres à compléter',bar,()=>void loadPurchases());return true;
+  btn('Offres à compléter',bar,()=>void loadPurchases());void loadPurchases();return true;
  }
  const api={mount,mountMarket,mountHub,amountOf,verdict};
  if(typeof module!=='undefined'&&module.exports)module.exports={...api,marketGroups,safeMediaUrl,photoStatus,formatChoices};else root.V44ToValidate=api;

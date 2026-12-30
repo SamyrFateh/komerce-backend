@@ -8,7 +8,7 @@ const { destinationsFor } = require('../../services/session-capabilities-service
 
 describe('V44 functional workspaces', () => {
   test.each([
-    ['agent_hub', ['hub', 'docs', 'action'], 'hub', 'Kanban Hub'],
+    ['agent_hub', ['hub', 'docs', 'action'], 'hub', 'Hub : achats & suivi'],
     ['agent_transitaire', ['shipping', 'docs', 'action'], 'shipping', 'Poste transitaire'],
     ['agent_relais', ['hub', 'relay', 'cash', 'docs', 'action'], 'relay', 'Comptoir Relais'],
     ['finance', ['hub', 'cash', 'docs'], 'cash', 'Poste finance'],
@@ -99,14 +99,12 @@ describe('Contractual mock menu',()=>{
   const roles=['admin','market_operator','agent_hub','agent_transitaire','agent_relais','finance','sourcing','support'];
   test.each(roles)('%s keeps only its defined primary entries even when a reader is missing',role=>{
     const entries=mockMenu(role,[],{});
-    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='sourcing'?['Mon poste','Mes opérations','Mes exceptions','Mon historique','Fournisseurs','Candidats','Sources']:['support','admin','market_operator'].includes(role)?[]:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Mon poste','Mes exceptions','Mon historique']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
+    expect(entries.map(x=>x.label)).toEqual(role==='agent_relais'?['Comptoir client','Réception & tri','Retours & SAV','Caisse & dépôts','Historique']:role==='sourcing'?['Mon poste','Mes opérations','Mes exceptions','Mon historique','Fournisseurs','Candidats','Sources']:['support','admin','market_operator'].includes(role)?[]:role==='agent_transitaire'?['Mon poste','Mon historique']:role==='agent_hub'?['Bureau du responsable']:[['admin','market_operator'].includes(role)?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique']);
     expect(entries.every(x=>x.page===null)).toBe(true);
   });
   test('real native readers, not fabricated access',()=>{
     expect(mockMenu('agent_hub',['hub'])).toEqual([
-      {id:'post',label:'Mon poste',page:'hub',view:'hub-work'},
-      {id:'exceptions',label:'Mes exceptions',page:'hub',view:'hub-exceptions'},
-      {id:'history',label:'Mon historique',page:'hub',view:'hub-history'}
+      {id:'post',label:'Bureau du responsable',page:'hub',view:null}
     ]);
     expect(mockMenu('agent_relais',['relay']).map(e=>e.view)).toEqual(['relay-tracking','relay-tri','relay-sav',null,'relay-history']);
     expect(mockMenu('agent_relais',['relay']).find(e=>e.id==='funds')).toEqual({id:'funds',label:'Caisse & dépôts',page:null,view:null});

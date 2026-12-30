@@ -519,7 +519,7 @@
         [['','Choisir le canal réel'],['in_person','En personne'],['phone','Téléphone'],['whatsapp','WhatsApp'],['email','E-mail'],['other','Autre']].forEach(([value,label]) => {
           const option = doc.createElement('option'); option.value = value; option.textContent = label; qualifiedChannel.appendChild(option);
         });
-        qualifiedChannel.value = po.trigger_mode === 'whatsapp' ? 'whatsapp' : '';
+        qualifiedChannel.value = po.sent_channel || (po.trigger_mode === 'whatsapp' ? 'whatsapp' : '');
         const channelField = text(doc, 'label', 'kmc-purchase-allocation-field', 'Canal de l’achat (à vérifier)');
         channelField.appendChild(qualifiedChannel); form.appendChild(channelField);
       } else form.appendChild(seller);

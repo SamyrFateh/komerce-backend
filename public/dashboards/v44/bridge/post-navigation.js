@@ -10,7 +10,7 @@
     support: [],
   });
   const primaryLabels = Object.freeze({
-    agent_hub: { hub: 'Kanban Hub' },
+    agent_hub: { hub: 'Hub : achats & suivi' },
     agent_transitaire: { shipping: 'Poste transitaire' },
     agent_relais: { relay: 'Comptoir Relais', cash: 'Caisse relais' },
     finance: { cash: 'Poste finance' },
@@ -47,12 +47,12 @@
     if (extra.length) groups.push({id:'other',label:'Autres fonctions',keys:extra});
     const labels = {
       pilot: market ? 'Pilotage marché' : 'Pilotage global',
-      action:'Alertes & exceptions', ops:'Charge par poste', hub:'Kanban Hub',
+      action:'Alertes & exceptions', ops:'Charge par poste', hub:'Hub : achats & suivi',
       shipping:market ? 'Douane' : 'Expéditions internationales',
       relay:market ? 'Suivi des relais' : 'Relais',
       markets:market ? 'Organisation du marché' : 'Marchés',
       providers:'Prestataires', eco:'Atelier économique',
-      ...(market?{eco:'Atelier économique',hub:'Supervision Hub',cash:'Finance & caisse',ops:'Chaîne opérationnelle'}:{}),
+      ...(market?{eco:'Atelier économique',hub:'Suivi Hub',cash:'Finance & caisse',ops:'Chaîne opérationnelle'}:{}),
     };
     return {home:groups[0]?.keys[0],groups,labels};
   }
@@ -183,6 +183,8 @@
     ].map(([id,label,view])=>id==='funds'
       ? {id,label,page:allowed.has('cash')?'cash':null,view:allowed.has('cash')?'finance-custody':null}
       : {id,label,page:allowed.has('relay')?'relay':null,view:allowed.has('relay')?view:null});
+    // Un seul bureau : à faire, achats, suivi et historique sont ses onglets, plus des entrées de menu.
+    if(role==='agent_hub')return [{id:'post',label:'Bureau du responsable',page:allowed.has('hub')?'hub':null,view:null}];
     if(role==='support')return [['followup','Suivi Hub (lecture)','hub'],['help','Aide & procédures','docs']].filter(([, ,page])=>allowed.has(page)).map(([id,label,page])=>({id,label,page,view:null}));
     if(role==='sourcing')return [
       ['post','Mon poste','sourcing-work'],
@@ -195,7 +197,6 @@
     ].map(([id,label,view])=>({id,label,page:allowed.has('sourcing')?'sourcing':null,view:allowed.has('sourcing')?view:null}));
     const supervisor = ['admin','market_operator'].includes(role);
     const specs = {
-      agent_hub: [['hub','hub-work'],['hub','hub-operations'],['hub','hub-exceptions'],['hub','hub-history']],
       agent_relais: [['relay','relay-tracking'],['relay','relay-pickup'],['relay','relay-sav'],['relay','relay-history']],
       agent_transitaire: [['shipping','transport-work'],null,null,['shipping','transport-history']],
       finance: [['cash',caps.financePosting===true?'finance-validate':'finance-summary'],
@@ -212,20 +213,20 @@
       const label=[supervisor?'Pilotage':'Mon poste','Mes opérations','Mes exceptions','Mon historique'][i];
       return {id,label,page:target&&allowed.has(target[0])?target[0]:null,
         view:target&&allowed.has(target[0])?target[1]:null};
-    }).filter(entry=>role==='agent_transitaire'?['post','history'].includes(entry.id):role!=='agent_hub'||entry.id!=='operations');
+    }).filter(entry=>role==='agent_transitaire'?['post','history'].includes(entry.id):true);
   }
   // Preserve user disclosure choices across render cycles without persisting grants.
   const sidebarGroupState = new Map();
   // One authenticated workspace: the sidebar calls the existing navigation
   // function, without changing its authorization or constructing new routes.
-  // Hub Scan First remplace l'ancien Kanban : « Kanban Hub » ouvre le mural. Les achats et dossiers PO, réservés au responsable, gardent leur lecteur V44.
+  // Hub Scan First remplace l'ancien Kanban : « Kanban Hub » ouvre le mural. Le bureau (achats, suivi, historique) reste dans ce back-office.
   const hubScreens=Object.freeze([['mural','Écran mural','/admin/hub-mural'],['supervision','Entrepôt','/admin/hub-entrepot'],['poste','Poste de scan','/admin/hub-poste']]);
   function hubControls(doc,dossiers,open=url=>doc.defaultView.location.assign(url)){
     const controls=hubScreens.map(([id,text,url])=>{
       const control=doc.createElement('button');control.type='button';control.textContent=text;control.dataset.v44HubScreen=id;
       control.addEventListener('click',()=>open(url));return control;
     });
-    if(dossiers){dossiers.textContent='Achats & dossiers Hub';controls.push(dossiers);}
+    if(dossiers){dossiers.textContent='Hub : achats & suivi';controls.push(dossiers);}
     return controls;
   }
   function mountShell(nav, model, role, destinations, page, label, navigate, contract = {}) {
@@ -380,7 +381,7 @@
       const primary = [...mainMenu.children];
       mainMenu.replaceChildren();
       if (role==='agent_hub') wrapGroup('hub-live', 'Hub en direct', hubControls(doc), true);
-      wrapGroup('native-post', role==='agent_hub' ? 'Achats & dossiers Hub' : 'Mon espace métier', primary, true);
+      wrapGroup('native-post', role==='agent_hub' ? 'Achats & suivi' : 'Mon espace métier', primary, true);
       for (const group of groups) {
         const controls = group.keys.map(key => button(label(key),"changePage('"+key+"')",key===page?'page':null,()=>{if(allowed.has(key))navigate(key);}));
         wrapGroup(group.id, group.label, controls);
