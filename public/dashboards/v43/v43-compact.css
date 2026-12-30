@@ -467,14 +467,35 @@ dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24p
 .km-central-user-content fieldset input{margin:0}
 .km-central-user-content [hidden]{display:none!important}
 .km-central-user-content button,.km-central-users-dialog>button{justify-self:start;max-width:100%;min-height:40px;padding:9px 14px;border:1px solid var(--km-color-line);border-radius:6px;color:var(--km-color-ink);background:var(--km-color-canvas);font:inherit;white-space:normal}
-.km-central-user-content button.primary{background:var(--km-color-nav);border-color:var(--km-color-nav);color:#fff}
+.km-central-user-content button.primary{background:var(--km-color-accent);border-color:var(--km-color-accent);color:#fff}
+.km-central-users-dialog[data-mode=invite] .km-central-user-content{padding:0;border:0;background:transparent;box-shadow:none}
+.km-invite{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start;max-width:1120px}
+.km-invite :is(.km-invite-card,.km-invite-steps){padding:26px;border:1px solid var(--km-color-line);border-radius:12px;background:#fdfaf5}
+.km-invite h2{margin:0 0 4px;font-size:22px}.km-invite p{margin:0}.km-invite-lead{color:var(--km-color-muted)}
+.km-invite .km-invite-form{display:grid;gap:24px;margin-top:22px}.km-invite-who{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.km-invite .km-invite-who input{font-size:16px}
+.km-central-user-content .km-invite .km-invite-countries{padding:0;border:0}.km-invite legend{padding:0;margin-bottom:10px;font-size:14px;font-weight:700}
+.km-invite-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.km-central-user-content .km-invite .km-invite-grid label{position:relative;display:block;min-height:0;padding:20px 12px 16px;border:2px solid var(--km-color-line);border-radius:12px;background:#fff;text-align:center;cursor:pointer}
+.km-central-user-content .km-invite .km-invite-grid label:hover{border-color:#9cc7a6}.km-central-user-content .km-invite .km-invite-grid label:has(:checked){border-color:var(--km-color-accent);background:#edf7ef}.km-invite-grid label:has(:focus-visible){outline:3px solid var(--km-color-accent);outline-offset:2px}
+.km-invite-grid strong{display:grid;justify-items:center;gap:10px;font-size:15px}.km-invite-grid strong .km-flag{width:66px;height:44px;margin:0;border-radius:5px}
+.km-invite .km-invite-grid input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.km-invite-grid label:has(:checked)::after{content:'✓';position:absolute;top:-10px;right:-10px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--km-color-accent);color:#fff;font-weight:700}
+/* Porté par la grille des actions (dont un identifiant) : la hauteur du formulaire d'invitation se règle sur sa variable. */
+.km-invite{--km-action-control-height:48px}
+html body .km-central-users-dialog .km-central-user-content .km-invite .km-invite-who input{background:#fff}
+.km-central-user-content .km-invite button{min-height:48px;padding:0 22px;border-radius:9px;font-weight:700}.km-central-user-content .km-invite button.primary{border-color:var(--km-color-accent);background:var(--km-color-accent);color:#fff}
+.km-central-user-content .km-invite .km-invite-form .km-invite-hint:not(:empty){border-color:#f1c9c4;background:#fdeeea;color:#a73527;font-weight:600}
+.km-invite-steps h3{margin:0 0 10px;font-size:16px}.km-invite-steps ol{display:grid;gap:12px;margin:0;padding-left:20px;line-height:1.45}
+.km-invite-done{display:flex;gap:16px;align-items:center}.km-invite-done>span{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--km-color-accent);color:#fff;font-size:24px;font-weight:700}
+.km-invite-actions{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 14px}.km-central-user-content .km-invite textarea{box-sizing:border-box;width:100%;height:auto;margin-top:12px;padding:14px;border:1px solid var(--km-color-line);border-radius:9px;background:#fff;font:inherit;line-height:1.5}
+@media(max-width:899px){.km-invite,.km-invite-who{grid-template-columns:minmax(0,1fr)}.km-invite :is(.km-invite-card,.km-invite-steps){padding:16px}}
 .km-central-user-content button:disabled{opacity:.5;cursor:not-allowed}
 .km-central-user-detail{min-width:0}
 .km-central-user-section{border-top:1px solid var(--km-color-line);padding:16px 0;margin-top:12px}
 .km-central-user-danger{border:1px solid var(--km-color-danger);border-radius:8px;padding:12px;margin-top:8px}
 .km-central-user-danger button{border-color:var(--km-color-danger);color:var(--km-color-danger);background:#fff}
 .km-central-users-dialog :focus-visible{outline:2px solid var(--km-color-accent);outline-offset:2px}
-@media(min-width:701px){.km-central-users-dialog[data-mode=invite] .v4-form>label{grid-template-columns:110px minmax(0,1fr);align-items:center}}
 @media(max-width:767px){dialog.km-central-users-dialog,dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}.km-central-user-content button,.km-central-users-dialog .km-central-users-header button{min-height:44px}}
 
 /* Communications only retains a domain-specific column width. */

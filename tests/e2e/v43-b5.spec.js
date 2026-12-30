@@ -257,8 +257,8 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
   const invite=page.getByRole('dialog',{name:'Invitation et affectation'});
   await expect(invite.getByRole('heading',{name:'Inviter un responsable marché'})).toBeVisible();
   await expect(invite.getByLabel('Nom complet',{exact:true})).toBeVisible();
-  await expect(invite.getByLabel('Nom complet',{exact:true})).toHaveCSS('min-height','44px');
-  await expect(invite.getByRole('button',{name:'Envoyer une invitation sécurisée'})).toBeVisible();
+  await expect(invite.getByLabel('Nom complet',{exact:true})).toHaveCSS('min-height','48px');
+  await expect(invite.getByRole('button',{name:'Créer son accès'})).toBeVisible();
   expect(await invite.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&b.top>=-1&&b.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;})).toBe(true);
   await invite.getByRole('button',{name:'← Retour aux utilisateurs',exact:true}).click();
   await expect(invite).toHaveCount(0);
@@ -315,6 +315,36 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
+
+for(const width of [1440,390])test('Inviter un responsable : pays en cases, puis message prêt à envoyer '+width,async({page})=>{
+ const origin='http://localhost:3917',actor='11111111-1111-4111-8111-111111111111',target='22222222-2222-4222-8222-222222222222',writes=[];let proof=null,created=null;
+ await page.setViewportSize({width,height:900});await page.addInitScript(()=>{window.copied='';Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t;}}});});
+ await page.route(origin+'/**',async r=>{const req=r.request(),u=new URL(req.url()),method=req.method();
+  if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+  if(u.pathname.startsWith('/dashboards/canonical/assets/flags/'))return r.fulfill({path:path.join(V43,'..',u.pathname.slice('/dashboards/'.length))});
+  if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:caps});
+  if(u.pathname==='/api/auth/me')return r.fulfill({json:{id:actor,role:'admin'}});
+  if(u.pathname==='/api/admin/users/markets')return r.fulfill({json:req.headers()['x-recovery-user-operation']?{user_recovery:proof}:{markets:[{code:'CM',name:'Cameroun'},{code:'KM',name:'Comores'},{code:'CG',name:'Congo'},{code:'WM',name:'E2E-CASH Market 37fe6d'},{code:'YT',name:'Mayotte'}]}});
+  if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[]}});
+  if(method==='POST'){const body=req.postDataJSON(),operation=u.pathname.endsWith('/resend-invitation')?'resend':'invite';writes.push({operation,body});
+   proof={state:'COMMITTED',actor_id:actor,correlation_id:req.headers()['x-correlation-id'],operation,target_id:operation==='invite'?null:target,market_codes:operation==='invite'?body.market_codes:[],scope_role:operation==='invite'?'manager':null,user_id:target,invitation_sent:null};
+   if(operation==='invite'){created={id:target,role:body.role,full_name:body.full_name,email:body.email,account_activation_required:true};return r.fulfill({status:201,json:{...created,invitation_sent:false,market_scopes:body.market_codes.map(c=>({market_code:c,scope_role:'manager'}))}});}
+   return r.fulfill({json:{success:true,user_id:target,invitation_sent:false,activation_link:'https://komerce.test/activate-account.html#token=abc'}});}
+  if(u.pathname==='/api/admin/users')return r.fulfill({json:{total:0,users:[]}});
+  if(u.pathname==='/api/admin/users/'+target+'/market-scopes'){const active=[{market_code:'CG',scope_role:'manager'}];return r.fulfill({json:{user:created,active,history:active,activation_link_available:true}});}
+  return r.fulfill({status:403});});
+ await page.goto(origin+'/dashboards/v43/users/index.html');await page.getByRole('button',{name:'+ Inviter un responsable marché'}).click();
+ const dialog=page.locator('dialog[open]');await expect(dialog.getByRole('checkbox')).toHaveCount(4);await expect(dialog).not.toContainText('E2E');
+ await dialog.getByLabel('Nom complet',{exact:true}).fill('Marie Test');await dialog.getByLabel('Adresse e-mail',{exact:true}).fill('marie@example.test');
+ await dialog.getByRole('button',{name:'Créer son accès'}).click();await expect(dialog).toContainText('Choisissez au moins un pays.');expect(writes).toEqual([]);
+ await dialog.locator('.km-invite-grid label').filter({hasText:'Congo'}).click();
+ expect(await dialog.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);if(process.env.KOMERCE_SHOT)await page.screenshot({path:process.env.KOMERCE_SHOT+width+'-1.png'});
+ await dialog.getByRole('button',{name:'Créer son accès'}).click();await expect(dialog.getByRole('heading',{name:'L’accès de Marie Test est créé'})).toBeVisible();
+ expect(writes).toEqual([{operation:'invite',body:{full_name:'Marie Test',email:'marie@example.test',role:'market_operator',market_codes:['CG'],invite:true}}]);
+ await dialog.getByRole('button',{name:'Préparer le message à lui envoyer'}).click();await expect(dialog.getByLabel('Message à envoyer')).toHaveValue(/Bonjour Marie[\s\S]*Congo[\s\S]*#token=abc/);
+ expect(await page.evaluate(()=>window.copied)).toContain('komerce.co/admin avec marie@example.test');if(process.env.KOMERCE_SHOT)await page.screenshot({path:process.env.KOMERCE_SHOT+width+'-2.png'});
+ await dialog.getByRole('button',{name:'Inviter une autre personne'}).click();await expect(dialog.getByLabel('Nom complet',{exact:true})).toHaveValue('');
+});
 
 test('Communications embarquées : lien commande exact, sans écriture',async({page})=>{
  const reads=[];
