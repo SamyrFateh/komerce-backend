@@ -150,6 +150,6 @@
   function page(tab, R, h) { H = h; const ref = root.V43RelayReference(root.V43RelayReader.make(R, h, tab)); return ref.page(); }
   /** « Autres actions » (hors #main) : fonctions réelles sans équivalent dans la maquette (consultation d'un scan, détail V35 des expéditions et des colis). */
   function other(tab, R, h) { h = h || H; const g = gestures(tab, R); const lead = !R.canScan && !!g; return '<details class="card" id="v43OtherActions"' + (lead ? ' open' : '') + '><summary><b>' + (lead ? 'Gestes délégués' : 'Autres actions') + '</b></summary>' + (lead ? g : '') + (tab === 'cash' ? '' : tab === 'tri' ? tri(R, h) : pickup(R, h)) + (lead ? '' : g) + '</details>'; }
-  const api = { page, other, tri, pickup, lookupOut, gestures, syncPicks, picksValid };
+  const api = { page, other, tri, pickup, lookupOut, gestures, syncPicks, picksValid, relayField };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1861,3 +1861,24 @@ body.v44-post-shell iframe.integrated-frame{border:0;border-radius:0;background:
 .v44-global-access small{display:block;color:#5f6b63}
 :is(.v44-global-access,.v44-global-access-dialog)>button{min-height:36px;padding:5px 14px;border:1px solid #cfc7bc;border-radius:7px;background:#fff;color:#1f2924;font-weight:600}
 .v44-global-access-dialog{width:min(720px,calc(100% - 32px));padding:18px;border:0;border-radius:12px;box-shadow:0 20px 60px #1f292444}.v44-global-access-dialog::backdrop{background:#1f292466}.v44-global-access-dialog>button{float:inline-end}
+
+/* Poste relais : réception en liste, retours et historique dans la présentation commune. */
+#app[data-v44-mock-view="tri"] .dispatch-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+#app[data-v44-mock-view="tri"] .relay-tile{display:block;min-height:0;padding:0;border:0;border-top:1px solid #ece4d8;border-radius:0;background:transparent;box-shadow:none}
+#app[data-v44-mock-view="tri"] .relay-tile .dispatch-meta{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) minmax(0,2fr);align-items:center;gap:4px 16px;min-height:48px;padding:4px 8px}
+#app[data-v44-mock-view="tri"] .relay-tile .dispatch-meta p{margin:0}
+#app[data-v44-mock-view="tri"] .relay-tile .carrier-status{color:#5b665f;font-weight:400}
+#app[data-v44-mock-view="tri"] .relay-tile .carrier-pending{color:#1d5b2a}
+[data-v44-relay-sav] .kmc-section-header{display:block;padding:0;background:transparent;color:#1f2924}
+[data-v44-relay-sav] .kmc-section-title{margin:0;color:#1f2924;font-size:18px}
+[data-v44-relay-sav] .kmc-section-description{margin:4px 0 12px;color:#5b665f}
+[data-v44-relay-sav] .v44-sav-actions{float:right;margin:0 0 8px 16px}
+[data-v44-relay-sav] .v44-sav-actions a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #cfc7bc;border-radius:10px;background:#fff;color:#1d5b2a;font-weight:600;text-decoration:none}
+[data-v44-relay-sav] .kmc-workspace-empty{padding:8px 0;border:0;background:none;text-align:left}
+#app [data-v44-relay-history] button.v44-history-link{min-height:40px;padding:0;border:0;background:none;color:#1d5b2a;font-weight:600;text-decoration:none}
+[data-v44-relay-history] input[type="search"]{display:block;width:min(100%,360px);min-height:40px;margin:4px 0 12px;box-sizing:border-box}
+@media(max-width:767px){
+ #app[data-v44-mock-view="tri"] .relay-tile .dispatch-meta{grid-template-columns:minmax(0,1fr) auto}
+ [data-v44-relay-sav] .v44-sav-actions{float:none;margin:0 0 12px}
+ [data-v44-relay-sav] .v44-sav-actions a{min-height:44px}
+}
