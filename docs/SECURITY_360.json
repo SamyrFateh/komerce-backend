@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-30T13:42:40.552Z",
+  "generatedAt": "2026-12-30T15:01:59.079Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1108,
-    "protected": 1051,
+    "total": 1109,
+    "protected": 1052,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -4903,6 +4903,14 @@
     },
     {
       "key": "GET /api/hub-station/boxes/{id}/label",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub-station/boxes/blank-sheet",
       "level": "PROTECTED",
       "roles": [
         "admin",
