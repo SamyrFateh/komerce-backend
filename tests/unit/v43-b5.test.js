@@ -33,7 +33,7 @@ test('refus de destination et de marché avant toute lecture métier',async()=>{
 test('configuration : champs exacts, aucun zéro de remplacement, réponse autre marché refusée',async()=>{
  const read=jest.fn(async()=>({market_code:'KM',name:'Comores',created_at:'2025-01-01'}));
  const delegated={...caps,role:'market_operator',central:false,markets:[{market_code:'KM',capabilities:['market_config.read']}]};
- const s=await a.load(read,{caps:delegated,id:'settings',market:'KM'});expect(read).toHaveBeenCalledWith('/api/market-delegation/markets/KM/config');expect(s.configRows).toEqual([['KM','Comores','2025-01-01']]);
+ const s=await a.load(read,{caps:delegated,id:'settings',market:'KM'});expect(read).toHaveBeenCalledWith('/api/market-delegation/markets/KM/config');expect(s.configRows).toEqual([['KM','Comores','01/01/2025']]);
  const wrong=await a.load(async()=>({market_code:'CG',name:'Hors périmètre'}),{caps:delegated,id:'settings',market:'KM'});expect(wrong.configRows).toEqual([['KM','Non disponible','Non disponible']]);
 });
 test('certifications : lecture admin directe selon la surcharge finale, décision du serveur',async()=>{
@@ -62,7 +62,7 @@ test('Utilisateurs : identités internes et équipes du périmètre, refus avant
  });
  const s=await a.load(read,{caps,id:'users',market:'KM'});
  expect(s.users).toEqual([{name:'Agent test',email:'agent@example.test',role:'agent_hub',scopes:['KM'],state:'Activation requise'}]);
- expect(s.localRows).toEqual([['Equipe KM','market_operator','KM','ACTIVE']]);
+ expect(s.localRows).toEqual([['Equipe KM','Responsable ou collaborateur marché','KM','Actif']]);
  expect(read.mock.calls.every(([u])=>!u.includes('role=client')&&!u.includes('role=support'))).toBe(true);
  jest.isolateModules(()=>require(path.join(V43,'users','b5-reference.js')));
  const h=globalThis.V43B5Reference(s).body();expect(h).toContain('Agent test');expect(h).toContain('Equipe KM');expect(h).not.toContain('Secret CG');expect(h).toContain('disabled');
@@ -185,7 +185,7 @@ test('Utilisateurs délégués : équipe locale relue sur le marché team.read u
  ]};
  const read=jest.fn().mockResolvedValue({market:{code:'KM'},members:[{full_name:'Agent',user_role:'agent_relais',status:'ACTIVE'}]});
  const state=await a.load(read,{caps:delegated,id:'users'});
- expect(state.localRows).toEqual([['Agent','agent_relais','KM','ACTIVE']]);
+ expect(state.localRows).toEqual([['Agent','Agent relais','KM','Actif']]);
  expect(read.mock.calls).toEqual([['/api/market-delegation/markets/KM/team']]);
  await expect(a.load(read,{caps:delegated,id:'users',market:'CG'})).resolves.toEqual({denied:true});
 });

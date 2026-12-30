@@ -67,6 +67,7 @@ async function listTeam(executor, { assignmentId }) {
             am.status,
             am.granted_at,
             am.granted_by,
+            am.is_operating_lead,
             u.full_name,
             u.email,
             u.phone,

@@ -4,6 +4,8 @@
  */
 (function (root) {
   'use strict';
+  const STAGES = { hub_ready: 'En préparation au Hub', handed_over: 'Remise au transitaire', forwarder_received: 'Chez le transitaire', in_transit: 'En transit', arrived: 'Arrivée', customs_released: 'Dédouanée', local_delivery: 'En livraison locale', relay_received: 'Reçue au relais' };
+  const BOXES = { OPEN: 'Ouverte', SEALED: 'Scellée', DISPATCHED: 'Expédiée', RECEIVED: 'Reçue' };
   const NP = 'Non disponible';
   const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const v = n => (n == null ? NP : E(n));
@@ -68,7 +70,7 @@
     const sh = [], pk = [], bx = [];
     for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m && inM('receive', code)) for (const s of m.shipments) if (s.receivable) {
       sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
-      for (const b of (s.boxes || [])) if (b.ref) bx.push('<option value="' + E(b.ref) + '" data-scope="' + E(code + '|' + s.reference) + '">' + E(b.ref + (b.state ? ' · ' + b.state : '')) + '</option>');
+      for (const b of (s.boxes || [])) if (b.ref) bx.push('<option value="' + E(b.ref) + '" data-scope="' + E(code + '|' + s.reference) + '">' + E(b.ref + (b.state ? ' · ' + (BOXES[b.state] || b.state) : '')) + '</option>');
     }
     for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w && inM('receive', code)) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
     if (tab === 'tri') return '<section class="card" data-v43-gestures><h2>Gestes de réception</h2>'
@@ -125,8 +127,8 @@
       if (!m) return '<section class="card" data-projection="non-projete"><h2>Marché ' + E(code) + '</h2><p class="muted">Expéditions : ' + NP + ' (lecture refusée ou indisponible pour ce rôle ou cette affectation).</p></section>';
       const boxes = m.shipments.flatMap(s => s.boxes), orders = new Set(boxes.flatMap(b => b.orders.map(o => o.ref)));
       const sum = '<section class="card"><div class="eyebrow">POSTE RELAIS · ' + E(R.label || NP) + ' · ' + E(code) + '</div><h1 class="title">Réception et tri</h1><div class="dispatch-summary"><div><small>Expéditions</small><strong>' + m.shipments.length + '</strong></div><div><small>KOMBOX confiées</small><strong>' + boxes.length + '</strong></div><div><small>Commandes alimentées</small><strong>' + orders.size + '</strong></div></div></section>';
-      const ships = m.shipments.map(s => '<section class="card"><div class="row"><h2>Expédition ' + E(s.reference) + '</h2><span class="grow"></span>' + h.stateTag(s.receivable ? 'À réceptionner' : String(s.stage), s.receivable ? 'amber' : '') + '</div><p class="muted">' + E(s.forwarder || NP) + ' · ' + E(s.mode || NP) + '</p>'
-        + (s.boxes.map(b => '<h3>KOMBOX ' + E(b.ref) + ' <small class="muted">' + E(b.state) + '</small></h3>' + b.orders.map(o => '<div class="muted">Commande ' + E(o.ref) + '</div>' + o.items.map(i => '<div class="list-row"><div class="grow"><b>' + v(i.product) + '</b><div class="muted">Commandé ' + v(i.ordered) + ' · expédié ' + v(i.shipped) + ' · reliquat ' + v(i.missing) + ' · remis ' + v(i.handed) + (i.incident ? ' · incident ouvert' : '') + '</div></div><strong>Attendu ' + v(i.expected) + ' · ' + (i.received == null ? 'Non attesté' : 'Reçu ' + E(i.received) + ' · écart ' + v(i.gap)) + '</strong></div>').join('')).join('')).join('') || '<div class="empty">Aucune KOMBOX confiée à ce relais dans cette expédition.</div>') + '</section>').join('');
+      const ships = m.shipments.map(s => '<section class="card"><div class="row"><h2>Expédition ' + E(s.reference) + '</h2><span class="grow"></span>' + h.stateTag(s.receivable ? 'À réceptionner' : STAGES[s.stage] || String(s.stage), s.receivable ? 'amber' : '') + '</div><p class="muted">' + E(s.forwarder || NP) + ' · ' + E(s.mode || NP) + '</p>'
+        + (s.boxes.map(b => '<h3>KOMBOX ' + E(b.ref) + ' <small class="muted">' + E(BOXES[b.state] || b.state) + '</small></h3>' + b.orders.map(o => '<div class="muted">Commande ' + E(o.ref) + '</div>' + o.items.map(i => '<div class="list-row"><div class="grow"><b>' + v(i.product) + '</b><div class="muted">Commandé ' + v(i.ordered) + ' · expédié ' + v(i.shipped) + ' · reliquat ' + v(i.missing) + ' · remis ' + v(i.handed) + (i.incident ? ' · incident ouvert' : '') + '</div></div><strong>Attendu ' + v(i.expected) + ' · ' + (i.received == null ? 'Non attesté' : 'Reçu ' + E(i.received) + ' · écart ' + v(i.gap)) + '</strong></div>').join('')).join('')).join('') || '<div class="empty">Aucune KOMBOX confiée à ce relais dans cette expédition.</div>') + '</section>').join('');
       return sum + (ships || '<section class="card"><div class="empty">Aucune expédition à afficher pour ce relais.</div></section>');
     });
     return head + (parts.join('') || note('Aucun marché lisible pour ce rôle.')) + '<section class="card" data-projection="non-projete"><h2>Tri par unité</h2><p class="muted">Le contrôle est lu par article (attestation de réception). Le tri par unité physique : ' + NP + '.</p></section>' + lookupForm(R);

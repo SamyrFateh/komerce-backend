@@ -136,8 +136,10 @@
       if (posts?.stations?.length && posts.responsible === false) { window.location.replace('/admin/hub-poste'); return; }
     }
     const profile = profiles[caps.role];
-    const destinations = Array.isArray(caps.destinations)
-      ? caps.destinations.filter(key => Object.hasOwn(pages, key)) : [];
+    // Un seul Atelier économique (V12d), réservé par la politique de navigation à la Direction et aux responsables de marché.
+    const atelierOnly = key => key !== 'eco' || ['admin', 'market_operator'].includes(caps.role);
+    const destinations = ( Array.isArray(caps.destinations)
+      ? caps.destinations.filter(key => Object.hasOwn(pages, key)) : []).filter(atelierOnly);
     if (!profile || !destinations.length) throw new Error('Accès refusé.');
     // Presentation only; a failed optional asset leaves the existing shell intact.
     let postNavigation;
@@ -1001,9 +1003,29 @@
       const supplierMarket = page === 'stock' && caps.role === 'market_operator'
         ? caps.markets?.find(row => (market === 'ALL' || row.market_code === market) && row.capabilities?.includes('local_offer.manage'))?.market_code : null;
       if (supplierMarket) {
-        const suppliersHost = document.createElement('div');
+        const suppliersPane = document.createElement('div'), suppliersHost = document.createElement('div');
+        suppliersPane.append(suppliersHost);
         suppliersHost.dataset.v44MarketSuppliers = supplierMarket;
-        host.before(suppliersHost);
+        // Deux registres du même métier : deux onglets, jamais deux écrans empilés.
+        const registers = document.createElement('nav');
+        registers.className = 'tabs';
+        registers.dataset.v44StockRegisters = '';
+        registers.setAttribute('aria-label', 'Stock et fournisseurs');
+        const showRegister = suppliers => {
+          host.hidden = suppliers;
+          suppliersPane.hidden = !suppliers;
+          for (const button of registers.children) button.setAttribute('aria-pressed', String((button.dataset.geste === 'stock.onglet.fournisseurs') === suppliers));
+        };
+        for (const [geste, label] of [['stock.onglet.stock', 'Stock local'], ['stock.onglet.fournisseurs', 'Fournisseurs locaux']]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.geste = geste;
+          button.textContent = label;
+          button.addEventListener('click', () => showRegister(geste === 'stock.onglet.fournisseurs'));
+          registers.append(button);
+        }
+        host.before(registers, suppliersPane);
+        showRegister(false);
         loadScript('/dashboards/v44/bridge/suppliers-cockpit.js')
           .then(() => { if (suppliersHost.isConnected) return window.V44SuppliersCockpit.mount(suppliersHost, { market: supplierMarket, actor: 'market', request: (url, options) => window.fetch(url, { ...options, credentials: 'same-origin', cache: 'no-store' }) }); })
           .catch(() => { suppliersHost.textContent = 'Fournisseurs indisponibles ou accès refusé.'; });

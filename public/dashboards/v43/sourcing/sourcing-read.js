@@ -8,10 +8,12 @@ const str=v=>typeof v==='string'&&v.trim()?v:null;
 const runRef=v=>typeof v==='string'&&/^KIR-\d{6,}$/.test(v);
 const candidateRef=v=>typeof v==='string'&&/^KSC-[A-Za-z0-9_-]{1,80}$/.test(v);
 const srcRef=v=>typeof v==='string'&&/^[A-Za-z0-9:_.-]{1,160}$/.test(v);
-const date=v=>str(v)||NP;
+const date=v=>{const at=new Date(str(v)||NaN);return Number.isFinite(at.getTime())?at.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'})+' UTC':NP;};
 // Values from services/import-runtime-runs.js, not a second certification rule.
 const runtimeLabels=Object.freeze({NOT_APPLICABLE:'Non applicable',PENDING:'En attente',BLOCKED:'Bloquée',CERTIFIED:'Certifiée'});
 const passageLabels=Object.freeze({DONE:'Terminé',ACTION_REQUIRED:'Action requise',RUNNING:'En cours',BLOCKED:'Bloqué',NO_RESULT:'Sans résultat'});
+const stageLabels=Object.freeze({SOURCE_CONNECTED:'Connexion à la source',RAW_IMPORT:'Réception des produits',REFINERY:'Nettoyage des fiches',TAXONOMY:'Classement',CERTIFICATION:'Contrôle',CATALOGUE:'Remise au Catalogue'});
+const stageStates=Object.freeze({PENDING:'En attente',RUNNING:'En cours',COMPLETED:'Terminée',FAILED:'Échouée',SKIPPED:'Non nécessaire',BLOCKED:'Bloquée'});
 const knownLabel=(labels,key)=>Object.hasOwn(labels,key)?labels[key]:str(key)?'État non reconnu':NP;
 const rows=v=>Array.isArray(v)?v:[];
 let serial=0, state={tab:'overview',run:null,view:null,source:null,kind:null,item:null,offset:0};
@@ -50,7 +52,7 @@ function render(data){
  const v=window.V43SourcingReference(e);
  let body;
  if(state.view==='source')body=v.source();
- else if(state.view==='history')body=run?v.panel('Détail technique du passage',v.kv([['Passage',run.ref],['Source',run.provider],['Date',run.date],['État',knownLabel(passageLabels,run.status)],['Certification fournisseur',run.runtime]])+v.table(['Étape','État','Traités','Total'],rows(c.selected?.stages).map(s=>[esc(s.key),esc(s.status),esc(num(s.processed)),esc(num(s.total))]))):'<p>Non disponible</p>';
+ else if(state.view==='history')body=run?v.panel('Détail technique du passage',v.kv([['Passage',run.ref],['Source',run.provider],['Date',run.date],['État',knownLabel(passageLabels,run.status)],['Certification fournisseur',run.runtime]])+v.table(['Étape','État','Traités','Total'],rows(c.selected?.stages).map(s=>[esc(stageLabels[s.key]??s.key),esc(stageStates[s.status]??s.status),esc(num(s.processed)),esc(num(s.total))]))):'<p>Non disponible</p>';
  else if(state.view==='population'){
   const p=data.population;
   body=v.panel(({received:'Produits reçus',ready:'Retenus par Sourcing',deferred:'Mis de côté',discarded:'Écartés automatiquement'})[state.kind]+' · '+esc(num(p?.total)),v.table(['Produit','Identifiant source','Situation'],rows(p?.items).map(i=>[str(i.supplier_product_id)?btn(i.product_name??NP,'item',i.supplier_product_id):esc(i.product_name),esc(i.supplier_product_id),esc(i.issue_label)]))+rows(p?.unlisted).map(i=>'<p class="muted">'+esc(i.label)+' : '+esc(num(i.count))+'</p>').join('')+'<p class="muted">Lignes projetées : '+esc(num(p?.listed))+' / '+esc(num(p?.total))+'</p>');

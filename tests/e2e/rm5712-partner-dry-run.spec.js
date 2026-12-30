@@ -359,12 +359,14 @@ test('RM04-06 partners.read VISIBILITÉ : registre des partenaires du marché (�
 });
 test('RM04-07 partners.manage ACTION : créer puis désactiver un partenaire (vrais clics)', async () => {
   const f = await openV43('providers');
+  await f.locator('[data-rm-partner-entry] > summary').click({ timeout: 20000 });
   const form = f.locator('[data-rm-partner-form]');
   await expect(form).toBeVisible({ timeout: 20000 });
   await fillByName(form, { name: 'RM5712 Partenaire ' + RUN, partner_type: 0, contact_name: 'Contact fictif', contact_phone: '+2693444444', address: 'Adresse fictive' });
   const c = await clickWrite(form.locator('button[type="submit"]'), /\/api\/admin\/partners/);
   expect(c.status()).toBeLessThan(400);
   await expectMsg(f, '[data-rm-msg]', /enregistré et relu/);
+  await f.locator('[data-rm-partner-entry] > summary').click();
   const edit = f.locator('[data-rm-partner-form]');
   await edit.locator('select[name="id"]').selectOption({ label: 'RM5712 Partenaire ' + RUN });
   await fillByName(edit, { is_active: 'false' });

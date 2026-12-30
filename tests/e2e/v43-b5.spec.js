@@ -28,6 +28,26 @@ async function mount(page,id,session=caps,reads=[]){
 test('Documentation : parcours autorisé, pas de lecture métier',async({page})=>{const reads=[];await mount(page,'docs',caps,reads);await expect(page.getByRole('heading',{name:'Procédures par responsabilité'})).toBeVisible();await expect(page.locator('[data-km-nav="hub"]')).toBeVisible();await expect(page.locator('[data-km-nav="shipping"]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 test('Paramètres : renvois propriétaires du rendu final, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'settings',caps,reads);await expect(page.getByText('Référentiel de devises et autorité FX')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 test('Certifications : registre direct, décision runtime, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'providers',caps,reads);await expect(page.locator('.km-certification-group')).toHaveCount(1);await page.locator('.km-certification-group summary').click();await expect(page.getByText('Refusé · GAP')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/providers/capabilities']);});
+test('Mon marché : ses informations sont remplies et « Gérer l’équipe » ouvre le registre',async({page})=>{
+ const session={role:'market_operator',central:false,destinations:['markets'],markets:[{market_code:'KM',capabilities:['team.read','team.invite','network.read','market_config.read']}]};
+ await mount(page,'markets',session);
+ const member={membership_id:'11111111-1111-4111-8111-111111111111',user_id:'22222222-2222-4222-8222-222222222222',status:'ACTIVE',is_operating_lead:true,full_name:'Responsable KM',email:'r@example.test',user_role:'market_operator',capabilities:['team.read']};
+ await page.route('**/api/auth/me',r=>r.fulfill({json:{id:'22222222-2222-4222-8222-222222222222',role:'market_operator'}}));
+ await page.route('**/markets/KM/team',r=>r.fulfill({json:{market:{code:'KM',name:'Comores',currency:'KMF'},members:[member],invitations:[],actor_capabilities:['team.read','team.invite'],actor_grantable_capabilities:['team.read']}}));
+ await page.route('**/markets/KM/config',r=>r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2026-12-01T00:00:00Z',lifecycle_status:'ACTIVE',business_timezone:'Indian/Comoro'}}));
+ await page.route('**/network/relais-agents',r=>r.fulfill({json:{agents:[]}}));
+ await page.route('**/api/admin/dashboard/context',r=>r.fulfill({json:{actor:{id:'22222222-2222-4222-8222-222222222222',role:'market_operator'},access:{mode:'market',allowedMarkets:['KM'],defaultMarket:'KM',canViewGlobal:false,capabilities:['team.read','team.invite']},markets:[{code:'KM',name:'Comores',currency:'KMF',is_active:true}]}}));
+ await page.reload();
+ await expect(page.getByText('Mon équipe et mon réseau')).toBeVisible();
+ await expect(page.getByText('Responsable KM')).toBeVisible();
+ await expect(page.getByText('Indian/Comoro').first()).toBeVisible();
+ await expect(page.locator('main')).not.toContainText('Non disponible');
+ await page.getByRole('button',{name:'Voir l’équipe'}).click();
+ await page.locator('[data-b5-market-manager="team"]').click();
+ await expect(page.locator('[data-v44-market-post]')).toContainText('Membres');
+ await expect(page.locator('[data-v44-market-post]')).not.toContainText('Gestion indisponible');
+ await expect(page.getByRole('button',{name:'+ Inviter un collaborateur'})).toBeVisible();
+});
 test('Accès direct sans destination : refus sans lecture métier',async({page})=>{const reads=[];await mount(page,'settings',{...caps,destinations:[]},reads);await expect(page.locator('[data-v43-denied]')).toBeVisible();expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 
 // Comparaison finale de ce premier sous-lot à données équivalentes. Les lectures
@@ -156,8 +176,8 @@ test('Communications : documents, notifications, filtres et états distincts',as
  await page.getByRole('button',{name:'Consulter FAC-1',exact:true}).click();
  await expect(page.getByRole('button',{name:'Télécharger le PDF privé'})).toBeVisible();
  await page.getByRole('button',{name:'Notifications émises'}).click();
- await expect(page.getByText('order_created')).toBeVisible();
- await expect(page.getByRole('row').filter({hasText:'order_created'}).getByText('Envoyé',{exact:true})).toBeVisible();
+ await expect(page.getByText('Commande enregistrée')).toBeVisible();
+ await expect(page.getByRole('row').filter({hasText:'Commande enregistrée'}).getByText('Envoyé',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Suivi des émissions'}).click();
  await expect(page.getByText('Notifications envoyées')).toBeVisible();
  await page.locator('#cc-query').fill('absent');

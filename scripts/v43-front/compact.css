@@ -788,3 +788,11 @@ body.km-compact-module #other-actions .v43-check { display: flex; flex-direction
 body.km-compact-module #other-actions .v43-check input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
 body.km-compact-module #other-actions [data-wform][hidden] { display: none; }
 .l5-identities :is(th,td):nth-child(n+3) {white-space:nowrap;}
+
+/* Consultation du relais : aucun scan possible, donc aucun scanner à montrer. */
+html body[data-relay-reading] :is(#scanDock, #app .scannerbar) { display: none; }
+/* La caisse du marché se lit et se gère dans Finance, dans sa monnaie : pas de seconde caisse en lecture ici. */
+html body[data-relay-reading="shell"] .v43-nav .tab:has([data-id="funds"]) { display: none; }
+
+/* « Autres actions » s'aligne sur le contenu de la page. */
+body.km-compact-module[data-destination="finance"] #other-actions { padding-inline: 24px; box-sizing: border-box; }

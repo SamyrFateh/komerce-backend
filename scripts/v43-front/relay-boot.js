@@ -492,6 +492,8 @@
       },
     };
     new MutationObserver(sync).observe(app, { childList: true });
+    // Consultation : l'écran le dit une fois, sans montrer un scanner inutilisable.
+    if (state._relay && state._relay.canScan !== true && document.body?.dataset) document.body.dataset.relayReading = /[?&]v44_shell=1/.test(location.search) ? 'shell' : '';
     if (nativeMount) native = nativeMount(state, trackingAccess);
     else window.V43HubRender(state);
     if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();

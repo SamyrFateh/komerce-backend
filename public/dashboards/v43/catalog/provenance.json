@@ -1,7 +1,7 @@
 {
  "destination": "catalog",
  "status": "partial",
- "generatedSha256": "be9d2cf4b96b76f2577264b00589e745618334b026133b63076390ce4ddf13a1",
+ "generatedSha256": "077afe91aa2059608d19d1ba60d62862fa1137832b7589ba69dc4aeef3a2e120",
  "modules": {
   "catalog-reference.generated": {
    "partial": true,
@@ -41,6 +41,7 @@
     "classification": 1,
     "editorial": 1,
     "approval": 1,
+    "cards-known": 1,
     "rows": 1,
     "cards": 1,
     "search-enter": 1,
@@ -70,7 +71,7 @@
     "tax-label": 1,
     "tax-edit-label": 1
    },
-   "generatedSha256": "da2c8e86182c3db6acca9f7ef9bfc4770e6c6fb5114779146761574c3c88ca40"
+   "generatedSha256": "77bebbdd562ce29f7bba6e451eb50a025e7a40470d69f05a26a60724bb1f4fcb"
   },
   "catalog-dossier.generated": {
    "partial": true,

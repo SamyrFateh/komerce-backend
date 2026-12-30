@@ -425,9 +425,9 @@
           const summary = board.ownerDocument.createElement('summary');
           summary.textContent = 'Contenu · ' + (Array.isArray(box.contents) ? box.contents.reduce((n,c)=>n+(Number(c.quantity)||0),0)+' article(s)' : 'non disponible');
           detail.append(summary);
-          const context = board.ownerDocument.createElement('p');
-          context.textContent = [box.market, box.destination, box.weight == null ? null : 'Poids brut : '+box.weight+' kg', 'Capacité non renseignée'].filter(Boolean).join(' · ');
-          detail.append(context);
+          const facts = board.ownerDocument.createElement('p');
+          facts.textContent = [box.market, box.destination, box.weight == null ? null : 'Poids brut : '+box.weight+' kg', 'Capacité non renseignée'].filter(Boolean).join(' · ');
+          detail.append(facts);
           for (const c of box.contents || []) {
             const line = board.ownerDocument.createElement('p');
             line.textContent = [c.product || 'Produit non renseigné', c.quantity == null ? null : '× '+c.quantity, c.order, c.po].filter(Boolean).join(' · ');

@@ -1087,6 +1087,11 @@
     cancelled:'Annulée',refunded:'Remboursée'
   });
   const orderLabel=value=>value==null?'Non disponible':Object.hasOwn(orderLabels,value)?orderLabels[value]:'État non reconnu ('+value+')';
+  const paymentStates=Object.freeze({pending:'En attente',paid:'Payé',confirmed:'Confirmé',partially_paid:'Payé en partie',failed:'Échoué',refunded:'Remboursé',partially_refunded:'Remboursé en partie',cancelled:'Annulé'});
+  const paymentModes=Object.freeze({cash_relais:'Espèces au relais',card:'Carte',stripe:'Carte',stripe_card:'Carte',paypal:'PayPal',wallet:'Portefeuille Komerce',mobile_money:'Mobile money'});
+  // Un code inconnu reste visible tel quel : il n'est jamais traduit au hasard.
+  const known=(labels,value)=>value==null?null:labels[value]??value;
+  const orderMoment=at=>typeof at==='string'&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):null;
   const orderAmount=row=>row.amount!=null&&/^[A-Z]{3}$/.test(row.currency||'')&&Number.isFinite(Number(row.amount))
     ?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(row.amount))+' '+row.currency:'—';
   const orderDate=at=>typeof at==='string'&&Number.isFinite(Date.parse(at))?new Date(at).toLocaleDateString('fr-FR'):'—';
@@ -1196,9 +1201,9 @@
   function orderBody(view,payload){
     const order=payload.order;
     if(tab==='Articles')return view.table(['Article','Quantité'],(payload.items??[]).map(row=>[row.product_name,row.quantity]));
-    if(tab==='Paiements')return view.infoRows([['État',order.payment?.status],['Mode',order.payment?.mode],['Montant',order.payment?.market_total_available?order.payment.market_total+' '+order.payment.market_currency:null]]);
-    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status)+' · '+String(row.status??'Non disponible'),row.created_at,row.note]));
-    return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',orderLabel(order.status)],['Code état',order.status],['Relais',order.destination?.relais?.name],['Créée le',order.created_at]]);
+    if(tab==='Paiements')return view.infoRows([['État',known(paymentStates,order.payment?.status)],['Mode',known(paymentModes,order.payment?.mode)],['Montant',order.payment?.market_total_available?orderAmount({amount:order.payment.market_total,currency:order.payment.market_currency}):null]]);
+    if(tab==='Traçabilité')return view.table(['État','Date','Note'],(payload.history??[]).map(row=>[orderLabel(row.status),orderMoment(row.created_at),row.note]));
+    return view.infoRows([['Référence',order.reference],['Marché',order.market?.code],['État',orderLabel(order.status)],['Relais',order.destination?.relais?.name],['Créée le',orderMoment(order.created_at)]]);
   }
   function canOpenClientOrder(row){
     const code=row?.market?.code;
@@ -1218,8 +1223,8 @@
         return '<tr><td>'+link+'</td><td>'+esc(orderLabel(row.status))+'</td><td>'+esc(code)+'</td></tr>';
       }).join('')+'</tbody></table></div>';
     }
-    if(tab==='Historique')return view.table(['Événement','Date'],(payload.timeline??[]).map(row=>[row.title??row.type,row.at??row.created_at]));
-    return view.infoRows([['Compte',payload.client.name],['Commandes',payload.summary?.orders_total],['Première commande',payload.client.first_order_at],['Dernière commande',payload.client.last_order_at]]);
+    if(tab==='Historique')return view.table(['Événement','Date'],(payload.timeline??[]).map(row=>[row.title??row.type,orderMoment(row.at??row.created_at)]));
+    return view.infoRows([['Compte',payload.client.name],['Commandes',payload.summary?.orders_total],['Première commande',orderMoment(payload.client.first_order_at)],['Dernière commande',orderMoment(payload.client.last_order_at)]]);
   }
   function communicationsContext(){
     if(orders&&allowedReference(record?.order?.reference))return {orderReference:record.order.reference};

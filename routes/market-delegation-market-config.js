@@ -29,7 +29,8 @@ const log = require('../utils/logger').child({ module: 'market-delegation-market
 // central, is_active porte la même autorité que market.create et reste
 // central (cf. market_config.update = CENTRAL_ONLY dans
 // config/market-delegation-capabilities.js). Une fois ces champs exclus, ce
-// qui reste à lire est le libellé et la date d'ouverture du marché — cette
+// qui reste à lire est le libellé, la date d'ouverture, l'état et le fuseau du
+// marché : son responsable doit savoir s'il est ouvert, il ne le décide pas. Cette
 // route ne prétend pas exposer une "configuration" plus riche qu'elle ne
 // l'est réellement.
 const CAPABILITY = 'market_config.read';
@@ -60,7 +61,7 @@ router.get(
       const { market_id: marketId, market_code: marketCode } = req.marketDelegatedCapability;
 
       const { rows } = await db.query(
-        `SELECT name, created_at FROM markets WHERE id = $1`,
+        `SELECT name, created_at, lifecycle_status, business_timezone FROM markets WHERE id = $1`,
         [marketId]
       );
       if (!rows.length) {
@@ -71,6 +72,8 @@ router.get(
         market_code: marketCode,
         name: rows[0].name,
         created_at: rows[0].created_at,
+        lifecycle_status: rows[0].lifecycle_status,
+        business_timezone: rows[0].business_timezone,
       });
     } catch (err) {
       log.error({ err, marketCode: req.params.marketCode }, '[market-delegation-market-config] read failed');
