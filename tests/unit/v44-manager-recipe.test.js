@@ -46,3 +46,8 @@ test('le responsable réel voit « Ma recette », jamais la Commande 360° de re
  const nav=read('public/dashboards/v44/bridge/post-navigation.js');expect(nav).toMatch(/managerRecipe===true\?guidedRecipeUrl/);
  expect(nav).toMatch(/key==='orders'&&recipe\)/);expect(read('routes/market-delegation-session.js')).toMatch(/managerRecipe = guidedRecipe \|\| projection\.role === 'market_operator'/);
 });
+test('« Rien à traiter » se choisit sans phrase, seulement là où l’écran peut être vide',()=>{
+ expect(R.canSave('rien','')).toBe(true);expect(R.MISSIONS.filter(m=>m.empty).map(m=>m.id)).toEqual(['alertes','litige','invendus']);
+ const s=R.clean({answers:{litige:{verdict:'rien',note:''},prix:{verdict:'rien',note:''}}});expect(Object.keys(s.answers)).toEqual(['litige']);
+ expect(R.report('Congo',s,caps,'CM','x')).toContain('Répondre à un litige : Aucun litige');
+});

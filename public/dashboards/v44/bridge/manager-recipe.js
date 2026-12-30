@@ -26,7 +26,7 @@
   ['produits','vendre','Mettre un produit en vente','Produits › Catalogue','catalog','catalog.expose',['Ouvrez l’onglet « À publier », puis un produit.','Indiquez votre prix : la fiche montre ce qu’il vous reste par pièce.','« Publier ».'],'Le produit passe dans « En vente ».',{writes:true,read:'catalogue'}],
   ['boutique','vendre','Le voir comme un client','Votre boutique','boutique','catalog.expose',['Cherchez le produit que vous venez de publier.','Ouvrez-le : photo, nom, prix et choix possibles.'],'Le prix affiché est exactement le vôtre.'],
   ['prix','vendre','Changer un prix','Produits › Catalogue','catalog','pricing.decide',['Ouvrez l’onglet « En vente », puis le produit.','Changez le prix, puis « Enregistrer le prix ».'],'La liste et la boutique montrent le nouveau prix.',{writes:true}],
-  ['retrait','vendre','Retirer un produit, puis le remettre','Produits › Catalogue','catalog','catalog.expose',['Dans « En vente », ouvrez le produit, puis « Retirer de la vente ».','Vérifiez qu’il a disparu de la boutique.','Rouvrez-le, puis « Remettre en vente ».'],'Il disparaît, puis revient avec le même prix.',{writes:true,read:'catalogue'}],
+  ['retrait','vendre','Retirer un produit, puis le remettre','Produits › Catalogue','catalog','catalog.expose',['Dans « En vente », ouvrez le produit, puis « Retirer de la vente ».','Vérifiez qu’il a disparu de la boutique.','Il est maintenant en bas de « En vente », marqué « Retiré de la vente » : rouvrez-le, puis « Remettre en vente ».'],'Il disparaît, puis revient avec le même prix.',{writes:true,read:'catalogue'}],
   ['commande','suivre','Retrouver une commande','Commandes › Commandes','orders','dashboard.market.read',['Faites passer une commande dans votre boutique, avec paiement au relais.','Actualisez cet écran et ouvrez la commande par sa référence.'],'Le client, les articles, le relais et le montant sont exacts.',{writes:true,read:'commandes'}],
   ['clients','suivre','Retrouver un client','Commandes › Clients','clients','client.read',['Cherchez le client de cette commande, puis ouvrez sa fiche.'],'Sa commande y figure ; aucun client d’un autre pays n’apparaît.',{read:'clients'}],
   ['transport','suivre','Savoir où en sont les commandes','Accueil › Chaîne opérationnelle','ops','operations.read',['Lisez les six étapes, de la commande à la remise.','Cliquez sur une étape pour voir ses commandes.'],'Vous savez dire où est chaque commande et ce qui la bloque.'],
@@ -35,11 +35,13 @@
   ['ventes','argent','Lire mes ventes','Commandes › Ventes','commerce','dashboard.market.read',['Comparez les ventes payées et les paiements en attente.'],'Les chiffres correspondent aux commandes que vous connaissez.'],
   ['caisse','argent','Savoir qui détient l’argent','Argent › Finance & caisse','cash','finance.read',['Dans « Situation », lisez « Qui détient l’argent ».','Ouvrez « Trésorerie », puis « Journal & rapprochement ».'],'Chaque montant a un responsable, et vous repérez les retards.',{read:'caisse'}],
   ['resultat','argent','Comprendre mon résultat','Argent › Atelier économique','eco','pricing.read',['Lisez « Situation », puis ouvrez « Rentabilité ».'],'Vous savez expliquer votre résultat, ou dire ce qui manque pour le calculer.'],
-  ['alertes','imprevus','Traiter une alerte','Accueil › Alertes & exceptions','action','decision_signal.manage',['Ouvrez une alerte et prenez-la en charge.'],'L’alerte change d’état et votre nom y figure.',{writes:true,read:'alertes'}],
-  ['litige','imprevus','Répondre à un litige','Commandes › Clients','clients','client.case.handle',['Descendez à « Litiges clients » et ouvrez un dossier.'],'Vous comprenez la demande du client et la décision possible.',{read:'litiges'}],
-  ['invendus','imprevus','Examiner un invendu','Produits › Fournisseurs & stock local','stock','operations.read',['Dans « Stock local », ouvrez l’onglet « Invendus ».'],'Vous savez d’où vient l’article et ce qu’on peut en faire.'],
- ].map(([id,chapter,title,menu,page,right,how,expect,o={}])=>({id,chapter,title,menu,page,right,how,expect,writes:o.writes===true,read:o.read||null}));
- const VERDICTS={ok:'Ça marche',ko:'Problème',na:'Pas possible'},NOTE_MAX=500,KEY='km-v44-recette-marche:',OLD='km-v44-manager-recipe:',SHOTS='/dashboards/v44/bridge/gestes/';
+  ['alertes','imprevus','Traiter une alerte','Accueil › Alertes & exceptions','action','decision_signal.manage',['Ouvrez une alerte et prenez-la en charge.'],'L’alerte change d’état et votre nom y figure.',{writes:true,read:'alertes',empty:'Aucune alerte'}],
+  ['litige','imprevus','Répondre à un litige','Commandes › Clients','clients','client.case.handle',['Descendez à « Litiges clients » et ouvrez un dossier.'],'Vous comprenez la demande du client et la décision possible.',{read:'litiges',empty:'Aucun litige'}],
+  ['invendus','imprevus','Examiner un invendu','Produits › Fournisseurs & stock local','stock','operations.read',['Dans « Stock local », ouvrez l’onglet « Invendus ».'],'Vous savez d’où vient l’article et ce qu’on peut en faire.',{empty:'Aucun invendu'}],
+ ].map(([id,chapter,title,menu,page,right,how,expect,o={}])=>({id,chapter,title,menu,page,right,how,expect,writes:o.writes===true,read:o.read||null,empty:o.empty||null}));
+ const VERDICTS={ok:'Ça marche',ko:'Problème',na:'Pas possible',rien:'Rien à traiter'},NOTE_MAX=500,KEY='km-v44-recette-marche:',OLD='km-v44-manager-recipe:',SHOTS='/dashboards/v44/bridge/gestes/';
+ /** « Rien à traiter » n'existe que là où l'écran peut légitimement être vide : une alerte, un litige, un invendu. */
+ const choicesOf=m=>Object.entries(VERDICTS).filter(([id])=>id!=='rien'||m.empty).map(([id,text])=>[id,id==='rien'?m.empty:text]);
  const byId=id=>MISSIONS.find(m=>m.id===id)||null;
  /** Admin central : voit la recette de chaque pays ; responsable : ses droits délégués sur ce pays. */
  const scope=(caps,market)=>['admin','market_operator'].includes(caps?.role)?(caps.markets||[]).find(m=>m.market_code===market&&/^[A-Z]{2}$/.test(market))||null:null;
@@ -53,10 +55,10 @@
   const out={active:null,start:null,small:false,answers:{}};if(!raw||typeof raw!=='object')return out;
   if(byId(raw.active))out.active=raw.active;out.small=raw.small===true;
   if(byId(raw.start?.id)&&facts(raw.start.facts))out.start={id:raw.start.id,facts:facts(raw.start.facts)};
-  for(const m of MISSIONS){const a=raw.answers?.[m.id];if(a&&Object.hasOwn(VERDICTS,a.verdict)&&typeof a.note==='string')out.answers[m.id]={verdict:a.verdict,note:a.note.slice(0,NOTE_MAX),at:String(a.at||''),seen:typeof a.seen==='string'?a.seen.slice(0,200):''};}
+  for(const m of MISSIONS){const a=raw.answers?.[m.id];if(a&&Object.hasOwn(VERDICTS,a.verdict)&&(a.verdict!=='rien'||m.empty)&&typeof a.note==='string')out.answers[m.id]={verdict:a.verdict,note:a.note.slice(0,NOTE_MAX),at:String(a.at||''),seen:typeof a.seen==='string'?a.seen.slice(0,200):''};}
   return out;
  }
- const canSave=(verdict,note)=>Object.hasOwn(VERDICTS,verdict)&&(verdict==='ok'||String(note||'').trim().length>=3);
+ const canSave=(verdict,note)=>Object.hasOwn(VERDICTS,verdict)&&(['ok','rien'].includes(verdict)||String(note||'').trim().length>=3);
  /** Relevé lisible, avec le changement constaté depuis l'ouverture de la mission. */
  const tell=(now,before)=>(now||[]).map(([label,n],i)=>label+' : '+(before?.[i]?.[0]===label&&before[i][1]!==n?before[i][1]+' → '+n:n)).join(' · ');
  const store=(owner,market,storage)=>({
@@ -67,8 +69,8 @@
  const next=(state,caps,market,from)=>{const at=MISSIONS.findIndex(m=>m.id===from),order=[...MISSIONS.slice(at+1),...MISSIONS.slice(0,at+1)];return order.find(m=>allowed(m,caps,market)&&!state.answers[m.id])||null;};
  function report(place,state,caps,market,date){
   const count=v=>MISSIONS.filter(m=>state.answers[m.id]?.verdict===v).length,open=MISSIONS.filter(m=>allowed(m,caps,market)&&!state.answers[m.id]).length;
-  const lines=['Recette du responsable de marché · '+place,'Date : '+date,count('ok')+' réussie(s) · '+count('ko')+' problème(s) · '+count('na')+' impossible(s) · '+open+' à faire'];
-  const add=m=>{const a=state.answers[m.id];lines.push('- '+m.title+' : '+(a?VERDICTS[a.verdict]:allowed(m,caps,market)?'À faire':'Droit non attribué'));if(a?.note)lines.push('  '+a.note);if(a?.seen)lines.push('  Relevé Komerce : '+a.seen);};
+  const lines=['Recette du responsable de marché · '+place,'Date : '+date,count('ok')+' réussie(s) · '+count('ko')+' problème(s) · '+count('na')+' impossible(s) · '+(count('rien')?count('rien')+' sans objet · ':'')+open+' à faire'];
+  const add=m=>{const a=state.answers[m.id];lines.push('- '+m.title+' : '+(a?a.verdict==='rien'?m.empty:VERDICTS[a.verdict]:allowed(m,caps,market)?'À faire':'Droit non attribué'));if(a?.note)lines.push('  '+a.note);if(a?.seen)lines.push('  Relevé Komerce : '+a.seen);};
   // Les problèmes d'abord : c'est ce que Komerce doit lire en premier.
   const bad=MISSIONS.filter(m=>['ko','na'].includes(state.answers[m.id]?.verdict));if(bad.length){lines.push('','À CORRIGER');bad.forEach(add);}
   for(const [key,label] of Object.entries(CHAPTERS)){const rest=MISSIONS.filter(m=>m.chapter===key&&!bad.includes(m));if(rest.length){lines.push('',label.toUpperCase());rest.forEach(add);}}
@@ -92,7 +94,7 @@
    const actions=el('div',null,zone,'actions'),ok=button('Enregistrer et continuer',actions,'primary',()=>keep(verdict));
    // « Ça marche » suffit : la mission suivante s'ouvre. Un problème demande une phrase.
    let verdict=a.verdict;const sync=()=>{ok.disabled=!canSave(verdict,note.value);label.hidden=actions.hidden=!['ko','na'].includes(verdict);for(const b of choices.children)b.setAttribute('aria-pressed',String(b.dataset.verdict===verdict));};
-   for(const [id,text] of Object.entries(VERDICTS)){const b=button(text,choices,'',()=>{if(id==='ok'){note.value='';keep('ok');return;}verdict=id;draft={verdict,note:note.value};sync();note.focus();});b.dataset.verdict=id;}
+   for(const [id,text] of choicesOf(m)){const b=button(text,choices,'',()=>{if(['ok','rien'].includes(id)){note.value='';keep(id);return;}verdict=id;draft={verdict,note:note.value};sync();note.focus();});b.dataset.verdict=id;}
    note.addEventListener('input',()=>{draft={verdict,note:note.value};sync();});sync();
   }
   function mission(card,m){
@@ -109,7 +111,7 @@
   }
   function summary(card){
    const text=()=>report(place,state,caps,market,new Date().toLocaleDateString('fr-FR')),n=v=>MISSIONS.filter(m=>state.answers[m.id]?.verdict===v).length,left=usable.filter(m=>!state.answers[m.id]).length;
-   card.dataset.mission='bilan';const h=el('h2',left?'Mon bilan · en cours':'Mon bilan',card);h.tabIndex=-1;const tiles=el('div',null,card,'tiles');for(const [v,t] of [[n('ok'),'réussies'],[n('ko'),'problèmes'],[n('na'),'impossibles'],[left,'à faire']]){const d=el('div',null,tiles);el('strong',v,d);el('span',t,d);}
+   card.dataset.mission='bilan';const h=el('h2',left?'Mon bilan · en cours':'Mon bilan',card);h.tabIndex=-1;const tiles=el('div',null,card,'tiles');for(const [v,t] of [[n('ok'),'réussies'],[n('ko'),'problèmes'],[n('na'),'impossibles'],...(n('rien')?[[n('rien'),'sans objet']]:[]),[left,'à faire']]){const d=el('div',null,tiles);el('strong',v,d);el('span',t,d);}
    const bad=MISSIONS.filter(m=>['ko','na'].includes(state.answers[m.id]?.verdict));if(bad.length){el('h3','À corriger',card);const ul=el('ul',null,card,'bad');for(const m of bad){const li=el('li',null,ul);button(m.title,li,'link',()=>select(m.id,true));el('span',' — '+state.answers[m.id].note,li);}}
    const said=el('p','',card,'muted');said.setAttribute('role','status');const actions=el('div',null,card,'actions');
    if(typeof win.navigator.share==='function')button('Envoyer mon bilan',actions,'primary',async()=>{try{await win.navigator.share({title:'Recette '+place,text:text()});}catch{/* Partage annulé : rien n'est perdu. */}});
@@ -124,7 +126,7 @@
    const trip=el('div',null,host,'trip'),nav=el('nav',null,trip,'card steps'),card=el('div',null,trip,'card');nav.setAttribute('aria-label','Missions');let chapter='';
    MISSIONS.forEach((m,i)=>{if(m.chapter!==chapter){chapter=m.chapter;el('h3',CHAPTERS[chapter],nav);}
     const a=state.answers[m.id],can=allowed(m,caps,market),b=button(null,nav,'',()=>{select(m.id,win.matchMedia('(max-width:899px)').matches);host.querySelector('[data-mission] h2')?.focus({preventScroll:true});});b.dataset.verdict=a?.verdict||(can?'':'off');if(m.id===shown)b.setAttribute('aria-current','step');
-    el('i',a?({ok:'✓',ko:'!',na:'–'})[a.verdict]:String(i+1),b);const t=el('span',m.title,b);if(a&&a.verdict!=='ok'||!can)el('small',a?VERDICTS[a.verdict]:'Droit non attribué',t);});
+    el('i',a?({ok:'✓',ko:'!',na:'–',rien:'✓'})[a.verdict]:String(i+1),b);const t=el('span',m.title,b);if(a&&a.verdict!=='ok'||!can)el('small',a?a.verdict==='rien'?m.empty:VERDICTS[a.verdict]:'Droit non attribué',t);});
    if(done||!shown)summary(card);else mission(card,byId(shown));
   }
   select(state.active||next(state,caps,market,null)?.id||null);
@@ -135,8 +137,9 @@
   if(doc.querySelector('[data-v44-guide]'))return null;
   const market=(caps?.markets||[]).map(m=>m.market_code).find(code=>scope(caps,code)&&store(owner,code,win.localStorage).read().active);if(!market)return null;
   const {el,button}=tools(doc),box=store(owner,market,win.localStorage),state=box.read(),bar=el('section',null,doc.body);bar.dataset.v44Guide='marche';bar.setAttribute('aria-label','Recette du responsable');doc.body.classList.add('v44-guide-open');
-  let help=true,asking='',said='';const save=()=>box.write(state),close=()=>{bar.remove();doc.body.classList.remove('v44-guide-open');};
-  async function finish(m,verdict,note){const seen=tell(await measure(json,m,market),state.start?.id===m.id?state.start.facts:null);record(state,m.id,verdict,note,seen);const n=next(state,caps,market,m.id);said='« '+m.title+' » : '+VERDICTS[verdict].toLowerCase()+(seen?' · '+seen:'')+'.';asking='';state.active=n?.id||null;save();draw();}
+  let help=true,asking='',said='';const fit=typeof win.ResizeObserver==='function'?new win.ResizeObserver(()=>doc.documentElement.style.setProperty('--v44-guide-height',bar.getBoundingClientRect().height+'px')):null;fit?.observe(bar);
+  const save=()=>box.write(state),close=()=>{fit?.disconnect();doc.documentElement.style.removeProperty('--v44-guide-height');bar.remove();doc.body.classList.remove('v44-guide-open');};
+  async function finish(m,verdict,note){const seen=tell(await measure(json,m,market),state.start?.id===m.id?state.start.facts:null);record(state,m.id,verdict,note,seen);const n=next(state,caps,market,m.id);said='« '+m.title+' » : '+(verdict==='rien'?m.empty:VERDICTS[verdict]).toLowerCase()+(seen?' · '+seen:'')+'.';asking='';state.active=n?.id||null;save();draw();}
   function draw(){
    const m=byId(state.active);bar.replaceChildren();bar.classList.toggle('is-small',state.small);
    const toggle=button(state.small?'Ma recette ▴':'Réduire',null,'v44-guide-toggle',()=>{state.small=!state.small;save();draw();});toggle.setAttribute('aria-expanded',String(!state.small));
@@ -149,7 +152,7 @@
    else if(help){const list=el('ol',null,text,'v44-guide-how');for(const line of m.how)el('li',line,list);el('span','Vous devez voir : '+m.expect,text,'v44-guide-todo');}
    if(here||m.page==='boutique'){
     if(asking){const form=el('form',null,text,'v44-guide-note'),input=el('input',null,form);input.maxLength=NOTE_MAX;input.placeholder='Qu’est-ce qui ne va pas ?';input.setAttribute('aria-label','Qu’est-ce qui ne va pas ?');const ok=el('button','Enregistrer',form,'primary');ok.type='submit';ok.disabled=true;input.addEventListener('input',()=>{ok.disabled=!canSave(asking,input.value);});form.addEventListener('submit',e=>{e.preventDefault();if(canSave(asking,input.value))void finish(m,asking,input.value);});button('Annuler',form,'',()=>{asking='';draw();});input.focus();}
-    else for(const [id,label] of Object.entries(VERDICTS))button(label,actions,id==='ok'?'primary':'',()=>{if(id==='ok')void finish(m,'ok','');else{asking=id;draw();}});
+    else for(const [id,label] of choicesOf(m))button(label,actions,id==='ok'?'primary':'',()=>{if(['ok','rien'].includes(id))void finish(m,id,'');else{asking=id;draw();}});
     if(here){const b=button(help?'Masquer les gestes':'Voir les gestes',actions,'',()=>{help=!help;draw();});b.setAttribute('aria-expanded',String(help));}
    }
    back();actions.append(toggle);

@@ -33,6 +33,7 @@
  * `detail`/`selection` reçus en paramètre, jamais lu depuis un state legacy.
  */
 
+import { fmtMarketAmount } from './b-market-price-format.js';
 import { fmtPrice } from './b-utils.js';
 import { bus } from './b-bus.js';
 import { state, getRequestedTransportRail } from './b-store.js';
@@ -135,6 +136,14 @@ export function getCurrentPrice(detail, selection) {
   return unit?.price_kmf ?? detail?.pricing?.price_kmf ?? null;
 }
 
+/** Prix affiché : celui que le pays a décidé, dans sa monnaie, sans repasser par le KMF arrondi. */
+export function fmtDetailPrice(detail, priceKmf, qty = 1) {
+  const local = detail?.pricing?.market_price;
+  return local?.amount != null && priceKmf === detail.pricing.price_kmf
+    ? fmtMarketAmount(Number(local.amount) * qty, local.currency)
+    : fmtPrice(priceKmf * qty);
+}
+
 /**
  * Sous-total = prix courant × quantité (bornée à 1 minimum). Retourne null
  * si aucun prix n'est disponible (contrat incomplet) : c'est à l'appelant de
@@ -161,7 +170,7 @@ export function renderSubtotalInto(el, detail, selection, qty) {
   }
   el.textContent = 'Sous-total : ';
   const strong = document.createElement('strong');
-  strong.textContent = fmtPrice(total);
+  strong.textContent = fmtDetailPrice(detail, getCurrentPrice(detail, selection), Math.max(1, Number(qty) || 1));
   el.appendChild(strong);
 }
 
