@@ -473,7 +473,7 @@ dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24p
 .km-invite :is(.km-invite-card,.km-invite-steps){padding:26px;border:1px solid var(--km-color-line);border-radius:12px;background:#fdfaf5}
 .km-invite h2{margin:0 0 4px;font-size:22px}.km-invite p{margin:0}.km-invite-lead{color:var(--km-color-muted)}
 .km-invite .km-invite-form{display:grid;gap:24px;margin-top:22px}.km-invite-who{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.km-central-user-content:has(>.km-invite){--km-action-control-height:48px}.km-invite .km-invite-who input{font-size:16px}
+.km-invite .km-invite-who input{font-size:16px}
 .km-central-user-content .km-invite .km-invite-countries{padding:0;border:0}.km-invite legend{padding:0;margin-bottom:10px;font-size:14px;font-weight:700}
 .km-invite-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
 .km-central-user-content .km-invite .km-invite-grid label{position:relative;display:block;min-height:0;padding:20px 12px 16px;border:2px solid var(--km-color-line);border-radius:12px;background:#fff;text-align:center;cursor:pointer}
@@ -481,6 +481,8 @@ dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24p
 .km-invite-grid strong{display:grid;justify-items:center;gap:10px;font-size:15px}.km-invite-grid strong .km-flag{width:66px;height:44px;margin:0;border-radius:5px}
 .km-invite .km-invite-grid input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .km-invite-grid label:has(:checked)::after{content:'✓';position:absolute;top:-10px;right:-10px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--km-color-accent);color:#fff;font-weight:700}
+/* Porté par la grille des actions (dont un identifiant) : la hauteur du formulaire d'invitation se règle sur sa variable. */
+.km-invite{--km-action-control-height:48px}
 html body .km-central-users-dialog .km-central-user-content .km-invite .km-invite-who input{background:#fff}
 .km-central-user-content .km-invite button{min-height:48px;padding:0 22px;border-radius:9px;font-weight:700}.km-central-user-content .km-invite button.primary{border-color:var(--km-color-accent);background:var(--km-color-accent);color:#fff}
 .km-central-user-content .km-invite .km-invite-form .km-invite-hint:not(:empty){border-color:#f1c9c4;background:#fdeeea;color:#a73527;font-weight:600}
