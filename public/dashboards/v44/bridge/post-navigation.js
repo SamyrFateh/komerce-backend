@@ -260,7 +260,8 @@
         if(controls.length)rows.push({...group,controls});
       }
       // Une seule entrée : la recette du responsable, dans la page de la visite guidée.
-      if(recipe&&rows.length){const link=make('a',role==='admin'?'Recette des responsables':'Ma recette');link.dataset.v44PlayRecipe='';link.href=recipe+(recipe.includes('?')?'&':'?')+'recette=1';rows.at(-1).controls.push(link);}
+      const own=recipe||(role==='market_operator'&&contract.caps?.managerRecipe===true?guidedRecipeUrl(role,destinations,{...contract.caps,guidedRecipe:true},contract.market?.()):null);
+      if(own&&rows.length){const link=make('a',role==='admin'?'Recette des responsables':'Ma recette');link.dataset.v44PlayRecipe='';link.href=own+(own.includes('?')?'&':'?')+'recette=1';rows.at(-1).controls.push(link);}
     }else{
       const place=node=>entries.findIndex(entry=>entry.id===node.dataset.v44MockEntry),controls=[...primary.values()].flat().sort((a,b)=>place(a)-place(b));
       if(role==='agent_hub')controls.push(...hubControls(doc));

@@ -19,10 +19,10 @@ test('projection failure is forwarded without sending a successful response', as
   const error = new Error('unavailable'); getSessionCapabilities.mockRejectedValue(error); const res = response(); const next = jest.fn();
   await handler({ user: { id: 'own' } }, res, next); expect(next).toHaveBeenCalledWith(error); expect(res.json).not.toHaveBeenCalled();
 });
-test.each([['admin', [], true], ['market_operator', [], false], ['market_operator', [{ '?column?': 1 }], true]])(
+test.each([['admin', [], true], ['agent_hub', [], false], ['market_operator', [], false], ['market_operator', [{ '?column?': 1 }], true]])(
   'recette guidée : %s, marqueur de recette %j → %s', async (role, marked, expected) => {
     getSessionCapabilities.mockResolvedValue({ role, central: false, markets: [], destinations: ['orders'] });
     db.query.mockResolvedValue({ rows: marked }); const res = response();
     await handler({ user: { id: 'own' } }, res, jest.fn());
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ role, guidedRecipe: expected }));
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ role, guidedRecipe: expected, managerRecipe: expected || role === 'market_operator' }));
   });

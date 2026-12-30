@@ -369,7 +369,7 @@
     };
     // Recette guidée en cours : la barre d'accompagnement suit la personne dans ses écrans natifs. Rien n'est chargé sinon.
     try{
-      const guided=prefix=>Object.keys(window.localStorage).some(key=>key.startsWith(prefix)),lead=['admin','market_operator'].includes(caps.role)&&caps.guidedRecipe!==false&&guided('km-v44-recette-marche:');
+      const guided=prefix=>Object.keys(window.localStorage).some(key=>key.startsWith(prefix)),lead=['admin','market_operator'].includes(caps.role)&&(caps.guidedRecipe!==false||caps.managerRecipe===true)&&guided('km-v44-recette-marche:');
       if(lead||['admin','market_operator','agent_hub','agent_relais','agent_transitaire'].includes(caps.role)&&guided('km-v44-recette:'))
         void loadScript('/dashboards/v44/bridge/guided-journey.js').then(async()=>{
           const J=window.V44GuidedJourney,where=()=>page;

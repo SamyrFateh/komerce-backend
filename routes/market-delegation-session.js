@@ -34,7 +34,9 @@ router.get('/session/capabilities', authenticate, async (req, res, next) => {
     if (!projection.destinations.length) return res.status(403).json({ error: 'Aucune destination du back-office pour ce profil.', code: 'NO_BACK_OFFICE_ACCESS' });
     // Recette guidée : direction et comptes de recette seulement (décision propriétaire du 26/12/2026).
     const guidedRecipe = projection.role === 'admin' || await isE2eTestAccount(req.user.id, db);
-    return res.json({ guidedRecipe, role: projection.role, central: projection.central, relay: projection.relay, markets: projection.markets, destinations: projection.destinations, contextual: projection.contextual, sourcingWrite: projection.sourcingWrite, financePosting: projection.financePosting, financeMarkets: projection.financeMarkets });
+    // « Ma recette » : ouverte à tout responsable de marché (décision propriétaire du 30/12/2026). Elle ne montre aucune commande simulée.
+    const managerRecipe = guidedRecipe || projection.role === 'market_operator';
+    return res.json({ guidedRecipe, managerRecipe, role: projection.role, central: projection.central, relay: projection.relay, markets: projection.markets, destinations: projection.destinations, contextual: projection.contextual, sourcingWrite: projection.sourcingWrite, financePosting: projection.financePosting, financeMarkets: projection.financeMarkets });
   } catch (err) {
     next(err);
   }

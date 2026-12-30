@@ -54,3 +54,12 @@ for(const width of [1440,390])test('Recette du responsable : constat, problème 
  const bar=page.locator('[data-v44-guide=marche]');await expect(bar).toContainText('Vérifier mon équipe');await bar.getByRole('button',{name:'Ça marche'}).click();
  await expect(bar.locator('.v44-guide-said')).toContainText('Personnes dans l’équipe : 2 → 3');expect(writes).toEqual([]);
 });
+
+test('Responsable réel : sa recette seule, sans la commande de recette',async({page})=>{
+ await page.route('http://visite.test/**',route=>{const url=new URL(route.request().url());
+  if(url.pathname.startsWith('/api/'))return url.pathname.endsWith('capabilities')?route.fulfill({json:{role:'market_operator',guidedRecipe:false,managerRecipe:true,destinations:['orders','pilot'],markets:[{market_code:'CG',capabilities:['operations.read','dashboard.market.read']}]}}):url.pathname.endsWith('/auth/me')?route.fulfill({json:{id:'u2'}}):route.fulfill({status:404,json:{}});
+  const file=path.join(PUBLIC,url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({contentType:TYPES[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)}):route.fulfill({contentType:'text/html; charset=utf-8',body:'<main>poste</main>'});});
+ await page.goto('http://visite.test/dashboards/v44/bridge/commande-360.html');
+ await expect(page.locator('#title')).toHaveText('Ma recette de responsable');await expect(page.locator('#home')).toBeHidden();await expect(page.locator('#recipe')).toContainText('Congo');
+ await page.getByRole('button',{name:'Quitter'}).click();await page.waitForURL('**/admin**');
+});
