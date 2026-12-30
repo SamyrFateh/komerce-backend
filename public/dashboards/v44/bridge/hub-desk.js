@@ -89,7 +89,7 @@
   function draw(){
    const active=data.purchases.filter(p=>nextStep(p).key!=='fini'),numbers={faire:todo(data).length,achats:active.length+data.groups.length,suivi:data.orders.length,histo:'',produits:''};
    const wanted=openTab||tab||remembered;openTab=null;tab=tabs().some(([k])=>k===wanted)?wanted:tabs()[0][0];remembered=tab;bar.replaceChildren();
-   for(const [key,label] of tabs()){const b=btn(label,bar,()=>{tab=key;say('');draw();});b.dataset.hdTab=key;b.setAttribute('aria-pressed',String(tab===key));if(numbers[key]!=='')el('i',String(numbers[key]),b);}
+   for(const [key,label] of tabs()){const b=btn(label,bar,()=>{tab=key;say('');draw();});b.dataset.hdTab=key;b.setAttribute('aria-pressed',String(tab===key));if(Number(numbers[key])>0)el('i',String(numbers[key]),b);}
    body.replaceChildren();({faire,achats,suivi,histo,produits})[tab](active);
   }
   function table(parent,heads,rows,empty){

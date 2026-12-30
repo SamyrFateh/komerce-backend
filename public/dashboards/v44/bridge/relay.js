@@ -521,9 +521,9 @@
         else savTab.removeAttribute('aria-current');
       }
       const pickupTab = app.querySelector('[data-do="v43-tab"][data-id="pickup"]');
-      if (pickupTab) { const n=pickupFacts(orders()).ready; pickupTab.textContent = 'Remise client' + (n===null?'':' ('+n+')'); }
+      if (pickupTab) { const n=pickupFacts(orders()).ready; pickupTab.textContent = 'Remise client' + (n?' ('+n+')':''); }
       const cashTab=app.querySelector('[data-do="v43-tab"][data-id="cash"]');
-      if(cashTab){const n=state._relay.cashCount;cashTab.textContent='Encaissements'+(trackingNumber(n)===null?'':' ('+n+')');}
+      if(cashTab){const n=state._relay.cashCount;cashTab.textContent='Encaissements'+(trackingNumber(n)?' ('+n+')':'');}
       app.querySelectorAll('.eyebrow').forEach(node => {
         if (node.textContent.includes('AJ01')) node.textContent = state._relay.label;
       });
