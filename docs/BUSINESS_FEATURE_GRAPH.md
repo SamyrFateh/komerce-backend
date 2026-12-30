@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 808 | 808 | 0 |
+| backend | 36 | 36 | 809 | 809 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 117 | 117 | 0 |
 
@@ -538,7 +538,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - ci: 7
 - scripts: 1
-- services: 25
+- services: 26
 - routes: 7
 - migrations: 11
 - boutique: 4
@@ -2796,7 +2796,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2894 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2895 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 231 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2886,7 +2886,7 @@ Meta Graph monté : oui.
 | dashboard | market-delegation | static-code, interface | 42 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | orders | static-code, interface, data-write, data-read | 26 | **DECLARED_AND_OBSERVED** |
-| dashboard | payments | static-code | 10 | **DECLARED_AND_OBSERVED** |
+| dashboard | payments | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | dashboard | platform | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | purchasing | static-code, interface, data-read | 34 | **DECLARED_AND_OBSERVED** |
 | dashboard | refunds | static-code | 1 | **DECLARED_AND_OBSERVED** |
@@ -3112,7 +3112,7 @@ Meta Graph monté : oui.
 | payments | infrastructure | static-code, interface | 55 | **DECLARED_AND_OBSERVED** |
 | payments | logistics | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | payments | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
-| payments | market | static-code | 5 | **DECLARED_AND_OBSERVED** |
+| payments | market | static-code | 6 | **DECLARED_AND_OBSERVED** |
 | payments | market-delegation | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
 | payments | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | payments | orders | static-code, data-read | 24 | **DECLARED_AND_OBSERVED** |

@@ -2002,13 +2002,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 102 fichier(s) déclaré(s), boutique: 6 fichier(s)
+**Implementation** : 103 fichier(s) déclaré(s), boutique: 6 fichier(s)
   - boutique : 4
   - ci : 7
   - migrations : 11
   - routes : 7
   - scripts : 1
-  - services : 25
+  - services : 26
   - tests : 47
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="payments"]_

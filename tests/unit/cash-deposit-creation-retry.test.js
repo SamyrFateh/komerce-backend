@@ -2,6 +2,7 @@
 /** @test-kind unit @test-runner jest @test-requires none */
 jest.mock('../../db',()=>({query:jest.fn(),getClient:jest.fn()}));
 jest.mock('../../utils/currency',()=>({getCurrencyParity:jest.fn(async c=>c==='KMF'?491.96775:655.957),roundToMinorUnit:(a,n)=>Math.round(a*10**n)/10**n}));
+jest.mock('../../services/cash-native-amounts', () => ({ LEDGER: 'KMF', holdingOf: jest.fn(async () => 1000000) })); // montant natif détenu : prouvé sur PostgreSQL réel
 jest.mock('../../services/market-delegation-service',()=>({audit:jest.fn(async()=>{})}));
 jest.mock('../../services/cash-custody-service',()=>({CashCustodyError:class extends Error{},assertAuthorizedRecipient:jest.fn(async()=>{}),assertActiveDestination:jest.fn(async()=>({kind:'BANK',currency:'XAF'})),holdingOf:jest.fn(async()=>100000),mapDbError:e=>e,RECEIVE_CAPABILITY:'cash.custody.receive'}));
 const service=require('../../services/cash-deposit-service');

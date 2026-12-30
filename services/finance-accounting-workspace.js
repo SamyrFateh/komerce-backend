@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        server_resolved_market, authenticated_actor, accounting_filters, deposit_business_reference
  * @outputs       market_scoped_accounting_projection, delegated_cash_deposit_mutations
- * @depends       db, services/cash-deposit-service.js, services/cash-custody-service.js, services/market-delegation-service.js
+ * @depends       db, services/cash-deposit-service.js, services/cash-custody-service.js, services/cash-native-amounts.js, services/market-delegation-service.js
  * @used-by       routes/admin-finance-accounting-workspace.js
  * @db-read       orders, cash_collections, cash_deposits, cash_custody_movements, users, relais, invoices, market_delegation_audit
  * @db-write      none
@@ -23,6 +23,7 @@
 const db = require('../db');
 const deposits = require('./cash-deposit-service');
 const custody = require('./cash-custody-service');
+const nativeAmounts = require('./cash-native-amounts');
 const { audit } = require('./market-delegation-service');
 const closure = require('./cash-operation-closure');
 
@@ -76,6 +77,8 @@ async function queryCollections(marketId, filters, relayId = null) {
   const { rows } = await db.query(`
     SELECT o.reference AS order_ref,
            cc.amount_kmf,
+           CASE WHEN cc.amount_kmf = o.total_kmf THEN o.display_total_amount END AS native_amount,
+           o.display_currency AS native_currency,
            cc.confirmed_at,
            u.full_name AS agent_name,
            r.name AS relais_name
@@ -127,6 +130,8 @@ async function queryUncollected(marketId, filters, relayId = null) {
   const { rows } = await db.query(`
     SELECT o.reference AS order_ref,
            o.total_kmf,
+           o.display_total_amount AS native_amount,
+           o.display_currency AS native_currency,
            o.status,
            o.created_at,
            u.full_name AS client_name,
@@ -235,6 +240,68 @@ async function queryReconciliation(marketId, filters) {
   };
 }
 
+/**
+ * Ajoute à la projection les montants en devise du marché (`*_local`), à côté du grand livre KMF inchangé.
+ * Priorité au fait natif ; `local_currency` absent = devise non projetable, l'écran garde alors le KMF annoncé comme tel.
+ */
+async function withLocalAmounts(workspace, market, filters, { relayId = null, actorId = null } = {}) {
+  const currency = market.currency;
+  if (nativeAmounts.isLedger(currency)) return { ...workspace, local_currency: nativeAmounts.LEDGER };
+  const scope = { marketId: market.id, currency, from: filters.from, to: filters.to };
+  const [totals, ledger, awaiting] = await Promise.all([
+    nativeAmounts.orderTotals(db, { ...scope, relayId }),
+    nativeAmounts.ledger(db, { ...scope, holderId: actorId }),
+    nativeAmounts.awaitingReply(db, { ...scope, holderId: actorId }),
+  ]);
+  if (!totals || !ledger || awaiting == null) return { ...workspace, local_currency: null };
+  // Une seule lecture de parité pour tous les montants sans fait natif.
+  const pending = [], write = [];
+  const local = (row, field, nativeValue, kmf) => {
+    if (nativeValue != null) row[field] = Number(nativeValue);
+    else if (kmf == null) row[field] = null;
+    else { pending.push(kmf); write.push(value => { row[field] = value; }); }
+  };
+  const same = (code, value) => (code === currency ? value : null);
+  const collections = workspace.collections.map(row => ({ ...row }));
+  const uncollected = workspace.uncollected.map(row => ({ ...row }));
+  const deposits = workspace.deposits.map(row => ({ ...row }));
+  const holders = workspace.custody.holders.map(row => ({ ...row, balance_local: ledger.holders.get(String(row.holder_id)) ?? null }));
+  const transfers = workspace.custody.transfers.map(row => ({ ...row }));
+  const recipients = (workspace.custody.recipients || []).map(row => ({ ...row }));
+  const limits = { ...workspace.custody.limits };
+  for (const row of collections) local(row, 'amount_local', same(row.native_currency, row.native_amount), row.amount_kmf);
+  for (const row of uncollected) local(row, 'total_local', same(row.native_currency, row.native_amount), row.total_kmf);
+  for (const row of deposits) local(row, 'amount_local', null, row.amount_kmf);
+  for (const row of holders) local(row, 'ceiling_local', null, row.ceiling_kmf);
+  for (const row of recipients) local(row, 'holding_limit_local', null, row.holding_limit_kmf);
+  local(limits, 'max_holding_local', null, limits.max_holding_kmf);
+  for (const row of transfers) {
+    const received = Number(row.received_net_kmf), declared = same(row.declared_currency, row.declared_amount);
+    // Net intact depuis la réception : le montant reçu fait foi. Après une contre-écriture partielle, projection.
+    const intact = row.received_amount != null && (Number(row.received_amount) === Number(row.declared_amount)
+      ? received === row.amount_kmf : Math.abs(received - Number(row.received_amount) * Number(row.fx_rate_to_kmf)) < 0.01);
+    local(row, 'amount_local', declared, row.amount_kmf);
+    local(row, 'received_net_local', intact ? same(row.declared_currency, row.received_amount) : null, row.received_net_kmf);
+    local(row, 'controlled_net_local', intact && row.controlled_net_kmf === row.received_net_kmf ? same(row.declared_currency, row.received_amount) : null, row.controlled_net_kmf);
+  }
+  const projected = pending.length ? await nativeAmounts.project(pending, currency) : [];
+  if (!projected) return { ...workspace, local_currency: null };
+  write.forEach((apply, index) => apply(projected[index]));
+  for (const row of transfers) row.discrepancy_local = row.received_net_local == null ? null : row.amount_local - row.received_net_local;
+  const sum = (rows, field) => rows.reduce((total, row) => total + Number(row[field] || 0), 0);
+  const held = [...ledger.holders.values()].reduce((total, value) => total + value, 0);
+  const flow = source => (workspace.scope.relay_scoped ? null : Math.abs(ledger.flows[source] || 0));
+  const closed = flow('FINAL_CLOSURE'), lost = flow('LOSS');
+  return {
+    ...workspace, local_currency: currency, collections, uncollected, deposits,
+    summary: { ...workspace.summary, expected_local: totals.expected, collected_local: totals.collected, held_local: held, closed_local: closed, uncollected_local: sum(uncollected, 'total_local') },
+    reconciliation: { ...workspace.reconciliation, expected_local: totals.expected, collected_local: totals.collected, gap_collection_local: totals.expected - totals.collected,
+      held_local: held, awaiting_reply_local: awaiting, transferred_local: flow('TRANSFER_OUT'), closed_local: closed, lost_local: lost,
+      gap_closure_local: closed == null ? null : totals.collected - closed - lost },
+    custody: { ...workspace.custody, limits, recipients, holders, transfers },
+  };
+}
+
 // Relay cash orders/collections belong to the relay; custody belongs to the
 // authenticated holder. Never combine these different perimeters into a
 // market closure or infer a closure from a transfer out.
@@ -263,7 +330,7 @@ async function buildRelayWorkspace(market, filters, binding){
     collected_kmf:collectedKmf,collection_count:Number(collected.collection_count||0),gap_collection_kmf:expectedKmf-collectedKmf,
     held_kmf:held,awaiting_reply_kmf:Number(awaitingResult.rows[0]?.awaiting_kmf||0),
     transferred_kmf:null,closed_kmf:null,lost_kmf:null,gap_closure_kmf:null};
-  return {
+  return withLocalAmounts({
     scope:{...publicMarket(market),name:binding.relais_name||market.code,relay_scoped:true},filters,
     summary:{expected_kmf:expectedKmf,collected_kmf:collectedKmf,held_kmf:held,closed_kmf:null,
       transfers_to_act:transfers.filter(r=>['DECLARED','AWAITING_PROOF','TO_CONTROL'].includes(r.state)).length,
@@ -277,7 +344,7 @@ async function buildRelayWorkspace(market, filters, binding){
       recipients:snapshot.recipients.map(({user_id,full_name,role,holding_limit_kmf})=>({user_id,full_name,role,holding_limit_kmf})),
       destinations:snapshot.destinations.filter(d=>d.status==='ACTIVE').map(({id,kind,label,currency,status})=>({id,kind,label,currency,status})),
       holders,transfers,legacy_to_regularize:legacy},
-  };
+  }, market, filters, { relayId, actorId });
 }
 
 async function buildWorkspace({ market, from, to, hours, relayActorId } = {}) {
@@ -297,7 +364,7 @@ async function buildWorkspace({ market, from, to, hours, relayActorId } = {}) {
   ]);
   const toAct = transfers.filter(row => ['DECLARED', 'AWAITING_PROOF', 'TO_CONTROL'].includes(row.state));
   const missingKmf = uncollected.reduce((sum, row) => sum + Number(row.total_kmf || 0), 0);
-  return {
+  return withLocalAmounts({
     scope: publicMarket(resolved),
     filters,
     summary: {
@@ -323,7 +390,7 @@ async function buildWorkspace({ market, from, to, hours, relayActorId } = {}) {
     collections,
     invoices,
     custody: { ...custodySnapshot, holders, transfers, legacy_to_regularize: legacy },
-  };
+  }, resolved, filters);
 }
 
 async function resolveActorRelaisInMarket(actorId, marketId) {

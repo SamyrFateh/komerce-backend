@@ -9,7 +9,7 @@
 /**
  * Recette cash multi-utilisateurs : 100 000 encaissés → 60 000 transférés puis clôturés
  * + 40 000 toujours en garde, avec un navigateur indépendant par acteur, le vrai dashboard
- * Finance et la vraie authentification (aucune API simulée, aucun JWT forgé). Voir support.js.
+ * Finance et la vraie authentification, comptée et contrôlée dans la monnaie du marché (XAF) (aucune API simulée, aucun JWT forgé). Voir support.js.
  *
  *   E2E_BASE_URL=http://localhost:3911 E2E_ADMIN_PASSWORD=… DATABASE_URL=… npm run test:e2e:cash
  */
@@ -60,11 +60,11 @@ async function seed() {
   }
   await projectAssignment(db, fx.assignmentA.id);
   // Plafond de garde de la personne qui réceptionne la preuve : volontairement bas (refus de dépassement).
-  await q(`INSERT INTO membership_capabilities(membership_id,capability,granted_by,limit_amount) VALUES ($1,'cash.custody.receive',$2,25000)`, [fx.viewerAMembership.id, fx.central.id]);
+  await q(`INSERT INTO membership_capabilities(membership_id,capability,granted_by,limit_amount) VALUES ($1,'cash.custody.receive',$2,20000)`, [fx.viewerAMembership.id, fx.central.id]);
   const { rows: [order] } = await q(
-    `INSERT INTO orders(reference,relais_id,total_kmf,payment_mode,market_id,status) VALUES ($1,$2,100000,'cash_relais',$3,'collected') RETURNING id`,
+    `INSERT INTO orders(reference,relais_id,total_kmf,display_total_amount,display_currency,payment_mode,market_id,status) VALUES ($1,$2,75000,100000,'XAF','cash_relais',$3,'collected') RETURNING id`,
     [`${PREFIX}-${tag}`, relais.id, fx.marketA.id]);
-  await q(`INSERT INTO cash_collections(order_id,amount_kmf,collected_by,relais_id,confirmed_at) VALUES ($1,100000,$2,$3,NOW()-INTERVAL '2 days')`, [order.id, agent.id, relais.id]);
+  await q(`INSERT INTO cash_collections(order_id,amount_kmf,collected_by,relais_id,confirmed_at) VALUES ($1,75000,$2,$3,NOW()-INTERVAL '2 days')`, [order.id, agent.id, relais.id]);
   who.agent = { id: agent.id, email: agent.email, role: 'agent_relais', name: `${PREFIX} Agent ${tag}` };
   who.collector = { id: fx.managerA.id, email: fx.managerA.email, scope: 'manager' };
   who.receiver = { id: fx.viewerA.id, email: fx.viewerA.email, scope: 'viewer' };
@@ -237,7 +237,7 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
   test('1 · l’agent voit 100 000 en garde et annonce 60 000 au collecteur (aucun solde ne bouge)', async () => {
     expect(await ownCash()).toBe(100000);
     const page = await goto('agent');
-    ids.t1 = await declareViaUi('agent', 'Manager A', 'KMF', 60000);
+    ids.t1 = await declareViaUi('agent', 'Manager A', 'XAF', 60000);
     await goto('agent');
     await expect(rowOf(page, ids.t1)).toContainText('Annoncée');
     expect(await ownCash()).toBe(100000);
@@ -257,9 +257,9 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
     step('Collecteur : 60 000 acceptés (intermédiaire), détenu total inchangé, clôturé 0');
   });
 
-  test('3 · le collecteur remet 60 000 KMF (80 000 XAF) à la destination finale', async () => {
+  test('3 · le collecteur remet 60 000 XAF à la destination finale', async () => {
     const page = sessions.collector.page;
-    ids.t2 = await declareViaUi('collector', `${PREFIX} Banque`, 'XAF', 80000);
+    ids.t2 = await declareViaUi('collector', `${PREFIX} Banque`, 'XAF', 60000);
     await goto('collector');
     await expect(rowOf(page, ids.t2)).toContainText('Preuve de réception finale manquante');
     step('Remise finale annoncée : preuve manquante, rien de clôturé', { detail: ids.t2 });
@@ -267,7 +267,7 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
 
   test('4 · la preuve de réception finale est saisie par une autre personne que le remettant', async () => {
     const page = await goto('receiver');
-    const res = await act('receiver', ids.t2, 'record-custody-receipt', ['80000', `BORD-${PREFIX}-1`], `/custody/${ids.t2}/receipt`);
+    const res = await act('receiver', ids.t2, 'record-custody-receipt', ['60000', `BORD-${PREFIX}-1`], `/custody/${ids.t2}/receipt`);
     expect(res.status()).toBeLessThan(300);
     await goto('receiver');
     await expect(rowOf(page, ids.t2)).toContainText('contrôle indépendant à faire');
@@ -291,7 +291,7 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
 
   test('6 · réception partielle : 10 000 annoncés, 8 000 reçus, écart de 2 000 reste chez l’agent', async () => {
     await goto('agent');
-    ids.t3 = await declareViaUi('agent', 'Manager A', 'KMF', 10000);
+    ids.t3 = await declareViaUi('agent', 'Manager A', 'XAF', 10000);
     await goto('collector');
     const res = await act('collector', ids.t3, 'record-custody-receipt', ['8000', ''], `/custody/${ids.t3}/receipt`);
     expect(res.status()).toBeLessThan(300);
@@ -302,9 +302,9 @@ test.describe.serial('Chaîne de garde cash — acteurs réels', () => {
   });
 
   test('7 · refus : plafond dépassé, auto-validation, personne non habilitée, mauvais Market', async () => {
-    // Plafond (25 000) de la personne destinataire.
+    // Plafond de la personne destinataire : 20 000 au grand livre, 30 000 XAF en valent 22 500.
     await goto('agent');
-    ids.t4 = await declareViaUi('agent', 'Viewer A', 'KMF', 30000);
+    ids.t4 = await declareViaUi('agent', 'Viewer A', 'XAF', 30000);
     await goto('receiver');
     const over = await act('receiver', ids.t4, 'record-custody-receipt', ['30000', ''], `/custody/${ids.t4}/receipt`);
     await refused('plafond de garde du destinataire dépassé', over, 'custody_holding_ceiling_exceeded');
