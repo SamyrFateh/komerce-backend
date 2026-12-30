@@ -306,7 +306,7 @@
   function drawBar(){
    bar.replaceChildren();el('h2','Produits',bar);const group=el('div',null,bar,'tv-tabs');
    if(onBack)btn('← Catalogue du marché',group,onBack);
-   for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+' · '+(queue?.counts?.[key]??'…'),group,()=>{tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
+   for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+(queue?.counts?.[key]===0?'':' · '+(queue?.counts?.[key]??'…')),group,()=>{tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
    if(form&&!market)btn(['+ Produit Hub','fiche.creer'],group,()=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
     drawNewSheet(body,{el,btn,icon,call,win,form,base:API+'/product-sheet',local:false,submitUrl:API+'/product-sheet',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
      say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}});},'is-create').setAttribute('aria-pressed',String(tab==='new'));
@@ -588,8 +588,8 @@
   function drawBar(){
    bar.replaceChildren();el('h2','Produits',bar);const group=el('div',null,bar,'tv-tabs');
    const open=mode=>()=>{full=mode;data=null;state.query='';state.filters={};state.scroll=0;state.ref=null;say('');void load();};
-   btn('À publier · '+(counts.undecided??'…'),group,open(false)).setAttribute('aria-pressed',String(full===false));
-   btn('En vente'+(counts.decided==null?'':' · '+counts.decided),group,open('sale')).setAttribute('aria-pressed',String(onSale()));
+   btn('À publier'+(counts.undecided===0?'':' · '+(counts.undecided??'…')),group,open(false)).setAttribute('aria-pressed',String(full===false));
+   btn('En vente'+(counts.decided?' · '+counts.decided:''),group,open('sale')).setAttribute('aria-pressed',String(onSale()));
    if(form)btn('À valider localement',group,()=>{++revision;full='review';drawBar();body.replaceChildren();void mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});});
    if(form)btn(['+ Produit local','fiche.creer'],group,()=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet();},'is-create').setAttribute('aria-pressed',String(full===null));
    btn('Catalogue complet',group,()=>{++revision;full=true;drawBar();body.replaceChildren();say('');onCatalogue(true);}).setAttribute('aria-pressed',String(full));

@@ -188,7 +188,9 @@ test.describe('Hub live · cockpit maquette C — desktop 1440', () => {
       const reason = (await button.locator('xpath=following-sibling::*[1]').innerText()).trim();
       expect(reason.split(/\s+/).length).toBeLessThanOrEqual(8);
       expect(await enabledPrimaries(page).count()).toBeLessThanOrEqual(1);
-      await page.unroute(`${ORIGIN}/**`);
+      // Le cockpit relit en continu : on quitte la page avant de changer ses réponses, sinon une lecture reçoit deux réponses.
+      await page.goto('about:blank');
+      await page.unrouteAll({ behavior: 'wait' });
     }
   });
 
