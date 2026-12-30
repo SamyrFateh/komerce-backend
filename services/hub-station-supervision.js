@@ -361,7 +361,7 @@ async function purchaseOrderSheet(q, { poId, marketIds, actorId }) {
   }
   return page(`Planche ${po.market}-${poRef(po.id)}`, body);
 }
-const COMMANDS = ['TERMINE', 'ANNULER', 'PLEIN', 'SANS ETIQUETTE', 'IMPRIMER', 'LITIGE', 'INCONNU', 'EXCEDENT', 'DEFAUT', 'DEFAUT CASSE', 'DEFAUT TACHE', 'DEFAUT COUTURE', 'DEFAUT INCOMPLET', 'PHOTO', RED, YELLOW, 'TRANSFERT', 'FIN TRANSFERT', 'RETIRER', 'PRISE EN CHARGE'];
+const COMMANDS = ['TERMINE', 'ANNULER', 'PLEIN', 'SANS ETIQUETTE', 'IMPRIMER', 'LITIGE', 'INCONNU', 'EXCEDENT', 'DEFAUT', 'DEFAUT CASSE', 'DEFAUT TACHE', 'DEFAUT COUTURE', 'DEFAUT INCOMPLET', 'PHOTO', RED, YELLOW, 'TRANSFERT', 'FIN TRANSFERT', 'RETIRER', 'OUVRIR KOMBOX', 'PRISE EN CHARGE'];
 async function commandSheet(q, { marketIds }) {
   const cells = []; for (const c of [...COMMANDS, ...(await station.lanes(q, marketIds)).map((l) => l.code)]) cells.push(`<div class="c"><b>${esc(c)}</b><img src="${await qr(c)}" alt=""></div>`);
   return page('Codes du poste Hub', `<div class="grid">${cells.join('')}</div>`);

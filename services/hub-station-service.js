@@ -218,7 +218,7 @@ async function stationView(q, stationId) {
   if (pending) {
     instruction = pending.kind === 'label' ? `Poser une étiquette ${label.product_name} · ${variantText(label.variant_combo)}` : target ? target.code : 'Attendre une destination';
     detail = pending.kind === 'normal'
-      ? (target ? 'Contrôler le produit et la variante, puis scanner la destination' : `Aucun contenant ouvert pour ${label.destination} · garder la pièce, ouvrir une KomBox`)
+      ? (target ? 'Contrôler le produit et la variante, puis scanner la destination' : `Aucun contenant ouvert pour ${label.destination} · garder la pièce, scanner OUVRIR KOMBOX`)
       : pending.kind === 'label'
         ? (pending.printed ? `Étiquette imprimée : ${label.short_alias} · scanner le QR posé` : 'Planche préimprimée : choisir un QR libre de cette variante · ou IMPRIMER')
         : `Isoler la pièce · ${BIN_TEXT[pending.kind]}`;

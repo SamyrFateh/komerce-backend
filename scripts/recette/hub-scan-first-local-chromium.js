@@ -145,7 +145,9 @@ async function main() {
         // La KomBox qui manque s'ouvre au poste : destination prise sur la pièce, étiquette imprimée aussitôt.
         const prints = await post.evaluate(() => window.__prints); assert.match(await post.locator('#open-box').innerText(), /^Ouvrir une KomBox · .*Maritime/);
         if (marketCode === 'KM') await shot(post, '5b-poste-ouvrir-kombox');
-        await post.click('#open-box'); await post.waitForFunction((n) => window.__prints === n + 1, prints);
+        // Au scan comme le reste (KM, CM) ; le bouton reste un secours (CG).
+        if (marketCode === 'CG') await post.click('#open-box'); else { await post.keyboard.type('OUVRIR KOMBOX'); await post.keyboard.press('Enter'); }
+        await post.waitForFunction((n) => window.__prints === n + 1, prints);
         const alias = await post.locator('#ticket code').textContent(); assert.equal((await say(post)).instruction, `KOMBOX ${alias}`); assert.equal(await post.locator('#open-box').isVisible(), false);
         assert.equal((await scan(post, alias)).signal, 'good');
       });

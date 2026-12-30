@@ -163,6 +163,8 @@
     if (!code) return;
     if (!stationId) return void chooseStation(code);
     if (offline) return beep('bad');
+    // Tout se fait au scan : ce code vaut le bouton, et ne sert que si une KomBox manque pour la pièce en main.
+    if (code.toUpperCase() === 'OUVRIR KOMBOX') return current?.open_box ? void openMissingBox() : feedback('Aucune KomBox à ouvrir pour cette pièce', 'bad');
     queue.push({ code, key: crypto.randomUUID() }); pump();
   }
   let known = [];
