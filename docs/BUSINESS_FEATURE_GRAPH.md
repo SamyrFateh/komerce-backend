@@ -2851,7 +2851,7 @@ Meta Graph monté : oui.
 | catalog | market-autonomy | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | catalog | market-delegation | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| catalog | orders | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
+| catalog | orders | static-code, data-read | 19 | **DECLARED_AND_OBSERVED** |
 | catalog | platform-ops | static-code | 83 | **DECLARED_AND_OBSERVED** |
 | catalog | purchasing | static-code, data-read | 22 | **DECLARED_AND_OBSERVED** |
 | catalog | shared-cart | static-code, interface | 16 | **DECLARED_AND_OBSERVED** |
