@@ -20,8 +20,12 @@ const service = read('services/hub-station-service.js');
 test('la maquette de référence est figée', () => {
   expect(crypto.createHash('sha256').update(mock).digest('hex')).toBe('a8821e763bd85af1757c5bac8e280397dfe183c123ce9b735e5e4582bec762b2');
 });
-test('la feuille de style de la maquette est servie à l’identique, compléments séparés', () => {
-  expect(css).toContain(/<style>([\s\S]*?)<\/style>/.exec(mock)[1].trim());
+test('le Hub porte l’habillage et le menu du back-office, sans l’ancien bandeau sombre', () => {
+  for (const old of ['#142d49', '#0b1c2e', '#1d4ed8', '#2563eb', '#edf2f7', 'color-scheme:dark']) expect(css).not.toContain(old);
+  expect(html).toContain('/dashboards/v43/komerce-palette.css'); expect(html).toContain('/dashboards/v44/bridge/post-navigation.js');
+  expect(html).toContain('/images/Logo_Komerce.svg'); expect(html).not.toContain('HUB OPERATIONS');
+  // Même composant de menu ; un simple agent n'y voit que ses écrans.
+  expect(js).toContain('N.mountShell('); expect(js).toContain("[data-v44-sidebar-role=agent_hub] :is([data-v44-mock-entry],[data-km-click])");
 });
 test('mêmes zones et mêmes intitulés que la maquette', () => {
   for (const id of ['agent', 'statok', 'statex', 'statleft', 'context', 'product', 'instruction', 'detail', 'feedback', 'progress', 'scan', 'wall', 'metrics', 'tiles', 'alerts', 'boss', 'direct', 'ways', 'printer', 'containers']) {

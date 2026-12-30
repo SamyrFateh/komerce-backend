@@ -16,6 +16,9 @@
     finance: { cash: 'Poste finance' },
     sourcing: { sourcing: 'Poste sourcing' },
   });
+  // Noms des écrans : le même menu s'affiche aussi hors du back-office (écrans du Hub).
+  const screenNames = Object.freeze({orders:'Commandes',clients:'Clients',communications:'Documents & notifications',catalog:'Catalogue',
+    sourcing:'Sourcing & import',stock:'Stock local & invendus',cash:'Finance & comptabilité',users:'Utilisateurs',settings:'Paramètres',docs:'Documentation'});
   // Central administration and market supervision use the same authorized
   // destinations, ordered by the work they support, not by technical routes.
   function supervision(role, keys) {
@@ -40,6 +43,7 @@
     const extra = keys.filter(key => !claimed.has(key));
     if (extra.length) groups.push({id:'other',label:'Autres fonctions',keys:extra});
     const labels = {
+      ...screenNames,
       pilot: market ? 'Pilotage marché' : 'Pilotage global',
       action:'Alertes & exceptions', ops:'Charge par poste', hub:'Hub', commerce:'Ventes',
       shipping:market ? 'Douane' : 'Expéditions internationales',
@@ -269,6 +273,8 @@
       for(const group of model.groups)for(const key of group.keys)if(allowed.has(key)&&!primary.has(key))controls.push(go(key));
       rows.push({id:'post',label:'Mon poste',controls});
     }
+    // Écran du Hub ouvert dans sa propre page : le menu montre où l'on est.
+    if(contract.hubScreen)for(const row of rows)for(const node of row.controls)if(node.dataset.v44HubScreen===contract.hubScreen)node.setAttribute('aria-current','page');
     const current=rows.find(row=>row.controls.some(node=>node.hasAttribute('aria-current')))||rows.find(row=>row.keys?.includes(page))||(supervisor?null:rows[0]);
     const shell=make('section');shell.dataset.v44PostSidebar='';shell.dataset.v44SidebarRole=role;
     const menu=make('div');menu.dataset.v44MockMenu='';
@@ -331,7 +337,7 @@
     if(role==='finance')return ['post','operations','exceptions','history'].includes(financeGroup)?financeGroup:null;
     return null;
   }
-  const api = { hubScreens, compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, partnerJourneys, shippingStations, contextualEntry };
+  const api = { hubScreens, screenNames, compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, partnerJourneys, shippingStations, contextualEntry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

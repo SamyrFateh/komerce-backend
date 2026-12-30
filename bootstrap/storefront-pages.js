@@ -161,4 +161,13 @@ function mountStorefrontPages(app, rootDir, executor) {
   app.get(PRODUCT_PATH, pages.product);
 }
 
-module.exports = { mountStorefrontPages, PRODUCT_PATH, createStorefrontPages, injectProductMeta, siteOrigin };
+/** Pays fermé ou service coupé : une page Komerce, jamais une phrase nue sur fond blanc. */
+function sendStorefrontNotice(res, status, title, text) {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'introuvable.html'), 'utf8')
+    .replace(/<title>[^<]*/, `<title>${title} — Komerce`).replace(/<h1>[^<]*/, `<h1>${title}`).replace(/<p>[^<]*/, `<p>${text}`);
+  return res.status(status).set('Cache-Control', 'no-store').type('html').send(page);
+}
+const marketUnavailable = res => sendStorefrontNotice(res, 404, 'Marché indisponible', 'Komerce n’est pas ouvert dans ce pays pour le moment.');
+const storefrontDown = res => sendStorefrontNotice(res, 503, 'Boutique temporairement indisponible', 'Réessayez dans quelques minutes.');
+
+module.exports = { marketUnavailable, storefrontDown, mountStorefrontPages, PRODUCT_PATH, createStorefrontPages, injectProductMeta, siteOrigin };
