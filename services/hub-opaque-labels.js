@@ -18,7 +18,7 @@
  */
 'use strict';
 
-const { randomBytes } = require('crypto');
+const { randomBytes, createHash, createHmac, timingSafeEqual } = require('crypto');
 const QRCode = require('qrcode');
 const referenceV2 = require('./order-reference-v2');
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -44,6 +44,27 @@ function shortAlias() {
   return [...bytes].map(n => ALPHABET[n % ALPHABET.length]).join('');
 }
 function qrValue() { return 'KQ1_' + randomBytes(16).toString('hex').toUpperCase(); }
+/**
+ * Étiquette vierge de KomBox : imprimée d'avance, elle ne vit dans aucune table. Sa signature prouve que Komerce l'a émise ;
+ * le premier scan l'attache à une seule KomBox, et l'unicité de qr_value interdit de la réutiliser.
+ */
+function blankSignature(token) {
+  const secret=process.env.QR_SECRET||process.env.JWT_SECRET;
+  if(!secret) throw new Error('QR_SECRET requis pour les étiquettes vierges');
+  return createHmac('sha256',secret).update('komerce-kombox-vierge:'+token).digest('hex').slice(0,12).toUpperCase();
+}
+function blankAlias(value) {
+  return [...createHash('sha256').update('alias:'+value).digest().subarray(0,8)].map(n=>ALPHABET[n%ALPHABET.length]).join('');
+}
+function newBlankBoxLabel() {
+  const token=randomBytes(10).toString('hex').toUpperCase(),qr='KQ1_'+token+blankSignature(token);
+  return {qr_value:qr,short_alias:blankAlias(qr)};
+}
+function readBlankBoxLabel(code) {
+  const m=/^KQ1_([A-F0-9]{20})([A-F0-9]{12})$/.exec(String(code||''));
+  if(!m||!timingSafeEqual(Buffer.from(m[2]),Buffer.from(blankSignature(m[1])))) return null;
+  return {qr_value:code,short_alias:blankAlias(code)};
+}
 function normalizeScan(input) {
   const code = String(input || '').trim().toUpperCase();
   if (!OPAQUE.test(code) && !ALIAS.test(code)) throw new LabelError(400, 'HUB_LABEL_CODE_INVALID');
@@ -67,9 +88,9 @@ async function loadArticle(q, allocationId, marketId) {
   if (count > MAX_ARTICLES) throw new LabelError(409,'HUB_LABEL_BATCH_TOO_LARGE');
   return { ...row, count };
 }
-async function insertOpaque(q, {type,allocationId=null,number=null,boxId=null,marketId,relaisId,actorId}) {
+async function insertOpaque(q, {type,allocationId=null,number=null,boxId=null,marketId,relaisId,actorId,blank=null}) {
   for (let attempt=0; attempt<16; attempt++) {
-    const token=qrValue(), alias=shortAlias();
+    const token=blank?blank.qr_value:qrValue(), alias=blank?blank.short_alias:shortAlias();
     const {rows} = await q.query(
       `INSERT INTO hub_scan_labels
         (target_type,allocation_id,unit_number,physical_unit_id,market_id,relais_id,qr_value,short_alias,created_by)
@@ -87,6 +108,7 @@ async function insertOpaque(q, {type,allocationId=null,number=null,boxId=null,ma
       type==='ARTICLE'?[allocationId,number]:[boxId]
     );
     if (existing.length) return existing[0];
+    if (blank) throw new LabelError(409,'HUB_LABEL_BLANK_ALREADY_USED');
   }
   throw new LabelError(409,'HUB_LABEL_CODE_COLLISION_RETRY');
 }
@@ -121,7 +143,7 @@ async function issueArticleLabels(q,{allocationId,marketId,actorId}) {
   if(rows.length!==item.count) throw new LabelError(409,'HUB_LABEL_RECEIVED_QUANTITY_MISMATCH');
   return rows.map(row=>unitReferences.has(row.id)?{...row,...unitReferences.get(row.id)}:row);
 }
-async function issueBoxLabel(q,{boxId,marketId,relaisId=null,actorId}) {
+async function issueBoxLabel(q,{boxId,marketId,relaisId=null,actorId,blank=null}) {
   const {rows:[box]}=await q.query(
     "SELECT id,market_id,unit_type,state FROM hub_physical_units WHERE id=$1 FOR UPDATE",
     [validId(boxId)]
@@ -171,7 +193,7 @@ async function issueBoxLabel(q,{boxId,marketId,relaisId=null,actorId}) {
     return existing; // same token before and after closing: no re-issue
   }
   const label=await insertOpaque(q,{type:'COMBOX',boxId:box.id,marketId,
-    relaisId:actualRelay,actorId:validId(actorId)});
+    relaisId:actualRelay,actorId:validId(actorId),blank});
   if(String(label.market_id)!==String(marketId)||
      (actualRelay&&label.relais_id&&String(label.relais_id)!==actualRelay))
     throw new LabelError(409,'HUB_LABEL_BOX_DESTINATION_IMMUTABLE');
@@ -393,4 +415,4 @@ async function boxRequiresOpaqueQr(db, unitId) {
     ) AS qr_required`,[unitId,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z]([A-Z0-9]{2}[0-9]{2}|[A-HJ-NP-Z2-9]{4}00)$']);
   return qrPolicy?.qr_required === true;
 }
-module.exports={reservePurchaseOrderLabels,activateReservedLabel,deactivateReservedLabel,retireLabel,reserveReplacementLabel,LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,inspectLabelAcrossActiveMarkets,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};
+module.exports={reservePurchaseOrderLabels,activateReservedLabel,deactivateReservedLabel,retireLabel,reserveReplacementLabel,LabelError,normalizeScan,newBlankBoxLabel,readBlankBoxLabel,issueArticleLabels,issueBoxLabel,resolveLabel,inspectLabelAcrossActiveMarkets,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};

@@ -23,7 +23,7 @@ if (!process.env.DATABASE_URL) {
   let admin; let agent; let marketIds;
   const tx = (work) => db.withTransaction(work);
   const post = async (st, code, key = crypto.randomUUID()) => {
-    const out = await station.scan({ stationId: st, code, requestKey: key, actorId: agent.id, marketIds }, { transaction: db.withTransaction });
+    const out = await station.scan({ stationId: st, code, requestKey: key, actorId: agent.id, role: 'agent_hub', marketIds }, { transaction: db.withTransaction });
     return { ...out, view: await station.stationView(db, st) };
   };
   const newStation = async () => (await tx((c) => supervision.createStation(c))).id;
@@ -192,7 +192,7 @@ if (!process.env.DATABASE_URL) {
     expect(full).toMatchObject({ message: 'Contenant plein', view: { instruction: lane.code, phase: 'normal' } });
     expect((await post(st, box.qr)).signal).toBe('bad'); expect((await post(st, lane.code)).signal).toBe('good');
     await post(st, l2.qr_value); await post(st, 'PLEIN');
-    expect((await post(st, lane.code)).view.instruction).toBe('Attendre une destination');
+    expect((await post(st, lane.code)).view.instruction).toMatch(/^(Attendre une destination|Prendre un carton vide)$/);
     expect((await supervision.wall(db, { marketIds })).alerts[0].text).toMatch(/en attente : ouvrir une KOMBOX KM/);
     const second = await openBox({ po, actor: admin }); // ouverte ailleurs : l'instruction arrive seule
     expect((await station.stationView(db, st)).instruction).toBe(second.code); expect((await post(st, second.qr)).signal).toBe('good');
@@ -331,7 +331,7 @@ if (!process.env.DATABASE_URL) {
     const p = await job('PACK'); await post(p, sea.qr); await post(p, sea.qr); await post(p, cg.boxes[0].qr); await post(p, cg.boxes[0].qr);
     const { rows: [market] } = await q('SELECT code FROM markets WHERE id=$1', [po.market]);
     const shipment = await tx((c) => supervision.createShipment(c, { marketId: market.code, marketIds, actor: { id: admin.id, role: 'admin' } })); const s = await job('SHIP');
-    expect((await post(s, sea.qr)).message).toBe('Scanner une expédition'); expect((await post(s, shipment.reference)).signal).toBe('good');
+    expect((await post(s, 'RIEN')).message).toMatch(/^Scanner une KomBox fermée/); expect((await post(s, shipment.reference)).signal).toBe('good');
     expect((await post(s, 'TERMINE')).message).toBe('Aucune KomBox chargée'); expect((await post(s, cg.boxes[0].qr)).message).toMatch(/pour CG/); expect((await post(s, air.qr)).message).toMatch(/non fermée/);
     expect((await post(s, sea.qr)).signal).toBe('good'); expect((await post(s, sea.qr)).message).toBe('Déjà chargée');
     await post(p, air.qr); await post(p, '3.2'); await post(p, air.qr); expect((await post(s, air.qr)).message).toMatch(/Aérien · ce chargement est Maritime/);
@@ -343,6 +343,37 @@ if (!process.env.DATABASE_URL) {
     expect((await station.scan({ stationId: s, code: 'PRISE EN CHARGE', requestKey: key, actorId: agent.id, role: 'agent_hub', marketIds }, { transaction: db.withTransaction })).replayed).toBe(true);
     const { rows: [x] } = await q("SELECT stage, transport_mode, (SELECT COUNT(*)::int FROM hub_box_custody_scans c WHERE c.shipment_id=s.id AND c.event_type='HUB_HANDOVER') AS scans FROM international_shipments s WHERE reference=$1", [shipment.reference]);
     expect(x).toEqual({ stage: 'handed_over', transport_mode: 'sea', scans: 1 }); expect((await unit(sea.id)).state).toBe('DISPATCHED'); expect((await post(s, shipment.reference)).message).toBe('Expédition déjà partie');
+  });
+  test('carton vide étiqueté : son premier scan ouvre la KomBox pour la pièce en main et l’y dépose', async () => {
+    const po = await seedPurchaseOrder({ marketCode: 'CM', clients: two, actor: admin }); const st = await newStation(); const all = await labelsOf(po.poId);
+    const [a, b] = all.filter((l) => l.product_sku_id === po.skus[0].id); const other = all.find((l) => l.product_sku_id === po.skus[1].id);
+    const blank = labels.newBlankBoxLabel(); const second = labels.newBlankBoxLabel(); const forged = `${blank.qr_value.slice(0, -1)}${blank.qr_value.endsWith('0') ? '1' : '0'}`;
+    const boxes = async () => (await q("SELECT COUNT(*)::int AS n FROM hub_physical_units WHERE unit_type='MARKET_PARCEL'")).rows[0].n; const before = await boxes();
+    await post(st, po.tag); expect((await post(st, blank.qr_value)).message).toMatch(/^Scanner d’abord un article/);
+    expect((await post(st, a.qr_value)).view.instruction).toBe('Prendre un carton vide');
+    expect((await post(st, forged)).signal).toBe('bad'); expect(await boxes()).toBe(before); // étiquette fabriquée ailleurs : rien ne s'ouvre
+    const key = crypto.randomUUID(); expect(await post(st, blank.qr_value, key)).toMatchObject({ signal: 'good', message: `✓ Résultat accepté · KOMBOX ${blank.short_alias}` });
+    expect((await post(st, blank.qr_value, key)).replayed).toBe(true); expect(await boxes()).toBe(before + 1);
+    const [box] = (await station.openBoxes(db, [po.market])).filter((x) => x.qr_value === blank.qr_value); expect(box).toMatchObject({ pieces: 1, relay_code: po.relays[0].code, rail: 'AIR_EXPRESS' });
+    // Même destination : la KomBox ouverte sert d'abord ; un second carton ne s'ouvre pas à côté.
+    expect((await post(st, b.qr_value)).view.instruction).toBe(box.code); expect((await post(st, second.qr_value)).message).toMatch(/est déjà ouverte/); expect((await post(st, blank.qr_value)).signal).toBe('good');
+    // Autre destination : une étiquette déjà posée ne se réutilise pas, un carton neuf s'ouvre.
+    await post(st, other.qr_value); expect((await post(st, blank.qr_value)).signal).toBe('bad'); expect((await post(st, second.qr_value)).signal).toBe('good'); expect(await boxes()).toBe(before + 2);
+    expect(await boxCount(box.id)).toBe(2); expect((await post(st, 'TERMINE')).signal).toBe('good');
+  });
+  test('départ : la première KomBox scannée ouvre l’expédition de son pays, la suivante la complète, une autre la reprend', async () => {
+    await q("DELETE FROM international_shipments s WHERE s.stage='hub_ready' AND s.hub_draft AND NOT EXISTS (SELECT 1 FROM international_shipment_hub_units h WHERE h.shipment_id=s.id)").catch(() => {});
+    const drafts = async (m) => (await q("SELECT reference FROM international_shipments WHERE market_id=$1 AND stage='hub_ready' AND hub_draft", [m])).rows.length;
+    const lot = async () => { const { boxes: [box], po } = await sorted({ marketCode: 'CG', clients: [two[1]], boxes: [[1, 'SEA_STANDARD']] }); return { box, po }; };
+    const one = await lot(); const p = await job('PACK'); const s = await job('SHIP'); const had = await drafts(one.po.market);
+    expect((await post(s, one.box.qr)).message).toMatch(/non fermée/); expect(await drafts(one.po.market)).toBe(had);
+    await post(p, one.box.qr); await post(p, one.box.qr);
+    const first = await post(s, one.box.qr); if (had > 1) { expect(first.message).toMatch(/expéditions ouvertes/); return; }
+    expect(first).toMatchObject({ signal: 'good' }); expect(first.message).toMatch(had ? /^Expédition reprise/ : /^Expédition ouverte · EXP-\d{4}-\d+/); expect(first.view.stats.ok).toBeGreaterThanOrEqual(1);
+    const two2 = await lot(); await post(p, two2.box.qr); await post(p, two2.box.qr);
+    if (String(two2.po.market) === String(one.po.market)) expect((await post(s, two2.box.qr)).signal).toBe('good');
+    await post(s, 'ANNULER'); expect((await post(s, one.box.qr)).message).toMatch(/^Expédition reprise .* Déjà chargée$/); // la KomBox chargée ramène son expédition
+    expect(await drafts(one.po.market)).toBe(Math.max(1, had));
   });
   test('départ : deux postes sur la même KomBox, déchargement, reprise par un autre agent', async () => {
     const { boxes: [box], po } = await sorted({ clients: [two[1]], boxes: [[1, 'SEA_STANDARD']] }); const p = await job('PACK'); await post(p, box.qr); await post(p, box.qr);

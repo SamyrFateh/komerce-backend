@@ -13,6 +13,7 @@
  */
 'use strict';
 const fs = require('fs');
+const { avecOnglets } = require('./hub-entrepot-onglets');
 const path = require('path');
 const assert = require('node:assert/strict');
 const { Actor, assertTarget } = require('./hub-v1-http-action-runner');
@@ -133,7 +134,7 @@ async function main() {
   const received = async (po) => (await sql('SELECT COALESCE(SUM(purchase_line_received_quantity(id)),0)::int AS n FROM purchase_lines WHERE purchase_order_id = $1', [po.id]))[0].n;
   const expectScan = async (page, code, want) => { const s = await scan(page, code); for (const [k, v] of Object.entries(want)) (v instanceof RegExp ? assert.match : assert.equal)(s[k], v, `${code.slice(0, 22)} → ${k} = « ${s[k]} »`); return s; };
 
-  const boss = await login('ADMIN', '/admin/hub-responsable', { width: 1366, height: 900 }); boss.on('dialog', (d) => d.accept());
+  const boss = avecOnglets(await login('ADMIN', '/admin/hub-entrepot', { width: 1366, height: 900 })); boss.on('dialog', (d) => d.accept());
   await boss.waitForFunction(() => document.querySelector('#parcels .row')).catch(async (e) => { throw Error(`supervision vide : ${boss.url()} · ${(await boss.locator('body').innerText()).slice(0, 300)} · ${consoleErrors} · ${network}`); });
   const initial = await boss.evaluate(() => ({ direct: direct.checked, ways: ways.checked, printer: printer.checked }));
   const setting = async (id, value) => {
@@ -226,7 +227,7 @@ async function main() {
       await check('VOIE-03', `${T} · défaut sans photo`, 'Mural : photo à compléter', async () => { await scan(post, P.labels[2].qr_value); await scan(post, 'DEFAUT CASSE'); await expectScan(post, 'BAC ROUGE', { signal: 'good' }); await scan(post, 'TERMINE'); await wall.waitForFunction(() => /photo\(s\) manquante/.test(alerts.textContent), null, { timeout: 15000 }); return 'signalé'; });
       await check('VOIE-04', `${T} · transfert voie → KomBox pièce par pièce`, 'Deux pièces en KomBox, doublon refusé', async () => { target = target || await L.box(); await scan(post, 'TRANSFERT'); await scan(post, target.qr); for (const l of P.labels.slice(0, 2)) await expectScan(post, l.qr_value, { signal: 'good' }); await expectScan(post, P.labels[0].qr_value, { signal: 'bad' }); await scan(post, 'FIN TRANSFERT'); assert.equal(await pieces(target.id), 2); return '2 pièces'; });
       await check('SUP-02', `${T} · responsable : motif obligatoire puis décision sur un défaut photographié`, 'Refus sans motif, puis remplacement réservé', async () => {
-        await boss.reload(); const [d] = await sql("SELECT id FROM hub_piece_results WHERE purchase_order_id = $1 AND kind = 'DEFECT'", [A.id]); const b = boss.locator(`[data-resolve="${d.id}"][data-choice=REPLACEMENT_EXPECTED]`); await b.waitFor(); await shot(boss, '06-responsable'); await b.click(); await boss.waitForFunction(() => /Motif/.test(bossmsg.textContent));
+        await boss.reload(); const [d] = await sql("SELECT id FROM hub_piece_results WHERE purchase_order_id = $1 AND kind = 'DEFECT'", [A.id]); const b = boss.locator(`[data-resolve="${d.id}"][data-choice=REPLACEMENT_EXPECTED]`); await b.waitFor({ state: 'attached' }); await shot(boss, '06-responsable'); await b.click(); await boss.waitForFunction(() => /Motif/.test(bossmsg.textContent));
         await boss.fill(`[data-reason="${d.id}"]`, 'Recette : remplacement fournisseur'); await b.click(); await boss.waitForFunction(() => /nouvelle identité/.test(bossmsg.textContent), null, { timeout: 15000 }); return boss.locator('#bossmsg').innerText();
       });
     }
@@ -265,7 +266,7 @@ async function main() {
       const unit = async (id) => (await sql('SELECT state, gross_weight_kg::float AS kg FROM hub_physical_units WHERE id = $1', [id]))[0];
       const { main, early } = closing; const foreign = closing.foreign();
       await check('FER-01', 'Fermeture · KomBox dont une pièce est encore attendue', 'Refus, puis accepté après décision motivée du responsable', async () => {
-        await pack.waitForFunction(() => /Scanner une KomBox/.test(instruction.textContent)); await expectScan(pack, early.qr, { signal: 'bad', feedback: /encore attendue/ }); await boss.reload(); const b = boss.locator(`[data-approve="${early.id}"]`); await b.waitFor();
+        await pack.waitForFunction(() => /Scanner une KomBox/.test(instruction.textContent)); await expectScan(pack, early.qr, { signal: 'bad', feedback: /encore attendue/ }); await boss.reload(); const b = boss.locator(`[data-approve="${early.id}"]`); await b.waitFor({ state: 'attached' });
         await b.click(); await boss.waitForFunction(() => /Motif/.test(bossmsg.textContent)); await boss.fill(`[data-reason="b-${early.id}"]`, 'Recette : départ anticipé'); await b.click(); await boss.waitForFunction(() => /autorisée/.test(bossmsg.textContent)); return (await expectScan(pack, early.qr, { signal: 'good' })).feedback;
       });
       await check('FER-02', 'Fermeture · maritime sans poids, mauvaise étiquette, bonne étiquette', 'Ticket imprimé, refus, puis KomBox fermée sans poids', async () => {

@@ -219,7 +219,7 @@
   // One authenticated workspace: the sidebar calls the existing navigation
   // function, without changing its authorization or constructing new routes.
   // Hub Scan First remplace l'ancien Kanban : « Kanban Hub » ouvre le mural. Les achats et dossiers PO, réservés au responsable, gardent leur lecteur V44.
-  const hubScreens=Object.freeze([['mural','Kanban Hub','/admin/hub-mural'],['supervision','Supervision Hub','/admin/hub-responsable'],['poste','Poste agent','/admin/hub-poste']]);
+  const hubScreens=Object.freeze([['mural','Écran mural','/admin/hub-mural'],['supervision','Entrepôt','/admin/hub-entrepot'],['poste','Poste de scan','/admin/hub-poste']]);
   function hubControls(doc,dossiers,open=url=>doc.defaultView.location.assign(url)){
     const controls=hubScreens.map(([id,text,url])=>{
       const control=doc.createElement('button');control.type='button';control.textContent=text;control.dataset.v44HubScreen=id;

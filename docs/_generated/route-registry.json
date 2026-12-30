@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-30T13:42:39.720Z",
+  "generatedAt": "2026-12-30T15:01:58.145Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1111,
+  "count": 1112,
   "routes": [
     {
       "method": "GET",
@@ -6574,6 +6574,16 @@
       "fullPath": "/api/hub-station/boxes/:id/label",
       "mountPrefix": "/api/hub-station",
       "localPath": "/boxes/:id/label",
+      "routeFile": "routes/hub-station.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/hub-station/boxes/blank-sheet",
+      "mountPrefix": "/api/hub-station",
+      "localPath": "/boxes/blank-sheet",
       "routeFile": "routes/hub-station.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

@@ -33,13 +33,13 @@ test('mêmes zones et mêmes intitulés que la maquette', () => {
 test('trois signaux sonores distincts, fréquences de la maquette', () => {
   for (const source of [mock, js]) expect(source.replace(/\s/g, '')).toContain("kind==='good'?880:kind==='warn'?440:180");
 });
-test('le mural est passif et le poste n’a aucun bouton métier', () => {
+test('le mural est passif et le poste n’a que trois boutons', () => {
   const section = (id, next) => html.slice(html.indexOf(`<div id="${id}"`), html.indexOf(`<div id="${next}"`));
   expect(section('wall', 'boss')).not.toMatch(/<(button|input|a|select)\b/);
-  // Deux commandes hors métier seulement : balance en panne, et quitter le poste.
-  expect([...section('agent', 'wall').matchAll(/<button[^>]*id="([^"]+)"/g)].map((m) => m[1])).toEqual(['weigh-open', 'leave']);
-  expect(section('agent', 'wall').match(/<button/g)).toHaveLength(2);
-  expect(js.slice(js.indexOf('function startWall'), js.indexOf('// ── Responsable Hub'))).not.toMatch(/method:/);
+  // Trois commandes seulement : ouvrir la KomBox qui manque, balance en panne, quitter le poste.
+  expect([...section('agent', 'wall').matchAll(/<button[^>]*id="([^"]+)"/g)].map((m) => m[1])).toEqual(['open-box', 'weigh-open', 'leave']);
+  expect(section('agent', 'wall').match(/<button/g)).toHaveLength(3);
+  expect(js.slice(js.indexOf('function startWall'), js.indexOf('// ── Entrepôt'))).not.toMatch(/method:/);
 });
 test('les photos de contrôle défilent seules, sautent une image illisible et s’arrêtent avec la pièce', () => {
   jest.useFakeTimers();
