@@ -31,10 +31,12 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
   expect(bridge).toContain('if (destinations.includes(key)) changePage(key);');
   expect(bridge).not.toMatch(/km-domains|km-destinations|kmOpenDomain/);
   const buttonSites = bridge.split('\n').filter(line => line.includes("createElement('button')"));
-  expect(buttonSites).toHaveLength(4);
+  expect(buttonSites).toHaveLength(5);
   expect(bridge.split(buttonSites[0])[0].trimEnd()).toMatch(/\[data-v44-logout\]'\)\) return;$/);
   expect(buttonSites[1]).toContain("recheck=document.createElement('button'),host=");
   expect(buttonSites[2]).toContain('recheck=');
+  // Le cinquième propose un marché dans Expéditions : un choix de périmètre, pas une navigation.
+  expect(buttonSites[4]).toContain('const choice');
   // Onglets « Stock local » / « Fournisseurs locaux » : rubriques d'un même écran, pas une navigation du shell.
   expect(bridge.split('button.dataset.geste = geste;')).toHaveLength(2);
   expect(bridge).toContain("caps.sourcingWrite===true && destinations.includes('sourcing')");
