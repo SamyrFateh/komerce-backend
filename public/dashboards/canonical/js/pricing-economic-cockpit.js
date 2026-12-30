@@ -1410,6 +1410,146 @@
   // Common read controller for the approved three-tab cockpit. The outer
   // workspace owns the market; never keep a model after a failed scope/period
   // change. Only the server supplies economic values.
+  const V12D_MOCK_DOCUMENT = "<header class=\"kmc-cockpit-page-header\"><div class=\"kmc-cockpit-page-header-left\"><h2 class=\"kmc-cockpit-page-title\">Atelier économique</h2><p class=\"kmc-cockpit-page-subtitle\" id=\"eco-v12d-active-market\" data-eco-slot=\"active-market\">Marché KM</p></div><div class=\"kmc-cockpit-page-header-right\"><button class=\"kmc-cockpit-outline-action\" data-action=\"assistant\" id=\"eco-v12d-assistant-button\" data-eco-slot=\"assistant-button\" aria-expanded=\"false\">Assistant Komerce</button><label class=\"kmc-cockpit-period-wrap\">Période <select class=\"kmc-cockpit-period-select\" id=\"eco-v12d-period\" data-eco-slot=\"period\"><option value=\"12\">Décembre 2026</option><option value=\"13\">Janvier 2027</option><option value=\"11\">Novembre 2026</option><option value=\"10\">Octobre 2026</option></select></label></div></header><nav class=\"kmc-v13-nav\" id=\"eco-v12d-nav-shell\" data-eco-slot=\"nav-shell\" aria-label=\"Atelier économique\"><span id=\"eco-v12d-nav\" data-eco-slot=\"nav\" style=\"display:contents\"></span><details class=\"kmc-eco-nav-secondary\"><summary>Autres vues et paramètres</summary><div class=\"kmc-eco-secondary-buttons\"><button class=\"kmc-v13-nav-button\" data-action=\"settings\">Règles &amp; paramètres</button><button class=\"kmc-v13-nav-button\" data-action=\"scenario\" id=\"eco-v12d-mode-label\" data-eco-slot=\"mode-label\">Exploitation</button></div></details></nav><div class=\"work\" id=\"eco-v12d-work\" data-eco-slot=\"work\"><div class=\"page\" id=\"eco-v12d-page\" data-eco-slot=\"page\"></div><aside class=\"assistant\" id=\"eco-v12d-assistant\" data-eco-slot=\"assistant\" hidden></aside></div>\n<div class=\"sheet-back\" id=\"eco-v12d-sheet-back\" data-eco-slot=\"sheet-back\" aria-hidden=\"true\"><section class=\"sheet\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"eco-v12d-sheet-title\"><div class=\"sheet-head\"><div><small id=\"eco-v12d-sheet-context\" data-eco-slot=\"sheet-context\"></small><h2 id=\"eco-v12d-sheet-title\" data-eco-slot=\"sheet-title\"></h2></div><button class=\"close-x\" data-action=\"close\" aria-label=\"Fermer\">×</button></div><div class=\"sheet-content\" id=\"eco-v12d-sheet-content\" data-eco-slot=\"sheet-content\"></div></section></div><div class=\"toast\" id=\"eco-v12d-toast\" data-eco-slot=\"toast\" role=\"status\"></div>";
+  // V12d uses the literal standalone mock document (markup + all six styles).
+  // Only runtime bindings are replaced; the prototype runtime is never executed.
+  function mountV12dMock(doc, model, actions, memory, onPeriod) {
+    // Direct native mount inside the existing V44 canonical document: no nested frame.
+    const host=el(doc,'section','kmc-v12d-live');
+    host.dataset.ecoMock='V12d';
+    host.innerHTML=V12D_MOCK_DOCUMENT;
+    const document=doc,window=doc.defaultView;
+    const $=s=>s.startsWith('#')?(host.querySelector('[data-eco-slot="'+s.slice(1)+'"]')||host.querySelector(s)):host.querySelector(s);
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const state=memory;
+      state.view=state.view||'overview';state.assist=!!state.assist;state.tab=state.tab||'all';
+      state.mode=model.preparationOnly?'prep':'live';
+      const market=model.marketCode||'Groupe',period=model.periodStart||'';
+      const r=model.profitability?.marketPeriodResult||model.profitability?.groupPeriodResult,display=r?.display;
+      const canonical=Array.isArray(model.analyticalCenters)?model.analyticalCenters:null,centers=model.centers||[],posts=model.posts||[],families=model.families||[],resources=model.resources||[];
+      const keys=new Set((canonical||[]).map(x=>x.code));
+      const consolidated=model.scope==='GROUP'?model.consolidatedReferences:null;
+      const sourceRows=consolidated?consolidated.centers.map(c=>({...centers.find(s=>s.code===c.code),...c})):canonical?canonical.map(c=>centers.find(s=>s.code===c.code)||c):centers;
+      const rows=sourceRows.concat(canonical||consolidated?centers.filter(c=>c.manuallyConfigured===true&&!keys.has(c.code)&&!sourceRows.some(x=>x.id===c.id)):[]);
+      const total=consolidated?.totals||model;
+      const center=()=>centers.find(c=>c.id===state.center);
+      const centerPosts=c=>posts.filter(p=>p.center_id===c?.id);
+      const budget=s=>s?.totalEur!=null?v7Money(s.totalEur):s?.recordedEur!=null?v7Money(s.recordedEur)+' · partiel ('+s.coveredPosts+'/'+s.totalPosts+')':'Non disponible';
+      const committed=s=>s?.totalEur!=null?v7Money(s.totalEur):s?.recordedEur!=null?v7Money(s.recordedEur)+' · partiel':'Non disponible';
+      const actual=c=>c?.recordedBalance?.recordedActualEur!=null?v7Money(c.recordedBalance.recordedActualEur)+' · enregistré':c?.structureEvidence?.amountEur!=null?v7Money(c.structureEvidence.amountEur)+' · partiel':'Non disponible';
+      const available=c=>c?.recordedBalance?.recordedAvailableEur!=null?v7Money(c.recordedBalance.recordedAvailableEur)+' · enregistré':'Non calculable';
+      const money=v=>esc(v==null?'Non disponible':v);
+      const amount=v=>esc(v==null?'Non disponible':v);
+      const result=k=>display?.currency?v7Money(display[k],display.currency):'Non disponible';
+      const pct=r?.fixedCoveragePercent,percent=v=>v==null?'Non calculable':esc(String(v).replace('.',','))+' %';
+      const navs=[['overview','Situation','⌂'],['costs','Centres de coûts','▤'],['profit','Rentabilité','▥']];
+      const btn=(label,action,cls='',attrs='')=>'<button class="btn '+cls+'" data-action="'+action+'" '+attrs+'>'+label+'</button>';
+const chip=(t,c='')=>'<span class="chip '+c+'">'+t+'</span>';
+const head=(title,desc,action='')=>'<div class="page-head"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+action+'</div>';
+const line=(label,value,cls='')=>'<div class="line '+cls+'"><span>'+label+'</span><strong>'+money(value)+'</strong></div>';
+const kpi=(title,val,note='')=>'<div><small>'+title+'</small><strong class="metric">'+val+'</strong>'+(note?'<small>'+note+'</small>':'')+'</div>';
+const task=(title,desc,action,label='Ouvrir',ok=false)=>'<div class="task"><span class="task-icon '+(ok?'green':'')+'">'+(ok?'✓':'!')+'</span><div class="task-copy"><strong>'+title+'</strong><p>'+desc+'</p></div>'+(action?btn(label,action,'secondary'):'')+'</div>';
+function panel(title,body,action=''){return '<section class="panel"><div class="panel-head"><h2>'+title+'</h2>'+action+'</div>'+body+'</section>'}
+
+      function navigate(view,detail=null){state.view=view;state.center=detail;state.tab='all';render();host.scrollIntoView?.({block:'start',behavior:'instant'})}
+      function status(){return r?.status==='CLOSED'?chip('Période validée','green'):r?.status==='PROVISIONAL'?chip('Rapproché · provisoire','green'):chip('À rapprocher','amber')}
+      let journey=null,journeyError=false;
+      const steps=()=>journey?.steps||[];
+      const next=()=>steps().find(x=>x.id===journey?.next_action?.step)||steps().find(x=>!['DONE','LATER'].includes(x.status));
+      const writable=(c,action)=>!!c?.id&&!c.archived_at&&canCost(model,action);
+      const writeRef=c=>writable(c,'reference');
+      const centerLifecycle=c=>writeRef(c)&&c.lifecycleAvailable&&c.manuallyConfigured===true&&!keys.has(c.code)&&typeof actions.changeLifecycle==='function';
+      const lineLifecycle=(c,p)=>writeRef(c)&&c.lifecycleAvailable&&!p.archived_at&&!p.referenceSourceStatus&&!p.acceptsStructureActual&&typeof actions.changeLifecycle==='function';
+      const fromResult=k=>esc(result(k));
+      // Mêmes conditions que le formulaire de clôture existant : la Direction, sur un mois groupe rapproché.
+      const closable=()=>!model.profitability?.marketPeriodResult&&r?.status==='PROVISIONAL'&&model.central&&!!actions.closePeriod&&!!r.evidenceHash;
+      function overview(){if(state.mode==='prep')return prepOverview();return head('Situation économique','Comprendre le mois et choisir les prochaines actions.',status())+
+       '<section class="hero"><div class="hero-main"><small>Résultat économique du mois</small><div class="hero-value" style="color:'+(display?.result==null?'var(--muted)':Number(display.result)>=0?'var(--green)':'var(--red)')+'">'+fromResult('result')+'</div><p class="muted">Après coûts variables et charges fixes</p><div style="margin-top:16px">'+btn('Comprendre le résultat →','profit','link')+'</div></div><div class="hero-side"><small>Couverture des charges fixes</small><strong class="coverage-value">'+percent(pct)+'</strong><div class="meter"><span class="done" style="width:'+Math.min(100,Math.max(0,Number(pct)||0))+'%"></span></div><small>'+(pct==null?'Rapprochement nécessaire':Number(pct)>=100?'Charges fixes couvertes sur les faits disponibles':'Contribution insuffisante pour couvrir la structure')+'</small></div></section>'+
+       '<div class="kpis">'+kpi('Ventes reconnues',fromResult('netSales'),'Quantités remises aux clients')+kpi('Contribution variable',fromResult('contribution'))+kpi('Charges fixes',fromResult('structure'))+'</div>'+
+       panel('À traiter',task('Rapprochements',r?.status==='CLOSED'?'Période validée':'Vérification des faits et justificatifs','activity','Traiter')+task('Centres et budgets','Budget, charges et engagements','costs','Ouvrir')+task('Politique économique',next()?esc(next().label):'Consulter la décision enregistrée','policy','Consulter'))}
+      function prepOverview(){let list=steps().filter(s=>['ECO.02','ECO.03','ECO.07'].includes(s.id)),done=list.filter(s=>s.status==='DONE').length;return head('Préparer le marché','Configurer l’économie du marché avant toute activité.',chip('Préparation','blue'))+
+       '<section class="panel prep-hero"><small>Préparation économique</small><h2>'+done+' sur 3 étapes de configuration</h2><div class="meter" style="margin:15px 0"><span class="done" style="width:'+done/3*100+'%"></span></div><p> Aucune vente reconnue. Aucun résultat ni coefficient réel ne peut être déduit.</p><div class="prep-list">'+task('Définir les centres et responsables','Vérifier le référentiel canonique et les responsables','configure','Configurer',list.some(s=>s.id==='ECO.02'&&s.status==='DONE'))+task('Construire les budgets','Enregistrer les hypothèses par centre','costs','Préparer',list.some(s=>s.id==='ECO.03'&&s.status==='DONE'))+task('Simuler et décider la politique','Consulter la politique et les validations','policy','Consulter',list.some(s=>s.id==='ECO.07'&&s.status==='DONE'))+'</div><p class="notice">L’ouverture commerciale demeure une décision séparée, avec ses contrôles serveur.</p></section>'}
+      const eye='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg> ';
+      const pen='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 14z"/></svg> ';
+      const bin='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg> ';
+      const rowAction=c=>c.id?btn(eye+'Ouvrir','center:'+esc(c.id),'action-detail'):canCost(model,'reference')&&actions.initializeReferences?btn('À configurer','initialize','link'):'À configurer';
+      function situation(x){const b=x.budgetSummary?.totalEur,e=x.commitmentSummary?.totalEur,a=x.recordedBalance?.recordedActualEur;if(b==null||e==null||a==null||Number(b)<=0||!['RECORDED_BALANCE','RECORDED_OVER_BUDGET'].includes(x.recordedBalance?.status))return '<small>'+esc(available(x))+'</small>';let done=Math.min(100,Math.max(0,Number(a)/Number(b)*100)),commit=Math.min(100-done,Math.max(0,Number(e)/Number(b)*100));return '<div class="tiny-meter"><div class="meter"><span class="done" style="width:'+done+'%"></span><span class="commit" style="width:'+commit+'%"></span></div><small>'+Math.round((Number(a)+Number(e))/Number(b)*100)+' % · enregistré</small></div>'}
+      function costs(){if(state.center&&center())return centerDetail();return head('Centres de coûts','',canCost(model,'reference')&&actions.configureReference?btn('+ Ajouter un centre','newcenter'):'')+
+       '<div class="kpis">'+kpi('Budget autorisé',money(budget(total.budgetSummary)))+kpi('Charges constatées',money(actual(total)))+kpi('Disponible',money(available(total)),'Budget − charges − engagements ouverts')+'</div>'+
+       panel('Centres actifs','<div class="table-wrap"><table><thead><tr><th>Centre / activité</th><th class="num">Budget</th><th class="num">Engagé</th><th class="num">Réalisé</th><th>Situation</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr '+(x.id?'class="clickable" data-action="center:'+esc(x.id)+'" tabindex="0"':'')+'><td><span class="center-name">'+esc(x.label)+'</span><div class="center-code">'+esc(x.description||x.code)+(x.archived_at?' · Archivé':'')+'</div></td><td class="num">'+money(budget(x.budgetSummary))+'</td><td class="num">'+money(committed(x.commitmentSummary))+'</td><td class="num">'+money(actual(x))+'</td><td>'+situation(x)+'</td><td>'+rowAction(x)+'</td></tr>').join('')+'</tbody></table></div><div class="panel-body" style="padding-top:13px"><small>Montants consolidés en EUR lorsqu’ils sont disponibles. Vert : constaté · Or : engagement ouvert. Les achats restent identifiés distinctement des charges d’exploitation.</small></div>')+(consolidated?panel('À qualifier · groupe','<div class="panel-body">'+line('Budget',budget(consolidated.unclassified?.budgetSummary))+line('Disponible',available(consolidated.unclassified))+'</div>'):'')}
+      function centerDetail(){let c=center(),ps=centerPosts(c);return '<div class="breadcrumb"><button data-action="costs">Centres de coûts</button><span>›</span><span>'+esc(c.label)+'</span></div>'+
+       head(esc(c.label),'','<div style="display:flex;gap:8px;flex-wrap:wrap">'+(writeRef(c)&&actions.renameReference?btn(pen+'Éditer','editcenter','action-edit'):'')+(writable(c,'budget')&&actions.reviseBudget&&ps.some(p=>!p.archived_at)?btn('Budget','budget','secondary'):'')+(centerLifecycle(c)?btn(bin+'Archiver','delcenter','action-delete'):'')+'</div>')+
+       '<div class="kpis">'+kpi('Budget',money(budget(c.budgetSummary)))+kpi('Réalisé',money(actual(c)))+kpi('Disponible',money(available(c)),money(committed(c.commitmentSummary))+' engagé')+'</div>'+
+       panel('Lignes du centre','<div class="table-wrap"><table><thead><tr><th>Poste</th><th>Nature</th><th class="num">Budget ligne</th><th class="num">Constaté</th><th></th></tr></thead><tbody>'+ps.map((p,i)=>'<tr><td><strong>'+esc(p.label)+'</strong>'+(p.archived_at?' '+chip('Archivée',''):'')+'</td><td>'+esc(({FIXED:'Fixe',VARIABLE:'Variable',MIXED:'Mixte'})[p.economic_nature]||'À qualifier')+' · '+esc(({DIRECT:'Directe',MUTUALIZED:'Mutualisée'})[p.allocation_perimeter]||'À qualifier')+'</td><td class="num">'+money(p.budget?v7Money(p.budget.native,p.budget.currency):null)+'</td><td class="num">'+money(p.sourceCostObservation?.observedAmountKmf!=null?observationMoney(model,p.sourceCostObservation.observedAmountKmf):actual(p))+'</td><td><div class="action-group">'+btn(pen+(writeRef(c)&&!p.archived_at?'Éditer':'Consulter'),'editline:'+i,'action-edit')+(lineLifecycle(c,p)?btn(bin+'Archiver','delline:'+i,'action-delete'):'')+'</div></td></tr>').join('')+'</tbody></table></div>',writeRef(c)&&actions.createPost&&families.some(f=>f.center_id===c.id)?btn('+ Ajouter une ligne','addline','secondary'):'')+
+       (writeRef(c)&&actions.configureReference?panel('Responsable et référentiel','<div class="panel-body">'+esc(c.responsible_label||'Non renseigné')+' '+btn('Configurer','configure','link')+'</div>'):'')}
+      function profit(){if(state.mode==='prep')return head('Rentabilité','Aucun résultat réel avant l’activité.')+'<section class="panel empty"><h2>Résultat non disponible</h2><p>Préparer le modèle économique sans fabriquer de ventes.</p><div style="margin-top:15px">'+btn('Consulter la politique','policy')+'</div></section>';return head('Rentabilité','Des ventes reconnues au résultat, sans double comptage.','<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+status()+(closable()?btn('Valider la clôture','evidence'):'')+'</div>')+
+       '<div class="two">'+panel('Formation du résultat','<div class="panel-body">'+line('Ventes nettes reconnues',result('netSales'))+line('− Coûts variables',result('variableCost'))+line('Contribution variable',result('contribution'),'group')+line('− Charges fixes',result('structure'))+line('Résultat économique',result('result'),'total')+'<p class="muted" style="font-size:12px;margin-top:14px">Résultat sur les faits documentés ; validation selon l’autorité compétente.</p></div>')+
+       panel('Couverture des charges fixes','<div class="panel-body"><div class="coverage-value">'+percent(pct)+'</div><div class="meter" style="margin:12px 0"><span class="done" style="width:'+Math.min(100,Math.max(0,Number(pct)||0))+'%"></span></div><small>'+(pct==null?'Non calculable':Number(pct)>=100?'Charges couvertes':'Charges restant à couvrir')+'</small></div>')+'</div>'+
+       panel('Prévision des charges','<div class="panel-body">'+(posts.filter(p=>p.budget?.forecast&&!p.archived_at).map(p=>line(esc(p.label),v7Money(p.budget.forecast.amountNative,p.budget.forecast.currency)+' / mois')).join('')||'<p class="muted">Aucune prévision disponible.</p>')+'<small>Hypothèses saisies, distinctes des charges constatées.</small></div>')+
+       panel('Évolution de la contribution','<div class="panel-body">'+line(esc(period),result('contribution'))+'<small>Série historique non fournie par la projection.</small></div>')+
+       '<section class="panel"><div class="panel-head"><div><h2>Politique économique</h2><p class="muted">Contribution souhaitée, prix plancher et simulation.</p></div>'+btn('Examiner la politique','policy','secondary')+'</div></section>'}
+      function activity(){const hub=model.scope==='GROUP'&&!!model.hubActivity,a=model.activity||{},s=a.shipments||[],o=a.purchaseTransportObservation||{};return head('Activité économique','Observer les coûts issus des opérations, par cohorte de réception.')+
+       '<div class="tabs">'+btn('Import & logistique','activitytab:all')+(hub?btn('Activité du Hub','activitytab:hub'):'')+(actions.loadLocalLots?btn('Approvisionnement local','activitytab:local'):'')+'</div>'+
+       (hub&&state.tab==='hub'?panel('Activité du Hub','<div id="hub-activity" class="panel-body"></div>'):state.tab==='local'?panel('Lots d’approvisionnement local','<div id="local-lots" class="panel-body"></div>'):
+       '<div class="kpis">'+kpi('Expéditions réceptionnées',esc(a.physicalClosedCount??'Non disponible'))+kpi('Poids documenté',esc(a.measuredWeightSubtotalKg??'Non disponible')+' kg')+kpi('Fret + douane',money(observationMoney(model,a.freightCustomsSubtotalKmf)))+'</div>'+
+       panel('Expéditions de la période','<div class="table-wrap"><table><thead><tr><th>Expédition</th><th>Transport</th><th class="num">Poids</th><th class="num">Achats</th><th class="num">Fret / douane</th><th>État</th></tr></thead><tbody>'+s.map((v,i)=>'<tr class="clickable" tabindex="0" data-action="shipment:'+i+'"><td><strong>'+esc(v.reference)+'</strong></td><td>'+esc(({sea:'Maritime',air:'Aérien'})[v.rail]||'Non renseigné')+'</td><td class="num">'+esc(v.weightKg??'—')+' kg</td><td class="num">'+money(observationMoney(model,v.purchaseKmf))+'</td><td class="num">'+money(observationMoney(model,v.freightCustomsKmf))+'</td><td>'+chip(v.financialStatus==='DOCUMENTED_CLOSED'?'Rapproché':'À rapprocher',v.financialStatus==='DOCUMENTED_CLOSED'?'green':'amber')+'</td></tr>').join('')+'</tbody></table></div>')+
+       panel('Observation du coût logistique','<div class="panel-body">'+line('Fret et douane / kg documenté',observationMoney(model,a.costPerKgKmf))+line('Coefficient achat + transport (partiel)',o.coefficient??'Non disponible')+'<p class="muted">Observation partielle, référentiel non tarifaire. Les expéditions reçues et les ventes remises appartiennent à deux cohortes distinctes.</p></div>'))}
+      function assistantContent(){const n=next();return '<div class="assistant-head"><strong>✦ Assistant Komerce</strong><button class="close-x" data-action="assistant" aria-label="Masquer l’assistant">×</button></div><div class="assistant-body"><small>Accompagnement contextuel</small><h3>'+esc(n?.label||(journeyError?'Assistant indisponible':'Situation économique'))+'</h3><p>'+esc(n?.detail||'Le geste se fait dans l’écran métier.')+'</p><ol class="step-list">'+steps().map((x,i)=>'<li class="'+(x.status==='DONE'?'complete':x===n?'current':'')+'"><span class="step-dot">'+(x.status==='DONE'?'✓':i+1)+'</span>'+esc(x.label)+'</li>').join('')+'</ol>'+(n?btn('Me guider','guide'):btn('Comprendre le résultat','profit'))+'<small>L’assistant ne crée ni coût ni validation à lui seul.</small></div>'}
+      function apply(){const add=(q,...c)=>host.querySelectorAll(q).forEach(e=>e.classList.add(...c));add('.page .panel,.page .hero','kmc-v6-panel');add('.page .kpis','kmc-v13-overview-kpis');add('.page .kpis > div','kmc-v13-kpi');add('.page table','kmc-data-table');add('.page .table-wrap','kmc-table-wrap');add('.page .line','kmc-v13-result-line');add('.page .line.total','is-total');add('.chip','kmc-cockpit-badge');add('.chip.green','is-observed');add('.chip.amber','is-warning');add('.chip.blue','is-direct');add('.btn:not(.secondary):not(.link):not(.action-detail):not(.action-edit):not(.action-delete)','kmc-cockpit-primary-action');add('.btn.secondary,.btn.action-detail,.btn.action-edit','kmc-cockpit-outline-action');add('.sheet-content input:not([type=checkbox]):not([type=radio]),.sheet-content select,.sheet-content textarea','kmc-filter-control');}
+      function render(){$('#active-market').textContent=market==='Groupe'?'Périmètre groupe':'Marché '+market;$('#nav').innerHTML=navs.map(([k,label])=>'<button data-action="'+k+'" class="kmc-v13-nav-button" aria-pressed="'+(state.view===k)+'" '+(state.view===k?'aria-current="page"':'')+'>'+label+'</button>').join('');
+       $('#page').innerHTML=({overview,costs,activity,profit,invoices:()=>head('Refacturation marchés','')+panel('Refacturation marchés','<div class="panel-body" id="invoices-live"></div>') }[state.view]||overview)();
+       $('#mode-label').textContent=state.mode==='prep'?'Préparation':'Exploitation';$('#mode-label').disabled=true;$('#assistant-button').setAttribute('aria-expanded',String(state.assist));$('#assistant-button').textContent=state.assist?'✦ Masquer l’assistant':'✦ Assistant';$('#work').classList.toggle('with-assistant',state.assist);$('#assistant').hidden=!state.assist;if(state.assist)$('#assistant').innerHTML=assistantContent();
+       if($('#hub-activity'))$('#hub-activity').append(createV13HubActivity(document,model));
+       if($('#local-lots')&&actions.loadLocalLots&&actions.writeLocalLot)$('#local-lots').append(createLocalLotPanel(document,actions));
+       if($('#invoices-live')&&actions.mountRefacturation){const target=$('#invoices-live');if(model.marketCode)Promise.resolve(actions.mountRefacturation(target,model.marketCode,period)).catch(e=>{target.textContent=e.message;});else for(const code of actions.allowedMarkets||[]){const b=el(document,'button','btn secondary',String(code));b.addEventListener('click',()=>{target.replaceChildren();Promise.resolve(actions.mountRefacturation(target,code,period)).catch(e=>{target.textContent=e.message;});});target.append(b);}}
+
+       apply();
+      }
+      function openSheet(title,context,content,kind){state.sheet=kind;$('#sheet-title').textContent=title;$('#sheet-context').textContent=context;$('#sheet-content').innerHTML=content;$('#sheet-back').classList.remove('is-wide');$('#sheet-back').classList.add('open');$('#sheet-back').setAttribute('aria-hidden','false');$('#sheet-content').scrollTop=0;setTimeout(()=>{const zone=$('#sheet-content');if(!zone.contains(document.activeElement))zone.querySelector('input,select,button')?.focus();},30)}
+function closeSheet(){state.sheet=null;$('#sheet-back').classList.remove('open');$('#sheet-back').setAttribute('aria-hidden','true')}
+let toastTimer;function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3000)}
+function form(label,body,action){return '<form data-form="'+action+'">'+body+'<div class="form-actions">'+btn('Annuler','close','secondary','type="button"')+'<button class="btn" type="submit">'+label+'</button></div></form>'}
+function field(name,label,value='',type='text',extra=''){return '<label>'+label+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" required '+extra+'></label>'}
+
+      function sheetNodes(title,context,nodes){openSheet(title,context,'','live');for(const n of nodes){if(!n)continue;const isDetails=n.tagName==='DETAILS';if(isDetails){n.open=true;const form=n.querySelector(':scope > form');if(form){$('#sheet-content').append(form);continue;}}$('#sheet-content').append(n);}apply();}
+      function choose(title,context,list,build){openSheet(title,context,'<div id="choices" class="panel-body"></div>','live');const host=$('#choices');for(const x of list){const b=el(document,'button','btn secondary',x.label);b.type='button';b.addEventListener('click',()=>sheetNodes(title,context,build(x)));host.append(b);}apply();}
+      function act(a){const [kind,arg]=a.split(':'),c=center(),ps=centerPosts(c),p=ps[Number(arg)];if(['overview','costs','activity','profit','invoices'].includes(a)){closeSheet();navigate(a);return;}
+       switch(kind){
+       case 'assistant':state.assist=!state.assist;render();break;
+       case 'close':closeSheet();break;
+       case 'center':if(centers.some(x=>x.id===arg)){closeSheet();navigate('costs',arg);}break;
+       case 'activitytab':state.tab=arg;render();break;
+       case 'newcenter':if(canCost(model,'reference')&&actions.configureReference)sheetNodes('Ajouter un centre','Référentiel du marché',[createV7ReferenceForm(document,model,null,'CENTER',actions)]);break;
+       case 'editcenter':if(writeRef(c)&&actions.renameReference)sheetNodes('Éditer le centre',c.label,[createReferenceLabelForm(document,'CENTER',c,actions)]);break;
+       case 'delcenter':if(centerLifecycle(c))sheetNodes('Archiver / transférer le centre',c.label,[createLifecycleForm(document,'CENTER',c,centers.filter(x=>x.id!==c.id&&x.manuallyConfigured===true&&!x.archived_at&&!keys.has(x.code)),actions)]);break;
+       case 'budget':if(writable(c,'budget')&&actions.reviseBudget)choose('Réviser le budget',c.label,ps.filter(x=>!x.archived_at),x=>[createV7BudgetForm(document,model,x,actions)]);break;
+       case 'addline':if(writeRef(c)&&actions.createPost)choose('Ajouter une ligne',c.label,families.filter(f=>f.center_id===c.id),f=>[createV7PostForm(document,model,f,resources.filter(x=>x.center_id===c.id),actions)]);break;
+       case 'editline':if(!p)break;{let forms=[el(document,'p','muted','Constaté : '+actual(p)+' · historique conservé')];if(writeRef(c)&&!p.archived_at){if(actions.updatePost&&!p.budget&&!(p.commitments||[]).length&&!p.acceptsStructureActual)forms.push(createPostEditForm(document,model,p,resources.filter(x=>x.center_id===c.id),actions));else if(actions.renameReference)forms.push(createReferenceLabelForm(document,'POST',p,actions));}
+        if(writable(c,'budget')&&!p.archived_at&&actions.reviseBudget)forms.push(createV7BudgetForm(document,model,p,actions));if(!c.archived_at&&!p.archived_at&&(canCost(model,'actual')||canCost(model,'commitment'))&&actions.openCommitment&&actions.moveCommitment)forms.push(createV7CommitmentForms(document,model,p,actions));sheetNodes('Éditer la ligne',p.label,forms);}break;
+       case 'delline':if(p&&lineLifecycle(c,p))sheetNodes('Archiver la ligne',p.label,[createLifecycleForm(document,'POST',p,[],actions)]);break;
+       case 'configure':if(c&&writeRef(c)&&actions.configureReference)sheetNodes('Référentiel du centre',c.label,['FAMILY','RESOURCE','RESPONSIBLE'].map(k=>createV7ReferenceForm(document,model,c,k,actions)));else{closeSheet();navigate('costs');}break;
+       case 'initialize':if(canCost(model,'reference')&&actions.initializeReferences){const b=el(document,'button','btn','Initialiser les centres, familles et postes');b.addEventListener('click',async()=>{b.disabled=true;try{await actions.initializeReferences();}catch(e){toast(e.message);}finally{b.disabled=false;}});sheetNodes('Référentiel économique','Centres',[b]);}break;
+       case 'evidence':if(model.profitability){sheetNodes('Preuves et clôture',period,[createV6Profitability(document,model,actions)]);$('#sheet-back').classList.add('is-wide');}break;
+       case 'localoffer':if(actions.loadLocalOffer)sheetNodes('Offre locale',market,[createLocalOfferPanel(document,actions)]);break;
+       case 'observed':if(actions.loadObservedCost)sheetNodes('Prix de revient observés',market,[createObservedCostPanel(document,actions.loadObservedCost)]);break;
+       case 'prices':{const root=doc.getElementById('market-autonomy-root');if(root){root.dataset.v44Open='1';root.scrollIntoView?.({block:'start'});}}break;
+       case 'settings':openSheet('Règles & paramètres','Référentiel commun','<div class="panel table-wrap"><table class="settings-table"><tbody><tr><td>Coût direct</td><td>Rattachement à la source</td></tr><tr><td>Coût mutualisé</td><td>Clé causale documentée</td></tr><tr><td>Coût fixe</td><td>Période économique</td></tr><tr><td>Ventes reconnues</td><td>Remise attestée au client</td></tr><tr><td>Expéditions</td><td>Réception attestée</td></tr><tr><td>Inconnues</td><td>Jamais assimilées à zéro</td></tr></tbody></table></div>','settings');apply();break;
+       case 'policy':{const nodes=[];if(actions.mountDecisionReview)nodes.push(createDecisionReview(document,actions));if(actions.loadEcoJourney)nodes.push(createEcoJourney(document,actions,key=>{closeSheet();navigate(key==='centers'?'costs':key);},model));if(!nodes.length)nodes.push(el(document,'p','muted','Politique non disponible pour ce périmètre.'));sheetNodes('Politique économique',market,nodes);}break;
+       case 'guide':{const n=next();if(!n)break;const key=n.tab==='centers'?'costs':n.tab||'overview';closeSheet();navigate(key);if(key==='costs'&&!centers.length&&actions.initializeReferences)act('initialize');else if(n.id==='ECO.02'&&centers.length){const target=centers.find(x=>!x.responsible_user_id&&x.id);if(target){navigate('costs',target.id);act('configure');}}else if(key==='overview')act('policy');}break;
+       case 'shipment':{const s=model.activity?.shipments?.[Number(arg)];if(s){openSheet(s.reference,'Observation par réception attestée','<div class="panel" style="padding:15px">'+line('Achats documentés',observationMoney(model,s.purchaseKmf))+line('Fret + douane',observationMoney(model,s.freightCustomsKmf))+'</div><p class="notice">La correction d’une facture se fait dans sa source métier.</p>','shipment');apply();}}break;
+       }}
+      host.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;if(b.closest('form')&&b.getAttribute('type')==='submit')return;e.preventDefault();act(b.dataset.action);});
+      host.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();if(e.target.matches('tr[data-action]')&&['Enter',' '].includes(e.key)){e.preventDefault();act(e.target.dataset.action);}});
+      $('#sheet-back').addEventListener('click',e=>{if(e.target===$('#sheet-back'))closeSheet();});
+      const pp=$('#period');pp.replaceChildren();const now=new Date();for(let i=0;i<12;i++){const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1)),v=d.toISOString().slice(0,10),o=el(document,'option','',new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).format(d));o.value=v;pp.append(o);}if(![...pp.options].some(o=>o.value===period)){const o=el(document,'option','',period);o.value=period;pp.append(o);}pp.value=period;pp.addEventListener('change',()=>onPeriod(pp.value));
+      const secondary=host.querySelector('.kmc-eco-secondary-buttons');secondary.prepend((()=>{const b=el(document,'button','kmc-v13-nav-button','Activité');b.dataset.action='activity';return b;})());if(actions.mountRefacturation&&(model.marketCode||actions.allowedMarkets?.length)){const b=el(document,'button','kmc-v13-nav-button','Refacturation marchés');b.dataset.action='invoices';secondary.prepend(b);}
+      for(const [label,key,enabled] of [['Preuves et clôture','evidence',model.profitability],['Offre locale','localoffer',actions.loadLocalOffer],['Prix de revient observés','observed',actions.loadObservedCost],['Prix des produits','prices',doc.getElementById('market-autonomy-root')]])if(enabled){const b=el(document,'button','kmc-v13-nav-button',label);b.dataset.action=key;secondary.append(b);}
+      if(canCost(model,'reference')&&actions.initializeReferences){const b=el(document,'button','kmc-v13-nav-button','Configurer les centres');b.dataset.action='initialize';secondary.append(b);}
+      if(actions.loadEcoJourney)Promise.resolve().then(actions.loadEcoJourney).then(j=>{journey=j;if(host.isConnected)render();}).catch(()=>{journeyError=true;if(host.isConnected)render();});
+      try{render();}catch(e){const page=$('#page');if(page)page.textContent='Atelier V12d indisponible : '+e.message;throw e;}
+    return host;
+  }
+
   function createV7V6Session(doc, workspace, options, initialPeriod) {
     const host=el(doc,'section','kmc-v7v6-session');
     const status=el(doc,'p','kmc-v7-coverage');
@@ -1419,8 +1559,9 @@
     let generation=0, active=['invoices','activity'].includes(options.initialTab)?options.initialTab:'overview', disposed=false, currentModel=null;
     const context={...options,requestedMarket:options.requestedMarket||null};
     const centerState={centerId:null,familyId:null,postId:null};
+    const showHubActivity=options.initialHubActivity===true;
+    const mockMemory={view:active==='centers'?'costs':active,center:null,tab:showHubActivity?'hub':'all',assist:false};
     const assistState={selected:null,focusForm:false,market:options.requestedMarket||''};
-    let showHubActivity=options.initialHubActivity===true;
     async function refresh(periodStart=initialPeriod){
       if(disposed)return false;
       const request=++generation;
@@ -1462,7 +1603,7 @@
           }:{}),
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
-          initialHubActivity:showHubActivity,onHubActivityChange:value=>{showHubActivity=value;},
+
           loadObservedCost: context.requestedMarket ? () => workspace.jsonRequest(context.fetch,
             '/api/admin/costing/products/margin-steering?market_code='+encodeURIComponent(context.requestedMarket)+'&since_days=90') : null,
           ...(context.requestedMarket && options.user?.role==='admin' ? {
@@ -1483,12 +1624,7 @@
           changeLifecycle:body=>mutate('reference','/reference-lifecycle',body),
           moveCommitment:(id,body)=>mutate(body.kind==='CONSUME_STRUCTURE'?'consume':'commitment','/commitments/'+encodeURIComponent(id)+'/movements',body)
         };
-        if(model.preparationOnly){
-          content.append(el(doc,'p','kmc-workspace-note','Configuration des référentiels et budgets prévisionnels. Charges constatées et engagements restent fermés avant activation.'));
-          if(actions.loadEcoJourney)content.append(createEcoJourney(doc,actions,key=>{active=key;},model));
-          content.append(createV7CostCenters(doc,model,actions));
-          if(actions.mountDecisionReview)content.append(createDecisionReview(doc,actions));
-        }else content.append(createV7V6Tabs(doc,model,active,key=>{active=key;},actions));
+        content.append(mountV12dMock(doc,model,actions,mockMemory,value=>{options.onPeriodChange?.(value);return refresh(value);}));
         status.textContent='';
         return true;
       }catch(error){
@@ -3117,7 +3253,7 @@
     }
     period.value=selected;
     controls.append(period);header.append(copy,controls);
-    const session=createV7V6Session(doc,workspace,{...options,initialTab:rootObject?.location?.hash==='#refacturation-marches'?'invoices':rootObject?.location?.hash==='#activite-hub'?'activity':'overview',initialHubActivity:rootObject?.location?.hash==='#activite-hub',mountRefacturation:rootObject?.KomerceMarketReadonlyViews?.mount
+    const session=createV7V6Session(doc,workspace,{...options,initialTab:rootObject?.location?.hash==='#refacturation-marches'?'invoices':rootObject?.location?.hash==='#activite-hub'?'activity':'overview',onPeriodChange:value=>{period.value=value;},initialHubActivity:rootObject?.location?.hash==='#activite-hub',mountRefacturation:rootObject?.KomerceMarketReadonlyViews?.mount
       ? (root,marketCode,periodStart)=>rootObject.KomerceMarketReadonlyViews.mount({root,marketCode,periodStart,viewKeys:['cost-statement']}) : null},selected);
     rootNode.__economicV7V6Session=session;
     period.addEventListener('change',()=>session.refresh(period.value));

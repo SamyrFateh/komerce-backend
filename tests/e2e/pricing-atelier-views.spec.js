@@ -1,7 +1,7 @@
 /**
  * @e2e   pricing-atelier-views.spec.js
  * @feature dashboard (Atelier des prix, /admin/workspaces/pricing, marché Comores) — lot UX A
- * @brief Cockpit économique V7/V6 validé : trois onglets exclusifs, centres et postes, budget/engagement/charges,
+ * @brief Cockpit économique V7/V6 validé : maquette V12d (Situation, Centres de coûts, Rentabilité), centres et postes, budget/engagement/charges,
  *        données serveur, droits, périodes, coefficient et rapprochement de lots. Desktop uniquement pour le backoffice.
  *        La prévision produit ciblée demeure testée. API simulée, aucune preuve staging.
  */
@@ -14,6 +14,7 @@ const CANONICAL = path.join(__dirname, '..', '..', 'public', 'dashboards', 'cano
 const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'pricing-atelier-km.json'), 'utf8'));
 const DEMO = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'pricing-economic-illustration-km.json'), 'utf8'));
 const ORIGIN = 'http://komerce.test';
+const V12D = '[data-eco-mock="V12d"]';
 const SHOTS = process.env.ATELIER_SHOTS_DIR || '';
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -36,7 +37,7 @@ const COMPONENTS = [
   { key: 'freight_kg', label: 'Fret maritime', family: 'landed_relay', category: 'freight', unit: 'kmf_per_kg', default_value: null, allocation_method: 'by_weight', inherited: true, is_active: true },
 ];
 
-async function mount(page, { caps = {}, access = null, posts = [], search = '', components = COMPONENTS, decision = FX.decision, corridorStatus = 200, preview = null, readySelector = '.kmc-v7v6-tabs', costModel = null, costStatus = 200, actor = FX.auth_me, context = FX.context, observed = null, lots = null } = {}) {
+async function mount(page, { caps = {}, access = null, posts = [], search = '', components = COMPONENTS, decision = FX.decision, corridorStatus = 200, preview = null, readySelector = V12D, costModel = null, costStatus = 200, actor = FX.auth_me, context = FX.context, observed = null, lots = null } = {}) {
   const market = { ...FX.market, simulation_products: PRODUCTS, cost_components: components.map(item => ({ ...item })), access: access || FX.market.access, capabilities: { ...FX.market.capabilities, ...caps } };
   await page.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
@@ -104,7 +105,7 @@ async function mount(page, { caps = {}, access = null, posts = [], search = '', 
   await page.goto(`${ORIGIN}/admin/workspaces/pricing${search}`);
   if (!/market=KM/.test(search)) await page.locator('select').first().selectOption({ label: 'KM · Comores' });
   await expect(page.locator(readySelector)).toBeVisible();
-  if(readySelector==='.kmc-v7v6-tabs')await page.getByRole('navigation',{name:'Atelier économique',exact:true}).getByRole('button',{name:'Centres de coûts',exact:true}).click();
+  if(readySelector===V12D)await page.getByRole('navigation',{name:'Atelier économique',exact:true}).getByRole('button',{name:'Centres de coûts',exact:true}).click();
 }
 
 const shot = async (page, name, viewport) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-${viewport}.png`), fullPage: true }); };
@@ -129,156 +130,119 @@ function v7Fixture(overrides={}) {
     activity:{physicalClosedCount:4,financialClosedCount:3,weightKg:'20',volumeM3:'2',receivedArticles:30,expectedArticles:30,boxCount:4,freightCustomsSubtotalKmf:'100000',shipments:[
       {reference:'ECO-E1',rail:'sea',weightKg:'10',volumeM3:'1',purchaseKmf:'40000',freightCustomsKmf:'10000',receivedArticles:10,financialStatus:'DOCUMENTED_CLOSED'},
       {reference:'ECO-E2',rail:'air',weightKg:'10',volumeM3:'1',receivedArticles:20,financialStatus:'PENDING'}]},
-    profitability:{groupPeriodResult:{status:'PROVISIONAL',contributionKmf:'720',resultKmf:'-280',netSalesKmf:'2000',variableCostKmf:'1280',structureKmf:'1000',actualRiskKmf:'0',evidenceHash:'ECO_TEST_HASH'},
+    profitability:{groupPeriodResult:{status:'PROVISIONAL',fixedCoveragePercent:'72',display:{currency:'KMF',netSales:'2000',variableCost:'1280',contribution:'720',structure:'1000',result:'-280'},contributionKmf:'720',resultKmf:'-280',netSalesKmf:'2000',variableCostKmf:'1280',structureKmf:'1000',actualRiskKmf:'0',evidenceHash:'ECO_TEST_HASH'},
       salesEvidence:{observedNetSalesKmf:'2000',coveredOrderCount:2,paidOrderCount:3,pendingRefundOrders:0,terminalExceptions:0,invalidOrderCount:0},
       ranges:{month:range,quarter:range,ytd:range},points:[]},...overrides};
 }
 const nav=page=>page.getByRole('navigation',{name:'Atelier économique',exact:true});
-const tab=async(page,label)=>{await nav(page).getByRole('button',{name:label,exact:true}).click();};
-const openPost=async page=>{
-  await page.getByRole('button',{name:'Ouvrir',exact:true}).click();
-  await page.getByRole('button',{name:'Loyer relais',exact:true}).click();
+const tab=async(page,label)=>{
+  const button=nav(page).getByRole('button',{name:label,exact:true});
+  if(!await button.isVisible())await nav(page).getByText('Autres vues et paramètres').click();
+  await button.click();
 };
-test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
+const sheet=page=>page.getByRole('dialog').filter({has:page.getByRole('button',{name:'Fermer'})});
+const openCenter=page=>page.getByRole('button',{name:'Ouvrir',exact:true}).click();
+test.describe('Atelier économique V12d — desktop 1440',()=>{
   test.use({viewport:{width:1440,height:900}});
-  test('six onglets exclusifs, centres sélectionnés et aucun ancien cockpit',async({page})=>{
-    const posts=[];
-    await mount(page,{search:'?market=KM',posts});
-    expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
-    await expect(nav(page).getByRole('button',{name:'Centres de coûts'})).toHaveAttribute('aria-pressed','true');
-    await expect(page.locator('[data-v7-centers]')).toBeVisible();
-    await expect(page.locator('[data-atelier-nav], .kmc-economic-family-grid')).toHaveCount(0);
-    await expect(page.locator('.kmc-eco-center-table tbody tr')).toContainText('Logistique locale');
-    expect(posts).toHaveLength(0);
-    await noOverflow(page);await shot(page,'v7-centres','1440');
-  });
-  test('centre et poste : détail contextualisé, responsable, nature et attribution',async({page})=>{
-    await mount(page,{search:'?market=KM'});
-    await openPost(page);
-    const detail=page.locator('.kmc-v7-post-detail');
-    await expect(detail).toContainText('Loyer relais');
-    await expect(detail).toContainText('Fixe');
-    await expect(detail).toContainText('Direct');
-    await expect(detail).toContainText('Mois');
-    await expect(page.locator('[data-v7-centers]')).toContainText('Responsable local');
-    await expect(detail.getByRole('button',{name:'Valider le budget'})).toBeVisible();
-    await detail.getByRole('button',{name:'Fermer le détail'}).click();
-    await expect(detail).toHaveCount(0);
-    await page.getByRole('button',{name:'Tous les centres'}).click();
-    await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(1);
-    await noOverflow(page);
-  });
-  test('filtre des centres en écart et retour',async({page})=>{
-    const model=v7Fixture();model.centers.push({...model.centers[0],id:'center2',label:'Centre conforme',recordedBalance:{status:'RECORDED',recordedAvailableEur:'100'}});
-    await mount(page,{search:'?market=KM',costModel:model});
-    await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(2);
-    await page.getByRole('button',{name:'Centres en écart'}).click();
-    await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(1);
-    await page.getByRole('button',{name:'Tous les centres'}).click();
-    await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(2);
-  });
-  test('ajout d’un poste : aucune écriture avant validation, périmètre et nature transmis',async({page})=>{
+  test('trois onglets, un seul en-tête, une seule période, aucun ancien cockpit',async({page})=>{
     const posts=[];await mount(page,{search:'?market=KM',posts});
-    await page.getByRole('button',{name:'Ouvrir',exact:true}).click();
-    await page.getByText('Ajouter un poste',{exact:true}).click();
-    const form=page.locator('details').filter({has:page.getByText('Ajouter un poste',{exact:true})}).locator('form');
-    await form.locator('[name=label]').fill('Entretien relais');
-    await form.locator('[name=code]').fill('ENTRETIEN_RELAIS');
-    await form.locator('[name=allocationBasis]').fill('Mois');
-    await form.locator('[name=source]').selectOption('STRUCTURE');
-    await form.locator('[name=reason]').fill('Justificatif recette');
-    expect(posts).toHaveLength(0);
-    await form.getByRole('button',{name:'Créer le poste'}).click();
-    await expect.poll(()=>posts.length).toBe(1);
+    await expect(nav(page).locator('[data-eco-slot="nav"] button')).toHaveText(['Situation','Centres de coûts','Rentabilité']);
+    await expect(nav(page).getByRole('button',{name:'Centres de coûts'})).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.kmc-cockpit-page-header:visible')).toHaveCount(1);
+    await expect(page.locator('select:visible').filter({has:page.locator('option[value$="-01"]')})).toHaveCount(1);
+    await expect(page.locator('[data-atelier-nav], .kmc-economic-family-grid, .kmc-v7v6-tabs, iframe')).toHaveCount(0);
+    await expect(page.locator(V12D+' tbody tr')).toContainText('Logistique locale');
+    expect(posts).toHaveLength(0);await noOverflow(page);await shot(page,'v12d-centres','1440');
+  });
+  test('centre et ligne : nature, budget, retour au tableau',async({page})=>{
+    await mount(page,{search:'?market=KM'});await openCenter(page);
+    await expect(page.getByRole('heading',{name:'Logistique locale'})).toBeVisible();
+    await expect(page.locator(V12D+' tbody tr')).toContainText('Fixe · Directe');
+    await page.getByRole('button',{name:'Éditer',exact:true}).last().click();
+    await expect(sheet(page)).toContainText('Loyer relais');
+    await expect(sheet(page).getByRole('button',{name:'Valider le budget'})).toBeVisible();
+    await page.keyboard.press('Escape');await expect(sheet(page)).toBeHidden();
+    await page.locator('.breadcrumb').getByRole('button',{name:'Centres de coûts'}).click();
+    await expect(page.getByRole('heading',{name:'Centres actifs'})).toBeVisible();await noOverflow(page);
+  });
+  test('ajout d’une ligne : aucune écriture avant validation, périmètre et nature transmis',async({page})=>{
+    const posts=[];await mount(page,{search:'?market=KM',posts});await openCenter(page);
+    await page.getByRole('button',{name:'+ Ajouter une ligne'}).click();
+    await sheet(page).getByRole('button',{name:'Locaux'}).click();
+    const form=sheet(page).locator('form');
+    await form.locator('[name=label]').fill('Entretien relais');await form.locator('[name=code]').fill('ENTRETIEN_RELAIS');
+    await form.locator('[name=allocationBasis]').fill('Mois');await form.locator('[name=source]').selectOption('STRUCTURE');await form.locator('[name=reason]').fill('Justificatif recette');
+    expect(posts).toHaveLength(0);await form.getByRole('button',{name:'Créer le poste'}).click();await expect.poll(()=>posts.length).toBe(1);
     expect(posts[0]).toMatchObject({path:'/api/admin/workspaces/pricing/market/KM/cost-centers/families/family1/posts',body:{label:'Entretien relais',economicNature:'FIXED',allocationPerimeter:'DIRECT',allocationBasis:'Mois',source:'STRUCTURE'}});
   });
-  test('lecture seule : aucune action de configuration ni écriture de budget',async({page})=>{
+  test('lecture seule : aucune configuration, aucun budget, aucune clôture',async({page})=>{
     const actor={...FX.auth_me,role:'market_operator'},context={...FX.context,actor:{...FX.context.actor,role:'market_operator'},access:{...FX.context.access,mode:'market',allowedMarkets:['KM'],defaultMarket:'KM',capabilities:['finance.read','pricing.read'],delegatedCapabilities:{KM:['finance.read','pricing.read','dashboard.market.read']}}};
     await mount(page,{search:'?market=KM',actor,context,costModel:v7Fixture({central:false,costCapabilities:{}})});
     await expect(page.locator('.kmc-admin-topbar .kmc-admin-market-fixed')).toHaveAttribute('data-fixed-market','KM');
     await expect(page.locator('.kmc-admin-topbar .kmc-admin-market-select')).toHaveCount(0);
-    await expect(page.locator('.kmc-market-context-select')).toHaveCount(0);
-    await expect(page.locator('#canonical-admin-topbar')).toHaveCount(1);
-    await expect(page.getByRole('button',{name:'Initialiser les centres, familles et postes'})).toHaveCount(0);
-    await openPost(page);
-    await expect(page.getByRole('button',{name:'Valider le budget'})).toHaveCount(0);
-    await expect(page.getByRole('button',{name:'Enregistrer la charge'})).toHaveCount(0);
-    await tab(page,'Rentabilité');
-    await expect(page.getByRole('button',{name:'Rapprocher les lots locaux'})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:/Ajouter un centre|Configurer les centres/})).toHaveCount(0);
+    await openCenter(page);
+    await expect(page.getByRole('button',{name:/^(Budget|Archiver|\+ Ajouter une ligne)$/})).toHaveCount(0);
+    await page.getByRole('button',{name:'Consulter',exact:true}).click();
+    await expect(sheet(page).locator('form')).toHaveCount(0);await page.keyboard.press('Escape');
+    await tab(page,'Rentabilité');await expect(page.getByRole('button',{name:'Valider la clôture'})).toHaveCount(0);
   });
-  test('activité : expéditions, poids, rails et clôture distincte',async({page})=>{
-    await mount(page,{search:'?market=KM'});
-    await tab(page,'Activité');
-    const activity=page.locator('.kmc-v6-activity');
-    await expect(activity).toContainText('ECO-E1 · Maritime');
-    await expect(activity).toContainText('ECO-E2 · Aérien');
-    await expect(activity).toContainText('Financièrement clôturée');
-    await expect(activity).toContainText('Financier à rapprocher');
-    await expect(page.locator('[data-v7-centers]')).toHaveCount(0);
-    await noOverflow(page);await shot(page,'v6-activite','1440');
+  test('activité : expéditions, rails et rapprochement distinct',async({page})=>{
+    await mount(page,{search:'?market=KM'});await tab(page,'Activité');
+    const rows=page.locator(V12D+' tbody tr');
+    await expect(rows.nth(0)).toContainText('ECO-E1');await expect(rows.nth(0)).toContainText('Maritime');await expect(rows.nth(0)).toContainText('Rapproché');
+    await expect(rows.nth(1)).toContainText('Aérien');await expect(rows.nth(1)).toContainText('À rapprocher');
+    await rows.nth(0).click();await expect(sheet(page)).toContainText('Achats documentés');await noOverflow(page);
   });
-  test('rentabilité : résultat serveur négatif, distinct du coefficient partiel',async({page})=>{
-    await mount(page,{search:'?market=KM'});
-    await tab(page,'Rentabilité');
-    await expect(page.locator('.kmc-v6-profitability')).toContainText('-280 KMF');
-    await expect(page.locator('.kmc-v6-profitability')).toContainText('Observation partielle achat + transport — non décisionnelle');
-    await expect(page.getByRole('button',{name:'Année à date'})).toHaveAttribute('aria-pressed','true');
-    await page.getByRole('button',{name:'Mois',exact:true}).click();
-    await expect(page.getByRole('button',{name:'Mois',exact:true})).toHaveAttribute('aria-pressed','true');
-    await noOverflow(page);await shot(page,'v6-rentabilite','1440');
+  test('activité du Hub : périmètre groupe seulement',async({page})=>{
+    await mount(page,{search:'?market=KM',costModel:v7Fixture({hubActivity:{budgetSummary:{totalEur:'50'}}})});await tab(page,'Activité');
+    await expect(page.getByRole('button',{name:'Activité du Hub'})).toHaveCount(0);
+  });
+  test('rentabilité : résultat serveur négatif et couverture, aucun calcul navigateur',async({page})=>{
+    await mount(page,{search:'?market=KM'});await tab(page,'Rentabilité');
+    await expect(page.locator('.line.total')).toContainText('-280 KMF');await expect(page.locator('.coverage-value')).toHaveText('72 %');
+    await noOverflow(page);await shot(page,'v12d-rentabilite','1440');
   });
   test('clôture du résultat : attestation et justificatif obligatoires',async({page})=>{
-    const posts=[];await mount(page,{search:'?market=KM',posts});
-    await tab(page,'Rentabilité');
-    const close=page.getByRole('button',{name:'Valider la clôture'});
-    await close.click();
-    await expect(page.getByText('Confirmez la revue et renseignez le justificatif.')).toBeVisible();
-    expect(posts).toHaveLength(0);
+    const posts=[];await mount(page,{search:'?market=KM',posts});await tab(page,'Rentabilité');
+    await page.getByRole('button',{name:'Valider la clôture'}).click();
+    const close=sheet(page).getByRole('button',{name:'Valider la clôture'});await close.click();
+    await expect(page.getByText('Confirmez la revue et renseignez le justificatif.')).toBeVisible();expect(posts).toHaveLength(0);
     await page.getByLabel('Référence du justificatif',{exact:true}).fill('ECO-RECETTE');
     await page.getByLabel('Ventes, remboursements, coûts et pertes du mois vérifiés').check();
-    await close.click();
-    await expect.poll(()=>posts.length).toBe(1);
+    await close.click();await expect.poll(()=>posts.length).toBe(1);
     expect(posts[0]).toMatchObject({path:'/api/admin/workspaces/pricing/market/KM/cost-centers/close-period',body:{evidenceHash:'ECO_TEST_HASH',evidenceRef:'ECO-RECETTE',attested:true}});
   });
   test('prix de revient : rails séparés, valeur réelle et statut serveur',async({page})=>{
     const posts=[];await mount(page,{search:'?market=KM',posts,observed:{truncated:false,products:[{product_name:'SKU témoin',observed_landed_cost:[
       {sku_reference:'SKU1',rail:'sea',unit_cost_kmf:7719.68,estimated_unit_cost_kmf:7000,observed_multiplier:1.5691,estimated_vs_real_pct:10.28,status:'DECISIONAL',observations:3,incomplete_lines:0,provisional_lines:0},
       {sku_reference:'SKU1',rail:'LOCAL_STOCK',unit_cost_kmf:5200,estimated_unit_cost_kmf:null,observed_multiplier:1.04,status:'INSUFFICIENT_OBSERVATIONS',observations:2,incomplete_lines:1,provisional_lines:0}]}]}});
-    await tab(page,'Rentabilité');
-    await page.getByRole('button',{name:'Afficher les prix de revient'}).click();
+    await tab(page,'Prix de revient observés');await page.getByRole('button',{name:'Afficher les prix de revient'}).click();
     const actual=page.locator('.kmc-v7-metric').filter({hasText:'SKU témoin · SKU1 · Maritime'});
-    await expect(actual).toContainText(/7\s*719,68 KMF/);
-    await expect(actual).toContainText('Décisionnel');
+    await expect(actual).toContainText(/7\s*719,68 KMF/);await expect(actual).toContainText('Décisionnel');
     const local=page.locator('.kmc-v7-metric').filter({hasText:'SKU témoin · SKU1 · Stock local'});
-    await expect(local).toContainText('Indicatif');
-    await expect(local).toContainText('2 lot(s)');
-    expect(posts).toHaveLength(0);
+    await expect(local).toContainText('Indicatif');await expect(local).toContainText('2 lot(s)');expect(posts).toHaveLength(0);
   });
   test('lot local : rattachement quantifié, justificatif et marché explicite',async({page})=>{
     const posts=[];await mount(page,{search:'?market=KM',posts,lots:{receipts:[{receipt_id:'L1',sku_id:'SKU1',product_name:'Produit local',sku_reference:'SKU1',quantity:10,linked_quantity:2,receipt_proof_ref:'BL-1',purchase_total_kmf:'50000',closed_at:'2026-11-01',received_at:'2026-11-01'}],sales:[{order_item_id:'OI1',sku_id:'SKU1',order_reference:'O1',quantity:10,remaining_quantity:6,sold_at:'2026-11-02'}]}});
-    await tab(page,'Rentabilité');await page.getByRole('button',{name:'Rapprocher les lots locaux'}).click();
-    await page.getByLabel('Lot reçu',{exact:true}).selectOption('L1');
-    await page.getByLabel('Quantité attestée de ce lot').fill('4');
-    await page.getByLabel('Justificatif du rattachement physique').fill('Scan lot 1');
-    await page.getByRole('button',{name:'Rattacher la vente attestée'}).click();
+    await tab(page,'Activité');await page.getByRole('button',{name:'Approvisionnement local'}).click();await page.getByRole('button',{name:'Rapprocher les lots locaux'}).click();
+    await page.getByLabel('Lot reçu',{exact:true}).selectOption('L1');await page.getByLabel('Quantité attestée de ce lot').fill('4');
+    await page.getByLabel('Justificatif du rattachement physique').fill('Scan lot 1');await page.getByRole('button',{name:'Rattacher la vente attestée'}).click();
     await expect.poll(()=>posts.length).toBe(1);
     expect(posts[0]).toMatchObject({path:'/api/admin/costing/local-stock/receipt-lots/link',body:{receipt_id:'L1',order_item_id:'OI1',quantity:4,lot_proof_ref:'Scan lot 1',market_code:'KM'}});
   });
-  test('absence de données : aucune valeur inventée, aucune ancienne vue',async({page})=>{
+  test('absence de données : aucune valeur inventée, la période reste modifiable',async({page})=>{
     await mount(page,{search:'?market=KM',costStatus:503,readySelector:'.kmc-v7v6-session'});
     await expect(page.getByText('Données économiques indisponibles pour cette période.')).toBeVisible();
-    await expect(nav(page)).toHaveCount(0);
-    await expect(page.locator('[data-atelier-nav]')).toHaveCount(0);
+    await expect(nav(page)).toHaveCount(0);await expect(page.getByLabel('Période économique')).toBeVisible();
   });
   test('changement de mois : nouvelle requête et maintien de l’onglet actif',async({page})=>{
-    await mount(page,{search:'?market=KM'});
-    await tab(page,'Activité');
-    const select=page.getByLabel('Période économique');
-    const previous=await select.locator('option').nth(1).getAttribute('value');
+    await mount(page,{search:'?market=KM'});await tab(page,'Rentabilité');
+    const select=page.locator('[data-eco-slot="period"]'),previous=await select.locator('option').nth(1).getAttribute('value');
     const read=page.waitForRequest(r=>r.url().includes('/cost-centers?periodStart='+previous));
     await select.selectOption(previous);await read;
-    await expect(nav(page).getByRole('button',{name:'Activité'})).toHaveAttribute('aria-pressed','true');
-    await expect(page.locator('.kmc-v6-activity')).toBeVisible();
+    await expect(nav(page).getByRole('button',{name:'Rentabilité'})).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('[data-eco-slot="period"]')).toHaveValue(previous);
   });
     test('Prévision avant vente : trois scénarios explicites, lecture seule, aucun prix choisi', async ({ page }) => {
       const posts = [];
@@ -325,46 +289,16 @@ test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
 
 });
 
-// Desktop evidence of the V13 layout and navigation, using explicit simulated data only.
-for(const width of [1280,1440,1920]){
- test('V13 six tabs and rules · desktop '+width,async({page},testInfo)=>{
+// Géométrie de la maquette aux trois largeurs, données simulées explicites.
+for(const width of [1280,1440,1920])test('V12d : situation, assistant et six centres · desktop '+width,async({page},testInfo)=>{
   await page.setViewportSize({width,height:900});
   const analyticalCenters=[['PUR','Achats de marchandises'],['LOG','Logistique'],['MKT','Marketing et acquisition'],['SAL','Commercialisation et encaissement'],['SAV','Service après-vente'],['STR','Structure et fonctionnement']].map(([code,label])=>({code,label}));
-  const model=v7Fixture({analyticalCenters,centers:[{...v7Fixture().centers[0],code:'LOG',label:'Logistique'}],allocationReference:{version:'V13',status:'REFERENCE_ONLY',rules:[{centerCode:'LOG',family:'Hub',post:'Personnel Hub',mode:'CAPACITY',target:'Hub / période',basis:'Capacité normale',source:'Données de capacité'}]}});
-  await mount(page,{search:'?market=KM',costModel:model});
-  await expect(page.locator('.kmc-eco-center-table tbody tr')).toHaveCount(6);
-  await noOverflow(page);
+  await mount(page,{search:'?market=KM',costModel:v7Fixture({analyticalCenters,centers:[{...v7Fixture().centers[0],code:'LOG',label:'Logistique'}]})});
+  await expect(page.locator(V12D+' tbody tr')).toHaveCount(6);await noOverflow(page);
   await testInfo.attach('centres-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
-  await tab(page,'Vue d’ensemble');
-  await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
-  // V44 : l'assistant affiche les six onglets horizontalement, au-dessus
-  // de la file ECO et de l'atelier (et non dans l'ancienne colonne de 235 px).
-  const assistant=page.locator('.kmc-eco-assist');
-  const navigation=assistant.locator(':scope > .kmc-v13-nav');
-  await expect(assistant).toHaveAttribute('data-eco-assist-mode','off');
-  await expect(assistant.locator('[data-eco-queue]')).toBeHidden();
-  await assistant.locator('[data-eco-assist-toggle]').check();
-  await expect(assistant).toHaveAttribute('data-eco-assist-mode','on');
-  await expect(assistant.locator('[data-eco-queue]')).toBeVisible();
-  await expect(navigation.getByRole('button')).toHaveCount(6);
-  await expect(navigation.getByRole('button',{name:'Vue d’ensemble'})).toHaveAttribute('aria-pressed','true');
-  await expect(navigation).toHaveCSS('display','flex');
-  const geometry=await navigation.evaluate(n=>({
-    width:n.getBoundingClientRect().width,
-    parentWidth:n.parentElement.getBoundingClientRect().width,
-    buttonHeights:[...n.querySelectorAll('button')].map(b=>b.getBoundingClientRect().height)
-  }));
-  expect(Math.abs(geometry.width-geometry.parentWidth)).toBeLessThanOrEqual(2);
-  expect(geometry.buttonHeights.every(h=>h>=40)).toBe(true);
-  await noOverflow(page);
-  await testInfo.attach('overview-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
-  await tab(page,'Règles d’imputation');
-  await expect(page.getByText('Personnel Hub',{exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Règles d’imputation'})).toBeVisible();
-  await noOverflow(page);
-  await testInfo.attach('rules-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
-  await tab(page,'Refacturation marchés');
-  await expect(page.getByRole('heading',{name:'Refacturation marchés',exact:true})).toBeVisible();
-  await noOverflow(page);
- });
-}
+  await tab(page,'Situation');await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
+  await expect(page.locator('.hero-value')).toContainText('-280 KMF');
+  await page.locator('[data-eco-slot="assistant-button"]').click();await expect(page.locator('[data-eco-slot="assistant"]')).toBeVisible();await noOverflow(page);
+  await page.getByRole('button',{name:'Masquer l’assistant',exact:true}).click();await expect(page.locator('[data-eco-slot="assistant"]')).toBeHidden();
+  await testInfo.attach('situation-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+});
