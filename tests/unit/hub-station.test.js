@@ -2,7 +2,7 @@
  * @test-kind unit
  * @test-runner jest
  * @test-requires none
- * @brief API du poste Hub : garde du responsable sur chaque geste, périmètre de marchés dérivé du serveur, clé de scan transmise.
+ * @brief API du poste Hub : gestes d’entrepôt ouverts aux agents, réglages au responsable, périmètre de marchés dérivé du serveur, clé de scan transmise.
  */
 'use strict';
 const express = require('express');
@@ -25,10 +25,16 @@ const app = express().use(express.json()).use('/hub', require('../../routes/hub-
 
 beforeEach(() => { role = 'agent_hub'; grant = false; delegated = []; db.query.mockResolvedValue({ rows: [{ id: 'm1' }] }); station.scan.mockClear(); });
 
-test('un agent sans autorisation nominative ne supervise ni ne règle rien ; avec elle, oui', async () => {
-  for (const [method, path] of [['get', 'supervision'], ['put', 'settings'], ['post', 'stations'], ['post', 'lanes']]) expect((await request(app)[method](`/hub/${path}`).send({})).status).toBe(403);
-  grant = true; expect((await request(app).get('/hub/supervision')).status).toBe(200);
-  grant = false; role = 'admin'; expect((await request(app).get('/hub/supervision')).status).toBe(200);
+test('de la réception au départ, tout agent Hub agit ; les réglages restent au responsable', async () => {
+  const supervision = await request(app).get('/hub/supervision');
+  expect(supervision.status).toBe(200); expect(supervision.body.responsible).toBe(false);
+  expect((await request(app).post('/hub/stations').send({})).status).toBe(201);
+  expect((await request(app).put('/hub/settings').send({})).status).toBe(403);
+  // L'achat reste au responsable : une fiche produit n'est pas un geste d'entrepôt.
+  expect((await request(app).get('/hub/product-sheet/form')).status).toBe(403);
+  grant = true; expect((await request(app).put('/hub/settings').send({})).status).toBe(200);
+  expect((await request(app).get('/hub/supervision')).body.responsible).toBe(true);
+  grant = false; role = 'admin'; expect((await request(app).put('/hub/settings').send({})).status).toBe(200);
 });
 test('un relais n’accède ni au poste ni au mural', async () => { role = 'agent_relais'; expect((await request(app).get('/hub/wall')).status).toBe(403); expect((await request(app).get('/hub/stations')).status).toBe(403); });
 test('le scan transmet la clé de requête et le périmètre calculé par le serveur, jamais celui du navigateur', async () => {

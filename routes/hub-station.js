@@ -98,7 +98,7 @@ router.get('/stations', handle(async (req, res) => {
   const { rows } = await db.query('SELECT id, code, activity FROM hub_scan_stations ORDER BY code');
   res.json({ stations: rows, responsible: await isResponsible(req.user), agent: req.user.full_name || req.user.name || req.user.email || null });
 }));
-router.post('/stations', responsible, handle(async (req, res) => {
+router.post('/stations', handle(async (req, res) => {
   res.status(201).json(await db.withTransaction((q) => supervision.createStation(q, req.body?.activity || 'SORT')));
 }));
 router.get('/stations/:id', handle(async (req, res) => res.json(await station.stationView(db, req.params.id))));
@@ -124,9 +124,9 @@ router.get('/labels/:id', handle(async (req, res) => {
 // ── Kanban géant : lecture seule ────────────────────────────────────────────────────────────────────────────
 router.get('/wall', handle(async (req, res) => res.json(await supervision.wall(db, scope(req)))));
 
-// ── Responsable Hub ─────────────────────────────────────────────────────────────────────────────────────────
-router.get('/supervision', responsible, handle(async (req, res) => res.json(await supervision.supervision(db, scope(req)))));
-// Un geste = une transaction. La garde `responsible` reste écrite sur chaque route.
+// ── Entrepôt : de la réception au départ, tout agent Hub (décision propriétaire du 30/12). Les réglages restent au responsable. ─────────────────────────────────────────────────────────────────────────────────────────
+router.get('/supervision', handle(async (req, res) => res.json({ ...await supervision.supervision(db, scope(req)), responsible: await isResponsible(req.user) })));
+// Un geste = une transaction. Chaque décision garde son motif et son auteur.
 const gesture = (work, after) => handle(async (req, res) => {
   const result = await db.withTransaction((q) => work(q, { ...scope(req), ...req.params }, req.body || {}));
   if (after) await after(result, req);
@@ -139,7 +139,7 @@ router.get('/boxes/:id/label', handle(async (req, res) => {
   res.json({ alias: box.short_alias, market: box.market_code, relay: box.relay_code, rail: dispatch.RAIL[box.rail] || '', pieces: box.pieces, qr: await QRCode.toDataURL(box.qr_value, { errorCorrectionLevel: 'M', margin: 2, width: 270 }) });
 }));
 // Même écrivain et même clé d'idempotence que l'atelier V44 ; l'identité QR naît avec la KomBox.
-router.post('/boxes', responsible, handle(async (req, res) => {
+router.post('/boxes', handle(async (req, res) => {
   const { rows: [relay] } = await db.query('SELECT id, short_code, market_id FROM relais WHERE id::text = $1 AND is_active AND short_code IS NOT NULL AND market_id = ANY($2::uuid[])', [String(req.body?.relais_id || ''), req.hubMarketIds]);
   if (!relay || !['AIR_EXPRESS', 'SEA_STANDARD'].includes(req.body?.rail)) throw new station.StationError(400, 'HUB_BOX_DESTINATION_INVALID', 'Choisir un relais et un transport');
   const out = await hubOps.createOperatorUnitCommand({ unit_type: 'MARKET_PARCEL' }, req.user.id, {
@@ -148,34 +148,34 @@ router.post('/boxes', responsible, handle(async (req, res) => {
   const label = await db.withTransaction((q) => hubLabels.issueBoxLabel(q, { boxId: out.body.physical_unit.id, marketId: relay.market_id, actorId: req.user.id }));
   return res.status(201).json({ id: out.body.physical_unit.id, code: `KOMBOX ${label.short_alias}` });
 }));
-router.get('/boxes/sheet', responsible, handle(async (req, res) => { res.type('html').send(await supervision.boxSheet(db, scope(req))); }));
-router.patch('/stations/:id', responsible, gesture((q, ctx, body) => supervision.setActivity(q, { stationId: ctx.id, activity: body.activity })));
-router.post('/boxes/:id/approve-close', responsible, gesture((q, ctx, body) => supervision.approveClose(q, { ...ctx, boxId: ctx.id, reason: body.reason })));
-router.post('/shipments', responsible, handle(async (req, res) => {
+router.get('/boxes/sheet', handle(async (req, res) => { res.type('html').send(await supervision.boxSheet(db, scope(req))); }));
+router.patch('/stations/:id', gesture((q, ctx, body) => supervision.setActivity(q, { stationId: ctx.id, activity: body.activity })));
+router.post('/boxes/:id/approve-close', gesture((q, ctx, body) => supervision.approveClose(q, { ...ctx, boxId: ctx.id, reason: body.reason })));
+router.post('/shipments', handle(async (req, res) => {
   res.status(201).json(await db.withTransaction((q) => supervision.createShipment(q, { ...scope(req), marketId: req.body?.market, actor: { id: req.user.id, role: req.user.role } })));
 }));
-router.get('/shipments/sheet', responsible, handle(async (req, res) => { res.type('html').send(await supervision.shipmentSheet(db, scope(req))); }));
-router.get('/forwarders/sheet', responsible, handle(async (_req, res) => { res.type('html').send(await supervision.badgeSheet(db)); }));
+router.get('/shipments/sheet', handle(async (req, res) => { res.type('html').send(await supervision.shipmentSheet(db, scope(req))); }));
+router.get('/forwarders/sheet', handle(async (_req, res) => { res.type('html').send(await supervision.badgeSheet(db)); }));
 router.put('/settings', responsible, gesture((q, ctx, body) => supervision.updateSettings(q, { ...ctx, patch: body })));
-router.post('/lanes', responsible, gesture((q, ctx, body) => supervision.createLane(q, { ...ctx, relaisId: body.relais_id, rail: body.rail })));
-router.patch('/containers/:kind/:id', responsible, gesture(async (q, ctx, body) => { await supervision.updateContainer(q, { ...ctx, kind: ctx.kind === 'box' ? 'BOX' : 'LANE', full: body.full, active: body.active }); }));
-router.post('/stations/:id/release', responsible, gesture((q, ctx, body) => supervision.releaseStation(q, { ...ctx, stationId: ctx.id, reason: body.reason }),
+router.post('/lanes', gesture((q, ctx, body) => supervision.createLane(q, { ...ctx, relaisId: body.relais_id, rail: body.rail })));
+router.patch('/containers/:kind/:id', gesture(async (q, ctx, body) => { await supervision.updateContainer(q, { ...ctx, kind: ctx.kind === 'box' ? 'BOX' : 'LANE', full: body.full, active: body.active }); }));
+router.post('/stations/:id/release', gesture((q, ctx, body) => supervision.releaseStation(q, { ...ctx, stationId: ctx.id, reason: body.reason }),
   async (result, req) => { if (result.completed) await completeParcel(result.completed, req.user.id); }));
-router.post('/parcels/:id/reopen', responsible, gesture((q, ctx, body) => supervision.reopenParcel(q, { ...ctx, unitId: ctx.id, stationId: body.station_id, reason: body.reason })));
-router.post('/pieces/:id/resolve', responsible, gesture((q, ctx, body) => supervision.resolvePiece(q, { ...ctx, resultId: ctx.id, resolution: body.resolution, reason: body.reason })));
-router.post('/pieces/:id/reassign', responsible, gesture((q, ctx, body) => supervision.reassign(q, { ...ctx, defectId: ctx.id, resultId: body.result_id, reason: body.reason }),
+router.post('/parcels/:id/reopen', gesture((q, ctx, body) => supervision.reopenParcel(q, { ...ctx, unitId: ctx.id, stationId: body.station_id, reason: body.reason })));
+router.post('/pieces/:id/resolve', gesture((q, ctx, body) => supervision.resolvePiece(q, { ...ctx, resultId: ctx.id, resolution: body.resolution, reason: body.reason })));
+router.post('/pieces/:id/reassign', gesture((q, ctx, body) => supervision.reassign(q, { ...ctx, defectId: ctx.id, resultId: body.result_id, reason: body.reason }),
   async (result, req) => completeOrdersForPhysicalUnit(result.unit_id, { actor: { id: req.user.id } })));
-router.post('/purchase-orders/:id/unit-aliases', responsible, gesture((q, ctx, body) => supervision.linkSupplierAlias(q, { ...ctx, poId: ctx.id, supplierCode: body.supplier_code, labelCode: body.label_code })));
-router.post('/pieces/:id/photo', responsible, uploadHub.single('photo'), uploadHub.validateMagicBytes, handle(async (req, res) => {
+router.post('/purchase-orders/:id/unit-aliases', gesture((q, ctx, body) => supervision.linkSupplierAlias(q, { ...ctx, poId: ctx.id, supplierCode: body.supplier_code, labelCode: body.label_code })));
+router.post('/pieces/:id/photo', uploadHub.single('photo'), uploadHub.validateMagicBytes, handle(async (req, res) => {
   if (!req.file) throw new station.StationError(400, 'HUB_STATION_PHOTO_REQUIRED', 'Photo manquante');
   try {
     await db.withTransaction((q) => supervision.completePhoto(q, { ...scope(req), resultId: req.params.id, photoUrl: uploadHub.PUBLIC_PREFIX + req.file.filename, reason: req.body?.reason }));
     res.status(201).json({ ok: true });
   } catch (err) { dropFile(req); throw err; }
 }));
-router.get('/purchase-orders/:id/sheet', responsible, handle(async (req, res) => {
+router.get('/purchase-orders/:id/sheet', handle(async (req, res) => {
   res.type('html').send(await db.withTransaction((q) => supervision.purchaseOrderSheet(q, { ...scope(req), poId: req.params.id })));
 }));
-router.get('/commands/sheet', responsible, handle(async (req, res) => { res.type('html').send(await supervision.commandSheet(db, scope(req))); }));
+router.get('/commands/sheet', handle(async (req, res) => { res.type('html').send(await supervision.commandSheet(db, scope(req))); }));
 
 module.exports = router;

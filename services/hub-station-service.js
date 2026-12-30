@@ -218,7 +218,7 @@ async function stationView(q, stationId) {
   if (pending) {
     instruction = pending.kind === 'label' ? `Poser une étiquette ${label.product_name} · ${variantText(label.variant_combo)}` : target ? target.code : 'Attendre une destination';
     detail = pending.kind === 'normal'
-      ? (target ? 'Contrôler le produit et la variante, puis scanner la destination' : `Aucun contenant ouvert pour ${label.destination} · garder la pièce, prévenir le responsable`)
+      ? (target ? 'Contrôler le produit et la variante, puis scanner la destination' : `Aucun contenant ouvert pour ${label.destination} · garder la pièce, ouvrir une KomBox`)
       : pending.kind === 'label'
         ? (pending.printed ? `Étiquette imprimée : ${label.short_alias} · scanner le QR posé` : 'Planche préimprimée : choisir un QR libre de cette variante · ou IMPRIMER')
         : `Isoler la pièce · ${BIN_TEXT[pending.kind]}`;
@@ -234,6 +234,8 @@ async function stationView(q, stationId) {
     instruction, detail,
     phase: pending ? pending.kind : transfer ? 'transfer' : s.parcel_unit_id ? 'article' : 'parcel',
     target: target ? { code: target.code, kind: target.kind } : null,
+    // Destination déduite de la pièce : l'agent confirme, il ne choisit ni relais ni transport.
+    open_box: pending?.kind === 'normal' && !target && label?.relais_id && label.rail ? { relais_id: label.relais_id, rail: label.rail, place: label.destination } : null,
     awaiting_photo: pending?.kind === 'defect' && !pending.photo_url,
     photo_attached: Boolean(pending?.photo_url),
     print: pending?.kind === 'label' && pending.printed ? { label_id: label.id } : null,

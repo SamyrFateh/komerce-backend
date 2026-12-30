@@ -111,7 +111,7 @@ async function interpretPack(q, ctx, code, refuse) {
     if (!box.rail) refuse('Transports mélangés · appeler le responsable');
     if (!box.full_at && !box.close_approved) {
       const left = await awaited(q, box);
-      if (left > 0) refuse(`${left} pièce(s) encore attendue(s) pour ce relais · la garder ouverte, ou décision du responsable`);
+      if (left > 0) refuse(`${left} pièce(s) encore attendue(s) pour ce relais · la garder ouverte, ou autoriser la fermeture dans Entrepôt`);
     }
     await q.query('SELECT 1 FROM hub_physical_units WHERE id = $1 FOR UPDATE', [box.id]);
     const { rows: [other] } = await q.query("SELECT code FROM hub_scan_stations WHERE id <> $1 AND activity = 'PACK' AND pending->>'box_id' = $2 LIMIT 1", [station.id, box.id]);
@@ -267,7 +267,7 @@ async function view(q, s) {
   const last = loaded.length ? loaded[loaded.length - 1] : null;
   const step = pending?.kind === 'handover' ? (pending.user_id ? 'confirm' : 'badge') : mode.unload ? 'unload' : shipment ? 'load' : 'shipment';
   const text = {
-    shipment: mode.departed ? ['Départ remis', `${mode.departed.reference} · ${mode.departed.count} KomBox · ${mode.departed.name}`] : ['Scanner une expédition', 'Feuille préparée par le responsable'],
+    shipment: mode.departed ? ['Départ remis', `${mode.departed.reference} · ${mode.departed.count} KomBox · ${mode.departed.name}`] : ['Scanner une expédition', 'Feuille imprimée depuis Entrepôt, onglet Départs'],
     load: ['Scanner une KomBox', waiting.length ? `À charger : ${waiting.slice(0, 4).map((b) => b.short_alias).join(' · ')}${waiting.length > 4 ? ` · +${waiting.length - 4}` : ''}` : loaded.length ? 'Plus rien à quai · scanner TERMINE' : 'Aucune KomBox prête à quai'],
     unload: ['Scanner la KomBox à décharger', 'ANNULER pour continuer le chargement'],
     badge: ['Badge du transitaire', `${loaded.length} KomBox chargée(s) · le transitaire présente son badge`],
@@ -290,7 +290,7 @@ async function createShipment(q, { market, actor }) { return journey.open(market
 async function forwarders(q) {
   return (await q.query("SELECT id, full_name FROM users WHERE role::text = 'agent_transitaire' ORDER BY full_name LIMIT 60")).rows.map((u) => ({ name: u.full_name, badge: badgeOf(u.id) }));
 }
-/** Fermeture anticipée : seul le responsable l'autorise, avec son motif ; l'agent ferme ensuite normalement. */
+/** Fermeture anticipée : un agent l'autorise dans Entrepôt, avec son motif ; l'agent ferme ensuite normalement. */
 async function approveClose(q, { boxId, reason, marketIds, actorId }) {
   const box = await boxById(q, boxId);
   if (!box || !marketIds.map(String).includes(String(box.market_id)) || !isOpen(box) || box.pieces < 1) return null;

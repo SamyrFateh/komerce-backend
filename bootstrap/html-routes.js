@@ -454,7 +454,8 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
   // renvoie aussi vers le cockpit canonique quand express.static répond avant.
   app.get('/hub', (_req, res) => res.redirect(302, '/admin/hub'));
   // Hub Scan First (maquette V6) : trois écrans séparés, une seule page. L'autorité reste celle de /api/hub-station.
-  ['/admin/hub-poste', '/admin/hub-mural', '/admin/hub-responsable'].forEach((routePath) => {
+  app.get('/admin/hub-responsable', (_req, res) => res.redirect(302, '/admin/hub-entrepot'));
+  ['/admin/hub-poste', '/admin/hub-mural', '/admin/hub-entrepot'].forEach((routePath) => {
     app.get(routePath, (_req, res) => sendHtml(res, path.join(publicDir, 'hub', 'scan-first', 'index.html')));
   });
 

@@ -4,7 +4,7 @@
  * @domain        logistics
  * @layer         ui
  * @owner         backend-core
- * @purpose       Trois surfaces de la maquette V6 raccordées au réel : poste agent à la douchette, Kanban géant passif, supervision du responsable Hub. Aucun état métier ici : l'écran affiche ce que le serveur renvoie.
+ * @purpose       Trois surfaces raccordées au réel : poste de scan à la douchette, écran mural passif, entrepôt où les agents gèrent tout de la réception au départ. Aucun état métier ici : l'écran affiche ce que le serveur renvoie.
  * @impact-areas  hub, dashboard
  * @version       2026-12
  */
@@ -12,7 +12,7 @@
 (function hubScanFirst() {
   const API = '/api/hub-station';
   const $ = (id) => document.getElementById(id);
-  const VIEW = { '/admin/hub-mural': 'wall', '/admin/hub-responsable': 'boss' }[location.pathname] || 'agent';
+  const VIEW = { '/admin/hub-mural': 'wall', '/admin/hub-entrepot': 'boss' }[location.pathname] || 'agent';
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* mode privé */ } } };
 
@@ -27,7 +27,7 @@
     return data;
   }
 
-  const responsibleTabs = (yes) => ['boss', 'office'].forEach((t) => { document.querySelector(`[data-tab=${t}]`).hidden = !yes; });
+  const responsibleTabs = (yes) => { document.querySelector('[data-tab=office]').hidden = !yes; };
   document.body.dataset.view = VIEW;
   $(VIEW).hidden = false;
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('selected', a.dataset.tab === VIEW));
@@ -66,7 +66,10 @@
     $('context').textContent = view.context; $('instruction').textContent = view.instruction; $('detail').textContent = view.detail;
     const b = view.box;
     $('product').innerHTML = b ? `<div><strong>${esc(b.code)}</strong><br>${esc(b.place)}<br><small>${esc(b.relay)} · ${esc(b.pieces)} pièce(s)${b.extra ? ` · ${esc(b.extra)}` : ''}</small></div>` : p ? `${p.image_url ? `<img src="${esc(p.image_url)}" alt="${p.image_general ? 'Photo générale du produit' : 'Produit attendu'}">` : '<div class="nophoto">Photo indisponible</div>'}<div><strong>${esc(p.name)}</strong><br>${esc(p.variant)}<br><small>${p.image_general ? 'Photo générale, vérifier la variante<br>' : ''}${p.identity ? `${esc(p.identity)} · ` : ''}${esc(p.market)} ${esc(p.relay)} · ${esc(p.destination)}</small></div>` : '';
+    // Photo illisible : le cadre le dit, il ne montre jamais une image cassée.
+    $('product').querySelector('img')?.addEventListener('error', (e) => { const none = document.createElement('div'); none.className = 'nophoto'; none.textContent = 'Photo indisponible'; e.target.replaceWith(none); }, { once: true });
     showPhotos(b ? [] : p?.image_urls || []);
+    $('open-box').hidden = !view.open_box; if (view.open_box) $('open-box').textContent = `Ouvrir une KomBox · ${view.open_box.place}`;
     document.querySelector('.scanmark').hidden = !['article', 'parcel', 'transfer', 'box', 'shipment', 'load', 'badge'].includes(view.phase);
     $('statok').textContent = view.stats ? view.stats.ok : '–'; $('statex').textContent = view.stats ? view.stats.exceptions : '–'; $('statleft').textContent = view.stats ? view.stats.left : '–';
     const names = view.labels || ['Conformes', 'Exceptions', 'Restants attendus']; $('labok').textContent = names[0]; $('labex').textContent = names[1]; $('lableft').textContent = names[2];
@@ -88,11 +91,23 @@
       typed = k === '⌫' ? typed.slice(0, -1) : (typed + k).slice(0, 7); $('pad-value').textContent = `${typed || 0} kg`;
     });
   }
+  // La KomBox qui manque s'ouvre ici : la destination vient de la pièce en main, l'étiquette sort aussitôt.
+  async function openMissingBox() {
+    const wanted = current?.open_box; if (!wanted || $('open-box').disabled) return;
+    $('open-box').disabled = true;
+    try {
+      const box = await call('/boxes', { method: 'POST', body: { relais_id: wanted.relais_id, rail: wanted.rail }, headers: { 'Idempotency-Key': crypto.randomUUID() } });
+      renderStation(await call(`/stations/${stationId}`)); feedback(`${box.code} ouverte · coller son étiquette, puis scanner la destination`, 'good');
+      await printTicket(await call(`/boxes/${box.id}/label`)).catch(() => feedback('Impression impossible · utiliser la planche des KomBox', 'bad'));
+    } catch (error) { feedback(error.message, 'bad'); } finally { $('open-box').disabled = false; }
+  }
   let ticketFor = null;
   async function boxTicket(view) {
     if (!view.print?.box_id) { ticketFor = null; return; }
     if (ticketFor === view.print.box_id) return; ticketFor = view.print.box_id;
-    const l = await call(`/boxes/${view.print.box_id}/label`);
+    await printTicket(await call(`/boxes/${view.print.box_id}/label`));
+  }
+  async function printTicket(l) {
     $('ticket').innerHTML = `<div>KOMERCE</div><div>${esc(l.market)} · ${esc(l.relay)}</div><div>${esc(l.rail)}</div><img src="${l.qr}" alt=""><code>${esc(l.alias)}</code><div>${esc(l.pieces)} pièce(s)</div>`;
     await $('ticket').querySelector('img').decode().catch(() => {}); window.print();
   }
@@ -104,11 +119,11 @@
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
       video.srcObject = stream; video.hidden = false; await video.play();
       $('detail').textContent = 'Placer le défaut face à la caméra, scanner PHOTO, puis BAC ROUGE';
-    } catch { $('detail').textContent = 'Caméra absente · scanner BAC ROUGE, le responsable complétera la photo'; }
+    } catch { $('detail').textContent = 'Caméra absente · scanner BAC ROUGE, puis ajouter la photo dans Entrepôt'; }
   }
   async function capture() {
     const video = $('camera');
-    if (!stream || !video.videoWidth) return feedback('Caméra absente · photo à compléter par le responsable', 'warn');
+    if (!stream || !video.videoWidth) return feedback('Caméra absente · photo à ajouter dans Entrepôt', 'warn');
     const canvas = document.createElement('canvas'); canvas.width = video.videoWidth; canvas.height = video.videoHeight;
     canvas.getContext('2d').drawImage(video, 0, 0);
     const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', .85));
@@ -132,7 +147,7 @@
       try {
         const out = await call(`/stations/${stationId}/scan`, { method: 'POST', body: { code: item.code }, headers: { 'Idempotency-Key': item.key } });
         offline = false; queue.shift(); renderStation(out.view); feedback(out.message, out.signal);
-        boxTicket(out.view).catch(() => feedback('Impression impossible · appeler le responsable', 'bad'));
+        boxTicket(out.view).catch(() => feedback('Impression impossible · utiliser la planche', 'bad'));
         if (out.capture) await capture().catch((e) => feedback(`Photo non enregistrée · ${e.message}`, 'bad'));
         if (item.code.trim().toUpperCase() === 'IMPRIMER' && out.view.print) await printLabel(out.view.print.label_id).catch(() => feedback('Impression impossible · utiliser la planche', 'bad'));
       } catch (error) {
@@ -159,6 +174,7 @@
   }
   async function startAgent() {
     const focus = () => $('scan').focus({ preventScroll: true });
+    $('open-box').addEventListener('click', openMissingBox);
     $('form').addEventListener('submit', (e) => { e.preventDefault(); const v = $('scan').value; $('scan').value = ''; onScan(v); });
     document.addEventListener('keydown', (e) => { if (document.activeElement !== $('scan') && !e.ctrlKey && !e.metaKey && e.key.length === 1) focus(); });
     document.addEventListener('click', () => setTimeout(focus, 0)); window.addEventListener('focus', focus);
@@ -170,7 +186,7 @@
     const auto = known.find((s) => s.code === wanted) || (known.length === 1 ? known[0] : null);
     if (auto) await chooseStation(auto.code);
     else {
-      $('instruction').textContent = known.length ? 'Choisir le poste' : 'Aucun poste'; $('detail').textContent = known.length ? 'Scanner ou toucher le poste' : 'Le responsable doit ouvrir un poste';
+      $('instruction').textContent = known.length ? 'Choisir le poste' : 'Aucun poste'; $('detail').textContent = known.length ? 'Scanner ou toucher le poste' : 'Ouvrir un poste dans Entrepôt';
       $('station-choice').hidden = false; $('station-choice').innerHTML = known.map((s) => `<button type="button" data-station="${esc(s.code)}">${esc(s.code)} · ${esc(ACTIVITY[s.activity] || 'Tri')}</button>`).join('');
       $('station-choice').addEventListener('click', (e) => { const b = e.target.closest('[data-station]'); if (b) chooseStation(b.dataset.station); });
     }
@@ -179,7 +195,7 @@
     setInterval(async () => { if (stationId && !busy && current) try { const v = await call(`/stations/${stationId}`); if (!busy && JSON.stringify(v) !== JSON.stringify(current)) renderStation(v); } catch { /* le prochain scan le dira */ } }, 4000);
   }
 
-  // ── Kanban géant ─────────────────────────────────────────────────────────────────────────────────────────
+  // ── Écran mural ─────────────────────────────────────────────────────────────────────────────────────────
   const tile = (k, v, sub = '') => `<div class="tile">${esc(k)}<b>${esc(v)}</b>${sub}</div>`;
   // Personne ne fait défiler un mural : si les contenants débordent, l'ensemble rétrécit jusqu'à tenir dans l'écran.
   function fitWall() {
@@ -208,7 +224,7 @@
     call('/stations').then((l) => responsibleTabs(l.responsible)).catch(() => {});
   }
 
-  // ── Responsable Hub ──────────────────────────────────────────────────────────────────────────────────────
+  // ── Entrepôt ─────────────────────────────────────────────────────────────────────────────────────────────
   const KIND = { DEFECT: 'Défaut', DISPUTE: 'Litige', DUPLICATE: 'Déjà compté', UNKNOWN: 'Inconnu', EXCESS: 'Excédent' };
   const DECISION = { REPLACEMENT_EXPECTED: 'Remplacement attendu', SUPPLIER_RETURN: 'Retour fournisseur', KEPT_ASIDE: 'Garder de côté', BACK_TO_SORT: 'Remettre au tri', RELABELLED: 'Nouvelle étiquette' };
   const CHOICES = { DEFECT: ['REPLACEMENT_EXPECTED', 'SUPPLIER_RETURN', 'KEPT_ASIDE'], DISPUTE: ['BACK_TO_SORT', 'RELABELLED', 'SUPPLIER_RETURN', 'KEPT_ASIDE'], DUPLICATE: ['BACK_TO_SORT', 'SUPPLIER_RETURN', 'KEPT_ASIDE'], UNKNOWN: ['BACK_TO_SORT', 'SUPPLIER_RETURN', 'KEPT_ASIDE'], EXCESS: ['BACK_TO_SORT', 'SUPPLIER_RETURN', 'KEPT_ASIDE'] };
@@ -216,50 +232,70 @@
   const reason = (id) => `<input type="text" data-reason="${esc(id)}" maxlength="500" placeholder="Motif de la décision" aria-label="Motif de la décision">`;
   let boss = null;
   function say(text, ok) { $('bossmsg').textContent = text; $('bossmsg').className = ok ? 'good' : 'bad'; }
+  const link = (path, text) => `<a class="lien" href="${API}${path}" target="_blank" rel="noopener">${text}</a>`;
+  const etat = (text, tone = '') => `<span class="etat ${tone}">${esc(text)}</span>`;
+  const table = (heads, rows, empty) => (rows.length ? `<table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>` : `<p class="vide">${empty}</p>`);
   function renderBoss(d) {
     boss = d;
+    const settle = d.responsible === true; const working = d.stations.some((s) => s.parcel);
     $('direct').checked = d.settings.direct_box_allowed; $('ways').checked = d.settings.lanes_allowed; $('printer').checked = d.settings.printer_available;
-    const working = d.stations.some((s) => s.parcel); $('direct').disabled = $('ways').disabled = working;
-    const button = (c) => `<button type="button" class="${c.full ? 'on' : ''}" data-full="${c.kind.toLowerCase()}/${esc(c.id)}" data-value="${!c.full}">${esc(c.code)} · ${esc([c.relay, c.rail].filter(Boolean).join(' · ') || 'à destiner')} · ${c.pieces} pièce(s) · ${c.full ? 'PLEIN' : 'OUVERT'}</button>`;
-    $('containers').innerHTML = '<h3>Contenants (toucher pour ouvrir ou marquer plein)</h3>' + ([...d.boxes, ...d.lanes.filter((l) => l.active)].map(button).join('') || '<p>Aucun contenant. Ouvrir une KomBox ci-dessous.</p>');
-    $('lanes').innerHTML = `<h3>Voies</h3>${d.lanes.map((l) => `<button type="button" data-lane="${esc(l.id)}" data-active="${!l.active}">${l.active ? 'Fermer' : 'Rouvrir'} ${esc(l.code)} · ${esc(l.market)} ${esc(l.relay)}</button>`).join('')}
-      <div class="row"><select id="lane-relay" aria-label="Relais de la voie">${d.relays.map((r) => `<option value="${esc(r.id)}">${esc(r.market)} · ${esc(r.short_code)} · ${esc(r.name)}</option>`).join('')}</select>
-      <select id="lane-rail" aria-label="Rail de transport"><option value="AIR_EXPRESS">Aérien</option><option value="SEA_STANDARD">Maritime</option></select><button type="button" data-do="lane">Ajouter une voie</button><button type="button" data-do="box">Ouvrir une KomBox</button> <a href="${API}/boxes/sheet" target="_blank" rel="noopener">Codes des KomBox ouvertes</a></div>`;
+    $('direct').disabled = $('ways').disabled = working || !settle; $('printer').disabled = !settle; $('settings-lecture').hidden = settle;
+    const count = (id, n) => { $(`n-${id}`).textContent = n || ''; };
+    count('reception', d.load.length); count('isolees', d.exceptions.length); count('kombox', d.boxes.length); count('departs', d.shipments.length); count('postes', d.stations.length);
+
+    $('load').innerHTML = table(['Achat', 'Pièces traitées', 'Colis', 'État'], d.load.map((o) => `<tr><td><strong>${esc(o.ref)}</strong></td><td>${o.treated} sur ${o.expected}</td><td>${o.open ? 'Ouvert à un poste' : 'Aucun'}</td><td>${o.treated >= o.expected ? etat('Complet', 'ok') : o.open ? etat('En cours') : etat('Attend un colis', 'attente')}</td></tr>`), 'Aucun arrivage en cours. Scanner un colis au poste de tri.');
+    // Un achat à la fois : la liste entière noyait les arrivages.
+    const chosen = d.purchase_orders.some((p) => p.id === $('po-choisi')?.value) ? $('po-choisi').value : d.purchase_orders[0]?.id || '';
+    $('sheets').innerHTML = chosen ? `<div class="ligne"><select id="po-choisi" aria-label="Achat">${d.purchase_orders.map((p) => `<option value="${esc(p.id)}" ${p.id === chosen ? 'selected' : ''}>${esc(p.ref)} · ${esc(p.market)}</option>`).join('')}</select>${link(`/purchase-orders/${esc(chosen)}/sheet`, 'Imprimer les étiquettes')}</div>
+      <p class="aide">Numéro de pièce du fournisseur à rattacher à une étiquette Komerce :</p><div class="ligne"><input type="text" data-alias-supplier="${esc(chosen)}" maxlength="80" placeholder="Numéro de pièce" aria-label="Numéro de pièce du fournisseur"><input type="text" data-alias-label="${esc(chosen)}" maxlength="80" placeholder="Identité Komerce" aria-label="Identité Komerce"><button type="button" data-alias="${esc(chosen)}">Rattacher</button></div>` : '<p class="vide">Aucun achat à étiqueter.</p>';
+    const free = d.stations.filter((s) => !s.parcel && s.activity === 'SORT');
+    $('closed').innerHTML = table(['Colis', 'Terminé', 'Rouvrir'], d.parcels.filter((p) => p.status === 'CLOSED').slice(0, 6).map((p) => `<tr><td><strong>${esc(p.reference.slice(0, 14))}</strong><small>${esc(p.market)} · ${esc(p.po)}</small></td><td>${when(p.closed_at)}</td><td><div class="ligne">${reason(`p-${p.unit_id}`)}<select data-reopen-station="${esc(p.unit_id)}" aria-label="Poste">${free.map((s) => `<option value="${esc(s.id)}">${esc(s.code)}</option>`).join('')}</select><button type="button" data-reopen="${esc(p.unit_id)}" ${free.length ? '' : 'disabled title="Aucun poste de tri libre"'}>Rouvrir</button></div></td></tr>`), 'Aucun colis terminé.');
+
     $('exceptions').innerHTML = d.exceptions.map((e) => {
       const late = Date.now() - new Date(e.accepted_at) > 48 * 3600e3; const needPhoto = e.kind === 'DEFECT' && !e.photo_url; const blocked = e.kind === 'DEFECT' && (needPhoto || !e.closed);
-      return `<div class="row">${e.photo_url ? `<a href="${esc(e.photo_url)}" target="_blank" rel="noopener"><img src="${esc(e.photo_url)}" alt="Photo du défaut"></a>` : ''}<div class="what"><strong>${esc(e.piece_ref)} · ${KIND[e.kind]}</strong> · ${esc(e.bin)}<br>${esc([e.product, e.variant].filter(Boolean).join(' · ') || 'Produit non identifié')}<br><small class="${late ? 'late' : ''}">${esc(e.market)} ${esc(e.po)} · ${esc(e.station)} · ${when(e.accepted_at)}${e.defect_reason ? ` · ${esc(e.defect_reason)}` : ''}${needPhoto ? ' · PHOTO À COMPLÉTER' : ''}${e.kind === 'DEFECT' && !e.closed ? ' · colis encore ouvert' : ''}</small></div>
-        ${needPhoto ? `<label class="file">Prendre la photo<input type="file" accept="image/*" capture="environment" data-photo="${esc(e.id)}"></label>` : ''}${reason(e.id)}${CHOICES[e.kind].map((c) => `<button type="button" data-resolve="${esc(e.id)}" data-choice="${c}" ${blocked ? 'disabled' : ''}>${e.kind === 'DUPLICATE' && c === 'BACK_TO_SORT' ? 'Remettre à sa place' : DECISION[c]}</button>`).join('')}</div>`;
-    }).join('') || '<p>Aucune exception ouverte.</p>';
+      return `<div class="row">${e.photo_url ? `<a href="${esc(e.photo_url)}" target="_blank" rel="noopener"><img src="${esc(e.photo_url)}" alt="Photo du défaut"></a>` : ''}<div class="what"><strong>${esc([e.product, e.variant].filter(Boolean).join(' · ') || 'Produit non identifié')}</strong> ${etat(KIND[e.kind], 'attente')} ${late ? etat('Plus de 48 h', 'alerte') : ''}<small>${esc(e.piece_ref)} · ${esc(e.bin)} · ${esc(e.market)} ${esc(e.po)} · ${esc(e.station)} · depuis le ${when(e.accepted_at)}${e.defect_reason ? ` · ${esc(e.defect_reason)}` : ''}</small>${blocked ? `<small class="late">${needPhoto ? 'Photo obligatoire avant de décider.' : 'Terminer le colis avant de décider.'}</small>` : ''}</div>
+        <div class="ligne">${needPhoto ? `<label class="file">Prendre la photo<input type="file" accept="image/*" capture="environment" data-photo="${esc(e.id)}"></label>` : ''}${reason(e.id)}${CHOICES[e.kind].map((c) => `<button type="button" data-resolve="${esc(e.id)}" data-choice="${c}" ${blocked ? 'disabled' : ''}>${e.kind === 'DUPLICATE' && c === 'BACK_TO_SORT' ? 'Remettre à sa place' : DECISION[c]}</button>`).join('')}</div></div>`;
+    }).join('') || '<p class="vide">Aucune pièce isolée.</p>';
     $('reassign').innerHTML = d.reassignments.map((r) => `<div class="row"><div class="what"><strong>${esc(r.to.order)}</strong> (payée le ${when(r.to.paid_at)}) recevrait la pièce ${esc(r.piece)} prévue pour <strong>${esc(r.from.order)}</strong> (payée le ${when(r.from.paid_at)})<br><small>${esc(r.po)} · coût d’achat ${esc(r.consequences.purchase_cost)} · ${esc(r.consequences.destination)} · ${esc(r.consequences.transport)} · ${esc(r.consequences.documents)} · ${esc(r.consequences.customer_waiting)} attendra la pièce suivante</small></div>${reason(`r-${r.defect_id}`)}<button type="button" data-reassign="${esc(r.defect_id)}" data-result="${esc(r.result_id)}">Réaffecter la pièce</button></div>`).join('') || '<p>Aucune réaffectation à décider.</p>';
-    const free = d.stations.filter((s) => !s.parcel && s.activity === 'SORT');
-    const jobs = (s) => `<select data-activity="${esc(s.id)}" aria-label="Activité du ${esc(s.code)}" ${s.parcel || s.pending ? 'disabled' : ''}>${Object.entries(ACTIVITY).map(([k, v]) => `<option value="${k}" ${k === s.activity ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+
+    // Une voie n'a d'intérêt que si le réglage l'autorise : sinon, elle n'encombre pas l'écran.
+    $('lanes').innerHTML = `<div class="ligne"><select id="lane-relay" aria-label="Relais">${d.relays.map((r) => `<option value="${esc(r.id)}">${esc(r.market)} · ${esc(r.short_code)} · ${esc(r.name)}</option>`).join('')}</select><select id="lane-rail" aria-label="Transport"><option value="AIR_EXPRESS">Aérien</option><option value="SEA_STANDARD">Maritime</option></select><button type="button" class="principal" data-do="box">Ouvrir une KomBox</button>${d.settings.lanes_allowed ? '<button type="button" data-do="lane">Ajouter une voie</button>' : ''}</div>
+      ${d.settings.lanes_allowed && d.lanes.length ? table(['Voie', 'Destination', 'Pièces', 'Action'], d.lanes.map((l) => `<tr><td><strong>${esc(l.code)}</strong></td><td>${esc([l.market, l.relay, l.rail].filter(Boolean).join(' · '))}</td><td>${l.pieces}</td><td><div class="ligne">${l.active ? `<button type="button" data-full="lane/${esc(l.id)}" data-value="${!l.full}">${l.full ? 'Rouvrir au dépôt' : 'Marquer pleine'}</button>` : ''}<button type="button" data-lane="${esc(l.id)}" data-active="${!l.active}">${l.active ? 'Fermer la voie' : 'Rouvrir la voie'}</button></div></td></tr>`), '') : ''}`;
+    $('containers').innerHTML = table(['KomBox', 'Destination', 'Pièces', 'État', 'Action'], d.boxes.map((c) => `<tr><td><strong>${esc(c.code)}</strong></td><td>${esc([c.relay, c.rail].filter(Boolean).join(' · ') || 'À destiner')}</td><td>${c.pieces}</td><td>${c.full ? etat('Pleine, à fermer', 'attente') : etat('Ouverte')}</td><td><button type="button" data-full="box/${esc(c.id)}" data-value="${!c.full}">${c.full ? 'Rouvrir au dépôt' : 'Marquer pleine'}</button></td></tr>`), 'Aucune KomBox ouverte.') + (d.boxes.length ? `<p>${link('/boxes/sheet', 'Imprimer les codes des KomBox ouvertes')}</p>` : '');
+    $('early').innerHTML = table(['KomBox', 'Pièces', 'Autoriser'], d.boxes.filter((b) => b.pieces && !b.full).map((b) => `<tr><td><strong>${esc(b.code)}</strong><small>${esc([b.relay, b.rail].filter(Boolean).join(' · '))}</small></td><td>${b.pieces}</td><td><div class="ligne">${reason(`b-${b.id}`)}<button type="button" data-approve="${esc(b.id)}">Autoriser la fermeture</button></div></td></tr>`), 'Aucune KomBox entamée.');
+
     const markets = [...new Set(d.relays.map((r) => r.market))];
-    $('shipments').innerHTML = `${d.shipments.map((s) => `<div class="row"><div class="what"><strong>${esc(s.reference)}</strong> · ${esc(s.market)} · ${s.boxes} KomBox chargée(s)</div></div>`).join('') || '<p>Aucune expédition ouverte.</p>'}
-      <div class="row"><select id="ship-market" aria-label="Marché de l’expédition">${markets.map((m) => `<option>${esc(m)}</option>`).join('')}</select><button type="button" data-do="shipment">Ouvrir une expédition</button></div>
-      <p><a href="${API}/shipments/sheet" target="_blank" rel="noopener">Feuilles d’expédition</a> · <a href="${API}/forwarders/sheet" target="_blank" rel="noopener">Badges des transitaires</a></p>
-      <h3>Fermer une KomBox avant qu’elle soit complète</h3>${d.boxes.filter((b) => b.pieces && !b.full).map((b) => `<div class="row"><div class="what">${esc(b.code)} · ${esc([b.relay, b.rail].filter(Boolean).join(' · '))} · ${b.pieces} pièce(s)</div>${reason(`b-${b.id}`)}<button type="button" data-approve="${esc(b.id)}">Autoriser la fermeture</button></div>`).join('') || '<p>Aucune KomBox entamée.</p>'}`;
-    $('parcels').innerHTML = `${d.stations.map((s) => `<div class="row"><div class="what"><strong>${esc(s.code)}</strong> · ${s.activity !== 'SORT' ? (s.shipment ? `charge ${esc(s.shipment)}` : 'libre') : s.parcel ? `colis ${esc(s.parcel.slice(0, 14))}` : 'libre'}${s.pending ? (s.activity === 'SORT' ? ' · pièce en main' : ' · travail en cours') : ''}<br><small>${s.pieces_last_hour} pièce(s) sur la dernière heure · dernier scan ${when(s.last_scan_at) || 'aucun'}</small></div>${jobs(s)}${s.parcel || s.pending || s.shipment ? `${reason(`s-${s.id}`)}<button type="button" data-release="${esc(s.id)}">Libérer le poste</button>` : ''}</div>`).join('')}
-      <div class="row"><button type="button" data-do="station">Ouvrir un nouveau poste</button></div>
-      ${d.parcels.filter((p) => p.status === 'CLOSED').slice(0, 10).map((p) => `<div class="row"><div class="what">Colis ${esc(p.reference.slice(0, 14))} · ${esc(p.market)} ${esc(p.po)} · terminé ${when(p.closed_at)}</div>${reason(`p-${p.unit_id}`)}<select data-reopen-station="${esc(p.unit_id)}" aria-label="Poste">${free.map((s) => `<option value="${esc(s.id)}">${esc(s.code)}</option>`).join('')}</select><button type="button" data-reopen="${esc(p.unit_id)}" ${free.length ? '' : 'disabled'}>Réouvrir colis terminé</button></div>`).join('')}`;
-    $('load').innerHTML = d.load.map((o) => `<div class="row"><div class="what"><strong>${esc(o.ref)}</strong> · ${o.treated} / ${o.expected} attendus traités</div><small>${o.open ? 'colis ouvert' : 'en attente de colis'}</small></div>`).join('') || '<p>Aucune PO en cours de réception.</p>';
-    $('sheets').innerHTML = `<p><a href="${API}/commands/sheet" target="_blank" rel="noopener">Codes de commande, bacs et voies</a></p>${d.purchase_orders.map((p) => `<div class="row"><div class="what"><strong>${esc(p.market)}-${esc(p.ref)}</strong> · <a href="${API}/purchase-orders/${esc(p.id)}/sheet" target="_blank" rel="noopener">Planche d’étiquettes et lignes du bon</a></div><input type="text" data-alias-supplier="${esc(p.id)}" placeholder="Scanner le n° de pièce fournisseur" aria-label="Numéro de pièce fournisseur"><input type="text" data-alias-label="${esc(p.id)}" placeholder="Scanner l’étiquette KOMERCE" aria-label="Étiquette KOMERCE"><button type="button" data-alias="${esc(p.id)}">Rattacher la pièce</button></div>`).join('')}`;
+    $('shipments').innerHTML = `<div class="ligne"><select id="ship-market" aria-label="Marché de l’expédition">${markets.map((m) => `<option>${esc(m)}</option>`).join('')}</select><button type="button" class="principal" data-do="shipment">Ouvrir une expédition</button></div>${table(['Expédition', 'Marché', 'KomBox chargées', 'Ouverte le'], d.shipments.map((s) => `<tr><td><strong>${esc(s.reference)}</strong></td><td>${esc(s.market)}</td><td>${s.boxes}</td><td>${when(s.created_at)}</td></tr>`), 'Aucune expédition ouverte.')}
+      <p class="aide">Le chargement et la remise au transitaire se font au poste de scan, activité « Départ ».</p><p>${link('/shipments/sheet', 'Imprimer les feuilles d’expédition')} ${link('/forwarders/sheet', 'Imprimer les badges des transitaires')}</p>`;
+
+    const jobs = (s) => `<select data-activity="${esc(s.id)}" aria-label="Activité du ${esc(s.code)}" ${s.parcel || s.pending ? 'disabled' : ''}>${Object.entries(ACTIVITY).map(([k, v]) => `<option value="${k}" ${k === s.activity ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+    $('parcels').innerHTML = `<div class="ligne"><button type="button" class="principal" data-do="station">Ouvrir un nouveau poste</button>${link('/commands/sheet', 'Imprimer les codes de commande et des bacs')}</div>${table(['Poste', 'Activité', 'En ce moment', 'Libérer'], d.stations.map((s) => `<tr class="row"><td><strong>${esc(s.code)}</strong><small>${s.pieces_last_hour} pièce(s) sur la dernière heure</small></td><td>${jobs(s)}</td><td>${s.parcel ? etat(`Colis ${s.parcel.slice(0, 14)}`) : s.shipment ? etat(`Charge ${s.shipment}`) : s.pending ? etat('Travail en cours') : etat('Libre', 'ok')}${s.pending && s.activity === 'SORT' ? '<small>Pièce en main</small>' : ''}</td><td>${s.parcel || s.pending || s.shipment ? `<div class="ligne">${reason(`s-${s.id}`)}<button type="button" data-release="${esc(s.id)}">Libérer le poste</button></div>` : ''}</td></tr>`), 'Aucun poste ouvert.')}`;
   }
   async function reload() { renderBoss(await call('/supervision')); }
   async function act(path, method, body, done) {
     try { const out = await call(path, { method, body }); await reload(); say(typeof done === 'function' ? done(out) : done, true); return out; } catch (e) { say(e.message, false); return null; } // un refus ne touche pas à la saisie en cours
   }
   const field = (selector) => document.querySelector(selector)?.value || '';
+  const ONGLETS = ['reception', 'isolees', 'kombox', 'departs', 'postes'];
+  function montrer(key) {
+    const wanted = ONGLETS.includes(key) ? key : ONGLETS[0];
+    document.querySelectorAll('[data-panneau]').forEach((n) => { n.hidden = n.dataset.panneau !== wanted; });
+    document.querySelectorAll('[data-onglet]').forEach((n) => n.setAttribute('aria-pressed', String(n.dataset.onglet === wanted)));
+    if (location.hash.slice(1) !== wanted) history.replaceState(null, '', `#${wanted}`);
+  }
   function startBoss() {
-    responsibleTabs(true);
-    reload().catch((e) => { say(e.message, false); document.querySelectorAll('#boss section').forEach((s) => { s.hidden = true; }); });
+    montrer(location.hash.slice(1)); window.addEventListener('hashchange', () => montrer(location.hash.slice(1)));
+    call('/stations').then((l) => responsibleTabs(l.responsible)).catch(() => {});
+    reload().catch((e) => { say(e.message, false); document.querySelectorAll('#boss section, .onglets').forEach((n) => { n.hidden = true; }); });
     for (const [id, key] of [['direct', 'direct_box_allowed'], ['ways', 'lanes_allowed'], ['printer', 'printer_available']]) $(id).addEventListener('change', async (e) => { const wanted = e.target.checked; if (!await act('/settings', 'PUT', { [key]: wanted }, 'Réglage enregistré')) e.target.checked = !wanted; }); // refusé : la case revient à l'état réel
     $('boss').addEventListener('change', async (e) => {
+      if (e.target.id === 'po-choisi') return renderBoss(boss);
       const job = e.target.dataset?.activity; if (job) { await act(`/stations/${job}`, 'PATCH', { activity: e.target.value }, 'Activité du poste modifiée'); return; }
       const id = e.target.dataset?.photo; if (!id || !e.target.files[0]) return;
       const body = new FormData(); body.append('photo', e.target.files[0]); await act(`/pieces/${id}/photo`, 'POST', body, 'Photo enregistrée');
     });
     $('boss').addEventListener('click', async (e) => {
-      const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; const why = (k) => field(`[data-reason="${k}"]`);
+      const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; if (d.onglet) return montrer(d.onglet); const why = (k) => field(`[data-reason="${k}"]`);
       if (d.full) return act(`/containers/${d.full}`, 'PATCH', { full: d.value === 'true' }, d.value === 'true' ? 'Contenant plein' : 'Contenant rouvert');
       if (d.lane) return act(`/containers/lane/${d.lane}`, 'PATCH', { active: d.active === 'true' }, 'Voie mise à jour');
       if (d.do === 'lane') return act('/lanes', 'POST', { relais_id: $('lane-relay').value, rail: $('lane-rail').value }, (o) => `${o.code} ouverte`);

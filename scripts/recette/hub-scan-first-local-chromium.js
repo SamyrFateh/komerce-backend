@@ -13,6 +13,7 @@
  */
 'use strict';
 const fs = require('fs');
+const { avecOnglets } = require('./hub-entrepot-onglets');
 const path = require('path');
 const assert = require('node:assert/strict');
 
@@ -69,12 +70,13 @@ async function main() {
   const shot = (page, name) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
 
   try {
-    const boss = await open(admin, '/admin/hub-responsable', { width: 1280, height: 900 });
+    const boss = avecOnglets(await open(agents[1], '/admin/hub-entrepot', { width: 1280, height: 900 }));
     const wall = await open(agents[0], '/admin/hub-mural', { width: 1920, height: 1080 });
     const clients = (n) => [{ relay: 0, paidAt: '2026-12-01T08:00:00Z', items: [[0, n], [1, 1]] }, { relay: 1, rail: 'SEA_STANDARD', paidAt: '2026-12-02T08:00:00Z', items: [[0, 1], [1, 1]] }];
     const images = ['/images/placeholder-product.svg', '/images/placeholder-product.svg'];
 
-    await step('Responsable : ouvrir deux postes et une voie depuis l’écran', async () => {
+    // Règle du 30/12 : l'écran Entrepôt est joué par un agent simple, sans délégation.
+    await step('Agent : ouvrir deux postes depuis Entrepôt', async () => {
       const wanted = (await sql('SELECT COUNT(*)::int AS n FROM hub_scan_stations'))[0].n + 2;
       while ((await sql('SELECT COUNT(*)::int AS n FROM hub_scan_stations'))[0].n < wanted) { await boss.click('[data-do=station]'); await boss.waitForFunction(() => /ouvert$/.test(bossmsg.textContent)); await boss.evaluate(() => { bossmsg.textContent = ''; }); }
     });
@@ -140,8 +142,12 @@ async function main() {
         await scan(post, label.qr_value); await post.reload(); await post.waitForFunction((c) => instruction.textContent === c, sea.code);
         await scan(post, 'PLEIN'); const s = await scan(post, sea.qr); assert.equal(s.instruction, 'Attendre une destination');
         if (marketCode === 'KM') { await wall.waitForFunction(() => /en attente : ouvrir une KomBox KM/i.test(alerts.textContent)); await shot(wall, '5-mural-blocage'); }
-        const next = await openBox({ po, relay: 1, rail: 'SEA_STANDARD', actor: admin });
-        await post.waitForFunction((c) => instruction.textContent === c, next.code); assert.equal((await scan(post, next.qr)).signal, 'good');
+        // La KomBox qui manque s'ouvre au poste : destination prise sur la pièce, étiquette imprimée aussitôt.
+        const prints = await post.evaluate(() => window.__prints); assert.match(await post.locator('#open-box').innerText(), /^Ouvrir une KomBox · .*Maritime/);
+        if (marketCode === 'KM') await shot(post, '5b-poste-ouvrir-kombox');
+        await post.click('#open-box'); await post.waitForFunction((n) => window.__prints === n + 1, prints);
+        const alias = await post.locator('#ticket code').textContent(); assert.equal((await say(post)).instruction, `KOMBOX ${alias}`); assert.equal(await post.locator('#open-box').isVisible(), false);
+        assert.equal((await scan(post, alias)).signal, 'good');
       });
       await step(`${marketCode} · fin de colis : exceptions et reste exacts au poste, au mural et en base`, async () => {
         await scan(post, 'INCONNU'); await scan(post, 'BAC JAUNE'); const s = await say(post); assert.deepEqual([s.ok, s.ex, s.left], ['4', '3', '0']);
@@ -163,7 +169,7 @@ async function main() {
       assert.equal(await wall.locator('#wall button, #wall a, #wall input').count(), 0);
       assert.ok(await wall.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2), 'le mural tient sur un écran'); await shot(wall, '6-mural');
     });
-    await step('Responsable : exception décidée à l’écran, remplacement réservé', async () => {
+    await step('Agent : exception décidée dans Entrepôt, remplacement réservé', async () => {
       await boss.reload(); await boss.waitForSelector('[data-choice=REPLACEMENT_EXPECTED]:not([disabled])'); await shot(boss, '7-responsable');
       const button = boss.locator('[data-choice=REPLACEMENT_EXPECTED]:not([disabled])').first(); const pieceId = await button.getAttribute('data-resolve');
       await button.click(); await boss.waitForFunction(() => /Motif/.test(bossmsg.textContent)); // motif obligatoire
@@ -171,8 +177,8 @@ async function main() {
       await boss.waitForFunction(() => /nouvelle identité/.test(bossmsg.textContent));
       await boss.locator('#boss').evaluate((e) => e.scrollIntoView()); await boss.screenshot({ path: path.join(OUT, '8-responsable-complet.png'), fullPage: true });
     });
-    await step('Accès : un agent sans délégation ne peut ni superviser ni régler', async () => {
-      for (const [m, u] of [['GET', 'supervision'], ['PUT', 'settings'], ['POST', 'stations']]) {
+    await step('Accès : un agent sans délégation ne change pas les réglages et n’achète pas', async () => {
+      for (const [m, u] of [['PUT', 'settings'], ['GET', 'product-sheet/form']]) {
         const r = await fetch(`${BASE}/api/hub-station/${u}`, { method: m, headers: { Cookie: `${getAuthCookieName()}=${agents[0].token}`, Origin: BASE, 'Content-Type': 'application/json' }, body: m === 'GET' ? undefined : '{}' }); assert.equal(r.status, 403);
       }
       assert.equal((await fetch(`${BASE}/api/hub-station/wall`)).status, 401);
