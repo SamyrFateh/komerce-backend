@@ -140,7 +140,7 @@ test('agent relais : cash de son marché ; journal, règlements, PSP et refactur
 test('responsable marché : marché portant finance.read seul ; marché hors délégation absent du sélecteur', async ({ page }) => {
   await mount(page, 'finance', { role: 'market_operator', markets: ['CM', 'KM'], memberships: [{ market_code: 'CM', capabilities: ['finance.read'] }, { market_code: 'KM', capabilities: ['operations.read'] }] });
   await expect(page.locator('#market')).toHaveCount(0); // un seul marché : pastille de contexte de la référence, pas de sélecteur
-  await expect(page.locator('#main .heading .pill').first()).toContainText('CM');
+  await expect(page.locator('#main .heading .pill').first()).toContainText('Cameroun');
 });
 test('rôle non habilité (agent Hub) : accès refusé', async ({ page }) => {
   const reads = [];

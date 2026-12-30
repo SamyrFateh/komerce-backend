@@ -103,7 +103,7 @@ async function mount(page, posts = [], { shipments = RELAY_SHIPMENTS, focus = ''
     return route.fulfill({ status: 404, body: '' });
   });
   await page.goto(`${ORIGIN}/admin/relais-live?view=${counter?'remises':'execute'}${focus?'&focus='+focus:''}`);
-  await page.locator('select').first().selectOption({ label: 'KM · Comores' });
+  await page.locator('select').first().selectOption({ label: 'Comores' });
   await expect(page.locator('h1')).toHaveText(counter?'Remises client':'Poste de travail Relais');
 }
 

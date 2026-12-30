@@ -52,6 +52,7 @@
     const { E, ref } = instance(s, filter);
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc(c === 'ALL' ? 'Tous les marchés' : 'Marché ' + c) + '</option>').join('') + '</select></label>');
+    heading = heading.replace('<h1>Opérations</h1>', '<h1>Chaîne opérationnelle</h1>');
     el.innerHTML = heading + (s.chain ? ref.body() : '<div class="panel"><h2>Où en sont les commandes ?</h2>' + NP + '</div>');
     // V44 uses the native horizontal six-phase supervision, not a second register.
     if (root.location && new URLSearchParams(root.location.search).get('v44_shell') === '1') {

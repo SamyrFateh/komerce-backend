@@ -77,7 +77,7 @@ async function mount(page, { source, posts = [], delay = 0 } = {}) {
     return route.fulfill({ status: 404, body: '' });
   });
   await page.goto(`${ORIGIN}/admin/hub-live?view=execute`);
-  await page.locator('select').first().selectOption({ label: 'KM · Comores' });
+  await page.locator('select').first().selectOption({ label: 'Comores' });
   await expect(page.locator('h1')).toHaveText('Opérations Hub');
   await page.locator('[data-workspace-view="supply"]').click();
   await expect(page.locator('[data-hub-cockpit]')).toBeVisible();

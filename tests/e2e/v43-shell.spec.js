@@ -63,7 +63,7 @@ test('admin : shell horizontal unique, 6 domaines, session lue sur le serveur', 
   await expect(page.locator('#session-label')).toContainText('Test Session');
   await expect(page.locator('#nav')).toHaveCount(1);
   await expect(page.locator('select#role, #actor, #resetPanel')).toHaveCount(0);
-  await expect(page.locator('#market option')).toHaveText(['Tous les marchés autorisés', 'Marché CM', 'Marché KM']);
+  await expect(page.locator('#market option')).toHaveText(['Tous les marchés autorisés', 'Cameroun', 'Comores']);
   // Pilotage (destination d'arrivée) est un module extrait : lectures absentes de l'API simulée -> « Non disponible » dans le cadre, jamais un zéro.
   await expect(page.frameLocator('iframe[title="Pilotage"]').locator('[data-projection="non-projete"]')).toBeVisible();
   expect(writes).toEqual([]);
@@ -180,14 +180,14 @@ test('bandeau compact, contrôle marché clavier et mesures des deux pilotes', a
     await trigger.press('ArrowDown');
     const options = frame.getByRole('listbox').getByRole('option');
     // Opérations propose aussi « Groupe », sans drapeau ; Alertes reste marché par marché.
-    await expect(options).toHaveCount(view === 'Supervision' ? 3 : 2);
+    await expect(options).toHaveCount(3);
     await expect(options.locator('img')).toHaveCount(2);
     await frame.locator(':focus').press('ArrowDown');
     await expect(frame.locator(':focus')).toHaveAttribute('role', 'option');
     await frame.locator(':focus').press('Escape');
     await expect(trigger).toBeFocused();
     await trigger.press('Space');
-    await options.filter({ hasText: 'Marché KM' }).press('Enter');
+    await options.filter({ hasText: 'Comores' }).press('Enter');
     await expect(hero.locator('select#market')).toHaveValue('KM');
 
     // 1024 × 576 is the CSS viewport at 125% zoom on a 1280 × 720 display.

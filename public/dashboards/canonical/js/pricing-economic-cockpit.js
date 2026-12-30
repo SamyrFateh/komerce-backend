@@ -1418,6 +1418,8 @@
     const host=el(doc,'section','kmc-v12d-live');
     host.dataset.ecoMock='V12d';
     host.innerHTML=V12D_MOCK_DOCUMENT;
+    // Les vues secondaires sont des onglets comme les autres : rien à déplier.
+    host.querySelectorAll('.kmc-eco-nav-secondary').forEach(fold=>{const tabs=fold.querySelector('.kmc-eco-secondary-buttons');tabs.style.display='contents';fold.replaceWith(tabs);});
     const document=doc,window=doc.defaultView;
     const $=s=>s.startsWith('#')?(host.querySelector('[data-eco-slot="'+s.slice(1)+'"]')||host.querySelector(s)):host.querySelector(s);
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

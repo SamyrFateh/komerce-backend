@@ -39,6 +39,18 @@
       active: list($w), history: list(exact(data?.history)) };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
+  /** Tous les pays : une seule liste, chaque alerte garde son pays. Un pays illisible est nommé, jamais compté à zéro. */
+  async function loadAll(fetchJson, caps, scopes, severity) {
+    const parts = await Promise.all(scopes.map(market => load(async url => (url === '/api/market-delegation/session/capabilities' ? caps : fetchJson(url)), { market, severity })));
+    const merge = key => {
+      const read = parts.filter(p => p[key]);
+      if (!read.length) return null;
+      return { total: read.every(p => p[key].total !== null) ? read.reduce((n, p) => n + p[key].total, 0) : null,
+        rows: read.flatMap(p => p[key].rows.map(row => ({ ...row, market: p.market }))).sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)) };
+    };
+    return { denied: false, role: caps.role, caps, scopes, market: 'ALL', severity, scope: { name: 'Tous les pays' }, active: merge('active'), history: merge('history'),
+      unread: parts.filter(p => !p.active).map(p => p.market) };
+  }
   /** Chargement : capacités, puis deux lectures du marché choisi (actifs, résolus) ; un marché hors périmètre n'appelle rien. */
   async function load(fetchJson, { market, severity = '' } = {}) {
     if (!['', 'critical', 'urgent', 'warning', 'info'].includes(severity)) throw Error('Invalid severity filter');
@@ -51,19 +63,14 @@
     }
     const scopes = scopesFor(caps);
     if (!scopes.length) return { denied: true, caps, data: {} };
-    // Vue Groupe : les alertes se traitent pays par pays ; on dit combien il y en a partout et on ouvre celui qui en a le plus.
-    let group = null;
-    if (market === 'ALL' && scopes.length > 1) {
-      group = await Promise.all(scopes.map(async c => { const w = await optional(fetchJson, AC + encodeURIComponent(c)); return { market: c, total: w?.scope?.market?.code === c && Number.isSafeInteger(w.pagination?.total) ? w.pagination.total : null }; }));
-      market = [...group].sort((a, b) => (b.total || 0) - (a.total || 0))[0].market;
-    }
+    if (market === 'ALL' && scopes.length > 1) return loadAll(fetchJson, caps, scopes, severity);
     const code = market && market !== 'ALL' ? market : scopes[0];
     if (!scopes.includes(code)) return { ...build({ caps, market: code }), caps, data: {} };
-    const u = AC + encodeURIComponent(code);
     const filter = severity ? 'severity=' + encodeURIComponent(severity) : '';
+    const u = AC + encodeURIComponent(code);
     const [active, history] = await Promise.all([optional(fetchJson, u + (filter ? '?' + filter : '')), optional(fetchJson, u + '?status=resolved' + (filter ? '&' + filter : ''))]);
     const data = { active, history };
-    return { ...build({ caps, market: code, data }), caps, data, severity, group };
+    return { ...build({ caps, market: code, data }), caps, data, severity };
   }
   async function verifySignal(fetchJson, { market, ref, expected, role, actor, receiptVersion, snoozedUntil }) {
     try {

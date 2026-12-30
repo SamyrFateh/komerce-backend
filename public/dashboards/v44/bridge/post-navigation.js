@@ -123,7 +123,7 @@
     const strip = doc.createElement('section');
     strip.dataset.v44ValueChain = '';
     strip.setAttribute('aria-label', 'Chaîne de valeur Komerce : parcours import de référence');
-    strip.style.cssText = 'background:#fff;color:#34465a;border-bottom:1px solid #dce3eb;padding:6px 12px;min-width:0;max-width:100%;box-sizing:border-box';
+    strip.style.cssText = 'background:#fff;color:#1f2924;border-bottom:1px solid #e6ded3;padding:6px 12px;min-width:0;max-width:100%;box-sizing:border-box';
     const title = doc.createElement('div');
     title.textContent = 'Chaîne de valeur Komerce · repère de poste (import, hors état du dossier)';
     title.style.cssText = 'font-size:10px;font-weight:650;margin-bottom:4px';
@@ -144,7 +144,7 @@
       const label = doc.createElement('span');
       label.textContent = stage.label;
       label.style.cssText = 'padding:4px 7px;border-radius:4px;background:' +
-        (stage.focus ? '#e1f1ed;color:#086c61;font-weight:700' : '#f1f4f7;color:#526477');
+        (stage.focus ? '#e6ded3;color:#1d5b2a;font-weight:700' : '#f7f4ee;color:#5f6b63');
       if (stage.focus) label.setAttribute('aria-label', stage.label + ' — repère de votre poste');
       item.append(label);
       list.append(item);

@@ -291,9 +291,9 @@ describe('canonical admin app — market selector', () => {
     };
     const choices = env.api.marketChoices(adminContext);
     expect(choices[0]).toMatchObject({ value: '', label: 'Global · Tous les marchés' });
-    expect(choices[1].label).toBe('🇰🇲 KM · Comores');
-    expect(choices[2].label).toBe('🇨🇲 CM · Cameroun');
-    expect(choices[3].label).toBe('🇨🇬 CG · Congo-Brazzaville');
+    expect(choices[1].label).toBe('🇰🇲 Comores');
+    expect(choices[2].label).toBe('🇨🇲 Cameroun');
+    expect(choices[3].label).toBe('🇨🇬 Congo-Brazzaville');
   });
 
   test('central voit Global + marchés autorisés et recharge Pilotage sur CM', async () => {
@@ -741,7 +741,7 @@ describe('Global en lecture, marché ciblé uniquement pour les actes', () => {
     const label=env.root.children[0].children[1].children[1];
     expect(label.tagName).toBe('STRONG');
     expect(label.attributes['data-fixed-market']).toBe('CM');
-    expect(label.textContent).toContain('CM');
+    expect(label.textContent).toContain('Cameroun');
     expect(label._listeners.change).toBeUndefined();
     expect(writer).toHaveBeenCalledWith(expect.objectContaining({requestedMarket:'CM'}));
     expect(overview).not.toHaveBeenCalled();

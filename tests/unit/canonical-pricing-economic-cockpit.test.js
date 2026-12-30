@@ -33,7 +33,8 @@ test('Atelier économique charge la surface cockpit fidèle au mock approuvé', 
   expect(css).toContain('.kmc-flow-equilibrium-panel--cockpit .kmc-flow-equilibrium-unavailable strong');
   expect(css).toContain('overflow-wrap: anywhere;');
   expect(css).toContain('MOCK PARITY FINAL');
-  expect(css).toContain('background: #0b84f3');
+  // Palette Komerce (30/12/2026) : plus aucun bleu d'action.
+  expect(css).not.toMatch(/#0b84f3|#1d4ed8|#3b82f6/i);
   expect(source).toContain('options.root.replaceChildren(cockpit)');
   expect(source).toContain('styleEquilibriumForCockpit');
   expect(source).toContain("options.root.dataset.pricingMockContract = 'exclusive'");

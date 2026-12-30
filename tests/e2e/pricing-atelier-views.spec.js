@@ -103,7 +103,7 @@ async function mount(page, { caps = {}, access = null, posts = [], search = '', 
     return route.fulfill({ status: 404, body: '' });
   });
   await page.goto(`${ORIGIN}/admin/workspaces/pricing${search}`);
-  if (!/market=KM/.test(search)) await page.locator('select').first().selectOption({ label: 'KM · Comores' });
+  if (!/market=KM/.test(search)) await page.locator('select').first().selectOption({ label: 'Comores' });
   await expect(page.locator(readySelector)).toBeVisible();
   if(readySelector===V12D)await page.getByRole('navigation',{name:'Atelier économique',exact:true}).getByRole('button',{name:'Centres de coûts',exact:true}).click();
 }
@@ -137,7 +137,6 @@ function v7Fixture(overrides={}) {
 const nav=page=>page.getByRole('navigation',{name:'Atelier économique',exact:true});
 const tab=async(page,label)=>{
   const button=nav(page).getByRole('button',{name:label,exact:true});
-  if(!await button.isVisible())await nav(page).getByText('Autres vues et paramètres').click();
   await button.click();
 };
 const sheet=page=>page.getByRole('dialog').filter({has:page.getByRole('button',{name:'Fermer'})});

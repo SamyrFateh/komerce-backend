@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../../public');
 const css=fs.readFileSync(path.join(root,'dashboards/v44/bridge/transaction-forms.css'),'utf8');
-test('universal light shell',()=>{expect(css).toContain('body.v44-post-shell:has(> #nav > [data-v44-post-sidebar])');expect(css).not.toContain('data-v44-sidebar-role');expect(css).toContain('--v44-market-canvas:var(--kmc-canon-bg,#f8fbff)');expect(css).toContain('--v44-market-card:var(--kmc-canon-card,#fff)');});
-test('official logo',()=>{expect(css).toContain('/images/Logo_Komerce.png');expect(fs.existsSync(path.join(root,'images/Logo_Komerce.png'))).toBe(true);});
+test('universal light shell',()=>{expect(css).toContain('body.v44-post-shell:has(> #nav > [data-v44-post-sidebar])');expect(css).not.toContain('data-v44-sidebar-role');expect(css).toContain('--v44-market-canvas:var(--kmc-canon-bg,');expect(css).toContain('--v44-market-card:var(--kmc-canon-card,');});
+test('official logo',()=>{expect(css).toContain('/images/Logo_Komerce.svg');expect(fs.existsSync(path.join(root,'images/Logo_Komerce.svg'))).toBe(true);});
 test('responsive control sizes',()=>{expect(css).toContain('[data-v44-direction-links] :is(button,a),[data-v44-domains] button{min-height:44px}');});
 test('no duplicate native mobile sidebar',()=>{expect(css).toContain('body.v44-post-shell.km-mobile-m1 > #nav > [data-v44-post-sidebar]{display:none!important}');});

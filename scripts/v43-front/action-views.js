@@ -16,14 +16,14 @@
   function render(el, s, tab) {
     const { ref } = instance(s, tab);
     let heading = ref.heading();
-    if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    const priority = !s.agent && s.active
-      ? '<label class="km-signal-filter" for="signal-severity">Priorité</label><select id="signal-severity" aria-label="Priorité">' +
-        [['', 'Toutes'], ['critical', 'Critique'], ['urgent', 'Urgent'], ['warning', 'À surveiller'], ['info', 'Information']]
-          .map(([value, label]) => '<option value="' + esc(value) + '"' + (value === (s.severity || '') ? ' selected' : '') + '>' + esc(label) + '</option>').join('') + '</select>'
-      : '';
-    const group = s.group ? '<p class="note" data-v43-action-group>Tous les pays : ' + s.group.map(g => esc(g.market) + ' ' + (g.total === null ? 'non disponible' : g.total)).join(' · ') + '. Affiché : ' + esc(s.market) + '.</p>' : '';
-    el.innerHTML = heading + group + (priority ? '<div class="km-signal-filter">' + priority + '</div>' : '') + (s.active ? ref.body() : '<div class="panel"><h2>Exceptions</h2>' + NP + '</div>');
+    const pick = (id, label, options, current) => '<label>' + label + ' <select id="' + id + '"' + (id === 'market' ? '' : ' aria-label="' + label + '"') + '>' + options.map(([value, text]) =>
+      '<option value="' + esc(value) + '"' + (value === current ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select></label>';
+    // Pays et priorité : à droite du titre, sur une seule ligne. Les onglets restent collés à leur liste.
+    const filters = (s.scopes.length > 1 ? pick('market', 'Pays', [['ALL', 'Tous les pays'], ...s.scopes.map(c => [c, R().place(c)])], s.market) : '')
+      + (!s.agent && s.active ? pick('signal-severity', 'Priorité', [['', 'Toutes'], ['critical', 'Critique'], ['urgent', 'Urgent'], ['warning', 'À surveiller'], ['info', 'Information']], s.severity || '') : '');
+    if (filters) heading = heading.replace(s.scopes.length > 1 ? /<span class="pill">[^<]*<\/span>/g : /<span class="pill">Maintenant<\/span>/, '').replace(/<\/div>\s*$/, '<div class="km-scope">' + filters + '</div></div>');
+    const unread = s.unread?.length ? '<p class="note" data-v43-action-unread>Alertes non lues pour : ' + esc(s.unread.map(R().place).join(', ')) + '. Actualisez la page.</p>' : '';
+    el.innerHTML = heading + unread + (s.active ? ref.body().replace(/<h2>(\d+) exception\(s\) · /, (_, n) => '<h2>' + (n === '0' ? 'Aucune alerte' : n === '1' ? '1 alerte' : n + ' alertes') + ' · ') : '<div class="panel"><h2>Exceptions</h2>' + NP + '</div>');
     const table = el.querySelector('.v4-queue');
     if (table) {
       table.querySelectorAll('tbody tr').forEach(row => {

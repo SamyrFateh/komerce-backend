@@ -1,7 +1,7 @@
 /**
  * Rendu Commerce V43 : colle d'affichage. Le CORPS de la page vient du module extrait de la référence (commerce-reference.js, généré par scripts/v43-front-build.js,
  * provenance hachée) ; les valeurs viennent de l'adaptateur par les lecteurs purs de commerce-reader.js. Ici : refus par rôle et par marché, sélecteur de marché,
- * et « Autres actions » (ce qui sort de la maquette : horloges de décision du serveur). Aucun calcul, aucun geste d'écriture.
+ * et les tableaux de période et de décision (ce qui sort de la maquette : horloges de décision du serveur). Aucun calcul, aucun geste d'écriture.
  */
 (function (root) {
   'use strict';
@@ -18,13 +18,13 @@
   function others(s) {
     if (!s.kpis) return '';
     const w = s.window || {}, sig = (s.signals || []).map(x => '<tr><td>' + v(x.label) + '</td><td>' + v(x.helper) + '</td><td>' + v(x.count) + '</td></tr>').join('');
-    return '<details><summary>Autres actions</summary><section class="panel"><h2>Période et indicateurs hors maquette</h2><div class="sheet"><table class="table"><tbody>'
+    return '<section class="panel"><h2>Période et indicateurs</h2><div class="sheet"><table class="table"><tbody>'
       + '<tr><td>Fenêtre de la cohorte</td><td data-commerce-window>' + day(w.from, w.timezone) + ' → ' + day(w.to, w.timezone) + '</td></tr><tr><td>Fuseau de la journée commerciale</td><td>' + v(w.timezone) + '</td></tr>'
       + '<tr><td>Panier moyen des ventes payées</td><td>' + (s.kpis.basket ? v(s.kpis.basket.value) + ' ' + v(s.kpis.basket.unit) : 'Non disponible') + '</td></tr>'
       + '<tr><td>Produits actifs vendus</td><td>' + v(s.kpis.soldProducts) + '</td></tr>'
       + '<tr><td>Achats payés sans compte identifié</td><td>' + v(s.buyers && s.buyers.unidentified) + '</td></tr></tbody></table></div></section>'
-      + '<section class="panel"><h2>Signaux de décision du serveur</h2><div class="sheet"><table class="table"><thead><tr><th>Signal</th><th>Précision</th><th>Nombre</th></tr></thead><tbody>'
-      + (sig || '<tr><td colspan="3">Aucun signal</td></tr>') + '</tbody></table></div></section></details>';
+      + '<section class="panel"><h2>Points à décider</h2><div class="sheet"><table class="table"><thead><tr><th>Signal</th><th>Précision</th><th>Nombre</th></tr></thead><tbody>'
+      + (sig || '<tr><td colspan="3">Aucun signal</td></tr>') + '</tbody></table></div></section>';
   }
   // Catalogue thumbnails are supplementary presentation, never a new fact or an external lookup.
   function thumbnailUrl(value) {

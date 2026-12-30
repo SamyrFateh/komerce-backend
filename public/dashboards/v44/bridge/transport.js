@@ -127,7 +127,7 @@
     // controls. When the clickable queue exists they are not user-facing.
     const readerFields=post&&queue?search+queue+'<div hidden aria-hidden="true">'+ref+'</div>':search+queue+ref;
     const reader = controls('readJourney', mode==='history'?'Dossiers avec prise en charge attestée':post?'Expéditions':'Dossiers internationaux', readerFields, 'Ouvrir le dossier', !reference && !rows.length).replace('<section data-wform="readJourney">','<section data-wform="readJourney"'+(post&&queue?' data-v44-transport-queue-only':'')+'>').replace(post&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" class="primary" data-w="readJourney"');
-    const heading = post ? '<div data-v44-transport-current="'+escape(mode)+'"><div class="v44-transport-menu"'+(state.role==='agent_transitaire'?' hidden aria-hidden="true" style="display:none!important"':'')+'>'+
+    const heading = post ? '<div data-v44-transport-current="'+escape(mode)+'"><div class="v44-transport-menu tabs"'+(state.role==='agent_transitaire'?' hidden aria-hidden="true" style="display:none!important"':'')+'>'+
       [['work','Transport en cours'],['history','Historique transport']].map(([key,label])=>'<button type="button" data-v44-transport-view="'+key+'" aria-pressed="'+(mode===key)+'">'+label+'</button>').join('')+'</div>'+
       (mode==='work'?'<div class="v44-transport-metrics">'+transportFilters.map(([stage,label])=>'<button type="button" data-v44-transport-filter="'+stage+'" aria-pressed="'+(filter===stage)+'"><strong>'+ (Array.isArray(state.journeys)?transportRows(state.journeys,'work',stage).length:'Non disponible')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Chargement et départ sont distingués dans les preuves par KOMBOX du dossier, pas dans le compteur global.</p>':'')+
       '<p class="muted">'+(mode==='history'?'Consultation des prises en charge attestées, sans intervention.':'Dossiers sous responsabilité transitaire.')+' · 100 derniers dossiers au maximum.</p></div>' : '';
@@ -135,9 +135,9 @@
     // Historical per-parcel action is distinct from international custody.
     const parcels = (state.transit.ready || []).concat(state.transit.inTransit || []).filter(row => row.parcel)
       .map(row => [row.parcel, row.parcel + ' · commande ' + (row.order || '—') + ' · ' + (row.units ?? 0) + ' article(s)']);
-    const legacy = reference || mode==='history' || (post&&!parcels.length) ? '' : '<details class="v44-logistics-secondary"><summary>Transit d’un colis hors parcours international</summary>' +
+    const legacy = reference || mode==='history' || (post&&!parcels.length) ? '' : '<section class="v44-logistics-secondary"><h3>Transit d’un colis hors parcours international</h3>' +
       controls('confirmTransit', 'Confirmer le transit d’un colis', pick('reference', 'Colis', parcels, 'Aucun colis à confirmer sur ce marché') +
-        input('notes', 'Notes'), 'Confirmer le transit du colis', !parcels.length) + '</details>';
+        input('notes', 'Notes'), 'Confirmer le transit du colis', !parcels.length) + '</section>';
     if (!active || (reference && reference !== active)) {
       return layout(reader, '<p role="status">Ouvrez un dossier pour voir son responsable et les actions attendues.</p>' + legacy);
     }

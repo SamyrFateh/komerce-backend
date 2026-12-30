@@ -407,7 +407,7 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   const unit=cell.locator('[data-hub-article-unit="ABCD2345"]');
   await expect(unit).toBeVisible();
   await expect(unit.getByRole('img',{name:'QR ABCD2345'})).toHaveAttribute('src',/^data:image\/png;base64,/);
-  await expect(unit).toContainText('KM · M01');
+  await expect(unit).toContainText('Comores · M01');
   await expect(unit).toContainText('vérification individuelle non disponible');
   expect(printReads).toBeGreaterThan(0);
   const scanner=cell.getByRole('textbox',{name:'Scanner QR article après collage'});

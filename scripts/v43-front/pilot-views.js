@@ -61,7 +61,7 @@
       '<p class="muted" data-v44-pilot-scope-note>Commandes payées bloquées : calcul pas encore disponible. '+jump('orders','Voir les commandes')+'</p>'+
       band('Flux de la période',s.period)+'<div class="grid">'+card('Ventes payées',E.metric('paid'),'Commandes créées sur la période, portefeuille inclus','commerce')+card('Encaissements nets attestés',E.metric('cash'),'Journal daté · sous-total non exhaustif','cash')+'</div>'+
       band('Résultat économique','Mois en cours, quelle que soit la période choisie')+'<div class="grid">'+card('Résultat économique',E.metric('result'),E.resultSub(),'eco')+'</div>'+
-      '<details class="v44-pilot-closure"><summary>Clôture mensuelle · '+esc(E.closureTitle())+'</summary><p class="muted">'+esc(E.closureNote())+'</p>'+jump('eco','Consulter la clôture')+'</details>'
+      '<section class="panel v44-pilot-closure"><h2>Clôture mensuelle · '+esc(E.closureTitle())+'</h2><p class="muted">'+esc(E.closureNote())+'</p>'+jump('eco','Consulter la clôture')+'</section>'
       :'<div class="panel">'+NPT+'</div>');
   }
   function render(el, s) {
@@ -69,7 +69,7 @@
     if(['admin','market_operator'].includes(s.role)&&root.parent!==root&&root.location&&new URLSearchParams(root.location.search).get('v44_shell')==='1'){
       el.dataset.v44PilotPost='';
       el.innerHTML=direction(s,E);
-      const slot=el.ownerDocument?.getElementById('other-actions');if(slot)slot.innerHTML=others(s).replace('Autres actions','Périodes et provenance');
+      const slot=el.ownerDocument?.getElementById('other-actions');if(slot)slot.innerHTML=others(s).replace('<details><summary>Autres actions</summary>','').replace('</details>','').replace('Horloges de décision','Périodes et provenance');
       return E;
     }
     let heading = ref.heading();

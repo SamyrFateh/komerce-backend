@@ -27,7 +27,7 @@ async function mount(page,id,session=caps,reads=[]){
  await page.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');}
 test('Documentation : parcours autorisé, pas de lecture métier',async({page})=>{const reads=[];await mount(page,'docs',caps,reads);await expect(page.getByRole('heading',{name:'Procédures par responsabilité'})).toBeVisible();await expect(page.locator('[data-km-nav="hub"]')).toBeVisible();await expect(page.locator('[data-km-nav="shipping"]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
 test('Paramètres : renvois propriétaires du rendu final, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'settings',caps,reads);await expect(page.getByText('Référentiel de devises et autorité FX')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
-test('Certifications : registre direct, décision runtime, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'providers',caps,reads);await expect(page.locator('.km-certification-group')).toHaveCount(1);await page.locator('.km-certification-group summary').click();await expect(page.getByText('Refusé · GAP')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/providers/capabilities']);});
+test('Certifications : registre direct, décision runtime, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'providers',caps,reads);const row=page.locator('.km-certifications tbody tr');await expect(row).toHaveCount(1);await row.getByRole('button',{name:/^Voir /}).click();await expect(page.locator('dialog[open]').getByText('Refusé · GAP')).toBeVisible();await page.getByRole('button',{name:'Fermer'}).click();await expect(page.locator('details')).toHaveCount(0);await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/providers/capabilities']);});
 test('Mon marché : ses informations sont remplies et « Gérer l’équipe » ouvre le registre',async({page})=>{
  const session={role:'market_operator',central:false,destinations:['markets'],markets:[{market_code:'KM',capabilities:['team.read','team.invite','network.read','market_config.read']}]};
  await mount(page,'markets',session);
@@ -284,7 +284,7 @@ test('Utilisateurs : fiche native et affectation exacte avec preuve, sans cadre 
  await dialog.getByLabel('Niveau',{exact:true}).selectOption('viewer');
  await dialog.getByRole('button',{name:'Enregistrer l’affectation'}).click();
  await expect(dialog.getByText('Affectation enregistrée et relue.')).toBeVisible();
- await expect(dialog.getByRole('list',{name:'Affectations actives'}).getByText('KM · Lecture',{exact:true})).toBeVisible();
+ await expect(dialog.getByRole('list',{name:'Affectations actives'}).getByText('Comores · Lecture',{exact:true})).toBeVisible();
  expect(writes).toEqual([{body:{market_code:'KM',scope_role:'viewer'},actor,preparation:'user-v43'}]);
  expect(await page.evaluate(a=>localStorage.getItem('km-v43-central-management:'+a),actor)).toBeNull();
   await dialog.locator("summary").filter({hasText:"Modifier le profil"}).click(); await expect(dialog.locator("details.km-user-context-action[open]")).toHaveCount(1);

@@ -30,7 +30,7 @@ if (ISOLATED_LOCAL) {
 const MARKET = String(process.env.HTTP_RUNNER_MARKET || '').toUpperCase();
 const RUN8 = String(process.env.HTTP_RUNNER_RUN8 || '').toUpperCase();
 const EXPECTED_SHA = String(process.env.E2E_EXPECTED_DEPLOY_SHA || '');
-const LABELS = { KM:'KM · Comores', CM:'CM · Cameroun', CG:'CG · Congo-Brazzaville' };
+const LABELS = { KM:'Comores', CM:'Cameroun', CG:'Congo' };
 const OUT = path.resolve('test-results/local-stock-native-clicks');
 const record = { schema:'relay-local-native-click-proof/1', market:MARKET, run8:RUN8,
   staging:STAGING, target_mode:ISOLATED_LOCAL ? 'DISPOSABLE_LOCAL_PG16' : 'OFFICIAL_STAGING',
