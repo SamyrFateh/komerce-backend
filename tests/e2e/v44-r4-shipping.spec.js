@@ -97,7 +97,10 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     });
 
     await page.goto('https://v44-r4.test' + (fromHub ? '/admin#shippingMarket=KM&shipment=INT-77' : ''));
-    await expect(page.locator('#main .tabs')).toHaveCount(1);
+    await expect(page.locator('#main .tabs').first()).toBeAttached();
+    // Le poste transitaire garde ses barres d'origine dans la page, masquées : ce que la personne voit fait foi, pas leur nombre.
+    if (!fromHub && !admin) { await expect(page.locator('#main [data-v44-shipping-reader]')).toBeVisible(); await expect(page.locator('#main .tabs').filter({ visible: true })).toHaveCount(0); }
+    else await expect(page.locator('#main .tabs')).toHaveCount(1);
     await expect(page.locator('script[src$="shipping-views.js"]')).toHaveCount(0);
     await expect(page.locator('#main iframe, #main .footer, #main .notice, #main .integrated-launch')).toHaveCount(0);
 
