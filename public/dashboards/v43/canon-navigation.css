@@ -1,0 +1,57 @@
+/* Navigation locale canonique V44 (onglets N2).
+ * Définition unique, importée par le socle V43 et par le shell V44 : aucun écran ne redéfinit ses onglets.
+ * Référence : maquettes des cockpits V3 et Atelier économique V12d. */
+:root {
+  --kmc-n2-ink: var(--kmc-brand-navy, #071a3d);
+  --kmc-n2-line: var(--kmc-line, #e2e8f0);
+  --kmc-n2-gold: #d97706;
+  --kmc-n2-wash: #fff8e6;
+}
+html body :is(.tabs, .tv-tabs, .relay-tabs, .mk43 .tabs) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px 6px;
+  margin: 0 0 12px;
+  padding: 4px 0 0;
+  border: 0;
+  border-bottom: 1px solid var(--kmc-n2-line);
+  background: transparent;
+}
+html body .relay-tabs > .tab { padding: 0; border: 0; background: transparent; }
+html body :is(.tabs, .tv-tabs, .mk43 .tabs) > button:not(.is-create),
+html body .relay-tabs > .tab > button {
+  position: relative;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--kmc-n2-ink);
+  font-size: 16px;
+  font-weight: 650;
+  white-space: normal;
+}
+html body :is(.tabs, .tv-tabs, .mk43 .tabs) > button:not(.is-create):is(.on, .active, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]),
+html body .relay-tabs > .tab.active > button {
+  border-color: color-mix(in srgb, var(--kmc-n2-gold) 35%, transparent);
+  background: var(--kmc-n2-wash);
+  color: var(--kmc-n2-ink);
+  font-weight: 750;
+}
+html body :is(.tabs, .tv-tabs, .mk43 .tabs) > button:not(.is-create):is(.on, .active, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"])::after,
+html body .relay-tabs > .tab.active > button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--kmc-n2-gold);
+}
+html body :is(.tabs, .tv-tabs, .relay-tabs) button:focus-visible { outline: 3px solid var(--kmc-n2-gold); outline-offset: -3px; }
+/* Créer n'est pas une vue : l'action se détache des onglets. */
+html body .tv-tabs > .is-create { order: 1; margin: 0 0 6px auto; }
+@media (max-width: 767px) {
+  html body :is(.tabs, .tv-tabs, .relay-tabs, .mk43 .tabs) button { min-height: 44px; padding-inline: 10px; font-size: 15px; }
+}

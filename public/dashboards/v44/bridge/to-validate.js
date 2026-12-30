@@ -237,7 +237,7 @@
    for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+' · '+(queue?.counts?.[key]??'…'),group,()=>{tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
    if(form&&!market)btn('+ Produit Hub',group,()=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
     drawNewSheet(body,{el,btn,icon,call,win,form,base:API+'/product-sheet',local:false,submitUrl:API+'/product-sheet',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
-     say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}});}).setAttribute('aria-pressed',String(tab==='new'));
+     say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}});},'is-create').setAttribute('aria-pressed',String(tab==='new'));
    if(!market)btn('Catalogue complet',group,()=>{++revision;tab='catalogue';drawBar();body.replaceChildren();status.textContent='';onCatalogue(true);}).setAttribute('aria-pressed',String(tab==='catalogue'));
   }
   async function load(){
@@ -487,7 +487,7 @@
    bar.replaceChildren();el('h2','Nouveaux produits',bar);const group=el('div',null,bar,'tv-tabs');
    btn('À publier · '+(data?.pagination?.total??'…'),group,()=>{full=false;say('');void load();}).setAttribute('aria-pressed',String(full===false));
    if(form)btn('À valider localement',group,()=>{++revision;full='review';drawBar();body.replaceChildren();void mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});});
-   if(form)btn('+ Produit local',group,()=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet();}).setAttribute('aria-pressed',String(full===null));
+   if(form)btn('+ Produit local',group,()=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet();},'is-create').setAttribute('aria-pressed',String(full===null));
    btn('Catalogue complet',group,()=>{++revision;full=true;drawBar();body.replaceChildren();say('');onCatalogue(true);}).setAttribute('aria-pressed',String(full));
   }
   async function load(){

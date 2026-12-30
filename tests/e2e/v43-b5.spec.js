@@ -189,7 +189,7 @@ test('Documentation et Achats conservent leurs lectures sans cadre historique',a
  await expect(page.getByRole('heading',{level:1})).toBeVisible();
  await expect(page.locator('[data-b5-doc-guide], iframe')).toHaveCount(0);
  await page.goto(ORIGIN+'/dashboards/v43/purchase/index.html');
- await expect(page.getByRole('heading',{name:'Bons de commande récents'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Bons de commande'})).toBeVisible();
  await expect(page.locator('details,iframe')).toHaveCount(0);
  expect(assets).toEqual([]);
 });
@@ -313,4 +313,17 @@ test('Communications embarquées : lien commande exact, sans écriture',async({p
  await expect(order).toBeVisible();
  await order.focus();await order.press('Enter');
  await expect.poll(()=>page.evaluate(()=>window.messages)).toEqual([{type:'km-v43-order-open',reference:'K000001',orderMarket:'KM'}]);
+});
+
+test('Achats : registre lisible et filtrable, sans montant ni quantité inventés',async({page})=>{
+ await mount(page,'purchase',{...caps,contextual:['purchase']});
+ await page.route('**/api/purchasing',r=>r.fulfill({json:{purchase_orders:[
+  {id:'6ad859ba-0000',order_ref:'CG-1',supplier_name:'Atelier <b>Baba</b>',status:'confirmed',qty:4,received_qty:1,supplier_total_price:'12.5',supplier_currency:'EUR',created_at:'2026-12-26T10:00:00Z'},
+  {id:'2e99fae7-0000',supplier_name:'CJ',status:'notified',qty:null,supplier_total_price:null,created_at:null}]}}));
+ await page.goto(ORIGIN+'/dashboards/v43/purchase/index.html');
+ const rows=page.locator('tbody tr');await expect(rows).toHaveCount(2);
+ await expect(rows.first()).toContainText('PO-6AD8');await expect(rows.first()).toContainText('Atelier <b>Baba</b>');await expect(rows.first()).toContainText('1 / 4 reçus');await expect(rows.first()).toContainText('12,50 EUR');
+ await expect(rows.nth(1)).toContainText('Bon groupé');await expect(rows.nth(1)).toContainText('Non renseigné');
+ await page.getByLabel('État').selectOption({label:'Envoyé'});await expect(rows).toHaveCount(1);await expect(rows).toContainText('PO-2E99');
+ await page.getByLabel('Rechercher un bon de commande').fill('introuvable');await expect(page.getByText('Aucun bon ne correspond.')).toBeVisible();
 });

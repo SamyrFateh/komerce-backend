@@ -511,22 +511,22 @@
       clients: { directory: 'clients', context: 'records' },
       action: { directory: 'action', context: 'compact', localScope: true },
       ops: { directory: 'ops', context: 'compact', localScope: true },
-      purchase: { directory: 'purchase', localScope: true },
+      purchase: { directory: 'purchase', ownTitle: true, localScope: true },
       // Existing V43 board-only reader, with role and scope rechecked by its adapter.
       hub: { directory: 'hub', localScope: true, available: () =>
         ['agent_relais','finance','sourcing','support'].includes(caps.role), context: 'hub' },
       catalog: { directory: 'catalog', context: 'catalog' },
-      stock: { directory: 'stock', context: 'stock' },
+      stock: { directory: 'stock', ownTitle: true, context: 'stock' },
       cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
       eco: { directory: 'eco', localScope: true, pricingAtelier: ['market_operator','admin'].includes(caps.role) },
       pilot: { directory: 'pilot', context: 'compact', period: true },
       commerce: { directory: 'commerce', context: 'compact', period: true },
       markets: { directory: 'markets', context: 'b5' },
-      users: { directory: 'users', context: 'b5' },
+      users: { directory: 'users', ownTitle: true, context: 'b5' },
       providers: { directory: 'providers', context: 'b5' },
       settings: { directory: 'settings', context: 'b5' },
       docs: { directory: 'docs', context: 'b5' },
-      communications: { directory: 'communications', context: 'b5' },
+      communications: { directory: 'communications', ownTitle: true, context: 'b5' },
 
 
       relay: { directory: 'relay', localScope: true, available: () => caps.role !== 'agent_relais' },
@@ -1047,7 +1047,7 @@
         marketLabel: document.getElementById('market-label'),
         period: document.getElementById('period'),
       }, scopeName(), period);
-      if (config.pricingAtelier || (page==='pilot'&&['admin','market_operator'].includes(caps.role))) heading?.remove(); // the verified reader supplies its contextual title and scope
+      if (config.pricingAtelier || config.ownTitle || (page==='pilot'&&['admin','market_operator'].includes(caps.role))) heading?.remove(); // the verified reader supplies its contextual title and scope
       if (page !== 'orders') orderContext = undefined;
       if (page !== 'communications') communicationsContext = undefined;
       sendWorkspaceContext();

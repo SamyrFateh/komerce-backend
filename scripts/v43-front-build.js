@@ -392,6 +392,7 @@ for (const [id, row] of Object.entries(coverage)) {
   const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'pilot' || id === 'commerce' ? id + '-reference.js' : id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : id === 'action' ? 'action-reference.js' : id === 'ops' ? 'ops-reference.js' : id === 'shipping' ? 'shipping-reference.js' : 'finance-reference.js')];
   if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
 }
+writes['canon-navigation.css'] = fs.readFileSync(path.join(__dirname,'v43-front','canon-navigation.css'));
 writes['v43-compact.css'] = compactSource('compact.css');
 writes['v43-compact.js'] = compactSource('compact.js');
 writes['v43.css'] = writes['v43.css'].replaceAll('var(--km-shell-height,134px)', 'var(--km-shell-stack-height,92px)');
