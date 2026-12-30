@@ -5,6 +5,12 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Suivi des relais refait — 31/12/2026 (Claude)
+
+**Responsable : Claude. PR #5993.** Demandé par le propriétaire (défilement confus, onglets inutiles). Côté responsable et administration : trois onglets, À encaisser, À réceptionner, À remettre ; le geste délégué se fait sur la ligne, plus de case à cocher ni de panneau séparé ; « Accueil & information » (doublon) et « Historique » (vide) retirés. Mêmes routes et mêmes gardes serveur. Poste de l'agent : réception en liste, retours et historique dans la présentation commune.
+**Preuve :** tests unitaires et navigateur ; staging avec un vrai compte : NOT_PROVEN.
+**Suite :** film d'une commande complète, puis « Ma recette » qui commence par une commande passée en boutique.
+
 ## Un seul habillage pour tous les écrans du personnel — 30/12/2026 (Claude)
 
 **Responsable : Claude.** Signalé par le propriétaire sur l'Entrepôt (bandeau noir, hors menu). Poste de scan, Entrepôt et écran mural : même menu que le back-office (`mountShell` partagé), mêmes couleurs, titres et onglets ; un simple agent n'y voit que ses écrans.
