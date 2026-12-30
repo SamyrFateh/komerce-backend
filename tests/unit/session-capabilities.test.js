@@ -90,7 +90,7 @@ test('Hub sans marché actif : aucun marché inventé ; autres agents sans dél�
 test('agent relais : Relais et Caisse, affectation relais lue sur le serveur ; relais inactif = pas d\'affectation', async () => {
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: true, market_code: 'CM' } });
   const ok = await get();
-  expect(ok.body.destinations).toEqual(['hub', 'relay', 'cash', 'docs', 'action']);
+  expect(ok.body.destinations).toEqual(['relay', 'cash', 'docs', 'action']);
   expect(ok.body.relay).toEqual({ relais_id: 'r1', name: 'Relais A', market_code: 'CM' });
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: false } });
   expect((await get()).body.relay).toBeNull();
@@ -123,7 +123,7 @@ test('Prix & économie et Finance : ouverts par la capacité déléguée du marc
 });
 test('fonction pure : refus inter-rôles', () => {
   expect(destinationsFor({ role: 'agent_hub', markets: [] })).not.toContain('relay');
-  expect(destinationsFor({ role: 'agent_relais', markets: [] })).toContain('hub');
+  expect(destinationsFor({ role: 'agent_relais', markets: [] })).not.toContain('hub'); // même refus que GET /api/hub/board
   expect(destinationsFor({ role: 'finance', markets: [] })).toEqual(['hub', 'docs']);
 });
 test('les règles Hub/Relais/Caisse restent alignées sur les gardes des lectures réelles', () => {

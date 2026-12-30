@@ -744,7 +744,7 @@ html[data-v44-physical-post="hub"] #app[data-v44-hub-dossier="po"] .v12layout {
 }
 
 /* Relay counter: one sidebar; filter buttons open existing scoped readers. */
-html[data-v44-physical-post="relay"] #app .v44-counter-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+html[data-v44-physical-post="relay"] #app .v44-counter-filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
 html[data-v44-physical-post="relay"] #app .v44-counter-filters button {min-width:0;white-space:normal;padding:12px 8px}
 html[data-v44-physical-post="relay"] #app .v44-counter-back {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;padding:10px 12px;border:1px solid #dfe5ec;border-radius:8px}
 
@@ -1034,7 +1034,7 @@ html[data-v44-physical-post="hub"] [data-v44-hub-lane-shortcuts] small{font-size
 [data-v44-relay-tracking] .v44-counter-register .v44-tracking-reference .muted {text-decoration:none;font-size:12px;}
 [data-v44-relay-tracking] [data-counter-filter="cash"] {background:#e6f3e8;color:#25673a;border-color:#b7d7bd;}
 [data-v44-relay-tracking] [data-counter-filter="pickup"] {background:#e2f0fc;color:#15558a;border-color:#b6d6ef;}
-[data-v44-relay-tracking] [data-counter-filter="transit"] {background:#edf0f3;color:#475569;border-color:#dce3eb;}
+[data-v44-relay-tracking] :is([data-counter-filter="transit"],[data-counter-filter="departing"]) {background:#edf0f3;color:#475569;border-color:#dce3eb;}
 @media(max-width:850px){
  [data-v44-relay-tracking] .v44-counter-register .v44-tracking-heading {grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
  [data-v44-relay-tracking] .v44-counter-register .v44-counter-counts {grid-column:1/-1;grid-row:auto;}
