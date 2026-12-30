@@ -7061,6 +7061,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/relay/relay-supervision.js",
+        "resolvedPath": "public/dashboards/v43/relay/relay-supervision.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/relay/relay-boot.js",
         "resolvedPath": "public/dashboards/v43/relay/relay-boot.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9576,6 +9583,13 @@
         "category": "tests",
         "declared": "tests/unit/relay-boot.test.js",
         "resolvedPath": "tests/unit/relay-boot.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-relay-supervision.test.js",
+        "resolvedPath": "tests/unit/v43-relay-supervision.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -63163,6 +63177,21 @@
           "raw": "path.join(V43, 'commerce', 'commerce-reference.js'"
         },
         {
+          "sourceFileId": "tests/unit/v43-relay-supervision.test.js",
+          "kind": "require",
+          "raw": "root + 'relay-reader.js'"
+        },
+        {
+          "sourceFileId": "tests/unit/v43-relay-supervision.test.js",
+          "kind": "require",
+          "raw": "root + 'relay-views.js'"
+        },
+        {
+          "sourceFileId": "tests/unit/v43-relay-supervision.test.js",
+          "kind": "require",
+          "raw": "root + 'relay-supervision.js'"
+        },
+        {
           "sourceFileId": "tests/unit/canonical-pricing-atelier-views.test.js",
           "kind": "require",
           "raw": "path.join(CANONICAL, 'js', 'pricing-atelier-views.js'"
@@ -63323,7 +63352,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2900
+        "filesObserved": 2902
       },
       "boutique": {
         "filesObserved": 231,
@@ -68491,7 +68520,7 @@
       {
         "type": "DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED",
         "ref": "scope:backend",
-        "msg": "43 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé"
+        "msg": "46 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé"
       },
       {
         "type": "DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED",
