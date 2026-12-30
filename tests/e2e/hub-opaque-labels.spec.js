@@ -71,7 +71,7 @@ async function mount(page,posts,boxState='RECEIVED',placed=false) {
     return route.fulfill({status:404,body:''});
   });
   await page.goto(ORIGIN+'/admin/hub-live?view=execute');
-  await page.locator('select').first().selectOption({label:'KM · Comores'});
+  await page.locator('select').first().selectOption({label:'Comores'});
   await page.locator('[data-workspace-view="supply"]').click();
   const physical=page.locator('[data-hub-physical-details]');
   if(!(await physical.evaluate(node=>node.open)))await physical.locator('summary').click();

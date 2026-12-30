@@ -145,6 +145,7 @@
     let postNavigation;
     try {
       await loadScript('/dashboards/v44/bridge/post-navigation.js');
+      void loadScript('/dashboards/v43/komerce-pays.js').catch(() => {}); // Affichage des pays : jamais bloquant.
       postNavigation = window.KomerceV44PostNavigation.compose(caps.role, destinations);
     } catch { /* Preserve the native authorized navigation. */ }
     const home = (hubFiles && destinations.includes('hub') ? 'hub' : null) || postNavigation?.home || (caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0]);
@@ -228,6 +229,12 @@
       }
       return true;
     }
+    // Une entrée du menu n'est pas un sous-dossier : aucun « Retour à » hérité de l'écran précédent.
+    function independentPage(){
+      if(record)return;
+      trail.length=0;
+      main.querySelector(':scope > .nav-return')?.remove();
+    }
     changePage = key => {
       if (!canNavigate(key) || !relayNavigationAllowed(key)) return;
       if(key==='shipping'&&caps.role==='admin'){openShippingStation('transport');return;}
@@ -284,10 +291,7 @@
       if(page!==entry.page){
         nativeChangePage(entry.page);
         // V44_MARKET_PRIMARY_POST_CONTEXT: independent primary menu, not a dossier drill-down.
-        if(caps.role==='market_operator'&&!entry.view&&page===entry.page&&!record){
-          trail.length=0;
-          main.querySelector(':scope > .nav-return')?.remove();
-        }
+        if(page===entry.page)independentPage();
       }
       const live=()=>request===mockRequest&&page===entry.page;
       if(entry.view?.startsWith('sourcing-')){
@@ -358,8 +362,8 @@
     kmNavRender = () => {
       if (postNavigation) {
         window.KomerceV44PostNavigation.mountShell(document.getElementById('nav'), postNavigation,
-          caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) changePage(key); },
-          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:openShippingStation,market:()=>market,openAssistant:()=>loadScript('/dashboards/v44/bridge/manager-assistant.js').then(()=>window.V44ManagerAssistant.open({caps,market}))});
+          caps.role, destinations, page, kmNavLabel, key => { if (destinations.includes(key)) { changePage(key); if(page===key)independentPage(); } },
+          {caps,active:activeMockEntry,message:mockMessage,open:openMockEntry,shippingStation,openShipping:station=>{openShippingStation(station);if(page==='shipping')independentPage();},market:()=>market,openAssistant:()=>loadScript('/dashboards/v44/bridge/manager-assistant.js').then(()=>window.V44ManagerAssistant.open({caps,market}))});
       } else nativeNavRender();
     };
     // Recette guidée en cours : la barre d'accompagnement suit la personne dans ses écrans natifs. Rien n'est chargé sinon.
@@ -512,7 +516,7 @@
       orders: { directory: 'orders', context: 'records' },
       clients: { directory: 'clients', context: 'records' },
       action: { directory: 'action', context: 'compact', localScope: true },
-      ops: { directory: 'ops', context: 'compact', localScope: true },
+      ops: { directory: 'ops', ownTitle: true, context: 'compact', localScope: true },
       purchase: { directory: 'purchase', ownTitle: true, localScope: true },
       // Existing V43 board-only reader, with role and scope rechecked by its adapter.
       hub: { directory: 'hub', localScope: true, available: () =>
@@ -864,7 +868,7 @@
       if (ready) { sendWorkspaceContext(); return; }
       if (message.type === 'km-v43-action-market' && page === 'action') {
         const requested = message.market;
-        if (typeof requested === 'string' && codes.includes(requested) &&
+        if (typeof requested === 'string' && (codes.includes(requested) || requested === 'ALL' && caps.role === 'admin') &&
             (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(row =>
               row.market_code === requested && row.capabilities?.includes('dashboard.market.read'))))) {
           market = requested;
@@ -1076,6 +1080,12 @@
       sendWorkspaceContext();
     }
 
+    // Le titre de l'écran reprend le mot du menu.
+    const SCREEN_TITLES={commerce:['Commerce','Ventes'],sourcing:['Sourcing Live','Sourcing & import'],relay:['Comptoir Relais',['admin','market_operator'].includes(caps.role)?'Relais':'Comptoir Relais']};
+    function alignTitle() {
+      const [native,label]=SCREEN_TITLES[page]||[],title=label&&main.querySelector('.heading h1');
+      if(title&&title.textContent===native&&native!==label)title.textContent=label;
+    }
     function syncDashboardEntry() {
       if (hubHandover || location.hash === '#cash') return;
       // Finance and Relay own their reader scope, but a document reload must
@@ -1107,6 +1117,7 @@
 
     function projectSessionData() {
       syncDashboardEntry();
+      alignTitle();
       if (hubDesk()) {
         projectHubDesk();
         suppressProfilePreview();

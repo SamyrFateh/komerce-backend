@@ -1,11 +1,31 @@
+/* Socle visuel du back-office, importé une seule fois par le socle V43 et par le shell V44 :
+ * police, couleurs, taille des champs, onglets. Palette et police de la boutique. */
+@import url("/dashboards/v43/komerce-palette.css");
+html body { background-color: var(--km-color-canvas); }
+html body .heading h1 { font-size: 22px; }
+/* Lu dans le shell : le cadre appartient au shell, le contenu s'aligne sur les écrans natifs. */
+html body.km-embedded.km-compact-module > main:is(main) { padding-inline: 1px !important; }
+/* Fond blanc, cadres crème ; on écrit toujours sur du blanc. */
+html body main :is(.panel, .card, .cg-panel, .mk43 .card, .kpi, .sheet, .km-access, .km-accesses, .tv-compact) { background-color: var(--km-color-surface); }
+html body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="submit"], [type="button"]), select, textarea):not(:disabled) { background-color: #fff; }
+html body dialog { background-color: #fff; }
+/* Champs et filtres : une hauteur unique sur ordinateur, tactile sur téléphone. */
+@media (min-width: 768px) {
+  html body main :is(select, input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"])) { min-height: 36px; padding-block: 5px; }
+}
+html body .mk43 .toolbar > input { flex: 0 1 290px; width: auto; }
+.km-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-inline-start: auto; }
+.km-scope label { display: flex; align-items: center; gap: 7px; color: var(--km-color-muted); font-size: 13px; }
+.km-scope select { font-weight: 600; }
+
 /* Navigation locale canonique V44 (onglets N2).
  * Définition unique, importée par le socle V43 et par le shell V44 : aucun écran ne redéfinit ses onglets.
  * Référence : maquettes des cockpits V3 et Atelier économique V12d. */
 :root {
-  --kmc-n2-ink: var(--kmc-brand-navy, #071a3d);
-  --kmc-n2-line: var(--kmc-line, #e2e8f0);
-  --kmc-n2-gold: #d97706;
-  --kmc-n2-wash: #fff8e6;
+  --kmc-n2-ink: var(--kmc-brand-navy, #1d5b2a);
+  --kmc-n2-line: var(--kmc-line, #e6ded3);
+  --kmc-n2-gold: #c85c2d;
+  --kmc-n2-wash: #fff2ec;
 }
 html body :is(.tabs, .tv-tabs, .relay-tabs, .mk43 .tabs) {
   display: flex;
@@ -59,16 +79,16 @@ html body .tv-tabs > .is-create { order: 1; margin: 0 0 6px auto; }
 .km-rubrics { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .km-rubrics > button { min-height: 36px; padding: 4px 12px; border: 1px solid var(--kmc-n2-line); border-radius: 18px; background: #fff; color: var(--kmc-n2-ink); font-size: 13px; }
 .km-rubrics > button[aria-current="page"] { border-color: var(--kmc-n2-ink); background: var(--kmc-n2-ink); color: #fff; font-weight: 650; }
-.km-accesses { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 0 0 12px; border: 1px solid var(--kmc-n2-line); border-radius: 8px; background: #fff; overflow: hidden; }
-.km-accesses > .km-access { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 12px 16px; border: 0; border-inline-end: 1px solid var(--kmc-n2-line); border-radius: 0; background: #fff; color: var(--kmc-n2-ink); text-align: start; }
+.km-accesses { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 0 0 12px; border: 1px solid var(--kmc-n2-line); border-radius: 8px; background: #fdfaf5; overflow: hidden; }
+.km-accesses > .km-access { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 12px 16px; border: 0; border-inline-end: 1px solid var(--kmc-n2-line); border-radius: 0; background: #fdfaf5; color: var(--kmc-n2-ink); text-align: start; }
 .km-access > span { display: grid; gap: 4px; font-weight: 600; }
-.km-access small { font-size: 12px; font-weight: 400; color: #475569; }
+.km-access small { font-size: 12px; font-weight: 400; color: #5f6b63; }
 .km-access > strong { font-size: 20px; }
 .km-access:hover { background: var(--kmc-n2-wash); }
 :is(.km-rubrics > button, .km-access):focus-visible { outline: 3px solid var(--kmc-n2-gold); outline-offset: -3px; }
 @media (max-width: 767px) { .km-rubrics > button { min-height: 44px; } }
-.km-assistant-toggle { min-height: 36px; padding: 4px 12px; border: 1px solid #a9c9e8; border-radius: 8px; background: #fff; color: var(--kmc-n2-ink); font-size: 14px; font-weight: 650; white-space: nowrap; }
-.km-assistant-toggle[aria-expanded="true"] { background: #eaf3fc; }
+.km-assistant-toggle { min-height: 36px; padding: 4px 12px; border: 1px solid #a8c4aa; border-radius: 8px; background: #fff; color: var(--kmc-n2-ink); font-size: 14px; font-weight: 650; white-space: nowrap; }
+.km-assistant-toggle[aria-expanded="true"] { background: #edf7ef; }
 .km-work { display: grid; gap: 12px; }
 .km-work:has(> .km-assistant:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(230px, 280px); align-items: start; }
 .km-assistant[hidden] { display: none; }
@@ -79,17 +99,24 @@ html body .tv-tabs > .is-create { order: 1; margin: 0 0 6px auto; }
 @media (max-width: 979px) { .km-work:has(> .km-assistant:not([hidden])) { grid-template-columns: minmax(0, 1fr); } .km-work > .km-assistant { order: -1; } }
 
 /* Registre canonique : une ligne d'outils, un en-tête de tableau, une pastille d'état. */
-html body table thead th { background: #f1f5f9; color: #475569; font-size: 11.5px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
+html body table thead th { background: #f7f4ee; color: #5f6b63; font-size: 11.5px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
 html body .km-business-table tbody tr:hover > td,
-html body .v44-business-table tbody tr:hover > td { background: #f8fafc; }
-.km-etat { display: inline-block; padding: 2px 10px; border-radius: 12px; background: #e8f1fb; color: #1e4e8c; font-size: 12px; font-weight: 650; line-height: 1.6; white-space: nowrap; }
+html body .v44-business-table tbody tr:hover > td { background: #f7f4ee; }
+.km-etat { display: inline-block; padding: 2px 10px; border-radius: 12px; background: #edf7ef; color: #2a7a3e; font-size: 12px; font-weight: 650; line-height: 1.6; white-space: nowrap; }
 .km-etat[data-etat="ok"] { background: #e3f4ea; color: #14693a; }
 .km-etat[data-etat="attente"] { background: #fdf0d5; color: #8a4f00; }
 .km-etat[data-etat="alerte"] { background: #fbe9e8; color: #9d2f2b; }
-.km-etat[data-etat="clos"] { background: #eef1f5; color: #475569; }
+.km-etat[data-etat="cours"] { background: #f1eee8; color: #4b564f; }
+.km-etat[data-etat="clos"] { background: #f7f4ee; color: #5f6b63; }
 html body.km-compact-module main > .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 html body.km-compact-module main > .toolbar > input { flex: 0 1 420px; min-width: 220px; width: auto; }
 html body.km-compact-module main > .toolbar > :is(#match-count, .primary) { margin-inline-start: auto; }
 html body.km-compact-module .km-communication-register td:last-child { white-space: nowrap; }
 html body .v44-candidate-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 8px; }
 html body .v44-candidate-toolbar > p { margin: 0 0 0 auto; }
+
+/* Bouton simple des lecteurs : lisible sans classe propre à l'écran. */
+html body :is(main, dialog) :is(.km-certifications, .km-certification-dialog, [data-rm-partners], .panel) button:is(.button:not(.primary), :not([class])) { min-height: 34px; padding: 5px 13px; border: 1px solid var(--km-color-line); border-radius: 7px; background: #fff; color: var(--km-color-ink); font-weight: 600; cursor: pointer; }
+/* Une action qui ouvre un formulaire ressemble à un bouton, pas à une ligne à déplier. */
+html body details[data-rm-partner-entry] > summary { display: inline-flex; width: auto; min-height: 36px; padding: 5px 14px; border: 1px solid var(--km-color-line); border-radius: 7px; background: #fff; font-weight: 600; }
+html body details[data-rm-partner-entry] > summary::after { display: none; }

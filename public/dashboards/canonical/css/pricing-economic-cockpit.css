@@ -19,13 +19,13 @@
 }
 .kmc-cockpit-page-title {
   margin: 0;
-  color: #0c1d3a;
+  color: #1f2924;
   font-size: 22px;
   font-weight: 900;
 }
 .kmc-cockpit-page-subtitle {
   margin: 3px 0 0;
-  color: #5e7089;
+  color: #5f6b63;
   font-size: 13.5px;
 }
 .kmc-cockpit-page-header-right {
@@ -40,16 +40,16 @@
   gap: 7px;
 }
 .kmc-cockpit-period-label {
-  color: #5e7089;
+  color: #5f6b63;
   font-size: 12.5px;
   font-weight: 700;
 }
 .kmc-cockpit-period-select {
   padding: 7px 10px;
-  border: 1px solid #cbd7e5;
+  border: 1px solid #e6ded3;
   border-radius: 9px;
   background: #fff;
-  color: #10213b;
+  color: #1f2924;
   font: inherit;
   font-size: 13.5px;
   font-weight: 700;
@@ -83,7 +83,7 @@
   width: 20px;
   height: 20px;
 }
-.kmc-flow-equilibrium-icon.is-blue { background: #eff6ff; color: #2563eb; }
+.kmc-flow-equilibrium-icon.is-blue { background: #edf7ef; color: #2a7a3e; }
 .kmc-flow-equilibrium-icon.is-green { background: #e8f8ee; color: #16a34a; }
 .kmc-flow-equilibrium-icon.is-red { background: #fef2f2; color: #dc2626; }
 .kmc-flow-equilibrium-icon.is-violet { background: var(--kmc-violet-soft); color: var(--kmc-violet); }
@@ -94,18 +94,18 @@
   display: grid;
   grid-template-columns: 1fr auto;
   grid-column: 1 / -1;
-  border-top: 2px solid #d0dae8;
-  background: #f0f4fa;
+  border-top: 2px solid #e6ded3;
+  background: #f7f4ee;
 }
 .kmc-cockpit-cost-total-row .kmc-cockpit-cell.is-total-label {
   font-weight: 850;
-  color: #10213b;
+  color: #1f2924;
   font-size: 12px;
   background: transparent;
 }
 .kmc-cockpit-cost-total-row .kmc-cockpit-cell.is-total-value {
   font-weight: 900;
-  color: #1d4ed8;
+  color: #2a7a3e;
   font-size: 12.5px;
   text-align: right;
   background: transparent;
@@ -120,12 +120,12 @@
 
 /* ── Portfolio totals row ────────────────────────────────── */
 .kmc-cockpit-product-row.is-totals {
-  background: #f0f4fa;
-  border-top: 2px solid #d0dae8;
+  background: #f7f4ee;
+  border-top: 2px solid #e6ded3;
 }
 .kmc-cockpit-product-row.is-totals .kmc-cockpit-cell.is-total-value {
   font-weight: 900;
-  color: #1d4ed8;
+  color: #2a7a3e;
   background: transparent;
 }
 
@@ -135,11 +135,11 @@
   justify-content: space-between;
   align-items: center;
   padding: 8px 12px;
-  color: #718096;
+  color: #5f6b63;
   font-size: 12px;
 }
 .kmc-cockpit-view-all {
-  color: #1676e8;
+  color: #2a7a3e;
   font-weight: 800;
   font-size: 12.5px;
   text-decoration: none;
@@ -150,13 +150,13 @@
 .kmc-cockpit-row-menu {
   border: none;
   background: transparent;
-  color: #718096;
+  color: #5f6b63;
   font-size: 16px;
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 6px;
 }
-.kmc-cockpit-row-menu:hover { background: #f1f5f9; }
+.kmc-cockpit-row-menu:hover { background: #f7f4ee; }
 
 /* ── Product detail image ────────────────────────────────── */
 .kmc-cockpit-product-image {
@@ -164,7 +164,7 @@
   height: 64px;
   object-fit: cover;
   border-radius: 10px;
-  border: 1px solid #e3eaf3;
+  border: 1px solid #e6ded3;
   flex-shrink: 0;
 }
 .kmc-cockpit-product-image-placeholder {
@@ -173,7 +173,7 @@
   width: 64px;
   height: 64px;
   border-radius: 10px;
-  background: #f0f4fa;
+  background: #f7f4ee;
   font-size: 28px;
   flex-shrink: 0;
 }
@@ -182,15 +182,15 @@
   gap: 12px;
   align-items: flex-start;
   margin-bottom: 10px;
-  color: #15365f;
+  color: #1f2924;
 }
 .kmc-cockpit-product-identity-copy {
   display: grid;
   gap: 2px;
 }
-.kmc-cockpit-product-identity-copy small { color: #6b7c93; font-size: 12px; }
+.kmc-cockpit-product-identity-copy small { color: #5f6b63; font-size: 12px; }
 .kmc-cockpit-product-link {
-  color: #1676e8;
+  color: #2a7a3e;
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
@@ -205,15 +205,15 @@
   gap: 5px;
   align-items: center;
   padding: 5px 0;
-  border-bottom: 1px solid #edf1f6;
-  color: #4e6078;
+  border-bottom: 1px solid #f7f4ee;
+  color: #5f6b63;
   font-size: 12px;
 }
 .kmc-cockpit-sensitivity-table > div.is-head {
   font-weight: 850;
-  color: #405570;
+  color: #5f6b63;
   font-size: 11px;
-  border-bottom: 2px solid #d0dae8;
+  border-bottom: 2px solid #e6ded3;
 }
 .kmc-cockpit-sensitivity-table .is-negative { color: #dc2626; }
 
@@ -227,8 +227,8 @@
   align-items: center;
   gap: 16px;
   padding: 12px 18px;
-  border-top: 1px solid #d0dae8;
-  background: #fff;
+  border-top: 1px solid #e6ded3;
+  background: #fdfaf5;
   box-shadow: 0 -2px 12px rgb(15 23 42 / .06);
   border-radius: 0 0 14px 14px;
 }
@@ -236,7 +236,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #718096;
+  color: #5f6b63;
   font-size: 12px;
 }
 .kmc-cockpit-footer-info-icon { font-size: 14px; }
@@ -285,9 +285,9 @@
 .kmc-flow-equilibrium-panel--cockpit .kmc-flow-equilibrium-metric {
   min-height: 112px;
   padding: 14px 15px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e6ded3;
   border-radius: 14px;
-  background: #fff;
+  background: #fdfaf5;
   box-shadow: 0 2px 8px rgb(15 23 42 / .025);
 }
 
@@ -308,9 +308,9 @@
 .kmc-cockpit-detail-card,
 .kmc-cockpit-observations,
 .kmc-cockpit-advanced {
-  border: 1px solid #dfe7f1;
+  border: 1px solid #e6ded3;
   border-radius: 14px;
-  background: #fff;
+  background: #fdfaf5;
   box-shadow: 0 2px 8px rgb(15 23 42 / .025);
 }
 
@@ -319,9 +319,9 @@
   overflow: hidden;
 }
 
-.kmc-cockpit-cost-card.is-variable { --cockpit-accent: #2563eb; --cockpit-soft: #eff6ff; }
+.kmc-cockpit-cost-card.is-variable { --cockpit-accent: #2a7a3e; --cockpit-soft: #edf7ef; }
 .kmc-cockpit-cost-card.is-fixed-direct { --cockpit-accent: #dc2626; --cockpit-soft: #fff1f2; }
-.kmc-cockpit-cost-card.is-fixed-mutualized { --cockpit-accent: #2563eb; --cockpit-soft: #eff6ff; }
+.kmc-cockpit-cost-card.is-fixed-mutualized { --cockpit-accent: #2a7a3e; --cockpit-soft: #edf7ef; }
 
 .kmc-cockpit-cost-head {
   display: flex;
@@ -329,7 +329,7 @@
   gap: 10px;
   align-items: center;
   padding: 13px 14px 11px;
-  border-bottom: 1px solid #e7edf5;
+  border-bottom: 1px solid #edf7ef;
 }
 
 .kmc-cockpit-cost-identity {
@@ -345,12 +345,12 @@
 }
 
 .kmc-cockpit-cost-identity strong {
-  color: #11203a;
+  color: #1f2924;
   font-size: 14px;
 }
 
 .kmc-cockpit-cost-identity small {
-  color: #64748b;
+  color: #5f6b63;
   font-size: 12px;
   line-height: 1.35;
 }
@@ -362,8 +362,8 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: var(--cockpit-soft, #eff6ff);
-  color: var(--cockpit-accent, #2563eb);
+  background: var(--cockpit-soft, #edf7ef);
+  color: var(--cockpit-accent, #2a7a3e);
   font-size: 18px;
 }
 
@@ -371,10 +371,10 @@
 .kmc-cockpit-primary-action,
 .kmc-cockpit-price-button,
 .kmc-cockpit-tab {
-  border: 1px solid #bfd0e4;
+  border: 1px solid #cfc7bc;
   border-radius: 9px;
   background: #fff;
-  color: #16355f;
+  color: #1f2924;
   font: inherit;
   font-size: 12.5px;
   font-weight: 800;
@@ -388,14 +388,14 @@
 
 .kmc-cockpit-outline-action:hover,
 .kmc-cockpit-price-button:hover {
-  border-color: #5b8ed7;
-  background: #f8fbff;
+  border-color: #2a7a3e;
+  background: #f7f4ee;
 }
 
 .kmc-cockpit-primary-action {
   padding: 8px 12px;
-  border-color: #1676e8;
-  background: #1676e8;
+  border-color: #2a7a3e;
+  background: #2a7a3e;
   color: #fff;
 }
 
@@ -419,16 +419,16 @@
 .kmc-cockpit-cell {
   min-width: 0;
   padding: 7px 8px;
-  border-bottom: 1px solid #eef2f7;
-  color: #24364f;
+  border-bottom: 1px solid #f7f4ee;
+  color: #1f2924;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .kmc-cockpit-cell.is-head {
-  background: #f7f9fc;
-  color: #4d6078;
+  background: #f7f4ee;
+  color: #5f6b63;
   font-size: 11px;
   font-weight: 850;
 }
@@ -436,8 +436,8 @@
 .kmc-cockpit-cell.is-derived,
 .kmc-cockpit-product-row .kmc-cockpit-cell.is-derived,
 .kmc-cockpit-detail-metric.is-derived strong {
-  background: #f3f6f9;
-  color: #60718a;
+  background: #f7f4ee;
+  color: #5f6b63;
 }
 
 .kmc-cockpit-cell.is-number {
@@ -446,7 +446,7 @@
 }
 
 .kmc-cockpit-cell.is-market-share {
-  color: #154f9e;
+  color: #2a7a3e;
   font-weight: 800;
 }
 
@@ -456,34 +456,34 @@
   min-height: 20px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
+  background: #f7f4ee;
+  color: #5f6b63;
   font-size: 11px;
   font-weight: 850;
 }
 
-.kmc-cockpit-badge.is-direct { background: #eaf2ff; color: #1d5fae; }
-.kmc-cockpit-badge.is-mutualized { background: #eaf8f2; color: #18845a; }
+.kmc-cockpit-badge.is-direct { background: #edf7ef; color: #2a7a3e; }
+.kmc-cockpit-badge.is-mutualized { background: #eaf8f2; color: #2a7a3e; }
 .kmc-cockpit-badge.is-observed { background: #e8f8ee; color: #16804c; }
 .kmc-cockpit-badge.is-warning { background: #FFFFFF; color: #9a6712; }
 
 .kmc-cockpit-card-foot {
   margin: 0;
   padding: 7px 10px;
-  color: #718096;
+  color: #5f6b63;
   font-size: 11px;
 }
 
 .kmc-cockpit-principle {
   padding: 13px 14px;
-  background: linear-gradient(145deg, #f3f8ff, #fff);
+  background: linear-gradient(145deg, #f7f4ee, #fff);
 }
 
 .kmc-cockpit-principle-head {
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #132a4c;
+  color: #1f2924;
 }
 
 .kmc-cockpit-principle ul {
@@ -491,16 +491,16 @@
   gap: 9px;
   margin: 12px 0 0;
   padding-left: 18px;
-  color: #41546e;
+  color: #5f6b63;
   font-size: 12px;
   line-height: 1.45;
 }
 
-.kmc-cockpit-principle li::marker { color: #2563eb; }
+.kmc-cockpit-principle li::marker { color: #2a7a3e; }
 .kmc-cockpit-principle-link {
   display: inline-block;
   margin-top: 12px;
-  color: #1676e8;
+  color: #2a7a3e;
   font-size: 12px;
   font-weight: 800;
   text-decoration: none;
@@ -522,7 +522,7 @@
 
 .kmc-cockpit-portfolio-head h3 {
   margin: 0;
-  color: #10213b;
+  color: #1f2924;
   font-size: 18px;
 }
 
@@ -532,10 +532,10 @@
 .kmc-cockpit-price-reason input {
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid #cbd7e5;
+  border: 1px solid #e6ded3;
   border-radius: 9px;
   background: #fff;
-  color: #10213b;
+  color: #1f2924;
   font: inherit;
 }
 
@@ -551,19 +551,19 @@
 
 .kmc-cockpit-tab {
   padding: 7px 14px;
-  background: #f8fafc;
-  color: #44566d;
+  background: #f7f4ee;
+  color: #5f6b63;
 }
 
 .kmc-cockpit-tab.is-active {
-  border-color: #1478ed;
-  background: #1478ed;
+  border-color: #2a7a3e;
+  background: #2a7a3e;
   color: #fff;
 }
 
 .kmc-cockpit-portfolio-table {
   overflow-x: auto;
-  border: 1px solid #e3eaf3;
+  border: 1px solid #e6ded3;
   border-radius: 11px;
 }
 
@@ -571,15 +571,15 @@
   display: grid;
   grid-template-columns: minmax(140px, 1.2fr) repeat(3, minmax(90px, .75fr)) repeat(3, minmax(80px, .68fr)) minmax(120px, .9fr) minmax(90px, .72fr) 64px minmax(100px, .82fr) 36px;
   min-width: 1180px;
-  border-bottom: 1px solid #e9eef5;
+  border-bottom: 1px solid #f7f4ee;
 }
 
 .kmc-cockpit-product-row:last-child { border-bottom: 0; }
-.kmc-cockpit-product-row.is-head { background: #f7f9fc; }
-.kmc-cockpit-product-row.is-head .kmc-cockpit-cell { font-weight: 850; color: #405570; white-space: normal; }
+.kmc-cockpit-product-row.is-head { background: #f7f4ee; }
+.kmc-cockpit-product-row.is-head .kmc-cockpit-cell { font-weight: 850; color: #5f6b63; white-space: normal; }
 .kmc-cockpit-product-row .kmc-cockpit-cell { display: flex; align-items: center; min-height: 42px; border-bottom: 0; }
-.kmc-cockpit-product-row .kmc-cockpit-cell.is-product { font-weight: 800; color: #18365f; }
-.kmc-cockpit-product-row .kmc-cockpit-cell.is-price-decision { background: #fff; }
+.kmc-cockpit-product-row .kmc-cockpit-cell.is-product { font-weight: 800; color: #1f2924; }
+.kmc-cockpit-product-row .kmc-cockpit-cell.is-price-decision { background: #fdfaf5; }
 .kmc-cockpit-product-row .kmc-cockpit-cell.is-contribution { color: #23744e; font-weight: 850; }
 .kmc-cockpit-product-row .kmc-cockpit-cell.is-error { grid-column: span 8; color: #b42318; }
 
@@ -587,7 +587,7 @@
   width: 100%;
   padding: 7px 8px;
   text-align: left;
-  color: #10213b;
+  color: #1f2924;
 }
 
 .kmc-cockpit-product-detail {
@@ -609,7 +609,7 @@
 
 .kmc-cockpit-detail-card h4 {
   margin: 0 0 10px;
-  color: #11203a;
+  color: #1f2924;
   font-size: 15px;
 }
 
@@ -619,7 +619,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 10px;
-  color: #11203a;
+  color: #1f2924;
   font-size: 15px;
 }
 
@@ -635,7 +635,7 @@
   font-size: 13px;
 }
 
-.kmc-cockpit-detail-card-icon.is-blue { background: #eff6ff; color: #2563eb; }
+.kmc-cockpit-detail-card-icon.is-blue { background: #edf7ef; color: #2a7a3e; }
 
 /* product identity moved to top of file */
 
@@ -649,15 +649,15 @@
   grid-template-columns: minmax(130px, 1fr) minmax(100px, auto);
   gap: 8px;
   align-items: center;
-  color: #4b5f78;
+  color: #5f6b63;
   font-size: 12px;
 }
 
 .kmc-cockpit-detail-metric strong {
   padding: 5px 8px;
   border-radius: 6px;
-  background: #f3f6f9;
-  color: #51657d;
+  background: #f7f4ee;
+  color: #5f6b63;
   text-align: right;
 }
 
@@ -666,13 +666,13 @@
   gap: 6px;
   margin: 11px 0;
   padding: 10px;
-  border: 1px solid #9fc4f3;
+  border: 1px solid #a8c4aa;
   border-radius: 10px;
-  background: #f8fbff;
+  background: #f7f4ee;
 }
 
 .kmc-cockpit-final-price-label {
-  color: #1459a7;
+  color: #2a7a3e;
   font-size: 12px;
   font-weight: 900;
   text-transform: uppercase;
@@ -686,14 +686,14 @@
 
 .kmc-cockpit-price-reason {
   grid-column: 1 / -1;
-  color: #61728a;
+  color: #5f6b63;
   font-size: 11px;
 }
 
 .kmc-cockpit-price-reason summary { cursor: pointer; }
 .kmc-cockpit-price-reason input { width: 100%; margin-top: 5px; }
-.kmc-cockpit-final-price small { color: #61728a; font-size: 11px; line-height: 1.4; }
-.kmc-cockpit-readonly-price { color: #173b6e; font-size: 18px; }
+.kmc-cockpit-final-price small { color: #5f6b63; font-size: 11px; line-height: 1.4; }
+.kmc-cockpit-readonly-price { color: #1f2924; font-size: 18px; }
 
 .kmc-cockpit-sensitivity-table {
   display: grid;
@@ -701,7 +701,7 @@
 }
 
 .kmc-cockpit-sensitivity-table .is-positive { color: #18945d; }
-.kmc-cockpit-detail-note { margin: 10px 0 0; color: #68798f; font-size: 11px; line-height: 1.4; }
+.kmc-cockpit-detail-note { margin: 10px 0 0; color: #5f6b63; font-size: 11px; line-height: 1.4; }
 
 .kmc-cockpit-market-head {
   display: flex;
@@ -716,12 +716,12 @@
   gap: 3px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid #e7edf5;
-  color: #36516f;
+  border-top: 1px solid #edf7ef;
+  color: #2a7a3e;
   font-size: 12px;
 }
 
-.kmc-cockpit-global-reference small { color: #738398; }
+.kmc-cockpit-global-reference small { color: #5f6b63; }
 
 .kmc-cockpit-observations {
   padding: 10px 12px;
@@ -731,7 +731,7 @@
 .kmc-cockpit-observations > summary,
 .kmc-cockpit-advanced > summary {
   cursor: pointer;
-  color: #24476e;
+  color: #1f2924;
   font-size: 12.5px;
   font-weight: 850;
 }
@@ -749,12 +749,12 @@
   align-items: center;
   padding: 7px 9px;
   border-radius: 8px;
-  background: #f7f9fc;
+  background: #f7f4ee;
   font-size: 12px;
 }
 
 .kmc-cockpit-observation-row > div { display: grid; gap: 2px; }
-.kmc-cockpit-observation-row small { color: #718096; }
+.kmc-cockpit-observation-row small { color: #5f6b63; }
 
 .kmc-cockpit-observation-form {
   display: grid;
@@ -780,7 +780,7 @@
 .kmc-cockpit-error {
   grid-column: 1 / -1;
   padding: 9px 10px;
-  color: #718096;
+  color: #5f6b63;
   font-size: 12px;
 }
 
@@ -793,8 +793,8 @@
 
 [data-pricing-economic-cockpit] + .kmc-cockpit-advanced .kmc-cost-group.is-variable,
 [data-pricing-economic-cockpit] + .kmc-cockpit-advanced .kmc-cost-group.is-variable_direct {
-  --cost-accent: #2563eb;
-  --cost-accent-soft: #eff6ff;
+  --cost-accent: #2a7a3e;
+  --cost-accent-soft: #edf7ef;
 }
 
 [data-pricing-economic-cockpit] + .kmc-cockpit-advanced .kmc-cost-group.is-fixed_direct {
@@ -804,8 +804,8 @@
 
 [data-pricing-economic-cockpit] + .kmc-cockpit-advanced .kmc-cost-group.is-fixed_mutualized,
 [data-pricing-economic-cockpit] + .kmc-cockpit-advanced .kmc-cost-group.is-mutualized {
-  --cost-accent: #2563eb;
-  --cost-accent-soft: #eff6ff;
+  --cost-accent: #2a7a3e;
+  --cost-accent-soft: #edf7ef;
 }
 
 @media (max-width: 1250px) {
@@ -856,7 +856,7 @@
   align-items: center;
   gap: 18px;
   padding: 12px 0;
-  border-bottom: 1px solid #e6edf7;
+  border-bottom: 1px solid #edf7ef;
 }
 
 .kmc-variable-cost-panel-identity,
@@ -874,7 +874,7 @@
 
 .kmc-variable-cost-panel-identity small,
 .kmc-variable-cost-panel-control span {
-  color: #64748b;
+  color: #5f6b63;
   font-size: 13.5px;
 }
 
@@ -884,10 +884,10 @@
   width: 100%;
   min-width: 0;
   padding: 9px 11px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #cfc7bc;
   border-radius: 8px;
   background: #fff;
-  color: #172b4d;
+  color: #1f2924;
   font: inherit;
   line-height: 1.4;
 }
@@ -895,7 +895,7 @@
 .kmc-variable-cost-panel-identity textarea { min-height: 62px; resize: vertical; }
 .kmc-variable-cost-panel-identity input:focus-visible,
 .kmc-variable-cost-panel-identity textarea:focus-visible {
-  outline: 2px solid #1d5cd6;
+  outline: 2px solid #2a7a3e;
   outline-offset: 2px;
 }
 .kmc-variable-cost-panel-identity { min-width: 0; }
@@ -905,7 +905,7 @@
   min-width: 0;
   height: 40px;
   padding: 0 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #cfc7bc;
   border-radius: 8px;
   font: inherit;
 }
@@ -922,23 +922,23 @@
 .kmc-economic-cockpit {
   gap: 12px;
   padding: 0 22px 68px;
-  background: #fff;
+  background: #fdfaf5;
 }
 
 .kmc-cockpit-page-title {
-  color: #102a72;
+  color: #1f2924;
   font-size: 24px;
   line-height: 1.05;
 }
 .kmc-cockpit-page-subtitle {
-  color: #5074c8;
+  color: #2a7a3e;
   font-size: 13px;
 }
-.kmc-cockpit-period-label { color: #294a9b; }
+.kmc-cockpit-period-label { color: #2a7a3e; }
 .kmc-cockpit-period-select {
   min-width: 126px;
-  border-color: #d8e2f0;
-  color: #173c8d;
+  border-color: #e6ded3;
+  color: #2a7a3e;
   box-shadow: 0 1px 3px rgb(15 23 42 / .04);
 }
 .kmc-cockpit-live-badge {
@@ -955,7 +955,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #10a36a;
+  background: #2a7a3e;
   box-shadow: 0 0 0 4px rgb(16 163 106 / .08);
 }
 
@@ -978,9 +978,9 @@
   column-gap: 10px;
   row-gap: 2px;
   align-content: center;
-  border: 1px solid #e6ebf4;
+  border: 1px solid #edf7ef;
   border-radius: 8px;
-  background: #fff !important;
+  background: #fdfaf5 !important;
   box-shadow: 0 1px 4px rgb(17 40 93 / .035);
 }
 .kmc-flow-equilibrium-panel--cockpit .kmc-flow-equilibrium-icon {
@@ -993,19 +993,19 @@
 }
 .kmc-flow-equilibrium-panel--cockpit .kmc-flow-equilibrium-label {
   grid-area: label;
-  color: #18376f;
+  color: #1f2924;
   font-size: 12px;
   font-weight: 850;
 }
 .kmc-flow-equilibrium-panel--cockpit .kmc-flow-equilibrium-value {
   grid-area: value;
-  color: #102a72;
+  color: #1f2924;
   font-size: clamp(19px, 1.35vw, 25px);
   font-weight: 900;
 }
 .kmc-flow-equilibrium-panel--cockpit .kmc-flow-equilibrium-helper {
   grid-area: helper;
-  color: #5c79bd;
+  color: #2a7a3e;
   font-size: 11px;
   line-height: 1.25;
 }
@@ -1035,62 +1035,62 @@
 .kmc-cockpit-principle,
 .kmc-cockpit-portfolio,
 .kmc-cockpit-detail-card {
-  border-color: #e3e9f3;
+  border-color: #e6ded3;
   border-radius: 8px;
   box-shadow: 0 1px 4px rgb(17 40 93 / .025);
 }
 .kmc-cockpit-cost-head { padding: 10px 11px 9px; }
-.kmc-cockpit-cost-identity strong { color: #102a72; font-size: 13px; }
-.kmc-cockpit-cost-identity small { color: #607dbf; font-size: 11px; }
+.kmc-cockpit-cost-identity strong { color: #1f2924; font-size: 13px; }
+.kmc-cockpit-cost-identity small { color: #2a7a3e; font-size: 11px; }
 .kmc-cockpit-cost-icon { width: 34px; height: 34px; flex-basis: 34px; border-radius: 8px; }
-.kmc-cockpit-cost-card.is-variable { --cockpit-accent: #0b84f3; --cockpit-soft: #edf7ff; }
+.kmc-cockpit-cost-card.is-variable { --cockpit-accent: #2a7a3e; --cockpit-soft: #edf7ef; }
 .kmc-cockpit-cost-card.is-fixed-direct { --cockpit-accent: #ef3154; --cockpit-soft: #fff0f3; }
 .kmc-cockpit-cost-card.is-fixed-mutualized {
-  --cockpit-accent: #94a3b8;
-  --cockpit-soft: #f1f5f9;
-  background: #f8fafc;
-  border-color: #e2e8f0;
+  --cockpit-accent: #98a098;
+  --cockpit-soft: #f7f4ee;
+  background: #f7f4ee;
+  border-color: #e6ded3;
 }
 .kmc-cockpit-cost-card.is-fixed-mutualized .kmc-cockpit-cost-identity strong,
 .kmc-cockpit-cost-card.is-fixed-mutualized .kmc-cockpit-cost-identity small,
 .kmc-cockpit-cost-card.is-fixed-mutualized .kmc-cockpit-cell {
-  color: #64748b;
+  color: #5f6b63;
 }
 .kmc-cockpit-cost-card.is-fixed-mutualized .kmc-cockpit-cell.is-head,
 .kmc-cockpit-cost-card.is-fixed-mutualized .kmc-cockpit-cost-total-row {
-  background: #f1f5f9;
+  background: #f7f4ee;
 }
 .kmc-market-surface-stage { display: contents; }
 .kmc-cockpit-principle {
   padding: 12px;
-  background: #fbfdff;
-  border-color: #dfe9f8;
+  background: #f7f4ee;
+  border-color: #edf7ef;
 }
-.kmc-cockpit-principle-head strong { color: #102a72; }
-.kmc-cockpit-principle li { color: #39568e; }
+.kmc-cockpit-principle-head strong { color: #1f2924; }
+.kmc-cockpit-principle li { color: #2a7a3e; }
 
 .kmc-cockpit-cost-table.is-variable {
   grid-template-columns: minmax(118px, 1.25fr) 62px 76px minmax(82px, .85fr) minmax(92px, .9fr);
 }
-.kmc-cockpit-cell { padding: 6px 7px; color: #27416d; }
+.kmc-cockpit-cell { padding: 6px 7px; color: #1f2924; }
 .kmc-cockpit-cell.is-head {
-  background: #f7faff;
-  color: #375481;
+  background: #f7f4ee;
+  color: #2a7a3e;
   font-size: 10.5px;
 }
-.kmc-cockpit-cell.is-derived { background: #f8fafc; color: #59709a; }
-.kmc-cockpit-cost-total-row { background: #f7faff; border-top-color: #d8e3f2; }
-.kmc-cockpit-cost-total-row .kmc-cockpit-cell.is-total-value { color: #102a72; }
+.kmc-cockpit-cell.is-derived { background: #f7f4ee; color: #2a7a3e; }
+.kmc-cockpit-cost-total-row { background: #f7f4ee; border-top-color: #e6ded3; }
+.kmc-cockpit-cost-total-row .kmc-cockpit-cell.is-total-value { color: #1f2924; }
 .kmc-cockpit-cost-total-row .kmc-cockpit-cell.is-textual { font-size: 11px; font-weight: 750; }
 
 .kmc-cockpit-portfolio { gap: 8px; padding: 12px; }
-.kmc-cockpit-portfolio-head h3 { color: #102a72; font-size: 18px; }
-.kmc-cockpit-tab { border-radius: 6px; color: #355387; }
-.kmc-cockpit-tab.is-active { border-color: #0b84f3; background: #0b84f3; }
+.kmc-cockpit-portfolio-head h3 { color: #1f2924; font-size: 18px; }
+.kmc-cockpit-tab { border-radius: 6px; color: #2a7a3e; }
+.kmc-cockpit-tab.is-active { border-color: #2a7a3e; background: #2a7a3e; }
 .kmc-cockpit-portfolio-table { border-radius: 7px; }
-.kmc-cockpit-product-row.is-head { background: #f6faff; }
-.kmc-cockpit-product-row.is-head .kmc-cockpit-cell { color: #35507d; }
-.kmc-cockpit-product-row .kmc-cockpit-cell.is-contribution { color: #1a9362; }
+.kmc-cockpit-product-row.is-head { background: #f7f4ee; }
+.kmc-cockpit-product-row.is-head .kmc-cockpit-cell { color: #2a7a3e; }
+.kmc-cockpit-product-row .kmc-cockpit-cell.is-contribution { color: #2a7a3e; }
 
 .kmc-cockpit-detail-grid {
   grid-template-columns: minmax(0, 1.45fr) minmax(240px, .82fr) minmax(240px, .82fr);
@@ -1098,7 +1098,7 @@
 }
 .kmc-cockpit-detail-card { padding: 11px; }
 .kmc-cockpit-detail-card h4,
-.kmc-cockpit-detail-card-title { color: #102a72; }
+.kmc-cockpit-detail-card-title { color: #1f2924; }
 .kmc-cockpit-product-detail-body {
   display: grid;
   grid-template-columns: minmax(165px, .68fr) minmax(250px, 1.32fr);
@@ -1111,9 +1111,9 @@
 .kmc-cockpit-final-price-form.is-inline input {
   min-height: 25px;
   padding: 4px 7px;
-  background: #f4f7fb;
-  border-color: #e2e8f1;
-  color: #50678f;
+  background: #f7f4ee;
+  border-color: #e6ded3;
+  color: #2a7a3e;
   font-size: 12px;
 }
 .kmc-cockpit-detail-metric.is-price-row { align-items: center; }
@@ -1123,14 +1123,14 @@
 }
 .kmc-cockpit-final-price-form.is-inline input {
   width: 100%;
-  border: 1px solid #cfdced;
+  border: 1px solid #e6ded3;
   border-radius: 5px;
   background: #fff;
-  color: #173c8d;
+  color: #2a7a3e;
   font-weight: 850;
   text-align: right;
 }
-.kmc-cockpit-market-identity { color: #173c8d; }
+.kmc-cockpit-market-identity { color: #2a7a3e; }
 .kmc-cockpit-sensitivity-table .is-positive { color: #13925c; }
 
 .kmc-cockpit-footer {
@@ -1141,10 +1141,10 @@
 .kmc-cockpit-footer-save {
   padding: 9px 18px;
   border-radius: 6px;
-  background: #0b84f3;
+  background: #2a7a3e;
   font-size: 12.5px;
 }
-.kmc-cockpit-footer-save:hover { background: #0872d2; }
+.kmc-cockpit-footer-save:hover { background: #2a7a3e; }
 
 @media (max-width: 1250px) {
   .kmc-cockpit-product-detail-body { grid-template-columns: 1fr; }
@@ -1165,9 +1165,9 @@
 .kmc-cockpit-decisions .kmc-decision-card-copy,
 .kmc-cockpit-decisions .kmc-decision-card-helper { min-width: 0; overflow-wrap: anywhere; }
 .kmc-cockpit-decisions .kmc-decision-card { min-height: 0; padding-bottom: 12px; }
-.kmc-cockpit-secondary { border: 1px solid #e3e9f3; border-radius: 8px; background: #fff; }
-.kmc-cockpit-secondary > summary { cursor: pointer; padding: 12px 14px; font-weight: 700; color: #102a72; min-height: 44px; display: flex; align-items: center; }
-.kmc-cockpit-secondary[open] > summary { border-bottom: 1px solid #e3e9f3; }
+.kmc-cockpit-secondary { border: 1px solid #e6ded3; border-radius: 8px; background: #fdfaf5; }
+.kmc-cockpit-secondary > summary { cursor: pointer; padding: 12px 14px; font-weight: 700; color: #1f2924; min-height: 44px; display: flex; align-items: center; }
+.kmc-cockpit-secondary[open] > summary { border-bottom: 1px solid #e6ded3; }
 .kmc-cockpit-secondary > .kmc-cockpit-detail-grid { padding: 12px; }
 .kmc-cockpit-cost-tabs .kmc-cockpit-tab { min-height: 40px; }
 @media (max-width: 900px) {
@@ -1199,32 +1199,32 @@
 }
 .kmc-cockpit-costs .kmc-cockpit-cost-table.is-variable { grid-template-columns: minmax(150px, 1.4fr) 96px 100px minmax(120px, 1fr) minmax(150px, 1.1fr) minmax(130px, 1fr) minmax(110px, .9fr); }
 .kmc-cockpit-costs .kmc-cockpit-cost-table .kmc-cockpit-cell { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
-.kmc-autosave-status { min-width: 150px; color: #047857; font-size: 12px; }
+.kmc-autosave-status { min-width: 150px; color: #2a7a3e; font-size: 12px; }
 .kmc-autosave-status:empty { min-width: 0; }
 
 /* L4 — le signe de la contribution porte le ton : négative = critique, nulle = neutre (jamais vert). */
 .kmc-cockpit-product-row .kmc-cockpit-cell.is-contribution.is-negative { color: #b42318; }
-.kmc-cockpit-product-row .kmc-cockpit-cell.is-contribution.is-zero { color: #5b6b82; }
+.kmc-cockpit-product-row .kmc-cockpit-cell.is-contribution.is-zero { color: #5f6b63; }
 /* Politique marché absente : information de configuration, pas deux alertes de blocage. */
 .kmc-pricing-decision-overview .kmc-pricing-configuration-notice {
   display: grid;
   gap: 5px;
   margin: 0;
   padding: 13px 16px;
-  border: 1px solid #dbe7f5;
-  border-left: 3px solid #6b92bd;
+  border: 1px solid #edf7ef;
+  border-left: 3px solid #2a7a3e;
   border-radius: 9px;
-  background: #f8fbff;
+  background: #f7f4ee;
 }
 .kmc-pricing-decision-overview .kmc-pricing-configuration-title {
-  color: #1d3b66;
+  color: #1f2924;
   font-size: 15px;
   font-weight: 750;
   line-height: 1.35;
 }
 .kmc-pricing-decision-overview .kmc-pricing-configuration-copy {
   margin: 0;
-  color: #4b6280;
+  color: #2a7a3e;
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -1253,23 +1253,23 @@
 }
 
 /* ECO-2a V7 cost-center consultation component, isolated from existing cockpit. */
-.kmc-v7-centers { display:grid; gap:16px; min-width:0; color:#172d43; background:#f3f5f8; padding:18px; border-radius:14px; }
+.kmc-v7-centers { display:grid; gap:16px; min-width:0; color:#1f2924; background:#f7f4ee; padding:18px; border-radius:14px; }
 .kmc-v7-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
 .kmc-v7-heading h3,.kmc-v7-heading p,.kmc-v7-center-card h4,.kmc-v7-center-card p { margin:0; overflow-wrap:anywhere; }
-.kmc-v7-heading p,.kmc-v7-coverage,.kmc-v7-empty { color:#526577; font-size:13px; }
+.kmc-v7-heading p,.kmc-v7-coverage,.kmc-v7-empty { color:#5f6b63; font-size:13px; }
 .kmc-v7-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
-.kmc-v7-metric { display:grid; gap:5px; min-width:0; padding:12px; background:#fff; border:1px solid #dce3e9; border-radius:10px; overflow-wrap:anywhere; }
-.kmc-v7-metric span { color:#526577; font-size:12px; }
+.kmc-v7-metric { display:grid; gap:5px; min-width:0; padding:12px; background:#fdfaf5; border:1px solid #e6ded3; border-radius:10px; overflow-wrap:anywhere; }
+.kmc-v7-metric span { color:#5f6b63; font-size:12px; }
 .kmc-v7-metric strong { font-size:16px; font-variant-numeric:tabular-nums; }
 .kmc-v7-center-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-.kmc-v7-center-card { display:grid; gap:10px; min-width:0; background:#fff; padding:16px; border:1px solid #dce3e9; border-radius:12px; }
-.kmc-v7-action,.kmc-v7-family,.kmc-v7-post-button { font:inherit; cursor:pointer; color:#157e78; background:#fff; border:1px solid #157e78; border-radius:8px; padding:8px 12px; width:fit-content; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
-.kmc-v7-family[aria-pressed="true"] { color:#fff; background:#157e78; }
+.kmc-v7-center-card { display:grid; gap:10px; min-width:0; background:#fdfaf5; padding:16px; border:1px solid #e6ded3; border-radius:12px; }
+.kmc-v7-action,.kmc-v7-family,.kmc-v7-post-button { font:inherit; cursor:pointer; color:#2a7a3e; background:#fff; border:1px solid #2a7a3e; border-radius:8px; padding:8px 12px; width:fit-content; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.kmc-v7-family[aria-pressed="true"] { color:#fff; background:#2a7a3e; }
 .kmc-v7-families { display:flex; flex-wrap:wrap; gap:8px; }
-.kmc-v7-posts { width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; border-radius:10px; }
-.kmc-v7-posts th,.kmc-v7-posts td { padding:10px; text-align:left; overflow-wrap:anywhere; border-bottom:1px solid #dce3e9; font-size:13px; }
-.kmc-v7-posts th { color:#526577; }
-.kmc-v7-post-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:16px; background:#fff; border-radius:12px; }
+.kmc-v7-posts { width:100%; table-layout:fixed; border-collapse:collapse; background:#fdfaf5; border-radius:10px; }
+.kmc-v7-posts th,.kmc-v7-posts td { padding:10px; text-align:left; overflow-wrap:anywhere; border-bottom:1px solid #e6ded3; font-size:13px; }
+.kmc-v7-posts th { color:#5f6b63; }
+.kmc-v7-post-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:16px; background:#fdfaf5; border-radius:12px; }
 .kmc-v7-post-detail h4 { grid-column:1/-1; margin:0; }
 
 /* Contextual entry uses base.css canonical field/control primitives, not KPI cards. */
@@ -1286,26 +1286,26 @@
 
 /* V6 activity uses existing canonical V7 card language; desktop no overflow. */
 .kmc-v7v6-tabs,.kmc-v7v6-content,.kmc-v6-activity{min-width:0;display:grid;gap:14px;}
-.kmc-v6-panel{min-width:0;display:grid;gap:10px;background:#fff;padding:16px;border:1px solid #dce3e9;border-radius:12px;}
+.kmc-v6-panel{min-width:0;display:grid;gap:10px;background:#fdfaf5;padding:16px;border:1px solid #e6ded3;border-radius:12px;}
 .kmc-v6-panel h4,.kmc-v6-panel p{margin:0;}
 .kmc-v6-shipments{table-layout:fixed;width:100%;}
 .kmc-v6-shipments td,.kmc-v6-shipments th{overflow-wrap:anywhere;vertical-align:top;}
-.kmc-v6-shipments tfoot{background:#e8f3f2;font-weight:600;}
+.kmc-v6-shipments tfoot{background:#f7f4ee;font-weight:600;}
 
 .kmc-v6-chart { display:grid; gap:8px; min-width:0; }
 .kmc-v6-chart svg { width:100%; height:auto; max-height:280px; }
 .kmc-v6-profitability .kmc-v7-kpis { min-width:0; }
 
 /* ECO V13 — scoped visual contract from docs/recette/eco-v13, not a second theme. */
-.kmc-v13-workspace { --eco-ink:#193448; --eco-muted:#60768a; --eco-line:#dce5eb; --eco-teal:#127b75; color:var(--eco-ink); display:grid; grid-template-columns:235px minmax(0,1fr); gap:22px; align-items:start; }
-.kmc-v13-nav { display:grid; gap:5px; background:#fff; border:1px solid var(--eco-line); border-radius:10px; padding:9px; position:sticky; top:16px; }
+.kmc-v13-workspace { --eco-ink:#1f2924; --eco-muted:#5f6b63; --eco-line:#e6ded3; --eco-teal:#2a7a3e; color:var(--eco-ink); display:grid; grid-template-columns:235px minmax(0,1fr); gap:22px; align-items:start; }
+.kmc-v13-nav { display:grid; gap:5px; background:#fdfaf5; border:1px solid var(--eco-line); border-radius:10px; padding:9px; position:sticky; top:16px; }
 .kmc-v13-nav-button { font:inherit; font-weight:650; color:var(--eco-ink); background:transparent; border:0; border-radius:6px; padding:12px; text-align:left; width:100%; min-width:0; white-space:normal; cursor:pointer; }
 .kmc-v13-nav-button small { display:block; font-size:11px; color:var(--eco-muted); font-weight:400; margin-top:2px; }
-.kmc-v13-nav-button[aria-pressed=true] { background:#e5f2ef; color:#116b63; box-shadow:inset 3px 0 var(--eco-teal); }
+.kmc-v13-nav-button[aria-pressed=true] { background:#e6ded3; color:#2a7a3e; box-shadow:inset 3px 0 var(--eco-teal); }
 .kmc-v13-workspace .kmc-v7v6-content { min-width:0; }
-.kmc-v13-workspace .kmc-v7-centers { background:#fff; border:1px solid var(--eco-line); border-radius:9px; padding:20px; min-width:0; }
+.kmc-v13-workspace .kmc-v7-centers { background:#fdfaf5; border:1px solid var(--eco-line); border-radius:9px; padding:20px; min-width:0; }
 .kmc-v13-overview-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:12px 0; }
-.kmc-v13-kpi { display:block; text-align:left; background:#fff; color:var(--eco-ink); padding:15px; min-width:0; border:1px solid var(--eco-line); border-radius:9px; white-space:normal; cursor:pointer; }
+.kmc-v13-kpi { display:block; text-align:left; background:#fdfaf5; color:var(--eco-ink); padding:15px; min-width:0; border:1px solid var(--eco-line); border-radius:9px; white-space:normal; cursor:pointer; }
 .kmc-v13-kpi strong { display:block; font-size:clamp(18px,1.65vw,27px); margin:7px 0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .kmc-v13-kpi small { display:block; font-size:12px; color:var(--eco-muted); font-weight:400; }
 .kmc-v13-kpi:hover { border-color:var(--eco-teal); }
@@ -1322,13 +1322,13 @@
 
 .kmc-v13-nav-extra{margin-top:12px;border-top:1px solid var(--eco-line);border-radius:0 0 6px 6px}
 .kmc-v13-rule-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.kmc-v13-rule-hint{border-left:3px solid var(--eco-teal);padding:8px 12px;background:#eff6f5;margin:10px 0;font-size:13px}
+.kmc-v13-rule-hint{border-left:3px solid var(--eco-teal);padding:8px 12px;background:#f7f4ee;margin:10px 0;font-size:13px}
 .kmc-v13-rule-nav{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0}
 .kmc-v13-rule-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
 .kmc-v13-rule-table th,.kmc-v13-rule-table td{padding:10px 9px;border-bottom:1px solid var(--eco-line);white-space:normal;overflow-wrap:anywhere;vertical-align:top;text-align:left;line-height:1.55}
-.kmc-v13-rule-table th{color:var(--eco-muted);background:#f6f8fa;font-size:12px}
+.kmc-v13-rule-table th{color:var(--eco-muted);background:#f7f4ee;font-size:12px}
 .kmc-v13-rule-table th:nth-child(1){width:20%}.kmc-v13-rule-table th:nth-child(2){width:15%}.kmc-v13-rule-table th:nth-child(3){width:24%}.kmc-v13-rule-table th:nth-child(4){width:19%}.kmc-v13-rule-table th:nth-child(5){width:22%}
-.kmc-v13-rule-pill{display:inline-block;background:#e6f3f0;color:#17675e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:650}
+.kmc-v13-rule-pill{display:inline-block;background:#edf7ef;color:#2a7a3e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:650}
 /* V44_ECO_KPI_MOBILE: canonical cost-centre KPI component, not a new cockpit. */
 @media (max-width:767px) {
   .kmc-v7-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
@@ -1438,14 +1438,14 @@ form.kmc-eco-form .kmc-eco-actions > button { min-height:var(--kmc-field-h); box
 .kmc-eco-assist-toggle{display:inline-flex;align-items:center;gap:8px;font-weight:650;min-height:40px}
 .kmc-eco-assist-grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start;min-width:0}
 .kmc-eco-assist.is-free .kmc-eco-assist-grid{grid-template-columns:minmax(0,1fr)}
-.kmc-eco-queue{background:#fff;border:1px solid var(--eco-line);border-radius:10px;padding:14px;position:sticky;top:12px;min-width:0}
+.kmc-eco-queue{background:#fdfaf5;border:1px solid var(--eco-line);border-radius:10px;padding:14px;position:sticky;top:12px;min-width:0}
 .kmc-eco-queue[hidden],.kmc-eco-validation[hidden],.kmc-eco-back[hidden]{display:none}
 .kmc-eco-queue h4{margin:0 0 8px}
 .kmc-eco-queue-list{list-style:none;margin:8px 0 0;padding:0}
 .kmc-eco-queue-step{display:block;width:100%;min-height:36px;text-align:left;border:0;border-radius:6px;background:transparent;padding:6px 8px;font:inherit;cursor:pointer;white-space:normal}
-.kmc-eco-queue-step.is-done{color:#116b63}
-.kmc-eco-queue-step.is-current{background:#e5f2ef;font-weight:650}
-.kmc-eco-validation{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--eco-line);border-radius:10px;padding:10px 14px}
+.kmc-eco-queue-step.is-done{color:#2a7a3e}
+.kmc-eco-queue-step.is-current{background:#e6ded3;font-weight:650}
+.kmc-eco-validation{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fdfaf5;border:1px solid var(--eco-line);border-radius:10px;padding:10px 14px}
 .kmc-eco-validation-actions{display:flex;gap:8px;flex-wrap:wrap}
 .kmc-eco-gestures{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .kmc-eco-gestures p{flex:1 1 100%;margin:0}
@@ -1466,26 +1466,26 @@ form.kmc-eco-form .kmc-eco-actions > button { min-height:var(--kmc-field-h); box
 .kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button small{display:none}
 .kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-extra{margin:0;border-top:0;border-radius:6px}
 .kmc-eco-assist .kmc-eco-assist-grid>.kmc-v13-workspace{display:block;min-width:0}
-.kmc-eco-validate,.kmc-eco-validate:not(:disabled):hover{background:#17665b;border-color:#17665b;color:#fff}
-.kmc-eco-validate:disabled{background:#17665b;color:#fff}
+.kmc-eco-validate,.kmc-eco-validate:not(:disabled):hover{background:#2a7a3e;border-color:#2a7a3e;color:#fff}
+.kmc-eco-validate:disabled{background:#2a7a3e;color:#fff}
 @media(max-width:760px){.kmc-eco-assist>.kmc-v13-nav .kmc-v13-nav-button{min-height:44px}}
 /* Atelier economique : pas de fleche native ; le titre du repli est un bouton explicite avec chevron (meme rendu que le composant V44 partage). */
-.kmc-economic-cockpit details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;box-sizing:border-box;padding:8px 14px;cursor:pointer;border:1px solid var(--kmc-border,#d6dde3);border-radius:8px;font-weight:600}
+.kmc-economic-cockpit details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;box-sizing:border-box;padding:8px 14px;cursor:pointer;border:1px solid var(--kmc-border,#e6ded3);border-radius:8px;font-weight:600}
 .kmc-economic-cockpit details>summary::-webkit-details-marker{display:none}
 .kmc-economic-cockpit details>summary::marker{content:''}
 .kmc-economic-cockpit details>summary::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
 .kmc-economic-cockpit details[open]>summary::after{transform:rotate(-135deg)}
-.kmc-eco-assist .is-guided{outline:3px solid #fb7a24;outline-offset:3px;border-radius:8px}
+.kmc-eco-assist .is-guided{outline:3px solid #c85c2d;outline-offset:3px;border-radius:8px}
 
 /* Atelier V9 : centres en tableau et dossier du centre dans le même espace. */
-.kmc-eco-center-panel{background:#fff;border:1px solid #dfe5eb;border-radius:12px;padding:18px;margin:16px 0;min-width:0}
-.kmc-eco-center-panel h4{margin:0 0 12px;color:#172e42}
+.kmc-eco-center-panel{background:#fdfaf5;border:1px solid #e6ded3;border-radius:12px;padding:18px;margin:16px 0;min-width:0}
+.kmc-eco-center-panel h4{margin:0 0 12px;color:#1f2924}
 .kmc-eco-center-scroll{overflow-x:auto;max-width:100%}
 .kmc-eco-center-table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
-.kmc-eco-center-table th,.kmc-eco-center-table td{padding:12px 10px;border-bottom:1px solid #e1e7eb;vertical-align:middle}
-.kmc-eco-center-table th{color:#657788;font-weight:600;background:#f4f6f7}
+.kmc-eco-center-table th,.kmc-eco-center-table td{padding:12px 10px;border-bottom:1px solid #f1eee8;vertical-align:middle}
+.kmc-eco-center-table th{color:#5f6b63;font-weight:600;background:#f7f4ee}
 .kmc-eco-center-table tbody tr:last-child td{border-bottom:0}
-.kmc-eco-center-code{display:block;color:#657788;margin-top:3px}
+.kmc-eco-center-code{display:block;color:#5f6b63;margin-top:3px}
 .kmc-eco-center-amount{font-variant-numeric:tabular-nums}
 .kmc-eco-center-table button{white-space:nowrap;min-height:36px}
 @media(max-width:700px){.kmc-eco-center-panel{padding:12px}.kmc-eco-center-table{min-width:620px}}
@@ -1800,12 +1800,12 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
  .kmc-economic-cockpit[data-v44-grammar] .kmc-eco-line-actions{gap:4px}
 }
 
-[data-eco-mock="V12d"]{--navy:#132c43;--navy2:#203b52;--ink:#172e42;--muted:#657788;--teal:#007e80;--green:#267453;--gold:#bf8b39;--line:#e1e7eb;--bg:#f4f6f7;--white:#fff;--red:#a64e37}
+[data-eco-mock="V12d"]{--navy:#1f2924;--navy2:#1f2924;--ink:#1f2924;--muted:#5f6b63;--teal:#2a7a3e;--green:#267453;--gold:#bf8b39;--line:#f1eee8;--bg:#f7f4ee;--white:#fff;--red:#a64e37}
 [data-eco-mock="V12d"] *{box-sizing:border-box}
 [data-eco-mock="V12d"]{margin:0;font:14px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg)}
 [data-eco-mock="V12d"] button,[data-eco-mock="V12d"] input,[data-eco-mock="V12d"] select{font:inherit}
 [data-eco-mock="V12d"] button{cursor:pointer}
-[data-eco-mock="V12d"] button:focus-visible,[data-eco-mock="V12d"] select:focus-visible,[data-eco-mock="V12d"] input:focus-visible{outline:3px solid #65bbb5;outline-offset:3px}
+[data-eco-mock="V12d"] button:focus-visible,[data-eco-mock="V12d"] select:focus-visible,[data-eco-mock="V12d"] input:focus-visible{outline:3px solid #2a7a3e;outline-offset:3px}
 [data-eco-mock="V12d"] button:disabled{opacity:.5;cursor:default}
 [data-eco-mock="V12d"] h1,[data-eco-mock="V12d"] h2,[data-eco-mock="V12d"] h3,[data-eco-mock="V12d"] p{margin:0}
 [data-eco-mock="V12d"] h1{font-size:30px;letter-spacing:-.9px;line-height:1.2;font-weight:650}
@@ -1815,43 +1815,43 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
 [data-eco-mock="V12d"] small{font-size:12px}
 [data-eco-mock="V12d"] .app{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh}
 [data-eco-mock="V12d"] .main{min-width:0}
-[data-eco-mock="V12d"] .topbar{background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:15px 32px;gap:20px;min-height:76px}
+[data-eco-mock="V12d"] .topbar{background:#fdfaf5;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:15px 32px;gap:20px;min-height:76px}
 [data-eco-mock="V12d"] .scope{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-[data-eco-mock="V12d"] .scope select{border:1px solid #d7e1e6;border-radius:7px;background:#fff;padding:9px 32px 9px 12px;color:var(--ink)}
+[data-eco-mock="V12d"] .scope select{border:1px solid #e6ded3;border-radius:7px;background:#fff;padding:9px 32px 9px 12px;color:var(--ink)}
 [data-eco-mock="V12d"] .scope-label{font-size:11px;color:var(--muted);display:block}
 [data-eco-mock="V12d"] .scope-control{display:flex;flex-direction:column;gap:3px}
 [data-eco-mock="V12d"] .toolbar{display:flex;align-items:center;gap:10px}
-[data-eco-mock="V12d"] .avatar{width:35px;height:35px;border-radius:50%;background:#e5efef;color:#006e71;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
-[data-eco-mock="V12d"] .assistant-toggle{border:1px solid #bed8d7;background:#f2f9f8;color:#006f72;border-radius:7px;padding:9px 13px;font-weight:600;white-space:nowrap}
+[data-eco-mock="V12d"] .avatar{width:35px;height:35px;border-radius:50%;background:#f1eee8;color:#1d5b2a;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+[data-eco-mock="V12d"] .assistant-toggle{border:1px solid #cfc7bc;background:#f7f4ee;color:#1d5b2a;border-radius:7px;padding:9px 13px;font-weight:600;white-space:nowrap}
 [data-eco-mock="V12d"] .work{max-width:1540px;margin:0 auto;padding:32px;display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 [data-eco-mock="V12d"] .work.with-assistant{grid-template-columns:minmax(0,1fr) 294px;align-items:start}
 [data-eco-mock="V12d"] .page{min-width:0;display:grid;gap:23px}
 [data-eco-mock="V12d"] .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 [data-eco-mock="V12d"] .page-head p{margin-top:7px;color:var(--muted)}
-[data-eco-mock="V12d"] .chip{display:inline-flex;align-items:center;gap:6px;border-radius:20px;background:#eff4f5;padding:4px 10px;font-size:11px;font-weight:650;color:#537080;white-space:nowrap}
+[data-eco-mock="V12d"] .chip{display:inline-flex;align-items:center;gap:6px;border-radius:20px;background:#f7f4ee;padding:4px 10px;font-size:11px;font-weight:650;color:#5f6b63;white-space:nowrap}
 [data-eco-mock="V12d"] .chip.green{background:#e6f4ea;color:#247348}
 [data-eco-mock="V12d"] .chip.amber{background:#fff2df;color:#986324}
-[data-eco-mock="V12d"] .chip.blue{background:#e8f4f4;color:#08787b}
+[data-eco-mock="V12d"] .chip.blue{background:#f7f4ee;color:#2a7a3e}
 [data-eco-mock="V12d"] .btn{border:0;background:var(--teal);color:white;padding:10px 15px;border-radius:7px;font-weight:600;white-space:nowrap}
-[data-eco-mock="V12d"] .btn:hover{background:#006c6e}
-[data-eco-mock="V12d"] .btn.secondary{border:1px solid #cdd9df;background:#fff;color:var(--ink)}
-[data-eco-mock="V12d"] .btn.secondary:hover{background:#edf4f5}
+[data-eco-mock="V12d"] .btn:hover{background:#1d5b2a}
+[data-eco-mock="V12d"] .btn.secondary{border:1px solid #cfc7bc;background:#fff;color:var(--ink)}
+[data-eco-mock="V12d"] .btn.secondary:hover{background:#f7f4ee}
 [data-eco-mock="V12d"] .btn.link{background:none;color:var(--teal);padding:3px 0;white-space:normal;text-align:left}
 [data-eco-mock="V12d"] .btn.link:hover{text-decoration:underline}
-[data-eco-mock="V12d"] .panel{background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+[data-eco-mock="V12d"] .panel{background:#fdfaf5;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 [data-eco-mock="V12d"] .panel-head{padding:19px 22px 15px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 [data-eco-mock="V12d"] .panel-body{padding:0 22px 21px}
-[data-eco-mock="V12d"] .hero{background:white;border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:10px;padding:24px 23px;display:grid;grid-template-columns:1.25fr 1fr;gap:25px}
+[data-eco-mock="V12d"] .hero{background:#fdfaf5;border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:10px;padding:24px 23px;display:grid;grid-template-columns:1.25fr 1fr;gap:25px}
 [data-eco-mock="V12d"] .hero-main{border-right:1px solid var(--line);padding-right:20px}
 [data-eco-mock="V12d"] .hero-value{font-size:clamp(29px,3vw,44px);line-height:1.1;letter-spacing:-1.6px;font-weight:660;margin:12px 0 8px;font-variant-numeric:tabular-nums}
 [data-eco-mock="V12d"] .hero-value em{font-size:14px;font-style:normal;letter-spacing:0;font-weight:500;color:var(--muted)}
 [data-eco-mock="V12d"] .hero-side{display:flex;flex-direction:column;justify-content:center;gap:11px}
 [data-eco-mock="V12d"] .coverage-value{font-size:29px;font-weight:650;letter-spacing:-.6px}
-[data-eco-mock="V12d"] .meter{height:8px;background:#e4ebed;border-radius:10px;overflow:hidden;position:relative;display:flex}
+[data-eco-mock="V12d"] .meter{height:8px;background:#f1eee8;border-radius:10px;overflow:hidden;position:relative;display:flex}
 [data-eco-mock="V12d"] .meter span{display:block;height:100%;border-radius:0}
-[data-eco-mock="V12d"] .meter .done{background:#288b71}
+[data-eco-mock="V12d"] .meter .done{background:#2a7a3e}
 [data-eco-mock="V12d"] .meter .commit{background:#d6ae6e}
-[data-eco-mock="V12d"] .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:9px;background:white;padding:18px 0}
+[data-eco-mock="V12d"] .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:9px;background:#fdfaf5;padding:18px 0}
 [data-eco-mock="V12d"] .kpis>div{padding:4px 20px;min-width:0;border-right:1px solid var(--line)}
 [data-eco-mock="V12d"] .kpis>div:last-child{border:0}
 [data-eco-mock="V12d"] .metric{font-size:23px;font-weight:650;line-height:1.2;letter-spacing:-.5px;display:block;margin:7px 0;white-space:normal;font-variant-numeric:tabular-nums}
@@ -1864,28 +1864,28 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
 [data-eco-mock="V12d"] .subhead{margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 [data-eco-mock="V12d"] .next-strip{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:17px}
 [data-eco-mock="V12d"] .next-strip p{color:var(--muted);font-size:12px}
-[data-eco-mock="V12d"] .assistant{background:#f9fbfb;border:1px solid #d8e6e5;border-radius:10px;overflow:hidden;position:sticky;top:20px;align-self:start}
-[data-eco-mock="V12d"] .assistant-head{padding:17px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #dfebea;background:#eff7f5}
-[data-eco-mock="V12d"] .assistant-head strong{color:#116e6d}
+[data-eco-mock="V12d"] .assistant{background:#f7f4ee;border:1px solid #e6ded3;border-radius:10px;overflow:hidden;position:sticky;top:20px;align-self:start}
+[data-eco-mock="V12d"] .assistant-head{padding:17px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e6ded3;background:#f7f4ee}
+[data-eco-mock="V12d"] .assistant-head strong{color:#2a7a3e}
 [data-eco-mock="V12d"] .assistant-body{padding:18px 16px;display:grid;gap:16px}
 [data-eco-mock="V12d"] .assistant-body p{font-size:13px}
 [data-eco-mock="V12d"] .close-x{border:0;background:transparent;color:var(--muted);font-size:23px;line-height:1;cursor:pointer}
 [data-eco-mock="V12d"] .assistant .step-list{padding:0;list-style:none;margin:0;display:grid;gap:0}
 [data-eco-mock="V12d"] .step-list li{position:relative;padding:0 0 17px 27px;font-size:12px}
-[data-eco-mock="V12d"] .step-list li:not(:last-child):before{content:"";position:absolute;left:8px;top:17px;bottom:0;width:1px;background:#cbdcdb}
-[data-eco-mock="V12d"] .step-dot{position:absolute;left:0;top:0;width:18px;height:18px;border:1px solid #becdcd;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:11px}
+[data-eco-mock="V12d"] .step-list li:not(:last-child):before{content:"";position:absolute;left:8px;top:17px;bottom:0;width:1px;background:#cfc7bc}
+[data-eco-mock="V12d"] .step-dot{position:absolute;left:0;top:0;width:18px;height:18px;border:1px solid #cfc7bc;border-radius:50%;background:#fdfaf5;display:grid;place-items:center;font-size:11px}
 [data-eco-mock="V12d"] .step-list li.complete .step-dot{background:#e2f2e8;border-color:#a9caba;color:var(--green)}
 [data-eco-mock="V12d"] .step-list li.current .step-dot{background:var(--teal);border-color:var(--teal);color:#fff}
 [data-eco-mock="V12d"] .step-list li.current{font-weight:650;color:var(--teal)}
 [data-eco-mock="V12d"] .assistant .btn{width:100%;white-space:normal}
 [data-eco-mock="V12d"] .table-wrap{overflow:auto}
 [data-eco-mock="V12d"] table{width:100%;border-collapse:collapse;font-size:13px}
-[data-eco-mock="V12d"] th{text-align:left;color:var(--muted);font-weight:550;font-size:11px;letter-spacing:.15px;background:#f7f9fa;padding:12px 14px;white-space:nowrap}
+[data-eco-mock="V12d"] th{text-align:left;color:var(--muted);font-weight:550;font-size:11px;letter-spacing:.15px;background:#f7f4ee;padding:12px 14px;white-space:nowrap}
 [data-eco-mock="V12d"] td{padding:15px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
 [data-eco-mock="V12d"] tr:last-child td{border-bottom:0}
 [data-eco-mock="V12d"] td.num,[data-eco-mock="V12d"] th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 [data-eco-mock="V12d"] tr.clickable{cursor:pointer}
-[data-eco-mock="V12d"] tr.clickable:hover{background:#f0f8f7}
+[data-eco-mock="V12d"] tr.clickable:hover{background:#f7f4ee}
 [data-eco-mock="V12d"] .center-name{font-weight:650;display:block}
 [data-eco-mock="V12d"] .center-code{font-size:11px;color:var(--muted);margin-top:3px}
 [data-eco-mock="V12d"] .tiny-meter{width:86px}
@@ -1897,11 +1897,11 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
 [data-eco-mock="V12d"] .tabs button.active{border-bottom-color:var(--teal);color:var(--teal);font-weight:650}
 [data-eco-mock="V12d"] .line{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
 [data-eco-mock="V12d"] .line.total{font-size:17px;font-weight:700;background:#edf6f1;margin:7px -10px 0;padding:13px 10px;border:0;border-radius:6px}
-[data-eco-mock="V12d"] .line.group{font-weight:650;border-bottom-color:#b9ccce}
+[data-eco-mock="V12d"] .line.group{font-weight:650;border-bottom-color:#cfc7bc}
 [data-eco-mock="V12d"] .two{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;align-items:start}
 [data-eco-mock="V12d"] .chart{display:flex;height:150px;align-items:end;justify-content:space-around;gap:10px;padding-top:15px;border-bottom:1px solid var(--line);margin:18px 0 12px}
 [data-eco-mock="V12d"] .bar-col{height:100%;flex:1;max-width:45px;display:flex;align-items:flex-end;justify-content:center;position:relative}
-[data-eco-mock="V12d"] .bar-col i{display:block;width:70%;border-radius:4px 4px 0 0;background:#b9d1d1}
+[data-eco-mock="V12d"] .bar-col i{display:block;width:70%;border-radius:4px 4px 0 0;background:#cfc7bc}
 [data-eco-mock="V12d"] .bar-col:last-child i{background:var(--teal)}
 [data-eco-mock="V12d"] .bar-col small{position:absolute;bottom:-24px;white-space:nowrap;font-size:10px}
 [data-eco-mock="V12d"] .chart-foot{padding-top:17px}
@@ -1909,12 +1909,12 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
 [data-eco-mock="V12d"] .empty{padding:24px;color:var(--muted);text-align:center}
 [data-eco-mock="V12d"] .sheet-back{position:fixed;inset:0;background:#11294055;z-index:20;display:flex;justify-content:flex-end;visibility:hidden;opacity:0;transition:.16s}
 [data-eco-mock="V12d"] .sheet-back.open{visibility:visible;opacity:1}
-[data-eco-mock="V12d"] .sheet{width:min(490px,100%);height:100%;background:#fff;box-shadow:-10px 0 45px #132c4325;display:flex;flex-direction:column;overflow:auto;transform:translateX(15px);transition:.16s}
+[data-eco-mock="V12d"] .sheet{width:min(490px,100%);height:100%;background:#fdfaf5;box-shadow:-10px 0 45px #132c4325;display:flex;flex-direction:column;overflow:auto;transform:translateX(15px);transition:.16s}
 [data-eco-mock="V12d"] .open .sheet{transform:none}
 [data-eco-mock="V12d"] .sheet-head{padding:23px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:start;gap:20px}
 [data-eco-mock="V12d"] .sheet-content{padding:24px;display:grid;gap:18px}
 [data-eco-mock="V12d"] .sheet-content label{font-size:13px;font-weight:600;display:grid;gap:7px}
-[data-eco-mock="V12d"] .sheet-content input,[data-eco-mock="V12d"] .sheet-content select{padding:11px;border:1px solid #cfdbe1;border-radius:6px;width:100%;background:#fff;color:var(--ink)}
+[data-eco-mock="V12d"] .sheet-content input,[data-eco-mock="V12d"] .sheet-content select{padding:11px;border:1px solid #e6ded3;border-radius:6px;width:100%;background:#fff;color:var(--ink)}
 [data-eco-mock="V12d"] .sheet-content form{display:grid;gap:16px}
 [data-eco-mock="V12d"] .sheet-content .form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
 [data-eco-mock="V12d"] .inline-ok{font-size:12px;color:var(--green)}
@@ -1966,18 +1966,18 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
 [data-eco-mock="V12d"] .hero-value{font-size:34px}}
 [data-eco-mock="V12d"] .action-group{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 [data-eco-mock="V12d"] .btn.action-detail,[data-eco-mock="V12d"] .btn.action-edit,[data-eco-mock="V12d"] .btn.action-delete{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 12px;border:1px solid transparent;border-radius:8px;font-size:12px;line-height:1.4;min-height:36px;white-space:nowrap;transition:background .15s,border-color .15s}
-[data-eco-mock="V12d"] .btn.action-detail{background:#edf6f6;color:#006e71;border-color:#cfe4e3}
-[data-eco-mock="V12d"] .btn.action-detail:hover{background:#dcefee;border-color:#9fcfca}
+[data-eco-mock="V12d"] .btn.action-detail{background:#f7f4ee;color:#1d5b2a;border-color:#e6ded3}
+[data-eco-mock="V12d"] .btn.action-detail:hover{background:#e6ded3;border-color:#cfc7bc}
 [data-eco-mock="V12d"] .btn.action-delete{background:#fff;color:#a33c36;border-color:#ead6d3}
 [data-eco-mock="V12d"] .btn.action-delete:hover{background:#fff0ee;border-color:#dba7a0}
 [data-eco-mock="V12d"] .action-group svg,[data-eco-mock="V12d"] .btn.action-edit svg,[data-eco-mock="V12d"] .btn.action-delete svg{width:16px;height:16px;flex:none}
 [data-eco-mock="V12d"] .action-group .btn{margin:0}
 @media(max-width:650px){[data-eco-mock="V12d"] .action-group{gap:5px}
 [data-eco-mock="V12d"] .btn.action-detail,[data-eco-mock="V12d"] .btn.action-edit,[data-eco-mock="V12d"] .btn.action-delete{padding:7px 9px}}
-[data-eco-mock="V12d"] .btn.action-edit{background:#f1f5fa;color:#345a80;border-color:#d4dfeb}
-[data-eco-mock="V12d"] .btn.action-edit:hover{background:#e2ebf5;border-color:#a9bfd5}
+[data-eco-mock="V12d"] .btn.action-edit{background:#f7f4ee;color:#2a7a3e;border-color:#e6ded3}
+[data-eco-mock="V12d"] .btn.action-edit:hover{background:#e6ded3;border-color:#cfc7bc}
 [data-eco-mock="V12d"][data-eco-mock][data-eco-mock][data-eco-mock] [hidden]{display:none}
-[data-eco-mock="V12d"] textarea{width:100%;font:inherit;padding:10px;border:1px solid #d5dfe5;border-radius:8px;resize:vertical}
+[data-eco-mock="V12d"] textarea{width:100%;font:inherit;padding:10px;border:1px solid #e6ded3;border-radius:8px;resize:vertical}
 [data-eco-mock="V12d"] .page .panel.kmc-v6-panel{padding:0;gap:0}[data-eco-mock="V12d"] .page .hero.kmc-v6-panel{display:grid;grid-template-columns:1.25fr 1fr;padding:20px;gap:20px;border-top:3px solid var(--kmc-brand-gold)}[data-eco-mock="V12d"] .page .kpis.kmc-v13-overview-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0;padding:0}[data-eco-mock="V12d"] .page .kpis>.kmc-v13-kpi{border:0;border-right:1px solid var(--kmc-line);border-radius:0;cursor:default;padding:14px}[data-eco-mock="V12d"] .page .kpis>.kmc-v13-kpi:last-child{border:0}[data-eco-mock="V12d"] .page .kpis>.kmc-v13-kpi:hover{border-color:var(--kmc-line)}[data-eco-mock="V12d"] .btn.kmc-cockpit-primary-action{background:var(--kmc-brand-gold-strong);border:1px solid var(--kmc-brand-gold-strong);color:white}[data-eco-mock="V12d"] .btn.kmc-cockpit-outline-action{background:var(--kmc-card);color:var(--kmc-brand-navy);border:1px solid var(--kmc-line-strong)}[data-eco-mock="V12d"] .btn.kmc-cockpit-outline-action:hover{background:var(--kmc-blue-soft)}[data-eco-mock="V12d"] .btn.link{color:var(--kmc-brand-gold-strong)}[data-eco-mock="V12d"] .sheet-content .kmc-filter-control{width:100%;min-width:0}[data-eco-mock="V12d"] .sheet{border-left:1px solid var(--kmc-line)}[data-eco-mock="V12d"] .sheet-head,[data-eco-mock="V12d"] .assistant-head{background:var(--kmc-brand-ivory);border-color:var(--kmc-line)}[data-eco-mock="V12d"] .assistant-head strong{color:var(--kmc-brand-navy)}[data-eco-mock="V12d"] .assistant{background:var(--kmc-card);border-color:var(--kmc-line)}[data-eco-mock="V12d"] .page .table-wrap.kmc-table-wrap{border:0;border-radius:0}[data-eco-mock="V12d"] .page .kmc-data-table td.num,[data-eco-mock="V12d"] .page .kmc-data-table th.num{text-align:right}[data-eco-mock="V12d"] .page .line.total{background:var(--kmc-positive-soft)}[data-eco-mock="V12d"] .page .chip.kmc-cockpit-badge.is-warning{background:var(--kmc-warning-soft);color:var(--kmc-warning)}
 @media(max-width:650px){[data-eco-mock="V12d"] .page .hero.kmc-v6-panel,[data-eco-mock="V12d"] .page .kpis.kmc-v13-overview-kpis{grid-template-columns:1fr}[data-eco-mock="V12d"] .page .kpis>.kmc-v13-kpi{border-right:0;border-bottom:1px solid var(--kmc-line)}}
 
@@ -2102,27 +2102,27 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
    The economic view owns the navigation actions, not a separate banner. */
 [data-eco-mock="V12d"] #eco-v12d-nav-shell {
   display:flex;align-items:stretch;flex-wrap:wrap;gap:0 24px;min-height:40px;
-  padding:0 24px;margin:0;background:#fff;border:0;border-bottom:1px solid #E2E8F0;
+  padding:0 24px;margin:0;background:#fdfaf5;border:0;border-bottom:1px solid #e6ded3;
   border-radius:0;box-shadow:none;overflow:visible;
 }
 [data-eco-mock="V12d"] #eco-v12d-nav-shell #eco-v12d-nav > .kmc-v13-nav-button {
   position:relative;display:inline-flex;align-items:center;justify-content:center;
   flex:0 0 auto;width:auto;min-height:40px;padding:0;white-space:nowrap;
-  font-size:13.5px;font-weight:400;color:#64748B;background:transparent;
+  font-size:13.5px;font-weight:400;color:#5f6b63;background:transparent;
   border:0;border-radius:0;box-shadow:none;text-align:left;
 }
-[data-eco-mock="V12d"] #eco-v12d-nav-shell #eco-v12d-nav > .kmc-v13-nav-button:is(:hover,:focus-visible,[aria-pressed=true]) {color:#D97706;background:transparent;box-shadow:none}
+[data-eco-mock="V12d"] #eco-v12d-nav-shell #eco-v12d-nav > .kmc-v13-nav-button:is(:hover,:focus-visible,[aria-pressed=true]) {color:#c85c2d;background:transparent;box-shadow:none}
 [data-eco-mock="V12d"] #eco-v12d-nav-shell #eco-v12d-nav > .kmc-v13-nav-button[aria-pressed=true] {font-weight:600;background:linear-gradient(180deg,transparent 0%,rgb(245 166 35 / .07) 100%)}
 [data-eco-mock="V12d"] #eco-v12d-nav-shell #eco-v12d-nav > .kmc-v13-nav-button[aria-pressed=true]::after {
   content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:#F59E0B;border-radius:2px 2px 0 0;
 }
-[data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-nav-secondary {margin:0 0 0 auto;padding:0;color:#64748B;background:transparent;border:0}
-[data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-nav-secondary > summary {min-height:40px;padding:10px 0;color:#64748B;background:transparent;border:0;font-size:13.5px;font-weight:400}
-[data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-nav-secondary > summary:is(:hover,:focus-visible) {color:#D97706}
+[data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-nav-secondary {margin:0 0 0 auto;padding:0;color:#5f6b63;background:transparent;border:0}
+[data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-nav-secondary > summary {min-height:40px;padding:10px 0;color:#5f6b63;background:transparent;border:0;font-size:13.5px;font-weight:400}
+[data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-nav-secondary > summary:is(:hover,:focus-visible) {color:#c85c2d}
 [data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-nav-secondary[open] {flex:1 1 100%;margin:0}
 [data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-secondary-buttons {padding:0 0 8px;gap:8px}
 [data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-secondary-buttons .kmc-v13-nav-button {min-height:36px;width:auto;padding:6px 12px;color:var(--kmc-brand-navy,var(--kmc-navy));background:#fff;border:1px solid var(--kmc-line);border-radius:6px;box-shadow:none;font-size:13px;font-weight:500}
-[data-eco-mock="V12d"] #eco-v12d-nav-shell button:focus-visible,[data-eco-mock="V12d"] #eco-v12d-nav-shell summary:focus-visible {outline:2px solid #D97706;outline-offset:2px}
+[data-eco-mock="V12d"] #eco-v12d-nav-shell button:focus-visible,[data-eco-mock="V12d"] #eco-v12d-nav-shell summary:focus-visible {outline:2px solid #c85c2d;outline-offset:2px}
 @media(max-width:980px) { [data-eco-mock="V12d"] #eco-v12d-nav-shell {padding-inline:12px;gap:0 18px} }
 
 

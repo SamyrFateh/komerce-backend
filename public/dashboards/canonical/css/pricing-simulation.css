@@ -4,9 +4,9 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid #c7d2fe;
+  border: 1px solid #a8c4aa;
   border-radius: 14px;
-  background: linear-gradient(180deg, #eef2ff, #ffffff 150px);
+  background: linear-gradient(180deg, #edf7ef, #ffffff 150px);
 }
 
 .kmc-sim-header {
@@ -22,21 +22,21 @@
 }
 
 .kmc-sim-kicker {
-  color: #4338ca;
+  color: #2a7a3e;
   font-size: 12px;
   font-weight: 900;
   letter-spacing: .07em;
 }
 
 .kmc-sim-title {
-  color: var(--kmc-navy, #0f172a);
+  color: var(--kmc-navy, #1f2924);
   font-size: 16px;
 }
 
 .kmc-sim-description {
   max-width: 78ch;
   margin: 0;
-  color: var(--kmc-muted, #64748b);
+  color: var(--kmc-muted, #5f6b63);
   font-size: 12.5px;
   line-height: 1.45;
 }
@@ -52,10 +52,10 @@
   min-width: 260px;
   max-width: 430px;
   padding: 8px 10px;
-  border: 1px solid #a5b4fc;
+  border: 1px solid #a8c4aa;
   border-radius: 9px;
   background: #fff;
-  color: var(--kmc-ink, #0f172a);
+  color: var(--kmc-ink, #1f2924);
   font: inherit;
   font-size: 13.5px;
 }
@@ -63,20 +63,20 @@
 .kmc-sim-state {
   padding: 7px 9px;
   border-radius: 8px;
-  background: #f8fafc;
-  color: #64748b;
+  background: #f7f4ee;
+  color: #5f6b63;
   font-size: 12px;
   font-weight: 750;
 }
 
 .kmc-sim-state.is-ready {
   background: #ecfdf5;
-  color: #047857;
+  color: #2a7a3e;
 }
 
 .kmc-sim-state.is-loading {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #edf7ef;
+  color: #2a7a3e;
 }
 
 .kmc-sim-state.is-error {
@@ -95,7 +95,7 @@
   gap: 8px;
   align-items: center;
   padding: 7px 9px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e6ded3;
   border-radius: 8px;
   background: rgb(255 255 255 / .9);
   font-size: 12.5px;
@@ -104,7 +104,7 @@
 .kmc-sim-head {
   border: 0;
   background: transparent;
-  color: #64748b;
+  color: #5f6b63;
   font-size: 11px;
   font-weight: 900;
   letter-spacing: .05em;
@@ -112,7 +112,7 @@
 }
 
 .kmc-sim-metric-label {
-  color: #334155;
+  color: #1f2924;
   font-weight: 800;
 }
 
@@ -120,12 +120,12 @@
 .kmc-sim-after,
 .kmc-sim-delta {
   text-align: right;
-  color: #0f172a;
+  color: #1f2924;
   font-size: 12.5px;
 }
 
 .kmc-sim-delta.is-up { color: #b45309; }
-.kmc-sim-delta.is-down { color: #047857; }
+.kmc-sim-delta.is-down { color: #2a7a3e; }
 
 .kmc-sim-changes {
   display: grid;
@@ -138,40 +138,40 @@
   gap: 8px;
   align-items: center;
   padding: 7px 9px;
-  border-left: 3px solid #6366f1;
+  border-left: 3px solid #2a7a3e;
   border-radius: 7px;
-  background: #fff;
+  background: #fdfaf5;
   font-size: 12px;
 }
 
-.kmc-sim-change strong { color: #312e81; }
-.kmc-sim-change span { color: #334155; font-weight: 800; }
-.kmc-sim-change small { color: #64748b; line-height: 1.35; }
-.kmc-sim-no-change { color: #64748b; font-size: 12px; }
+.kmc-sim-change strong { color: #2a7a3e; }
+.kmc-sim-change span { color: #1f2924; font-weight: 800; }
+.kmc-sim-change small { color: #5f6b63; line-height: 1.35; }
+.kmc-sim-no-change { color: #5f6b63; font-size: 12px; }
 
 [data-simulation-only="true"] {
-  background: #eef2ff !important;
+  background: #edf7ef !important;
 }
 
 .kmc-observed-cost {
-  border: 1px solid #dbe4ea;
+  border: 1px solid #e6ded3;
   border-radius: 10px;
-  background: #f8fbfc;
+  background: #f7f4ee;
   overflow: hidden;
 }
 
 .kmc-observed-cost > summary {
   cursor: pointer;
   padding: 9px 11px;
-  color: #0f172a;
+  color: #1f2924;
   font-size: 12px;
   font-weight: 850;
   list-style-position: inside;
 }
 
 .kmc-observed-cost[open] > summary {
-  border-bottom: 1px solid #e2e8f0;
-  background: #f1f5f9;
+  border-bottom: 1px solid #e6ded3;
+  background: #f7f4ee;
 }
 
 .kmc-observed-cost-body {
@@ -193,18 +193,18 @@
 }
 
 .kmc-observed-cost-copy strong {
-  color: #0f172a;
+  color: #1f2924;
   font-size: 12.5px;
 }
 
 .kmc-observed-cost-copy small {
-  color: #64748b;
+  color: #5f6b63;
   font-size: 11px;
   line-height: 1.4;
 }
 
 .kmc-observed-cost-kicker {
-  color: #0f766e;
+  color: #2a7a3e;
   font-size: 11px;
   font-weight: 900;
   letter-spacing: .06em;
@@ -214,17 +214,17 @@
   flex: 0 0 auto;
   padding: 4px 7px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
+  background: #f7f4ee;
+  color: #5f6b63;
   font-size: 10px;
   font-weight: 900;
 }
 
 .kmc-observed-maturity.is-mature { background: #dcfce7; color: #166534; }
-.kmc-observed-maturity.is-usable { background: #ecfdf5; color: #047857; }
-.kmc-observed-maturity.is-caution { background: #FFFFFF; color: #9a3412; }
+.kmc-observed-maturity.is-usable { background: #ecfdf5; color: #2a7a3e; }
+.kmc-observed-maturity.is-caution { background: #fdfaf5; color: #9a3412; }
 .kmc-observed-maturity.is-stale { background: #fef2f2; color: #991b1b; }
-.kmc-observed-maturity.is-emerging { background: #f8fafc; color: #64748b; }
+.kmc-observed-maturity.is-emerging { background: #f7f4ee; color: #5f6b63; }
 
 .kmc-observed-values {
   display: grid;
@@ -236,13 +236,13 @@
   display: grid;
   gap: 3px;
   padding: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e6ded3;
   border-radius: 8px;
-  background: #fff;
+  background: #fdfaf5;
 }
 
 .kmc-observed-value-card span {
-  color: #64748b;
+  color: #5f6b63;
   font-size: 10px;
   font-weight: 750;
   text-transform: uppercase;
@@ -250,30 +250,30 @@
 }
 
 .kmc-observed-value-card strong {
-  color: #0f172a;
+  color: #1f2924;
   font-size: 12.5px;
 }
 
 .kmc-observed-value-card.is-real {
-  border-color: #99f6e4;
-  background: #f0fdfa;
+  border-color: #a8c4aa;
+  background: #edf7ef;
 }
 
 .kmc-observed-value-card.is-delta.is-up strong { color: #b45309; }
-.kmc-observed-value-card.is-delta.is-down strong { color: #047857; }
+.kmc-observed-value-card.is-delta.is-down strong { color: #2a7a3e; }
 
 .kmc-observed-trend {
   padding: 6px 8px;
   border-radius: 7px;
-  background: #f8fafc;
-  color: #475569;
+  background: #f7f4ee;
+  color: #5f6b63;
   font-size: 11px;
   font-weight: 800;
 }
 
-.kmc-observed-trend.is-up { background: #FFFFFF; color: #b45309; }
-.kmc-observed-trend.is-down { background: #ecfdf5; color: #047857; }
-.kmc-observed-trend.is-stable { background: #eff6ff; color: #1d4ed8; }
+.kmc-observed-trend.is-up { background: #fdfaf5; color: #b45309; }
+.kmc-observed-trend.is-down { background: #ecfdf5; color: #2a7a3e; }
+.kmc-observed-trend.is-stable { background: #edf7ef; color: #2a7a3e; }
 
 .kmc-observed-proof {
   display: flex;
@@ -284,8 +284,8 @@
 .kmc-observed-proof span {
   padding: 3px 6px;
   border-radius: 999px;
-  background: #fff;
-  color: #64748b;
+  background: #fdfaf5;
+  color: #5f6b63;
   font-size: 10px;
   font-weight: 750;
 }
@@ -293,7 +293,7 @@
 .kmc-observed-caution,
 .kmc-observed-empty {
   margin: 0;
-  color: #64748b;
+  color: #5f6b63;
   font-size: 11px;
   line-height: 1.45;
 }
@@ -301,7 +301,7 @@
 .kmc-observed-empty {
   padding: 8px;
   border-radius: 7px;
-  background: #fff;
+  background: #fdfaf5;
 }
 
 .kmc-observed-simulate {
@@ -309,7 +309,7 @@
 }
 
 [data-observed-scenario-candidate="true"] {
-  outline: 2px solid #14b8a6;
+  outline: 2px solid #2a7a3e;
   outline-offset: 1px;
 }
 
@@ -334,9 +334,9 @@
   }
   .kmc-sim-head { display: none; }
   .kmc-sim-metric-label { grid-column: 1 / -1; }
-  .kmc-sim-before::before { content: 'Avant · '; color: #94a3b8; font-weight: 600; }
-  .kmc-sim-after::before { content: 'Scénario · '; color: #94a3b8; font-weight: 600; }
+  .kmc-sim-before::before { content: 'Avant · '; color: #98a098; font-weight: 600; }
+  .kmc-sim-after::before { content: 'Scénario · '; color: #98a098; font-weight: 600; }
   .kmc-sim-delta { grid-column: 1 / -1; }
-  .kmc-sim-delta::before { content: 'Δ · '; color: #94a3b8; font-weight: 600; }
+  .kmc-sim-delta::before { content: 'Δ · '; color: #98a098; font-weight: 600; }
   .kmc-observed-values { grid-template-columns: 1fr; }
 }

@@ -79,7 +79,7 @@
     if(host.querySelector('[data-h03-context-dialog]') || !contextObject(context.data(),initial,context.marketOK))return;
     const doc=app.ownerDocument, dialog=doc.createElement('dialog'), stack=[...prior.filter(k=>contextObject(context.data(),k,context.marketOK)),initial];
     dialog.dataset.h03ContextDialog='';dialog.className='card';
-    dialog.style.cssText='width:min(680px,92vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#203449';
+    dialog.style.cssText='width:min(680px,92vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cfc7bc;border-radius:12px;background:#fff;color:#1f2924';
     const add=(parent,tag,value,cls)=>{const n=doc.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;parent.append(n);return n;};
     function paint(){
       const key=stack.at(-1), data=context.data(), row=contextObject(data,key,context.marketOK);
@@ -235,7 +235,7 @@
     const doc=container.ownerDocument, dialog=doc.createElement('dialog');
     dialog.dataset.h02DeliveredDialog='';
     dialog.className='card';
-    dialog.style.cssText='width:min(720px,92vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cbd5e1;border-radius:12px;color:#203449;background:#fff';
+    dialog.style.cssText='width:min(720px,92vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #cfc7bc;border-radius:12px;color:#1f2924;background:#fff';
     const append=(parent,tag,text,cls)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n;};
     const header=append(dialog,'div',null,'row');
     const title=append(header,'h2',order.reference);title.id='h02-delivered-title';
@@ -269,12 +269,12 @@
     }
     if (!enabled || !['Commandes clients','Achats','Réception Hub','Emballage','Expédition','Réception Relais'].every(t => rows.some(r => r.title === t))) return;
     board.style.gridTemplateColumns = 'repeat(5, minmax(180px, 1fr))';
-    const palette = ['#25475f','#2563a6','#087e82','#b47719','#21845b'];
+    const palette = ['#1f2924','#2a7a3e','#2a7a3e','#b47719','#2a7a3e'];
     objectColumns.forEach((title,i) => {
       const heading = board.ownerDocument.createElement('div');
       heading.dataset.h01Heading = '';
       heading.textContent = title;
-      heading.style.cssText = 'font-weight:700;padding:14px 12px;border-radius:10px 10px 0 0;background:#f1f5f9;color:#203449;border-top:4px solid '+palette[i]+';grid-row:1;grid-column:'+(i+1);
+      heading.style.cssText = 'font-weight:700;padding:14px 12px;border-radius:10px 10px 0 0;background:#f7f4ee;color:#1f2924;border-top:4px solid '+palette[i]+';grid-row:1;grid-column:'+(i+1);
       heading.setAttribute('role','heading'); heading.setAttribute('aria-level','3');
       board.append(heading);
     });
@@ -287,7 +287,7 @@
     }
     const pending = board.ownerDocument.createElement('div');
     pending.dataset.h01Heading = '';
-    pending.style.cssText = 'grid-column:5;grid-row:2 / 4;padding:12px;border:1px dashed #94a3b8;border-radius:8px';
+    pending.style.cssText = 'grid-column:5;grid-row:2 / 4;padding:12px;border:1px dashed #98a098;border-radius:8px';
     if (!Array.isArray(delivered)) pending.textContent = 'Historique des remises indisponible.';
     else if (!delivered.length) pending.textContent = 'Aucune commande avec remise intégrale attestée.';
     else for (const order of delivered) {

@@ -24,8 +24,11 @@
   const el=(t,x,p)=>{const n=doc.createElement(t);if(x!=null)n.textContent=x;if(p)p.append(n);return n;};
   // Structure canonique V44 : carte [data-wform] + grille .v4-form (transaction-forms.css), sans style propre à l'écran.
   host.dataset.v44TransactionForms='global-access';
-  // Réglage rare et transversal : replié, pour ne pas se mêler à la liste des personnes.
-  const fold=el('details',null,host);fold.className='v44-global-access';el('summary','Droits étendus par domaine (catalogue, prix, sourcing…)',fold);
+  // Réglage rare et transversal : une ligne visible, le formulaire dans sa fenêtre.
+  const line=el('div',null,host),what=el('span',null,line),open=el('button','Gérer',line);line.className='v44-global-access';
+  el('strong','Droits étendus par domaine',what);el('small','Catalogue, prix, sourcing : pour tous les pays',what);open.type='button';
+  const fold=el('dialog',null,host);fold.className='v44-global-access-dialog';fold.setAttribute('aria-label','Droits étendus par domaine');
+  const close=el('button','Fermer',fold);close.type='button';close.addEventListener('click',()=>fold.close());open.addEventListener('click',()=>fold.showModal());
   const section=el('section',null,fold);section.dataset.wform='globalAccess';section.dataset.sourcingAccessAdmin='true';
   el('h3','Accès global',section);
   const intro=el('p','Donne à une personne le droit d’agir sur tout un domaine, pour tous les pays. À utiliser à une prise de poste, à retirer à un départ.',section);intro.className='v44-form-intro';

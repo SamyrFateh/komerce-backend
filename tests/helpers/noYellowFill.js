@@ -9,6 +9,8 @@ function paleYellowFills(cssFile) {
   for (const decl of css.matchAll(/background(?:-color)?\s*:\s*([^;}]+)/g)) {
     for (const hex of decl[1].match(/#[0-9a-fA-F]{6}\b/g) || []) {
       const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+      // Crèmes de la palette Komerce, choisies par le propriétaire le 30/12/2026 pour les cadres.
+      if (['#fdfaf5', '#f7f4ee', '#fff2ec'].includes(hex.toLowerCase())) continue;
       const max = Math.max(r, g, b); const min = Math.min(r, g, b);
       const l = (max + min) / 2;
       if (max === min) continue;

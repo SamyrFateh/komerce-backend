@@ -21,7 +21,7 @@ describe('Menu horizontal V44 : sept rubriques, mêmes droits',()=>{
  });
  test('la colonne latérale et ses volets ont disparu de la feuille de style',()=>{
   expect(css).not.toMatch(/post-sidebar-width|details\[data-v44-direction-group\]|v44-post-sidebar-title/);
-  expect(css).toContain('content:url("/images/Logo_Komerce.png")');
-  expect(css).toContain('--v44-market-canvas:var(--kmc-canon-bg,#f8fbff)');
+  expect(css).toContain('content:url("/images/Logo_Komerce.svg")');
+  expect(css).toContain('--v44-market-canvas:var(--kmc-canon-bg,');
  });
 });

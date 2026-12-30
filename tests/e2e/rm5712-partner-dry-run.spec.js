@@ -845,7 +845,7 @@ test('J05 cloisonnement KM/CM/CG : URL et API directes, deux sens', async () => 
   await page.goto(BASE + '/admin#page=pilot&market=CM&period=30');
   await page.waitForTimeout(3000);
   const t = await page.evaluate(() => document.body.innerText);
-  note('navigateur #market=CM : ' + (/CM · Cameroun|Cameroun · XAF/.test(t) ? 'données CM AFFICHÉES' : 'pas de données CM'));
+  note('navigateur #market=CM : ' + (/Cameroun|Cameroun · XAF/.test(t) ? 'données CM AFFICHÉES' : 'pas de données CM'));
   expect(bad).toEqual([]);
   expect(t).not.toMatch(/Cameroun · XAF/);
   await page.goto(BASE + '/admin#page=pilot&market=KM&period=30');

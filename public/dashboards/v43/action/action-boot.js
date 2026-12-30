@@ -21,7 +21,7 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     tab = window.V43ActionViews.render(main, state, tab);
-    if(window.parent!==window&&/^[A-Z]{2}$/.test(state.market||''))window.parent.postMessage({type:'km-v43-action-market',market:state.market},location.origin);
+    if(window.parent!==window&&/^(?:[A-Z]{2}|ALL)$/.test(state.market||''))window.parent.postMessage({type:'km-v43-action-market',market:state.market},location.origin);
   };
   function openSignal(row, trigger) {
     if (document.querySelector('dialog[data-signal-dialog]')) return;
@@ -43,7 +43,7 @@
     const refMatch = /^\/admin\/orders\/([A-Za-z0-9_-]{1,80})$/.exec(row.href || '');
     const poMatch = /^\/admin\/workspaces\/purchasing\?po=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(row.href || '');
     const central = state.caps?.role === 'admin';
-    const market = state.market;
+    const market = row.market || state.market;
     const operationsRead = state.caps?.markets?.some(entry =>
       entry.market_code === market && entry.capabilities?.includes('operations.read'));
     const destination = refMatch && state.caps?.destinations?.includes('orders') && (central || operationsRead)
@@ -62,7 +62,7 @@
     if (pending(row)) {
       const prepared = JSON.parse(pending(row));
       status.textContent = 'Geste à rapprocher côté serveur · ' + prepared.id;
-      if (prepared.proof && prepared.role === state.role && prepared.market === state.market) {
+      if (prepared.proof && prepared.role === state.role && prepared.market === (row.market || state.market)) {
         const retry = document.createElement('button');
         retry.type = 'button';
         retry.textContent = 'Relire la preuve du signal';
@@ -111,7 +111,7 @@
       busy = true;
       buttons.forEach(button => { button.disabled = true; });
       close.disabled = true;
-      const market = state.market;
+      const market = row.market || state.market;
       const role = state.role;
       const attemptKey = journalKey(actor, row.ref);
       let feedback, verification = 'uncertain';
@@ -160,7 +160,7 @@
       };
       feedback = [feedback, outcomes[verification]].filter(Boolean).join(' ');
       try {
-        state = await window.V43ActionAdapter.load(fetchJson, { market, severity: state.severity || '' });
+        state = await window.V43ActionAdapter.load(fetchJson, { market: state.market, severity: state.severity || '' });
         if (state.denied) denied();
         else {
           draw();

@@ -10,13 +10,13 @@ const STAGE_SCRIPTS=fs.readdirSync(path.join(root,'scripts/recette')).filter(f=>
 
 describe('G6 dynamic runner market parameter',()=>{
   test('KM effective parameters are unchanged (default and explicit)',()=>{
-    const legacy={code:'KM',label:'KM · Comores',dial:'+269',currency:'KMF'};
+    const legacy={code:'KM',label:'Comores',dial:'+269',currency:'KMF'};
     expect(marketProfile({})).toEqual(legacy);
     expect(marketProfile({G6_TARGET_MARKET:'KM'})).toEqual(legacy);
   });
   test('CM and CG profiles',()=>{
-    expect(marketProfile({G6_TARGET_MARKET:'CM'})).toMatchObject({label:'CM · Cameroun',dial:'+237',currency:'XAF'});
-    expect(marketProfile({G6_TARGET_MARKET:'cg'})).toMatchObject({label:'CG · Congo',dial:'+242',currency:'XAF'});
+    expect(marketProfile({G6_TARGET_MARKET:'CM'})).toMatchObject({label:'Cameroun',dial:'+237',currency:'XAF'});
+    expect(marketProfile({G6_TARGET_MARKET:'cg'})).toMatchObject({label:'Congo',dial:'+242',currency:'XAF'});
     expect(Object.keys(PROFILES)).toEqual(['KM','CM','CG']);
   });
   test('unknown market is refused',()=>{

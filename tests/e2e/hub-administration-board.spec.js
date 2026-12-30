@@ -65,7 +65,7 @@ test('Admin — PO en deux marchés, tableau compact, paiement non autorisé fic
   await expect(page.locator('[data-hub-active-branch="direction"]')).toBeVisible();
   await expect(page.locator('[data-hub-admin-po]')).toHaveCount(2);
   await expect(page.locator('[data-hub-admin-po="'+PO1+'"]')).toContainText('Alpha Trading');
-  await expect(page.locator('[data-hub-admin-po="'+PO2+'"]')).toContainText('CM');
+  await expect(page.locator('[data-hub-admin-po="'+PO2+'"]')).toContainText('Cameroun');
   await expect(page.locator('[data-hub-admin-po="'+PO2+'"]')).toContainText('Envoi à prouver');
   await expect(page.locator('.kmc-admin-domain-tabs')).toHaveCount(0);
   await expect(page.getByText('Sourcing live',{exact:true})).toHaveCount(0);

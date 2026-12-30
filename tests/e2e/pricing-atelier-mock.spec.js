@@ -61,7 +61,7 @@ for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:19
     });
     test('délégation mono-marché : lecture KM automatique sans écriture',async({page})=>{
       const reads=[],posts=[];await mount(page,{autoMarket:true,reads,posts,populated:true});
-      await expect(page.locator('[data-eco-slot="active-market"]')).toHaveText('Marché KM');
+      await expect(page.locator('[data-eco-slot="active-market"]')).toHaveText('Comores');
       expect(reads).toEqual(['/api/admin/workspaces/pricing/market/KM/cost-centers']);
       await page.getByRole('button',{name:'Ouvrir',exact:true}).click();await page.getByRole('button',{name:'Consulter',exact:true}).click();
       await expect(page.getByRole('button',{name:'Valider le budget'})).toHaveCount(0);expect(posts).toHaveLength(0);
@@ -101,7 +101,7 @@ for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:19
       await page.getByRole('button',{name:'+ Ajouter un centre'}).click();
       await expect(dialog.locator('input[name=code]')).toBeVisible();
       await page.getByRole('button',{name:'Fermer',exact:true}).click();await expect(dialog).toBeHidden();
-      await nav(page).getByText('Autres vues et paramètres').click();await nav(page).getByRole('button',{name:'Configurer les centres'}).click();
+      await nav(page).getByRole('button',{name:'Configurer les centres'}).click();
       await expect(dialog.getByRole('button',{name:'Initialiser les centres, familles et postes'})).toBeVisible();
     });
     test('centre et retour sans ancien portefeuille ni débordement desktop',async({page})=>{

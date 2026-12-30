@@ -48,7 +48,7 @@
     if (state.role === 'market_operator') {
       const clears = (state.caps?.markets || []).some(entry => entry.market_code === state.market && entry.capabilities?.includes('customs.clear'));
       if (!clears || !presentation) return supervision(state);
-      return clearance(state, presentation) + '<details class="v44-logistics-secondary"><summary>Retenues en douane</summary>' + supervision(state) + '</details>';
+      return clearance(state, presentation) + '<section class="v44-logistics-secondary"><h3>Retenues en douane</h3>' + supervision(state) + '</section>';
     }
     return clearance(state, presentation);
   };

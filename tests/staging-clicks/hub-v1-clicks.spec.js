@@ -21,7 +21,7 @@ const SHOTS = path.join(OUT, 'captures');
 const EVID = path.join(OUT, 'evidence.json');
 // Marche de la fixture (defaut KM = comportement historique). Libelles du selecteur de marche du back-office.
 const MARKET_CODE = String(process.env.E2E_CLICKS_MARKET || 'KM').toUpperCase();
-const MARKET_LABELS = { KM: 'KM · Comores', CM: 'CM · Cameroun', CG: 'CG · Congo-Brazzaville' };
+const MARKET_LABELS = { KM: 'Comores', CM: 'Cameroun', CG: 'Congo' };
 const MARKET_LABEL = MARKET_LABELS[MARKET_CODE];
 if (!MARKET_LABEL) throw new Error('E2E_CLICKS_MARKET invalide : ' + MARKET_CODE);
 const evidence = { schema: 'komerce-hub-v1-clicks/1', run8: RUN8, base: null, gestures: [], tests: [] };

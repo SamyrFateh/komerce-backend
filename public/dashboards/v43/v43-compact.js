@@ -18,13 +18,13 @@
   function marketLabel(node, code, label) {
     node.replaceChildren();
     if (marketCodes.has(code)) {
-      const flag = element('img', '');
+      const flag = element('img', 'km-flag');
       flag.src = '/dashboards/canonical/assets/flags/' + code + '.svg';
       flag.alt = '';
       flag.setAttribute('aria-hidden', 'true');
       node.append(flag);
     }
-    node.append(document.createTextNode(code === 'ALL' ? 'Tous les marchés autorisés' : label));
+    node.append(document.createTextNode(code === 'ALL' ? 'Tous les pays' : window.KomercePays?.NAMES[code] || label.replace(/^Marché /, '')));
   }
 
   function enhanceMarket(select) {
@@ -115,8 +115,10 @@
     }
     const option = select.selectedOptions[0];
     const disabled = select.matches(':disabled');
-    const signature = JSON.stringify([option?.value, option?.text, select.hidden, disabled,
-      Array.from(select.options, item => [item.value, item.text, item.disabled, item.hidden])]);
+    // Le nom du pays est posé juste après l'affichage : ce n'est pas un changement de choix, la liste ouverte reste ouverte.
+    const label = text => window.KomercePays?.rewrite(text || '') ?? text;
+    const signature = JSON.stringify([option?.value, label(option?.text), select.hidden, disabled,
+      Array.from(select.options, item => [item.value, label(item.text), item.disabled, item.hidden])]);
     if (signature === control.signature) return;
     control.signature = signature;
     control.close(false);
@@ -259,6 +261,7 @@
     const hero = !isShell && main ? getHero(main) : null;
     if (!isShell && main) {
       document.body.classList.add('km-compact-module');
+      if (window.parent !== window) document.body.classList.add('km-embedded');
       if (hero) {
         if (!hero.classList.contains('km-compact-return')) {
           hero.classList.add('km-compact-hero');
