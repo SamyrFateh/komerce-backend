@@ -5,6 +5,12 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Offre locale refaite — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/offre-locale`.** Écran signalé par le propriétaire (liste à puces, boutons collés au texte). Deux listes : stock local, offres de prestataires ; recherche au-delà de dix lignes ; formulaire ouvert à la demande. Mêmes routes, mêmes droits. Robots de recette locaux adaptés. Film : l'étape Douane ne commence plus sur cet écran.
+**« Ma recette » jouée en entier** par le compte responsable KM sur le banc d'essai : 24 missions, toutes ouvertes sans refus ; les étapes de la commande KM-RM01-JSF6600 constatées par le serveur.
+**À discuter :** « Offre locale » se trouve dans Argent › Atelier économique ; sa place naturelle serait Produits.
+
 ## Film de la commande refait — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/film-commande`.** Le film de « Ma recette » montre la boutique actuelle (notification et ajout discrets, checkout mangue) ; 14 étapes, 17 contrôles métier sur 17 réussis pendant le tournage, banc d'essai, données fictives. La confirmation d'ajout ne peut plus passer sur le bouton final du checkout.
