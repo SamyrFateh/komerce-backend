@@ -63234,6 +63234,11 @@
         {
           "sourceFileId": "tests/unit/v43-relay-supervision.test.js",
           "kind": "require",
+          "raw": "root + 'relay-session.js'"
+        },
+        {
+          "sourceFileId": "tests/unit/v43-relay-supervision.test.js",
+          "kind": "require",
           "raw": "root + 'relay-supervision.js'"
         },
         {
@@ -68565,7 +68570,7 @@
       {
         "type": "DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED",
         "ref": "scope:backend",
-        "msg": "46 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé"
+        "msg": "47 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé"
       },
       {
         "type": "DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED",

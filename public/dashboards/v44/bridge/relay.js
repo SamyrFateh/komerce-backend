@@ -303,10 +303,12 @@
       return '<section class="v44-pickup-letters" aria-label="Articles à récupérer"><h3>Articles à récupérer</h3>'+[...groups].map(([letter,items])=>'<div class="v44-letter-group"><strong class="v44-sort-letter" aria-label="Lettre de tri '+esc(letter)+'">'+esc(letter)+'</strong><ul>'+items.map(u=>'<li class="v44-pickup-unit'+(u.selected===true?' is-scanned':'')+'"><strong>'+esc(u.ref)+'</strong><span class="muted">'+(u.projected?(u.selected===true?'Scanné / attesté':u.selected===false?(local.has(u.ref)?'À attester':'À scanner'):'État non disponible'):'Références unitaires non disponible')+'</span>'+(local.has(u.ref)&&!local.get(u.ref).selected?btn('Attester la remise de cette unité','pickup-attest-local',u.ref,'primary'):'')+'</li>').join('')+'</ul></div>').join('')+'</section>';
     }
 
+    // La lettre de zone se voit avant le code du client : l'agent sait déjà où chercher.
+    const zone = ref => { const letter=session.letterOf(ref); return letter?'<strong class="v44-sort-letter" aria-label="Zone '+letter+'">'+letter+'</strong>':''; };
     function pickup() {
       const current = session.view();
       const eligible = orders().filter(order => order.paid && (order.facts.ready > 0 || order.facts.handed > 0));
-      const card = order => '<article class="relay-order-card'+(current?.ref===order.ref?' selected':'')+'"><div class="row"><h3>' + esc(order.ref) + '</h3>' +
+      const card = order => '<article class="relay-order-card'+(current?.ref===order.ref?' selected':'')+'"><div class="row">' + zone(order.ref) + '<h3>' + esc(order.ref) + '</h3>' +
           (order.facts.ready > 0 && !current ? btn('Préparer la remise', 'pickup-open', order.ref, 'primary') : '') +
           '</div><div class="relay-order-counts"><div><strong>' + esc(order.facts.ready ?? 'Non disponible') +
           '</strong><small>Disponibles</small></div><div><strong>' + esc(order.facts.handed ?? 'Non disponible') +

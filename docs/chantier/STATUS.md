@@ -5,6 +5,11 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Lettre de zone visible à la remise — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/lettre-zone`.** Accord du propriétaire le 31/12/2026. La lettre du tri s'affiche en grand dans « Commandes prêtes » (agent, responsable, administrateur), pendant la remise du responsable et de l'administrateur, et à la réception du stock local dans le suivi des relais. Une ancienne référence n'a pas de lettre : rien n'est inventé.
+**Joué, Chromium, banc :** `CM-CM01-C72WP00` remise par le responsable, code client vérifié, lettre C.
+
 ## Alertes : « En retard » branché, « Déléguées » retiré — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/alertes-retard`.** Délais fixés par le propriétaire le 31/12/2026 : critique 4 h, urgente 24 h, à surveiller 3 jours ; une information n'a pas d'échéance ; un report suspend le retard. Calcul serveur (`due_at`, `overdue`), visible par la direction et par le responsable de marché.
