@@ -5,6 +5,10 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Lien d'activation sans expiration sur le site de recette — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/lien-sans-expiration`. Fusion soumise à la confirmation du propriétaire.** Avec `KOMERCE_ENV=staging`, un lien d'activation reste bon jusqu'à son utilisation, y compris ceux déjà envoyés et non remplacés. Usage unique, annulation par un nouveau lien ou un accès retiré : inchangés. Production (24 h) et mot de passe oublié (30 min) : inchangés. Vérifié sur la base d'essai, transactions annulées.
+
 ## Lien d'activation : messages justes — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/lien-activation`.** Une page d'activation rechargée annonçait « lien invalide » alors que le lien restait bon. Elle demande maintenant de rouvrir le lien reçu, distingue une panne passagère d'un lien déjà utilisé, et propose « Se connecter ». La durée du lien (24 h) ne change pas ici.
