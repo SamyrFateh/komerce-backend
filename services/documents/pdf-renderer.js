@@ -38,9 +38,22 @@ function safeFilename(reference) {
     .replace(/^-+|-+$/g, '') || 'document';
 }
 
+/** Les polices PDF standard ignorent l'espace fine (U+202F) et l'impriment « / » : espace insécable à la place. */
+function formatNumber(value) {
+  return Number(value).toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
+}
+
+const PAYMENT_LABELS = {
+  cash_relais: 'Espèces au relais',
+  stripe_eur: 'Carte bancaire',
+  paypal_eur: 'PayPal',
+  mobile_money: 'Mobile Money',
+  wallet: 'Wallet Komerce',
+};
+
 function formatAmount(value) {
   if (value == null || value === '') return null;
-  return `${Number(value).toLocaleString('fr-FR')} KMF`;
+  return `${formatNumber(value)} KMF`;
 }
 
 function formatDate(value) {
@@ -85,10 +98,10 @@ function renderLines(pdf, documentType, document) {
     rows.push(['Commande', document.order_reference || document._order_reference || '—']);
     rows.push(['Client', document.client_name || '—']);
     rows.push(['Relais', document.relay_name || '—']);
-    rows.push(['Paiement', document.payment_mode || '—']);
-    const items = typeof document.items_snapshot === 'string'
-      ? JSON.parse(document.items_snapshot || '[]')
-      : (document.items_snapshot || []);
+    rows.push(['Paiement', PAYMENT_LABELS[document.payment_mode] || document.payment_mode || '—']);
+    // Le HTML canonique transmet `items` ; une facture lue en base porte `items_snapshot`.
+    const lines = document.items_snapshot ?? document.items ?? [];
+    const items = typeof lines === 'string' ? JSON.parse(lines || '[]') : lines;
     pdf.moveDown(0.5).font('Helvetica-Bold').text('Articles');
     items.forEach((item) => {
       pdf.font('Helvetica').fontSize(10)
@@ -101,7 +114,7 @@ function renderLines(pdf, documentType, document) {
     // formatAmount() (partagée avec refund_receipt/wallet_receipt, hors
     // périmètre de ce correctif).
     const totalLabel = document.total_amount != null && document.total_currency_label
-      ? `${Number(document.total_amount).toLocaleString('fr-FR')} ${document.total_currency_label}`
+      ? `${formatNumber(document.total_amount)} ${document.total_currency_label}`
       : formatAmount(document.total_kmf); // repli si le payload est ancien (facture pré-P4)
     rows.push(['Total payé', totalLabel]);
   } else if (documentType === 'purchase_commitment') {
@@ -179,6 +192,12 @@ async function renderPdf({ documentType, document, html = null }) {
     .text(`Émis le : ${formatDate(source.created_at || source.issued_at)}`);
   pdf.moveDown().strokeColor('#D9E2DE').moveTo(56, pdf.y).lineTo(539, pdf.y).stroke();
   pdf.fillColor('#1E2A25');
+  if (documentType === 'invoice' && source.seller) {
+    pdf.moveDown(0.5).font('Helvetica-Bold').fontSize(10).text('Vendeur');
+    pdf.font('Helvetica');
+    source.seller.lines.forEach(line => pdf.text(line));
+    if (source.seller.notice) pdf.fillColor('#9A4B00').text(source.seller.notice).fillColor('#1E2A25');
+  }
   renderLines(pdf, documentType, source);
   pdf.moveDown(2).fontSize(8).fillColor('#66736D')
     .text(documentType === 'purchase_commitment'
@@ -192,8 +211,8 @@ async function renderPdf({ documentType, document, html = null }) {
     buffer,
     sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
     filename: `${safeFilename(reference)}.pdf`,
-    templateVersion: documentType === 'invoice' && html ? '2026-08-html-logo-v2' : '2026-08-v1',
+    templateVersion: documentType === 'invoice' && html ? '2026-12-html-seller-v3' : '2026-08-v1',
   };
 }
 
-module.exports = { renderPdf, safeFilename, invoiceFromHtml, logoFromHtml };
+module.exports = { renderPdf, formatNumber, safeFilename, invoiceFromHtml, logoFromHtml };

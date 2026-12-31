@@ -67,6 +67,7 @@ module.exports = {
       'services/documents/customs-invoice.js',
       'services/documents/wallet-receipt.js',
       'services/documents/pdf-renderer.js',
+      'services/documents/legal-seller.js',
       'services/documents/cart-quote-pdf.js',
       'services/invoice-service.js',
     ],
@@ -83,6 +84,7 @@ module.exports = {
       'migrations/086_invoice_public_token.sql',
       'migrations/131_private_client_documents.sql',
       'migrations/144_invoices_total_eur.sql',
+      'migrations/522_invoice_legal_seller.sql',
     ],
     utils: [
       'utils/documents/refund-receipt-html.js',

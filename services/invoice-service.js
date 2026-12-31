@@ -6,10 +6,10 @@
  * @criticality   medium
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       immutable invoice snapshot, private PDF
- * @depends       db, services/documents/pdf-renderer.js, utils/documents/logo-base64.js
+ * @depends       db, services/documents/legal-seller.js, services/documents/pdf-renderer.js, utils/documents/logo-base64.js
  * @used-by       routes/invoices.js, routes/documents.js, routes/cash.js, services/documents/document-reconciliation.js, services/order-payment-confirmation.js, services/payment-cash-confirm.js, services/payment-mobile-money.js, services/payment-paypal.js, services/payment-stripe.js
  * @used-by-note  payment confirmation flows
- * @db-read       invoices, mobile_money_transactions, order_items, orders, parcels, products, recipients, relais
+ * @db-read       invoices, markets, mobile_money_transactions, order_items, orders, parcels, products, recipients, relais
  * @db-write      invoices
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change, invoice_displays_actual_payment_currency
@@ -34,6 +34,7 @@
 
 const pool = require('../db');
 const log = require('../utils/logger').child({ module: 'invoice-service' });
+const { snapshotSeller, describeSeller } = require('./documents/legal-seller');
 const { renderPdf } = require('./documents/pdf-renderer');
 const { LOGO_KOMERCE_DATA_URI } = require('../utils/documents/logo-base64');
 
@@ -64,11 +65,14 @@ class InvoiceService {
         o.id, o.reference, o.total_kmf, o.total_eur, o.cost_transport_kmf,
         o.payment_mode, o.payment_status,
         o.relais_id, o.recipient_id, o.user_id,
+        o.display_total_amount, o.display_currency,
+        m.name AS market_name, m.legal_seller, m.minor_unit AS market_minor_unit,
         r.full_name AS client_name, r.phone AS client_phone,
         rel.name AS relay_name
       FROM orders o
       LEFT JOIN recipients r ON r.id = o.recipient_id
       LEFT JOIN relais rel ON rel.id = o.relais_id
+      LEFT JOIN markets m ON m.id = o.market_id
       WHERE o.id = $1
     `, [orderId]);
 
@@ -113,6 +117,15 @@ class InvoiceService {
         amount: Number(mm.amount_minor) / Math.pow(10, minorUnit),
         currency: String(mm.currency || '').toUpperCase(),
         minorUnit,
+      };
+    } else if (order.payment_mode === 'cash_relais' && order.display_total_amount != null
+      && order.display_currency && order.display_currency !== 'KMF') {
+      // Espèces d'un marché hors KMF : le client a remis exactement le montant présenté
+      // (même fait que la garde de caisse, services/cash-native-amounts.js). Aucune conversion.
+      paymentSnapshot = {
+        amount: Number(order.display_total_amount),
+        currency: String(order.display_currency).toUpperCase(),
+        minorUnit: Number(order.market_minor_unit) || 0,
       };
     }
 
@@ -161,8 +174,8 @@ class InvoiceService {
         client_name, client_phone, relay_name,
         items_snapshot, subtotal_kmf, shipping_kmf, total_kmf,
         payment_mode, payment_status, owner_user_id, total_eur,
-        payment_total_amount, payment_currency, payment_minor_unit
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+        payment_total_amount, payment_currency, payment_minor_unit, seller_snapshot
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
       ON CONFLICT (order_id) DO UPDATE SET order_id = EXCLUDED.order_id
       RETURNING *
     `, [
@@ -183,6 +196,7 @@ class InvoiceService {
       paymentSnapshot?.amount ?? null,
       paymentSnapshot?.currency ?? null,
       paymentSnapshot?.minorUnit ?? null,
+      JSON.stringify(snapshotSeller(order.legal_seller, order.market_name)),
     ]);
 
     const invoice = insertRes.rows[0];
@@ -280,18 +294,20 @@ class InvoiceService {
     const statusClass = invoice.payment_status === 'paid' ? 'badge badge-paid' : 'badge';
 
     // Payment Boundary — la facture affiche ce qui a été RÉELLEMENT payé.
-    // - cash_relais : orders.total_kmf
+    // - cash_relais : orders.total_kmf, ou snapshot payment_* dans la monnaie du marché
     // - stripe_eur / paypal_eur : orders.total_eur
     // - mobile_money : snapshot immuable invoices.payment_* alimenté depuis
     //   mobile_money_transactions. Jamais display_total_amount.
     const isEurPayment = invoice.payment_mode === 'stripe_eur' || invoice.payment_mode === 'paypal_eur';
-    const paymentMinorUnit = isMobileMoney
+    const hasNativePayment = isMobileMoney || (invoice.payment_mode === 'cash_relais'
+      && invoice.payment_total_amount != null && Boolean(invoice.payment_currency));
+    const paymentMinorUnit = hasNativePayment
       ? Math.max(0, Number(invoice.payment_minor_unit) || 0)
       : isEurPayment ? 2 : 0;
-    const totalAmount = isMobileMoney
+    const totalAmount = hasNativePayment
       ? Number(invoice.payment_total_amount || 0)
       : isEurPayment ? Number(invoice.total_eur || 0) : Number(invoice.total_kmf || 0);
-    const paymentCurrency = isMobileMoney
+    const paymentCurrency = hasNativePayment
       ? String(invoice.payment_currency || '').toUpperCase()
       : isEurPayment ? 'EUR' : 'KMF';
     const totalCurrencyLabel = paymentCurrency === 'EUR' ? '€' : paymentCurrency;
@@ -304,6 +320,7 @@ class InvoiceService {
       day: '2-digit', month: '2-digit', year: 'numeric'
     });
 
+    const seller = describeSeller(invoice.seller_snapshot);
     const fmt = (n) => Number(n).toLocaleString('fr-FR');
     const itemCurrencySuffix = paymentCurrency !== 'KMF' ? ' (KMF)' : '';
 
@@ -323,6 +340,7 @@ class InvoiceService {
       total_currency: paymentCurrency,
       total_currency_label: totalCurrencyLabel,
       created_at: invoice.created_at || null,
+      seller,
       items,
     }), 'utf8').toString('base64');
 
@@ -386,7 +404,7 @@ body{font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.4;
 <div class="invoice${thermalClass}">
   <div class="header">
     <img class="brand-logo" src="${LOGO_KOMERCE_DATA_URI}" alt="Komerce">
-    <div class="tagline">Votre marketplace des Comores</div>
+    <div class="tagline">Votre marketplace${seller.market_name ? ` &middot; ${escapeHtml(seller.market_name)}` : ''}</div>
   </div>
   <div class="meta">
     <div><span class="meta-label">Facture N° </span><span class="meta-value">${escapeHtml(invoice.invoice_number)}</span></div>
@@ -421,8 +439,9 @@ body{font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.4;
   </div>
   <div class="footer">
     <div class="thanks">Merci pour votre achat ! &#x1F64F;</div>
-    <div>KOMERCE SARL &mdash; Moroni, Comores</div>
-    <div>contact@komerce.km &mdash; www.komerce.km</div>
+    <div><strong>Vendeur</strong></div>
+    ${[...seller.lines, seller.notice].filter(Boolean).map(line => `<div>${escapeHtml(line)}</div>`).join('\n    ')}
+    <div>www.komerce.co</div>
   </div>
 </div>
 </body>
