@@ -48,7 +48,8 @@
     const rows = L.due.filter(hit).map(r => ({ cells: [ref(r), E(r.client), '<b>' + money(r.amount) + '</b>', act(r, 'Encaisser', view)],
       open: view.open === r.key && '<div class="step" data-wform="confirmCash">' + hidden('target', r.market + '|' + r.ref) + hidden('cash_received', '1')
         + '<p>Comptez <b>' + money(r.amount) + '</b> devant le client, puis confirmez.</p>' + go('confirmCash', 'J’ai reçu et compté ' + money(r.amount)) + '</div>' }));
-    return card('Paiements attendus au relais', rows.length ? table(['Commande', 'Client', 'Montant', ''], rows, view, 'due') : none('Aucun paiement à encaisser.'), rows.length);
+    const watch = L.due.length && !L.due.some(r => r.can) ? '<p class="none">Le relais ou le responsable du marché encaisse.</p>' : '';
+    return card('Paiements attendus au relais', rows.length ? watch + table(['Commande', 'Client', 'Montant', ''], rows, view, 'due') : none('Aucun paiement à encaisser.'), rows.length);
   }
 
   function tri(L, view, hit) {
