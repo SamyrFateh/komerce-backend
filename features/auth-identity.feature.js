@@ -80,6 +80,7 @@ module.exports = {
       'routes/client-auth.js',
       'routes/auth.js',
       'public/activate-account.html',
+      'public/js/activate-account.js',
       'public/forgot-password.html',
       'public/reset-password.html',
       'routes/otp.js',

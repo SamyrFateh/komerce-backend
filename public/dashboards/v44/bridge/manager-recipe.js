@@ -58,7 +58,9 @@
   const guide=J(),journey=await json('/api/guided-journey/orders/'+encodeURIComponent(reference));if(journey?.reference!==reference||!guide.CIRCUITS[journey.circuit])throw Error('Commande introuvable.');
   return {circuit:journey.circuit,view:guide.evaluate(journey.circuit,guide.factsOf({journey})),facts:guide.factsOf({journey})};
  }
- const stateOf=(trip,m)=>{const s=trip?.view.steps.find(x=>x.id===m.step);return s?(['DONE','PASSED'].includes(s.state)?'C’est fait. ':'Pas encore fait. ')+s.now(trip.facts):'';};
+ const stateOf=(trip,m)=>{const s=trip?.view.steps.find(x=>x.id===m.step),wait=trip?.view.current;return s?(['DONE','PASSED'].includes(s.state)?'C’est fait. ':'Pas encore fait'+(wait?' : la commande attend « '+wait.title+' » ('+wait.actor+'). ':'. '))+s.now(trip.facts):'';};
+ /** Une étape menée par quelqu'un d'autre n'est ni réussie ni en échec : on continue, elle reste à faire. */
+ const later=(state,caps,market,m)=>{const n=next(state,caps,market,m.id);return n&&n.id!==m.id?n.id:null;};
  const refOf=(value,market)=>{const ref=String(value||'').trim().toUpperCase();return J()?.REF.test(ref)&&ref.startsWith(market+'-')?ref:null;};
  const byId=id=>MISSIONS.find(m=>m.id===id)||null;
  /** Admin central : voit la recette de chaque pays ; responsable : ses droits délégués sur ce pays. */
@@ -112,8 +114,21 @@
   box.addEventListener('close',()=>{video.pause();box.remove();});box.showModal();go(FILM.find(f=>f[1]===from)?.[0]||0);return box;
  }
 
+ /** La recette se joue sur ordinateur : tableaux, fiches et étiquettes s'y vérifient en entier. */
+ const NARROW='(max-width:899px)',narrow=win=>win.matchMedia?.(NARROW)?.matches===true;
+ function desktopOnly({host,win,doc,quit}){
+  const {el,button}=tools(doc),card=el('div',null,null,'card');card.dataset.mission='ordinateur';host.replaceChildren(card);el('h2','La recette se fait sur un ordinateur',card);
+  el('p','Ouvrez cette page sur un ordinateur, avec le même compte. Sur téléphone, vous pouvez travailler normalement, mais pas jouer la recette.',card);
+  const said=el('p','',card,'muted');said.setAttribute('role','status');const actions=el('div',null,card,'actions');
+  button('Copier le lien',actions,'primary',async()=>{try{await win.navigator.clipboard.writeText(win.location.href);said.textContent='Lien copié. Ouvrez-le sur votre ordinateur.';}catch{said.textContent=win.location.href;}});button('Quitter',actions,'',quit);
+ }
  /** Page de la recette : la liste toujours visible, la mission ouverte à côté. */
- function mountPage({caps,market,place,owner,json,host,quit,win=root,doc=root.document}){
+ function mountPage(o){
+  const win=o.win||root,doc=o.doc||root.document;if(!narrow(win))return mountMissions(o);
+  // Fenêtre élargie ou tablette tournée : la recette s'ouvre alors d'elle-même.
+  desktopOnly({...o,win,doc});const query=win.matchMedia(NARROW),open=()=>{if(query.matches||o.host.hidden)return;query.removeEventListener('change',open);mountMissions(o);};query.addEventListener?.('change',open);
+ }
+ function mountMissions({caps,market,place,owner,json,host,quit,win=root,doc=root.document}){
   const {el,button}=tools(doc),box=store(owner,market,win.localStorage),state=box.read();let shown=null,done=false,now=null,turn=0,draft=null;
   const fits=()=>MISSIONS.filter(m=>allowed(m,caps,market)&&concerned(m,state)),save=()=>box.write(state),kept=Boolean(owner)&&save();
   let usable=fits(),seenTrip='';
@@ -137,6 +152,7 @@
    // « Ça marche » suffit : la mission suivante s'ouvre. Un problème demande une phrase.
    let verdict=a.verdict;const sync=()=>{ok.disabled=!canSave(verdict,note.value);label.hidden=actions.hidden=!['ko','na'].includes(verdict);for(const b of choices.children)b.setAttribute('aria-pressed',String(b.dataset.verdict===verdict));};
    for(const [id,text] of choicesOf(m)){const b=button(text,choices,'',()=>{if(['ok','rien'].includes(id)){note.value='';keep(id);return;}verdict=id;draft={verdict,note:note.value};sync();note.focus();});b.dataset.verdict=id;}
+   if(m.step&&!state.answers[m.id])button('Plus tard',choices,'',()=>select(later(state,caps,market,m),true));
    note.addEventListener('input',()=>{draft={verdict,note:note.value};sync();});sync();
   }
   function mission(card,m){
@@ -178,7 +194,7 @@
 
  /** Barre d'accompagnement : la mission ouverte suit la personne dans l'écran natif, où elle donne son constat. */
  async function mountBar({caps,json,owner,page=()=>'',win=root,doc=root.document}){
-  if(doc.querySelector('[data-v44-guide]'))return null;
+  if(doc.querySelector('[data-v44-guide]')||narrow(win))return null;
   const market=(caps?.markets||[]).map(m=>m.market_code).find(code=>scope(caps,code)&&store(owner,code,win.localStorage).read().active);if(!market)return null;
   const {el,button}=tools(doc),box=store(owner,market,win.localStorage),state=box.read(),bar=el('section',null,doc.body);bar.dataset.v44Guide='marche';bar.setAttribute('aria-label','Recette du responsable');doc.body.classList.add('v44-guide-open');
   let help=true,asking='',said='';const fit=typeof win.ResizeObserver==='function'?new win.ResizeObserver(()=>doc.documentElement.style.setProperty('--v44-guide-height',bar.getBoundingClientRect().height+'px')):null;fit?.observe(bar);
@@ -190,13 +206,14 @@
    if(state.small){bar.append(toggle);return;}
    const text=el('div',null,bar,'v44-guide-text'),actions=el('div',null,bar,'v44-guide-actions');const s=el('span',said,text,'v44-guide-said');s.setAttribute('role','status');
    const back=()=>{const a=el('a',m?'Ma recette':'Voir mon bilan',actions,m?'':'primary');a.href=HOME+'?recette=1&market='+encodeURIComponent(market);};
-   if(!m){el('strong','Toutes vos missions sont jouées.',text);back();button('Fermer',actions,'',close);return;}
+   if(!m){const left=MISSIONS.some(x=>allowed(x,caps,market)&&concerned(x,state)&&!state.answers[x.id]);el('strong',left?'Le reste attend une autre personne. Revenez plus tard.':'Toutes vos missions sont jouées.',text);back();button('Fermer',actions,'',close);return;}
    const here=page()===m.page;el('small',m.chapter==='parcours'&&state.order?'Commande '+state.order.ref+' · '+m.menu:CHAPTERS[m.chapter]+' · '+m.menu,text);el('strong',m.title,text);
    if(!here){if(m.page==='boutique'){const a=el('a','Ouvrir la boutique',actions,'primary');a.href=urlOf(m,market);a.target='_blank';a.rel='noopener';}else button('Ouvrir l’écran',actions,'primary',async()=>{const f=await measure(json,m,market);state.start=f?{id:m.id,facts:f}:null;save();win.location.assign(urlOf(m,market));win.location.reload();});}
    else if(help){const list=el('ol',null,text,'v44-guide-how');for(const line of howOf(m,caps,market))el('li',line,list);el('span','Vous devez voir : '+m.expect,text,'v44-guide-todo');}
    if(here||m.page==='boutique'){
     if(asking){const form=el('form',null,text,'v44-guide-note'),input=el('input',null,form);input.maxLength=NOTE_MAX;input.placeholder='Qu’est-ce qui ne va pas ?';input.setAttribute('aria-label','Qu’est-ce qui ne va pas ?');const ok=el('button','Enregistrer',form,'primary');ok.type='submit';ok.disabled=true;input.addEventListener('input',()=>{ok.disabled=!canSave(asking,input.value);});form.addEventListener('submit',e=>{e.preventDefault();if(canSave(asking,input.value))void finish(m,asking,input.value);});button('Annuler',form,'',()=>{asking='';draw();});input.focus();}
     else for(const [id,label] of choicesOf(m))button(label,actions,id==='ok'?'primary':'',()=>{if(['ok','rien'].includes(id))void finish(m,id,'');else{asking=id;draw();}});
+    if(!asking&&m.step&&!state.answers[m.id])button('Plus tard',actions,'',()=>{said='« '+m.title+' » reste à faire.';state.active=later(state,caps,market,m);save();draw();});
     if(here){const b=button(help?'Masquer les gestes':'Voir les gestes',actions,'',()=>{help=!help;draw();});b.setAttribute('aria-expanded',String(help));}
    }
    back();actions.append(toggle);
@@ -204,6 +221,6 @@
   let at=page();doc.addEventListener('click',()=>win.setTimeout(()=>{if(bar.isConnected&&!asking&&page()!==at){at=page();draw();}},400));draw();return {close};
  }
  const HOME='/dashboards/v44/bridge/commande-360.html';
- const api={CHAPTERS,MISSIONS,FILM,showFilm,READ,VERDICTS,KEY,HOME,scope,allowed,urlOf,clean,canSave,tell,store,measure,next,howOf,concerned,follow,stateOf,refOf,report,mountPage,mountBar};
+ const api={CHAPTERS,MISSIONS,FILM,showFilm,READ,VERDICTS,KEY,HOME,scope,allowed,urlOf,clean,canSave,tell,store,measure,next,howOf,concerned,follow,stateOf,later,refOf,report,mountPage,mountBar};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44ManagerRecipe=api;
 })(typeof window!=='undefined'?window:globalThis);

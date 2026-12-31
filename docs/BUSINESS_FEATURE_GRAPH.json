@@ -1160,6 +1160,13 @@
       {
         "feature": "auth-identity",
         "category": "routes",
+        "declared": "public/js/activate-account.js",
+        "resolvedPath": "public/js/activate-account.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "routes",
         "declared": "public/forgot-password.html",
         "resolvedPath": "public/forgot-password.html",
         "status": "resolved-on-disk-no-header"
@@ -63355,7 +63362,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2899
+        "filesObserved": 2900
       },
       "boutique": {
         "filesObserved": 234,

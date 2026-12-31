@@ -10,7 +10,16 @@
 - **Question :** qu'est-ce qui empêche d'encaisser le premier vrai client, dans quel pays, et qui le prouve ? Cadre et inventaire (28 processus) publiés sur #5427. Lecture seule, aucune production.
 - **Constat :** mécanique interne largement prouvée ; aucun processus prouvé avec un prestataire réel ou une personne réelle dans les preuves lues.
 - **Défauts à confirmer :** facture sans vendeur légal par pays ; QR des étiquettes vers `komerce.km` ; aucune sauvegarde planifiée ; Sentry prévu mais non installé ; certification de nuit rouge le 31/12.
-- **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire choisit pays, moyens de paiement et vendeur légal.
+- **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire a choisi : ouverture KM, CG et CM ensemble ; vendeurs « Komerce Congo » (CG) et « Komerce Cameroun » (CM), immatriculation à fournir. Reste à choisir : moyens de paiement.
+
+## Lien d'activation : messages justes — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/lien-activation`.** Une page d'activation rechargée annonçait « lien invalide » alors que le lien restait bon. Elle demande maintenant de rouvrir le lien reçu, distingue une panne passagère d'un lien déjà utilisé, et propose « Se connecter ». La durée du lien (24 h) ne change pas ici.
+## « Ma recette » : ordinateur seulement, attente du Hub explicite — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/recette-ordinateur`.** Décision du propriétaire : la recette se joue sur ordinateur. Sous 900 px, la page l'explique et aucune mission ne s'ouvre ; l'entrée est retirée du menu du téléphone. Étapes menées par le Hub ou le transitaire : la mission dit qui doit agir et propose « Plus tard ».
+**Congo, gestes réels sur le banc :** commande locale `CG-CG01-B98YZ00`, 19 missions sur 19, responsable seul. Commande importée `CG-CG01-B2SQ700` : attente du Hub affichée et remise à plus tard.
+**Constat sur komerce.co :** Cameroun et Congo ont chacun un relais et les six mêmes produits, tous importés. Une commande de partenaire attend donc le Hub.
 
 ## « Ma recette » jouée en gestes réels — 31/12/2026 (Claude)
 

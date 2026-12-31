@@ -25,7 +25,7 @@ for(const width of [1440,390])test('Visite complète sans commande '+width,async
  expect(calls.slice(before)).toEqual([]);
 });
 
-for(const width of [1440,390])test('Recette du responsable : constat, problème expliqué, reprise et bilan '+width,async({page})=>{
+for(const width of [1440])test('Recette du responsable : constat, problème expliqué, reprise et bilan '+width,async({page})=>{
  const writes=[];await page.setViewportSize({width,height:900});let team=2;
  await page.route('http://visite.test/**',route=>{const req=route.request(),url=new URL(req.url());
   if(url.pathname.startsWith('/api/')){if(req.method()!=='GET')writes.push(url.pathname);
@@ -69,4 +69,15 @@ test('Responsable réel : sa recette seule, sans la commande de recette',async({
  await page.goto('http://visite.test/dashboards/v44/bridge/commande-360.html');
  await expect(page.locator('#title')).toHaveText('Ma recette de responsable');await expect(page.locator('#home')).toBeHidden();await expect(page.locator('#recipe')).toContainText('Congo');
  await page.getByRole('button',{name:'Quitter'}).click();await page.waitForURL('**/admin**');
+});
+
+test('Ma recette sur téléphone : explication claire, aucune mission, puis ouverture sur grand écran',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route('http://visite.test/**',route=>{const url=new URL(route.request().url());
+  if(url.pathname.startsWith('/api/'))return url.pathname.endsWith('capabilities')?route.fulfill({json:{role:'market_operator',guidedRecipe:false,managerRecipe:true,destinations:['orders','pilot'],markets:[{market_code:'CG',capabilities:['operations.read','dashboard.market.read']}]}}):url.pathname.endsWith('/auth/me')?route.fulfill({json:{id:'u2'}}):route.fulfill({status:404,json:{}});
+  const file=path.join(PUBLIC,url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({contentType:TYPES[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)}):route.fulfill({status:404,body:''});});
+ await page.goto('http://visite.test/dashboards/v44/bridge/commande-360.html');const box=page.locator('#recipe');
+ await expect(box.locator('h2')).toHaveText('La recette se fait sur un ordinateur');await expect(box.locator('nav')).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+ await page.setViewportSize({width:1280,height:800});await expect(box.locator('nav')).toHaveCount(1);
 });
