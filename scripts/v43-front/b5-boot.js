@@ -870,7 +870,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
     btn(actions,'Préparer le message à lui envoyer',()=>void run(async()=>{
      const result=await write('/api/admin/users/'+encodeURIComponent(user.id)+'/resend-invitation','POST',{delivery:'link'});
      if(!result.activation_link)throw Error('Lien non reçu');
-     out.value='Bonjour '+user.full_name.split(' ')[0]+',\n\nVotre accès Komerce ('+places+') est prêt.\n\n1. Ouvrez ce lien sur votre ordinateur et choisissez votre mot de passe : '+result.activation_link+'\n\n2. Connectez-vous ensuite sur komerce.co/admin avec '+user.email+'.\n\n3. Pour découvrir votre espace : menu « Réglages & aide », puis « Ma recette ».\n\nLe lien est personnel. Il marche une seule fois, pendant 24 heures.';out.hidden=false;
+     out.value='Bonjour '+user.full_name.split(' ')[0]+',\n\nVotre accès Komerce ('+places+') est prêt.\n\n1. Ouvrez ce lien sur votre ordinateur et choisissez votre mot de passe : '+result.activation_link+'\n\n2. Connectez-vous ensuite sur komerce.co/admin avec '+user.email+'.\n\n3. Pour découvrir votre espace : menu « Réglages & aide », puis « Ma recette ».\n\nLe lien est personnel. Il reste bon jusqu’à ce que vous l’utilisiez, une seule fois.';out.hidden=false;
      let copied=false;try{await navigator.clipboard.writeText(out.value);copied=true;}catch{/* Copie refusée : le message reste sélectionnable. */}
      say.textContent=copied?'Message copié. Collez-le dans WhatsApp ou dans un e-mail, à '+user.email+' uniquement.':'Message prêt : sélectionnez-le et copiez-le.';
     })).className='primary';
@@ -924,7 +924,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    gate.querySelector('[data-activation-link]')?.remove();
    const box=add(gate,'label','Lien à envoyer à '+data.user.email+' uniquement'),out=add(box,'input');box.dataset.activationLink='';out.readOnly=true;out.value=result.activation_link;out.addEventListener('focus',()=>out.select());
    let copied=false;try{await navigator.clipboard.writeText(result.activation_link);copied=true;}catch{/* Copie refusée : le lien reste sélectionnable. */}
-   msg.textContent=(copied?'Lien copié':'Lien prêt à copier')+'. Valable 24 heures, une seule fois.';
+   msg.textContent=(copied?'Lien copié':'Lien prêt à copier')+'. Bon jusqu’à son utilisation. Un nouveau lien annule celui-ci.';
   });}).className='primary';
    btn(gate,'Renvoyer l’invitation par e-mail',()=>{if(window.confirm('Renvoyer le lien d’activation à '+data.user.email+' ?'))void run(async()=>{const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST');msg.textContent=result.invitation_sent?'Invitation envoyée.':'Invitation non envoyée ; identité relue.';});});
   }
