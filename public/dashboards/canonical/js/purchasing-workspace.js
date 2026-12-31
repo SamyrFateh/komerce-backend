@@ -416,11 +416,13 @@
     const isG6Simulation = activeScopes.size === 1 && activeScopes.has('G6-BUYER');
     form.setAttribute('data-purchasing-simulation', isG6Simulation ? 'G6-STAGING' : 'NONE');
     const intro = text(doc, 'p', 'kmc-workspace-subtitle', manual
-      ? 'Achat manuel : saisissez la quantité réellement achetée et la référence ou preuve d’achat. Aucune confirmation fournisseur n’est exigée pour recevoir ; l’écart devient un reliquat ouvert, jamais perdu.'
-      : 'Saisissez la quantité réellement confirmée par le fournisseur pour chaque ligne. L’écart devient un reliquat ouvert, jamais perdu.');
+      ? 'Notez ce que vous avez vraiment acheté. S’il manque des pièces, elles restent à acheter.'
+      : 'Notez ce que le fournisseur a confirmé. S’il manque des pièces, elles restent à acheter.');
     intro.setAttribute('data-purchasing-execution-hint', manual ? 'manual' : 'api');
     form.appendChild(intro);
 
+    // Chaque champ porte son nom au-dessus : un texte grisé disparaît dès la première lettre.
+    const named = (label, input) => { const wrap = text(doc, 'label', 'kmc-purchase-allocation-field', label); wrap.appendChild(input); return wrap; };
     const table = doc.createElement('table');
     table.className = 'kmc-workspace-table kmc-purchasing-confirm-table';
     table.innerHTML = '<thead><tr><th>Commande</th><th>Marché</th><th>Réf. fournisseur</th><th>Demandée</th><th>Confirmée</th><th>Prix confirmé / devise</th></tr></thead>';
@@ -473,6 +475,7 @@
         priceCell.appendChild(currency);
       }
       tr.appendChild(priceCell);
+      ['', 'Marché', 'Réf. fournisseur', 'Demandée', 'Confirmée', 'Prix confirmé'].forEach((label, i) => { if (label) tr.children[i].setAttribute('data-label', label); });
       tbody.appendChild(tr);
       inputs.push({ line, qty, price, currency });
     });
@@ -481,10 +484,10 @@
 
     const ref = doc.createElement('input');
     ref.type = 'text';
-    ref.placeholder = 'Référence de commande fournisseur';
     ref.setAttribute('aria-label', 'Référence de commande fournisseur');
     ref.setAttribute('data-supplier-order-id', '');
-    form.appendChild(ref);
+    const refField = named('N° de commande chez le fournisseur (facultatif)', ref);
+    if (!manual) form.appendChild(refField);
 
     let seller = null;
     let variance = null;
@@ -495,15 +498,14 @@
       proof.type = 'text';
       proof.required = true;
       proof.minLength = 4;
-      proof.placeholder = 'Justificatif obligatoire : référence facture, reçu ou lien vers la photo';
+      proof.placeholder = 'Facture, reçu, lien…';
       proof.setAttribute('aria-label', 'Justificatif de l’achat manuel (obligatoire)');
       proof.setAttribute('data-purchase-proof-ref', '');
-      form.appendChild(proof);
       seller = doc.createElement('input');
       seller.type = 'text';
       seller.required = true;
       seller.minLength = 2;
-      seller.placeholder = 'Vendeur réel obligatoire : nom du magasin ou du vendeur (pas le Hub central)';
+      seller.placeholder = 'Nom du magasin ou du vendeur';
       seller.setAttribute('aria-label', 'Vendeur réel de l’achat manuel (obligatoire)');
       seller.setAttribute('data-purchase-seller-label', '');
       if (qualifiedManual) {
@@ -522,8 +524,15 @@
         qualifiedChannel.value = po.sent_channel || (po.trigger_mode === 'whatsapp' ? 'whatsapp' : '');
         const channelField = text(doc, 'label', 'kmc-purchase-allocation-field', 'Canal de l’achat (à vérifier)');
         channelField.appendChild(qualifiedChannel); form.appendChild(channelField);
-      } else form.appendChild(seller);
-      const allocationPanel = text(doc, 'section', 'kmc-purchase-allocations', 'Achats chez plusieurs vendeurs');
+      }
+      const sellerField = qualifiedManual ? null : named('Vendeur', seller);
+      if (sellerField) form.appendChild(sellerField);
+      form.appendChild(named('Justificatif', proof));
+      form.appendChild(refField);
+      const allocationPanel = text(doc, 'section', 'kmc-purchase-allocations', 'Acheté chez plusieurs vendeurs ? Ajoutez-les un par un.');
+      let varianceField = null;
+      // Plusieurs vendeurs : chacun a sa fiche, le vendeur unique n'a plus de sens et un écart de total devient possible.
+      const syncVendors = () => { if (sellerField) sellerField.hidden = executions.length > 0; if (varianceField) varianceField.hidden = executions.length === 0; };
       const allocationField = (label, input) => {
         const wrap = text(doc, 'label', 'kmc-purchase-allocation-field', label);
         wrap.appendChild(input);
@@ -536,7 +545,7 @@
       addAllocation.addEventListener('click', () => {
         const row = doc.createElement('fieldset');
         row.className = 'kmc-purchase-allocation';
-        const legend = text(doc, 'legend', '', `Allocation ${executions.length + 1}`);
+        const legend = text(doc, 'legend', '', `Vendeur ${executions.length + 1}`);
         row.appendChild(legend);
         const lineSelect = doc.createElement('select');
         lineSelect.setAttribute('aria-label', 'Ligne de commande pour cette allocation');
@@ -547,20 +556,19 @@
           option.textContent = `${line.order_reference || shortId(line.line_id)} · ${line.product_name || line.product || 'Article'}`;
           lineSelect.appendChild(option);
         });
-        row.appendChild(allocationField('Ligne', lineSelect));
+        row.appendChild(allocationField('Article', lineSelect));
         const sellerInput = doc.createElement('input');
         sellerInput.type = 'text'; sellerInput.maxLength = 240; sellerInput.required = true;
-        sellerInput.placeholder = 'Nom du vendeur (pas le Fournisseur central Hub)';
         sellerInput.setAttribute('aria-label', 'Vendeur de cette allocation');
         sellerInput.setAttribute('data-purchase-execution-seller', '');
-        row.appendChild(allocationField('Vendeur', sellerInput));
+        row.appendChild(allocationField('Nom', sellerInput));
         const channel = doc.createElement('select');
         channel.setAttribute('aria-label', 'Canal de cet achat');
         channel.setAttribute('data-purchase-execution-channel', '');
         [['in_person', 'En personne'], ['phone', 'Téléphone'], ['whatsapp', 'WhatsApp'], ['email', 'E-mail'], ['other', 'Autre']].forEach(([value, label]) => {
           const option = doc.createElement('option'); option.value = value; option.textContent = label; channel.appendChild(option);
         });
-        row.appendChild(allocationField('Canal', channel));
+        row.appendChild(allocationField('Comment', channel));
         const quantity = Object.assign(doc.createElement('input'), { type: 'number', min: '1', step: '1', value: '1' });
         quantity.setAttribute('aria-label', 'Quantité achetée chez ce vendeur');
         quantity.setAttribute('data-purchase-execution-quantity', '');
@@ -574,7 +582,7 @@
         currency.setAttribute('data-purchase-execution-currency', '');
         row.appendChild(allocationField('Devise', currency));
         const proofRef = doc.createElement('input'); proofRef.type = 'text'; proofRef.maxLength = 240; proofRef.required = true;
-        proofRef.placeholder = 'Référence du reçu / justificatif';
+        proofRef.placeholder = 'Facture, reçu, lien…';
         proofRef.setAttribute('aria-label', 'Justificatif de cet achat');
         proofRef.setAttribute('data-purchase-execution-proof', '');
         row.appendChild(allocationField('Justificatif', proofRef));
@@ -584,21 +592,24 @@
         remove.addEventListener('click', () => {
           const index = executions.indexOf(record); if (index >= 0) executions.splice(index, 1);
           row.remove();
-          [...allocationRows.querySelectorAll('legend')].forEach((item, i) => { item.textContent = `Allocation ${i + 1}`; });
+          [...allocationRows.querySelectorAll('legend')].forEach((item, i) => { item.textContent = `Vendeur ${i + 1}`; });
+          syncVendors();
         });
         row.appendChild(remove);
         allocationRows.appendChild(row);
         executions.push(record);
+        syncVendors();
       });
       allocationPanel.appendChild(allocationRows);
       allocationPanel.appendChild(addAllocation);
       if (!qualifiedManual) form.appendChild(allocationPanel);
       variance = doc.createElement('input');
       variance.type = 'text';
-      variance.placeholder = 'Motif si le total justifié diffère du total confirmé (sinon laisser vide)';
       variance.setAttribute('aria-label', 'Motif d’écart de justification');
       variance.setAttribute('data-purchase-variance-reason', '');
-      if (!qualifiedManual) form.appendChild(variance);
+      varianceField = named('Motif, si le total payé diffère du prix confirmé', variance);
+      if (!qualifiedManual) form.appendChild(varianceField);
+      syncVendors();
     }
 
     const bar = doc.createElement('div');
@@ -658,7 +669,7 @@
           const currency = entry.currency.value.trim().toUpperCase();
           const proofRef = entry.proofRef.value.trim();
           if (!payloadLines.some((line) => line.purchase_line_id === purchaseLineId && line.confirmed_quantity > 0)) {
-            setFeedback(context.root, 'Chaque allocation doit concerner une ligne confirmée.', 'critical'); return;
+            setFeedback(context.root, 'Chaque vendeur doit concerner un article confirmé.', 'critical'); return;
           }
           if (sellerLabel.length < 2 || sellerLabel.toLowerCase() === 'fournisseur central hub' ||
               !Number.isInteger(quantity) || quantity < 1 || !(amount > 0) ||
@@ -671,7 +682,7 @@
         }
         for (const line of payloadLines) {
           if ((allocationTotals.get(line.purchase_line_id) || 0) !== line.confirmed_quantity) {
-            setFeedback(context.root, 'Les allocations vendeurs doivent couvrir exactement la quantité confirmée de chaque ligne.', 'critical'); return;
+            setFeedback(context.root, 'Les quantités des vendeurs doivent couvrir exactement la quantité confirmée de chaque article.', 'critical'); return;
           }
         }
       } else if (manual && payloadLines.some((l) => l.confirmed_quantity > 0) && seller.value.trim().length < 2) {

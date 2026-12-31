@@ -218,10 +218,12 @@
      el('h3','Envoyé au fournisseur ?',work);const grid=el('div',null,work,'hd-fields'),channel=field(grid,'Par quel moyen','channel',{options:[['','Choisir…'],...CHANNELS],value:po.trigger_mode==='whatsapp'?'whatsapp':''}),ref=field(grid,'Référence chez lui (facultatif)','supplier_order_id',{max:160}),note=field(grid,'Note (facultatif)','note',{max:240});
      primary('Noter l’envoi','hub.envoyer',b=>{const body={channel:need(channel,'Choisissez le moyen d’envoi.')};if(ref.value.trim())body.supplier_order_id=ref.value.trim();if(note.value.trim())body.note=note.value.trim();void act(send=>send(url+'/sent',body),{...again,button:b,done:'Envoi noté. Confirmez dès que le fournisseur répond.'});});
     }else{
-     el('h3','Réponse du fournisseur',work);const slot=el('div',null,work,'hd-confirm'),feedback=el('p','',work,'hd-help');feedback.dataset.workspaceFeedback='';feedback.setAttribute('role','status');
+     el('h3','Réponse du fournisseur',work);const slot=el('div',null,work,'hd-confirm'),feedback=el('p','',null,'hd-status is-bad');actions.before(feedback);feedback.dataset.workspaceFeedback='';feedback.setAttribute('role','status');
      loadScript('/dashboards/canonical/js/purchasing-workspace.js').then(()=>{if(!slot.isConnected)return;const locks=new Set();
       // Formulaire d'achat existant : plusieurs vendeurs, reliquat et écart y sont déjà contrôlés.
-      root.KomerceCanonicalPurchasingWorkspace.renderConfirmForm(doc,slot,{...po,reference:poRef(po.id)},d.lines,{root:work,busy:locks,embedded:true,act:async(button,lock,spec)=>{await act(send=>send(spec.url,spec.body),{...again,button,done:out=>typeof spec.successMessage==='function'?spec.successMessage(out).replace('Lignes à acheter','Commandes payées à acheter'):'Confirmation enregistrée.'});locks.delete(lock);}});
+      root.KomerceCanonicalPurchasingWorkspace.renderConfirmForm(doc,slot,{...po,reference:poRef(po.id)},d.lines,{root:actions.closest('.hd-dialog'),busy:locks,embedded:true,act:async(button,lock,spec)=>{feedback.textContent='';await act(send=>send(spec.url,spec.body),{...again,button,done:out=>typeof spec.successMessage==='function'?spec.successMessage(out).replace('Lignes à acheter','Commandes payées à acheter'):'Confirmation enregistrée.'});locks.delete(lock);}});
+      // L'action attendue reste en bas de la fenêtre, comme aux autres étapes.
+      const send=slot.querySelector('[data-workspace-action="confirm-po"]');if(send){send.classList.add('hd-btn','is-primary');actions.prepend(send);}
      }).catch(()=>{slot.textContent='Formulaire de confirmation indisponible.';});
     }
    }else if(key==='regler'){
