@@ -130,13 +130,13 @@ async function main(){
    await humanFill(null,prices.first(),String(capture.confirmed_unit_price));
    await humanFill(null,currencies.first(),capture.confirmed_currency);
    await humanFill(null,form.locator('[data-purchase-proof-ref]'),capture.purchase_proof_ref);
+   const add=form.locator('[data-purchase-add-allocation]');
+   for(let i=0;i<capture.allocations.length;i++)await humanClick(null,add);
    const varianceField=form.locator('[data-purchase-variance-reason]');
    if(capture.variance_reason){
     check(await varianceField.count()===1,'G6_M06_MANUAL_PURCHASE_VARIANCE_FIELD_MISSING');
     await humanFill(null,varianceField,capture.variance_reason);
    }
-   const add=form.locator('[data-purchase-add-allocation]');
-   for(let i=0;i<capture.allocations.length;i++)await humanClick(null,add);
    const rows=form.locator('[data-purchase-allocation-rows] .kmc-purchase-allocation');
    check(await rows.count()===capture.allocations.length,'G6_M06_MANUAL_PURCHASE_ALLOCATION_ROWS_MISSING');
    for(let i=0;i<capture.allocations.length;i++){

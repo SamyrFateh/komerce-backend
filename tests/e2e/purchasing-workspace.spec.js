@@ -435,7 +435,7 @@ test.describe('Achats fournisseurs — espace canonique', () => {
     await expect(page.getByText('Achat manuel', { exact: false }).first()).toBeVisible();
     expect(mutatingCalls(api, '/po/prepare')[0].body.execution_mode).toBeUndefined();
     await page.locator('[data-workspace-action="submit-po"]').click();
-    await expect(page.locator('[data-purchasing-execution-hint="manual"]')).toContainText('Aucune confirmation fournisseur n’est exigée');
+    await expect(page.locator('[data-purchasing-execution-hint="manual"]')).toContainText('ce que vous avez vraiment acheté');
   });
 
   test('PO en exécution API : libellé API et consigne de confirmation fournisseur', async ({ page }) => {
@@ -446,7 +446,7 @@ test.describe('Achats fournisseurs — espace canonique', () => {
     await expect(page.locator('[data-purchasing-po][data-purchasing-exec-mode="api"]')).toBeVisible();
     await expect(page.getByText('Exécution API', { exact: false }).first()).toBeVisible();
     await page.locator('[data-workspace-action="submit-po"]').click();
-    await expect(page.locator('[data-purchasing-execution-hint="api"]')).toContainText('confirmée par le fournisseur');
+    await expect(page.locator('[data-purchasing-execution-hint="api"]')).toContainText('ce que le fournisseur a confirmé');
   });
 
   test('brouillon : détacher une ligne la rend à nouveau ouverte', async ({ page }) => {
