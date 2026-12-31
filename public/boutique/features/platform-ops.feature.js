@@ -41,6 +41,7 @@ module.exports = {
       '../js/b-bus.js',
       '../js/b-utils.js',
       '../js/b-scroll-owner.js',
+      '../js/b-back.js',
       '../js/b-boutique-wow-style.js',
       '../js/anti-fouc.js',
       // GAP-F4 étape 2 — bascule components.css de preload vers stylesheet ;
