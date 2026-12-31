@@ -46,3 +46,23 @@ test('le responsable réel voit « Ma recette », jamais la Commande 360° de re
  const nav=read('public/dashboards/v44/bridge/post-navigation.js');expect(nav).toMatch(/managerRecipe===true\?guidedRecipeUrl/);
  expect(nav).toMatch(/key==='orders'&&recipe\)/);expect(read('routes/market-delegation-session.js')).toMatch(/managerRecipe = guidedRecipe \|\| projection\.role === 'market_operator'/);
 });
+test('la recette commence par une commande en boutique et la suit jusqu’à la remise',()=>{
+ const trip=R.MISSIONS.filter(m=>m.chapter==='parcours');expect(R.MISSIONS[0].id).toBe('acheter');expect(trip.at(-1).id).toBe('remise');expect(R.MISSIONS.slice(0,trip.length)).toEqual(trip);
+ const state=c=>({order:{ref:'CM-CM01-AB12CD',circuit:c}}),kept=c=>trip.filter(m=>R.concerned(m,state(c))).map(m=>m.id);
+ expect(kept('local')).toEqual(['acheter','commande','clients','encaisser','preparation','remise']);expect(kept('hub')).not.toContain('preparation');expect(kept('hub')).toContain('douane');expect(kept('mixte')).toEqual(trip.map(m=>m.id));
+ // Une référence d'un autre pays ou mal formée n'est jamais suivie.
+ expect(R.refOf(' cm-cm01-ab12cd ','CM')).toBe('CM-CM01-AB12CD');expect(R.refOf('KM-KM01-AB12CD','CM')).toBeNull();expect(R.refOf('x','CM')).toBeNull();
+ expect(R.clean({order:{ref:'<b>',circuit:'hub'}}).order).toBeNull();expect(R.clean({order:{ref:'CM-CM01-AB12CD',circuit:'faux'}}).order).toEqual({ref:'CM-CM01-AB12CD',circuit:null});
+});
+test('un geste non délégué se suit, un geste délégué se joue ; l’avancement vient du serveur',async()=>{
+ const m=R.MISSIONS.find(x=>x.id==='encaisser'),with_={...caps,markets:[{market_code:'CM',capabilities:['operations.read','execution.cash.confirm']}]};
+ expect(R.howOf(m,caps,'CM').join(' ')).toContain('autre poste');expect(R.howOf(m,with_,'CM').join(' ')).toContain('« Encaisser »');
+ const reply={reference:'CM-CM01-AB12CD',circuit:'local',payment_status:'paid',status:'confirmed',facts:{local_units:1,local_received:0}};
+ const trip=await R.follow(async()=>reply,'CM-CM01-AB12CD');expect(R.stateOf(trip,m)).toMatch(/^C’est fait\. Commande payée/);expect(R.stateOf(trip,R.MISSIONS.find(x=>x.id==='remise'))).toMatch(/^Pas encore fait/);
+ await expect(R.follow(async()=>({...reply,reference:'AUTRE'}),'CM-CM01-AB12CD')).rejects.toThrow('Commande introuvable');
+});
+test('« Rien à traiter » se choisit sans phrase, seulement là où l’écran peut être vide',()=>{
+ expect(R.canSave('rien','')).toBe(true);expect(R.MISSIONS.filter(m=>m.empty).map(m=>m.id)).toEqual(['alertes','litige','invendus']);
+ const s=R.clean({answers:{litige:{verdict:'rien',note:''},prix:{verdict:'rien',note:''}}});expect(Object.keys(s.answers)).toEqual(['litige']);
+ expect(R.report('Congo',s,caps,'CM','x')).toContain('Répondre à un litige : Aucun litige');
+});

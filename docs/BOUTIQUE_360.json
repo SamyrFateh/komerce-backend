@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T09:37:37.853Z",
+  "generatedAt": "2026-12-30T22:56:58.126Z",
   "summary": {
     "modules": 116,
     "withHeader": 116,
@@ -979,6 +979,7 @@
       ],
       "listens": [],
       "imports": [
+        "b-market-price-format",
         "b-utils",
         "b-bus",
         "b-store",
@@ -1434,7 +1435,8 @@
       "imports": [
         "b-store",
         "b-utils",
-        "b-modal-buybox-shared"
+        "b-modal-buybox-shared",
+        "b-market-price-format"
       ],
       "bodyClasses": [],
       "emitCalls": []

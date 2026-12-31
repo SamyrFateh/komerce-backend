@@ -95,6 +95,12 @@ router.get('/:id/detail', async (req, res, next) => {
       }
       if (marketProduct?.market_price_source === 'LOCAL_ACTIVE') {
         detail.pricing.price_kmf = marketProduct.price_kmf;
+        // Prix décidé par le pays, dans sa monnaie : repasser par le KMF arrondi changeait 6 654 XAF en 6 655.
+        detail.pricing.market_price = {
+          amount: marketProduct.market_price_effective_amount,
+          base_amount: marketProduct.market_price_promo_applied ? marketProduct.market_price_amount : null,
+          currency: marketProduct.market_price_currency,
+        };
         detail.pricing.old_price_kmf = marketProduct.market_price_promo_applied
           ? marketProduct.market_price_base_kmf
           : null;
