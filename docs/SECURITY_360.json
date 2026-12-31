@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-30T15:01:59.079Z",
+  "generatedAt": "2026-12-31T08:41:01.068Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1109,
-    "protected": 1052,
+    "total": 1108,
+    "protected": 1051,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -1144,14 +1144,6 @@
       "level": "PROTECTED",
       "roles": [
         "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/entities/checkout-observation/{marketCode}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
       ]
     },
     {

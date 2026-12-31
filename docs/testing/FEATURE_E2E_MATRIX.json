@@ -483,13 +483,12 @@
         ]
       },
       "tests": {
-        "declared": 77,
-        "proofs": 78,
+        "declared": 75,
+        "proofs": 76,
         "byCategory": {
           "unit": [
             "tests/unit/guided-journey-facts-service.test.js",
             "tests/unit/guided-journey-route.test.js",
-            "tests/unit/checkout-observation-reader.test.js",
             "tests/unit/order-fx-snapshot.test.js",
             "tests/unit/g6-hub-recipe-closure.test.js",
             "tests/unit/rct1-checkout-reference-guard.test.js",
@@ -544,7 +543,6 @@
             "tests/unit/orders-create-route.test.js",
             "tests/unit/checkout-qualified-supplier-guard.test.js",
             "tests/unit/order-checkout-idempotency.test.js",
-            "tests/unit/v43-checkout-observation.test.js",
             "tests/unit/public-cart-quote-service.test.js",
             "tests/unit/order-checkout-market-lifecycle.test.js",
             "tests/unit/orders-detail.test.js",
@@ -1446,7 +1444,7 @@
       "domain": "dashboard",
       "lifecycle": "production",
       "lot": 3,
-      "exposedRoutes": 218,
+      "exposedRoutes": 217,
       "invariants": {
         "declared": 34,
         "executable": 18,
