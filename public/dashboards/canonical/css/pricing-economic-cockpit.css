@@ -2171,3 +2171,10 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
   .kmc-local-offer button:is(.kmc-local-offer-open, .kmc-local-offer-quiet, .kmc-local-offer-more) { min-height:44px; }
   .kmc-local-offer-search { width:100%; min-height:44px; font-size:16px; }
 }
+
+/* Relevé interne posé dans la carte : ni marge ni hauteur de page. */
+[data-eco-mock="V12d"] #invoices-live :is(.kmc-workspace,.kmc-section) {min-height:0;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+[data-eco-mock="V12d"] #invoices-live input {box-sizing:border-box;min-height:42px;padding:8px 10px;border:1px solid #d9cfc0;border-radius:8px;background:#fff;font:inherit;font-weight:400}
+[data-eco-mock="V12d"] #invoices-live details > :not(summary) {margin-top:10px}
+[data-eco-mock="V12d"] #invoices-live details > summary {list-style:none;pointer-events:none;border:0;padding:0;background:transparent;font-weight:650}
+[data-eco-mock="V12d"] #invoices-live details > summary::after {display:none}

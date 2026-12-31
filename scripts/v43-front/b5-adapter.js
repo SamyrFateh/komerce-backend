@@ -5,7 +5,7 @@ const esc=x=>String(x==null?NP:x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const ids=['docs','settings','providers','users','markets','communications'];
 const ROLE_LABELS={agent_hub:'Agent Hub',agent_relais:'Agent relais',agent_transitaire:'Transitaire',finance:'Finance',sourcing:'Sourcing',support:'Support',admin:'Administrateur'};
   const roleLabel=role=>role==='market_operator'?'Responsable ou collaborateur marché':ROLE_LABELS[role]??role??NP;
-  const STATE_LABELS={ACTIVE:'Actif',SUSPENDED:'Suspendu',REVOKED:'Retiré',PENDING:'En attente',EXPIRED:'Expiré',INACTIVE:'Inactif'};
+  const STATE_LABELS={ACTIVE:'Actif',SUSPENDED:'Suspendu',REVOKED:'Retiré',PENDING:'En attente',EXPIRED:'Expiré',INACTIVE:'Inactif',active:'Actif',suspended:'Suspendu',pending:'En attente',inactive:'Inactif'};
   const stateLabel=value=>STATE_LABELS[value]??value??NP;
   const dayLabel=value=>{const at=new Date(value??NaN);return Number.isFinite(at.getTime())?at.toLocaleDateString('fr-FR',{timeZone:'UTC'}):NP;};
   const STAFF_ROLES=['admin','agent_hub','agent_relais','agent_transitaire','market_operator','finance','sourcing'];

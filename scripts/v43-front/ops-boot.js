@@ -7,7 +7,15 @@
     if (!r.ok) { const e = new Error(url + ' -> ' + r.status); e.status = r.status; throw e; }
     return r.json();
   };
-  const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Supervision non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès à la supervision des opérations.</p></section>'; };
+  // Plusieurs marchés, aucun choisi : proposer le marché plutôt qu'annoncer un refus.
+  const denied = () => {
+    main.innerHTML = '<section class="panel" data-v43-denied><h2>Supervision non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès à la supervision des opérations.</p></section>';
+    let select = null; try { select = window.parent !== window ? window.parent.document?.getElementById('market') : null; } catch (e) { select = null; }
+    const codes = select && (!select.value || select.value === 'ALL') ? [...(select.options || [])].filter(o => /^[A-Z]{2}$/.test(o.value)) : [];
+    if (codes.length < 2) return;
+    main.innerHTML = '<section class="panel" data-v43-choose-market><h2>Chaîne opérationnelle</h2><p class="muted">Choisissez un marché.</p><div class="v43-market-choice">' + codes.map(o => '<button type="button" data-code="' + o.value + '">' + o.textContent.trim().replace(/[&<>"]/g, '') + '</button>').join('') + '</div></section>';
+    main.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => { select.value = b.dataset.code; select.dispatchEvent(new window.parent.Event('change', { bubbles: true })); }));
+  };
   let state = null, filter = { phase: null, health: null }, busy = false;
   const draw = () => {
     main.dataset.compactMarket = state.market;

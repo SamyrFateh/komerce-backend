@@ -5,6 +5,12 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Revue de tous les écrans — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/atelier-net`.** Parcours automatique en Chromium sur le banc d'essai, écritures bloquées : responsables Cameroun et Comores (21 menus, leurs onglets), agent relais, agent et directeur Hub, transitaire, pages de connexion. Aucune erreur JavaScript, aucun refus serveur.
+**Défauts corrigés :** « Refacturation marchés » n'affichait jamais le relevé (hôte de montage absent) ; litiges clients refaits en liste avec traitement sous la ligne ; Finance, Ventes et Chaîne opérationnelle proposent le marché au lieu d'annoncer un refus quand plusieurs marchés sont suivis ; menu qui passait sous les choix de l'en-tête ; onglet « Exploitation » mort et bouton d'activité coupé retirés ; état brut `NOT_RECONCILED` traduit ; boutons de retenue douanière.
+**NON PROUVÉ :** les mêmes gestes par un vrai responsable sur komerce.co ; téléphone réel ; douchette, imprimante, écran mural.
+
 ## Offre locale refaite — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/offre-locale`.** Écran signalé par le propriétaire (liste à puces, boutons collés au texte). Deux listes : stock local, offres de prestataires ; recherche au-delà de dix lignes ; formulaire ouvert à la demande. Mêmes routes, mêmes droits. Robots de recette locaux adaptés. Film : l'étape Douane ne commence plus sur cet écran.
