@@ -9,6 +9,7 @@
 const root = '../../public/dashboards/v43/relay/';
 global.V43RelayReader = require(root + 'relay-reader.js');
 global.V43RelayViews = require(root + 'relay-views.js');
+global.V43RelaySession = require(root + 'relay-session.js');
 const S = require(root + 'relay-supervision.js');
 const view = (tab, more) => ({ tab, open: null, query: '', all: new Set(), notice: '', ...more });
 const order = (ref, more) => ({ ref, client: 'C1', market: 'KM', facts: { ready: 0, handed: 0, total: 2 }, ...more });
@@ -47,4 +48,10 @@ test('recherche et longues listes : dix lignes puis « Voir les 12 »', () => {
   const orders = Array.from({ length: 12 }, (_, i) => order('B' + i, { facts: { ready: 0, handed: 1, total: 1 } }));
   expect(S.html(R({ orders }), view('pickup'))).toContain('Voir les 12');
   expect((S.html(R({ orders }), view('pickup', { query: 'b11' })).match(/class="ref"/g) || []).length).toBe(1);
+});
+test('zone : la lettre du tri se voit dans les commandes prêtes et pendant la remise ; une ancienne référence n’en a pas', () => {
+  const orders = [order('CM-CM01-CGF3600', { facts: { ready: 2, handed: 0, total: 2 } }), order('K1ABC', { facts: { ready: 1, handed: 0, total: 1 } })];
+  const h = S.html(R({ orders }), view('pickup'));
+  expect(h.match(/class="zone"/g)).toHaveLength(1); expect(h).toContain('aria-label="Zone C">C<');
+  expect(S.html(R({ orders, opSession: { units: [], refs: ['CM-CM01-CGF3600'] } }), view('pickup')).match(/class="zone"/g)).toHaveLength(2);
 });

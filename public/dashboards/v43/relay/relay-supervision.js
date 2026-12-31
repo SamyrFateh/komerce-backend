@@ -42,6 +42,9 @@
   const card = (title, body, count) => '<section class="km-relais-card"><h2>' + title + (count ? ' <span>' + count + '</span>' : '') + '</h2>' + body + '</section>';
   const none = t => '<p class="none">' + t + '</p>';
   const ref = r => '<button type="button" class="ref" data-km-relais-order="' + E(r.ref) + '" data-market="' + E(r.market) + '">' + E(r.ref) + '</button>';
+  /** Zone de rangement au relais : la lettre du tri, en grand, pour savoir où chercher. */
+  const zone = r => { const l = root.V43RelaySession.letterOf(r); return l ? '<b class="zone" aria-label="Zone ' + l + '">' + l + '</b>' : ''; };
+  const placed = r => '<span class="placed">' + zone(r.ref) + ref(r) + '</span>';
   const act = (r, label, view) => (!r.can ? '' : '<button type="button" class="' + (view.open === r.key ? 'quiet' : 'primary') + '" data-km-relais-open="' + E(r.key) + '">' + (view.open === r.key ? 'Fermer' : label) + '</button>');
 
   function cash(L, view, hit) {
@@ -54,7 +57,7 @@
 
   function tri(L, view, hit) {
     const out = [];
-    const local = L.local.filter(hit).map(r => ({ cells: [ref(r), E(r.relay || '—'), r.items == null ? '—' : plural(r.items, 'article', 'articles'), act(r, 'Réceptionner', view)],
+    const local = L.local.filter(hit).map(r => ({ cells: [placed(r), E(r.relay || '—'), r.items == null ? '—' : plural(r.items, 'article', 'articles'), act(r, 'Réceptionner', view)],
       open: view.open === r.key && '<div class="step" data-wform="receiveLocal">' + hidden('target', r.market + '|' + r.ref) + hidden('local_received', '1')
         + '<p>Vérifiez que les articles sont bien au relais.</p>' + input('note', 'Référence ou observation', ' maxlength="500" required') + go('receiveLocal', 'Articles présents et contrôlés') + '</div>' }));
     if (local.length) out.push(card('Commandes du stock local', table(['Commande', 'Relais', 'Articles', ''], local, view, 'local'), local.length));
@@ -82,14 +85,15 @@
         + root.V43RelayViews.relayField(R, markets) + input('credential', 'Code de retrait du client') + go('sessionOpen', 'Vérifier le code') + '</div>');
     }
     const units = s.units || [];
-    return card('Remise en cours', (units.length ? '<ul class="units">' + units.map(u => '<li><b>' + E(u.ref) + '</b>' + (u.selected ? '<span class="state on">Vérifié</span>'
+    const found = (s.refs || []).map(r => '<li><span class="placed">' + zone(r) + '<b>' + E(r) + '</b></span></li>').join('');
+    return card('Remise en cours', (found ? '<ul class="units" aria-label="Où chercher">' + found + '</ul>' : '') + (units.length ? '<ul class="units">' + units.map(u => '<li><b>' + E(u.ref) + '</b>' + (u.selected ? '<span class="state on">Vérifié</span>'
       : '<span data-wform="sessionScan">' + hidden('code', 'ARTICLE:' + u.ref) + go('sessionScan', 'Article remis') + '</span>') + '</li>').join('') + '</ul>' : '')
       + '<div class="step" data-wform="sessionScan">' + input('code', 'Étiquette d’un article importé, s’il y en a') + go('sessionScan', 'Valider l’article', 'quiet') + '</div>'
       + '<div class="step end" data-wform="sessionConfirm">' + go('sessionConfirm', 'Confirmer la remise') + '</div><div class="step end" data-wform="sessionCancel">' + go('sessionCancel', 'Quitter', 'quiet') + '</div>');
   }
 
   function pickup(R, L, view, hit) {
-    const ready = L.ready.filter(hit).map(r => ({ cells: [ref(r), E(r.client), plural(r.ready, 'article prêt', 'articles prêts')] }));
+    const ready = L.ready.filter(hit).map(r => ({ cells: [placed(r), E(r.client), plural(r.ready, 'article prêt', 'articles prêts')] }));
     const done = L.done.filter(hit).map(r => ({ cells: [ref(r), E(r.client), r.total == null ? plural(r.handed, 'article remis', 'articles remis') : r.handed + ' sur ' + r.total + ' remis'] }));
     const heads = ['Commande', 'Client', 'Articles'];
     return (R.opSession || L.ready.length || L.toCollect ? session(R, L) : '')

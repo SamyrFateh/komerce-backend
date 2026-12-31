@@ -7,7 +7,10 @@
   'use strict';
   let S = null;
   const sum = k => (S ? S.orders.reduce((n, o) => n + (Number(o[k]) || 0), 0) : 0);
+  /** Lettre de zone d'une commande ou d'un article (référence V2) ; une ancienne référence n'en a pas, on n'en invente pas. */
+  const letterOf = ref => /^[A-Z]{2}-[A-Z]{2}(?:0[1-9]|[1-9][0-9])-([A-Z])[A-HJ-NP-Z2-9]{4}[0-9]{2}$/.exec(ref || '')?.[1] || null;
   const api = {
+    letterOf,
     prepare: ref => { S = { ref, authorized: false, id: null, orders: [] }; },
     opened: (id, orders) => { if (S) {
       S.id = id; S.authorized = true; S.waiting = false; S.note = ''; S.orders = Array.isArray(orders) ? orders : [];
