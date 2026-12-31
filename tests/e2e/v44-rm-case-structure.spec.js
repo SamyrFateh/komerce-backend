@@ -31,7 +31,7 @@ async function open(page, page_, capabilities, writes) {
 test('RM09 : litige passé en traitement et relu avec client.case.handle', async ({ page }) => {
   const writes = []; await open(page, 'clients', ['client.read', 'client.case.handle'], writes);
   const host = page.locator('#rm-client-case'); await expect(host).toContainText('Colis abîmé');
-  await host.locator('select[name="id"]').selectOption('d1'); await host.locator('select[name="status"]').selectOption('processing'); await host.locator('button[type="submit"]').click();
+  await host.getByRole('button', { name: 'Traiter' }).click(); await host.locator('select[name="status"]').selectOption('processing'); await host.locator('button[type="submit"]').click();
   await expect(host.locator('[data-rm-msg]')).toContainText('relu'); expect(writes[0]).toContain('/KM/client-cases/disputes/d1');
 });
 test('RM09 : sans client.case.handle, aucun poste litiges', async ({ page }) => {

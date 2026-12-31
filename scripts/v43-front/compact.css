@@ -866,3 +866,21 @@ body[data-relay-reading="shell"] #other-actions { display: none; }
 
 /* « Autres actions » s'aligne sur le contenu de la page. */
 body.km-compact-module[data-destination="finance"] #other-actions { padding-inline: 24px; box-sizing: border-box; }
+
+/* Litiges clients : liste de travail, formulaire ouvert sous la ligne traitée. */
+.rm-case-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.rm-case-head h2{margin:0}
+table.rm-case-table{width:100%;border-collapse:collapse}
+.rm-case-table :is(th,td){padding:9px 12px;text-align:left;border-bottom:1px solid #e6ded3;vertical-align:middle}
+.rm-case-table :is(th,td):nth-child(6){text-align:right}
+.rm-case-table button{min-height:36px;padding:6px 14px;border:1px solid #d9cfc0;border-radius:8px;background:#fff;color:#1d5b2a;font:inherit;font-weight:600;cursor:pointer}
+.rm-case-table button[type=submit]{background:#1d5b2a;border-color:#1d5b2a;color:#fff;justify-self:start}
+.rm-case-state{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#e8f3ea;color:#1d5b2a}
+.rm-case-state[data-state=open]{background:#fdeee5;color:#a5461c}.rm-case-state[data-state=processing]{background:#fff3d6;color:#7a5200}
+.rm-case-edit form{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr) max-content;gap:12px;align-items:end;margin:0}
+.rm-case-edit label{display:grid;gap:5px;font-weight:600}
+.rm-case-edit :is(select,textarea){box-sizing:border-box;width:100%;min-height:42px;padding:8px 10px;border:1px solid #d9cfc0;border-radius:8px;background:#fff;font:inherit}
+.rm-case-edit small{grid-column:1/-1}
+@media(max-width:899px){.rm-case-edit form{grid-template-columns:minmax(0,1fr)}.rm-case-table button{min-height:44px}}
+.v43-market-choice{display:flex;flex-wrap:wrap;gap:8px}
+.v43-market-choice button{min-height:44px;padding:8px 16px;border:1px solid #d9cfc0;border-radius:8px;background:#fff;color:#1d5b2a;font:inherit;font-weight:600;cursor:pointer}

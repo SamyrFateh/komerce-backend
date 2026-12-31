@@ -216,7 +216,7 @@ test.describe('Atelier économique V12d — desktop 1440',()=>{
     const posts=[];await mount(page,{search:'?market=KM',posts,observed:{truncated:false,products:[{product_name:'SKU témoin',observed_landed_cost:[
       {sku_reference:'SKU1',rail:'sea',unit_cost_kmf:7719.68,estimated_unit_cost_kmf:7000,observed_multiplier:1.5691,estimated_vs_real_pct:10.28,status:'DECISIONAL',observations:3,incomplete_lines:0,provisional_lines:0},
       {sku_reference:'SKU1',rail:'LOCAL_STOCK',unit_cost_kmf:5200,estimated_unit_cost_kmf:null,observed_multiplier:1.04,status:'INSUFFICIENT_OBSERVATIONS',observations:2,incomplete_lines:1,provisional_lines:0}]}]}});
-    await tab(page,'Prix de revient observés');await page.getByRole('button',{name:'Afficher les prix de revient'}).click();
+    await tab(page,'Prix de revient');await page.getByRole('button',{name:'Afficher les prix de revient'}).click();
     const actual=page.locator('.kmc-v7-metric').filter({hasText:'SKU témoin · SKU1 · Maritime'});
     await expect(actual).toContainText(/7\s*719,68 KMF/);await expect(actual).toContainText('Décisionnel');
     const local=page.locator('.kmc-v7-metric').filter({hasText:'SKU témoin · SKU1 · Stock local'});

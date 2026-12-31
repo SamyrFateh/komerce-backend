@@ -24,36 +24,40 @@
     const markets = marketsOf(caps);
     if (!markets.length) { host.innerHTML = ''; return null; }
     const ident = {}; host.__rmIdentity = ident; const live = () => host.__rmIdentity === ident;
-    let code = markets[0], data = null, err = null, msg = '', bad = false;
+    let code = markets[0], data = null, err = null, msg = '', bad = false, openId = null;
     const url = () => '/api/market-delegation/markets/' + encodeURIComponent(code) + '/client-cases/disputes';
     const load = async () => { const r = await call(fetchFn, url()); data = null; err = null; if (r.ok && Array.isArray(r.data.disputes) && r.data.market && r.data.market.code === code) data = r.data; else err = fail(r); };
     const draw = () => {
-      let h = '<section class="panel" data-rm-case><h2>Litiges clients</h2>' + (markets.length > 1 ? '<label>Marché <select data-rm-market>' + markets.map(c => '<option value="' + esc(c) + '"' + (c === code ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' : '<p class="muted">Marché ' + esc(code) + '</p>');
+      const can = !!data && (data.actor_capabilities || []).includes(CAP);
+      const row = d => '<tr><td><strong>' + esc(d.order_reference || '—') + '</strong></td><td>' + esc(TYPE[d.type] || d.type) + '</td><td>' + esc(d.level == null ? '—' : d.level) + '</td><td><span class="rm-case-state" data-state="' + esc(d.status) + '">' + esc(LABEL[d.status] || d.status) + '</span></td><td>' + esc(d.description || '—') + '</td>' + (can ? '<td><button type="button" data-rm-case-open="' + esc(d.id) + '" aria-expanded="' + (openId === d.id) + '">' + (openId === d.id ? 'Annuler' : 'Traiter') + '</button></td>' : '') + '</tr>'
+        + (can && openId === d.id ? '<tr class="rm-case-edit"><td colspan="6"><form data-rm-case-form><input type="hidden" name="id" value="' + esc(d.id) + '"><label>Nouveau statut <select name="status" required><option value="">Choisir…</option>' + (NEXT[d.status] || []).map(s => '<option value="' + s + '">' + LABEL[s] + '</option>').join('') + '</select></label><label class="rm-case-note">Note (obligatoire pour résoudre ou clore) <textarea name="resolution" rows="2" maxlength="2000"></textarea></label><button type="submit">Enregistrer</button><small class="muted">Le remboursement reste une décision centrale.</small></form></td></tr>' : '');
+      let h = '<section class="panel" data-rm-case><div class="rm-case-head"><h2>Litiges clients</h2>' + (markets.length > 1 ? '<label>Marché <select data-rm-market>' + markets.map(c => '<option value="' + esc(c) + '"' + (c === code ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' : '') + '</div>';
       if (err) h += '<p class="notice" data-rm-error>Lecture impossible : ' + esc(err) + ' Aucune action n’est proposée.</p>';
       else if (!data.disputes.length) h += '<p class="muted" data-rm-empty>Aucun litige sur ce marché.</p>';
-      else {
-        h += '<table><thead><tr><th>Commande</th><th>Type</th><th>Niveau</th><th>Statut</th><th>Description</th></tr></thead><tbody>' + data.disputes.map(d => '<tr><td>' + esc(d.order_reference || '—') + '</td><td>' + esc(TYPE[d.type] || d.type) + '</td><td>' + esc(d.level == null ? '—' : d.level) + '</td><td>' + esc(LABEL[d.status] || d.status) + '</td><td>' + esc(d.description || '—') + '</td></tr>').join('') + '</tbody></table>';
-        if ((data.actor_capabilities || []).includes(CAP)) h += '<form data-rm-case-form><label>Litige <select name="id" required><option value="">Choisir…</option>' + data.disputes.map(d => '<option value="' + esc(d.id) + '">' + esc((d.order_reference || '—') + ' · ' + (LABEL[d.status] || d.status)) + '</option>').join('') + '</select></label>'
-          + '<label>Nouveau statut <select name="status" required><option value="">Choisir…</option>' + Object.keys(LABEL).map(s => '<option value="' + s + '">' + LABEL[s] + '</option>').join('') + '</select></label><label>Note factuelle (obligatoire pour résoudre ou clore) <textarea name="resolution" maxlength="2000"></textarea></label><button type="submit">Enregistrer</button></form><p class="muted">Le remboursement reste une décision centrale.</p>';
-      }
+      else h += '<table class="rm-case-table"><thead><tr><th>Commande</th><th>Type</th><th>Niveau</th><th>Statut</th><th>Description</th>' + (can ? '<th>Action</th>' : '') + '</tr></thead><tbody>' + data.disputes.map(row).join('') + '</tbody></table>';
       host.innerHTML = h + '<p class="muted" data-rm-msg role="status" data-state="' + (bad ? 'error' : 'ok') + '">' + esc(msg) + '</p></section>';
     };
     await load(); draw();
     host.addEventListener('change', async ev => {
       if (!live() || !ev.target.closest || !ev.target.closest('[data-rm-market]')) return;
-      code = ev.target.value; msg = ''; await load(); draw();
+      code = ev.target.value; msg = ''; openId = null; await load(); draw();
+    });
+    host.addEventListener('click', ev => {
+      const b = live() && ev.target.closest && ev.target.closest('[data-rm-case-open]'); if (!b) return;
+      openId = openId === b.dataset.rmCaseOpen ? null : b.dataset.rmCaseOpen; msg = ''; bad = false; draw();
+      if (openId && host.querySelector) host.querySelector('[data-rm-case-form] select')?.focus();
     });
     host.addEventListener('submit', async ev => {
       const f = ev.target.closest && ev.target.closest('[data-rm-case-form]'); if (!f || !live()) return; ev.preventDefault();
       const d = fd(f), id = String(d.get('id') || ''), status = String(d.get('status') || ''), note = String(d.get('resolution') || '').trim();
-      const row = data && data.disputes.find(x => x.id === id), say = (t, b) => { msg = t; bad = b; draw(); };
+      const row = data && data.disputes.find(x => x.id === id), say = (t, b) => { msg = t; bad = b; draw(); const g = b && openId && host.querySelector ? host.querySelector('[data-rm-case-form]') : null; if (g) { g.elements.status.value = status; g.elements.resolution.value = note; } };
       if (!row || !LABEL[status]) return say('Choisissez un litige et un statut.', true);
       if (status !== row.status && !(NEXT[row.status] || []).includes(status)) return say('Transition ' + LABEL[row.status] + ' vers ' + LABEL[status] + ' non autorisée.', true);
       if (['resolved', 'closed'].includes(status) && !['resolved', 'closed'].includes(row.status) && note.length < 3) return say('Une note factuelle est requise pour résoudre ou clore.', true);
       const r = await call(fetchFn, url() + '/' + encodeURIComponent(id), 'PUT', { status, resolution: note || undefined });
       if (!r.ok) return say(fail(r), true);
       await load(); const after = data && data.disputes.find(x => x.id === id);
-      const ok = !!after && after.status === status; say(ok ? 'Litige ' + (row.order_reference || '') + ' passé à « ' + LABEL[status] + ' » et relu.' : 'Écriture acceptée mais la relecture ne la confirme pas : vérifiez le litige.', !ok);
+      const ok = !!after && after.status === status; if (ok) openId = null; say(ok ? 'Litige ' + (row.order_reference || '') + ' passé à « ' + LABEL[status] + ' » et relu.' : 'Écriture acceptée mais la relecture ne la confirme pas : vérifiez le litige.', !ok);
     });
     return { markets };
   }
