@@ -132,6 +132,12 @@ async function quotePublicCart(body) {
         variant_combo: item.variant_combo || null,
         unit_price_kmf: unit,
         line_total_kmf: unit * item.quantity,
+        // Prix décidé dans la monnaie du marché : même fait que la commande, jamais une conversion.
+        ...(item._market_price_snapshot?.local_currency === market.currency
+          && Number.isFinite(item._market_price_snapshot.local_effective_amount) ? {
+            unit_price_market: item._market_price_snapshot.local_effective_amount,
+            line_total_market: Math.round(item._market_price_snapshot.local_effective_amount * item.quantity * 1000) / 1000,
+          } : {}),
       };
     });
     const total = previewItems.reduce((sum, item) => sum + item.line_total_kmf, 0);
@@ -149,6 +155,10 @@ async function quotePublicCart(body) {
       transport_price_kmf: 0,
       discount_kmf: 0,
       total_kmf: total,
+      ...(previewItems.every(item => item.line_total_market != null) ? {
+        market_currency: market.currency,
+        total_market_amount: Math.round(previewItems.reduce((sum, item) => sum + item.line_total_market, 0) * 1000) / 1000,
+      } : {}),
       // Ne correspond à aucune commande, aucun compte et aucun relais.
     };
   } finally {

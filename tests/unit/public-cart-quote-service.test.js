@@ -68,6 +68,19 @@ describe('devis anonyme — prix et vente contrôlés côté serveur', () => {
     expect(client.release).toHaveBeenCalledTimes(1);
   });
 
+  test('le devis porte le prix décidé dans la monnaie du marché, multiplié par la quantité', async () => {
+    client.query.mockImplementation(async sql => sql.includes('FROM markets')
+      ? { rows: [{ id: 'market-2', code: 'CM', currency: 'XAF', lifecycle_status: 'ACTIVE' }] }
+      : { rows: sql.includes('SELECT p.id FROM products') ? [{ id: ID }] : [] });
+    applyActiveMarketPricesToCheckoutItems.mockImplementation(async (_client, { items }) => {
+      items[0]._market_price_snapshot = { local_effective_amount: 10653, local_currency: 'XAF' };
+      return { total_kmf: 15980 };
+    });
+    const result = await quotePublicCart({ ...payload(), market_code: 'CM', items: [{ product_id: ID, quantity: 2 }] });
+    expect(result).toMatchObject({ market_currency: 'XAF', total_market_amount: 21306, total_kmf: 15980 });
+    expect(result.items[0]).toMatchObject({ unit_price_market: 10653, line_total_market: 21306 });
+  });
+
   test('refuse une modification de prix entre aperçu et génération PDF', async () => {
     await expect(quotePublicCart({ ...payload(), expected_total_kmf: 8016 }))
       .rejects.toMatchObject({ code: 'quote_price_changed', status: 409 });
