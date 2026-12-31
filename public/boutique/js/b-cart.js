@@ -31,7 +31,7 @@ import {
 import { scrollToCategorySection } from './b-catalog.js';
 import {
   sanitize, fmt, fmtPrice, optimizeImgUrl,
-  productEmoji, _currency, apiGet, apiPost, announce,
+  productEmoji, _currency, apiGet, apiPost, announce, marketPlace,
   productImageFallbackAttr, imageRemoveOnErrorAttr,
 }                         from './b-utils.js';
 import { fmtLocalProductPrice, fmtLocalLinesTotal, fmtMarketAmount } from './b-market-price-format.js';
@@ -1328,7 +1328,7 @@ export function cleanupCartSnapshotDom() {
         <div class="k-cart-empty">
           <div class="k-cart-empty-icon">🧺</div>
           <p class="k-cart-empty-title">Votre panier est vide</p>
-          <p class="k-cart-empty-sub">Découvrez notre sélection de produits livrés aux Comores.</p>
+          <p class="k-cart-empty-sub">Découvrez notre sélection de produits${marketPlace() ? ` livrés ${marketPlace()}` : ''}.</p>
           <button type="button" class="k-cart-empty-cta" id="k-cart-empty-shop">
             🛍️ Découvrir la boutique
           </button>
