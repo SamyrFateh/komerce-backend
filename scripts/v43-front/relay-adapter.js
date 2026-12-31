@@ -133,8 +133,9 @@
       }
       orders = { orders: all, total: all.length };
     } else orders = await fetchJson('/api/relay/orders?limit=50' + scopeQuery);
-    // Responsable habilité à encaisser : la liste par défaut commence à l'expédition et tait les paiements attendus.
-    if (!context && execution(caps)?.cash.length) {
+    // La liste par défaut commence à l'expédition et tait les paiements attendus : on les relit pour le responsable
+    // habilité à encaisser et pour l'administrateur, qui les suit sans pouvoir encaisser à la place du relais.
+    if (!context && (caps.role === 'admin' || execution(caps)?.cash.length)) {
       const due = await optional('/api/relay/orders?limit=100&status=pending' + scopeQuery);
       const seen = new Set((orders.orders || []).map($o => $o.id)), more = (due?.orders || []).filter($o => !seen.has($o.id));
       orders = { ...orders, orders: [...(orders.orders || []), ...more] };
