@@ -105,7 +105,9 @@ test.describe('E-SEARCH — Recherche catalogue', () => {
     await expect(dropdown).toHaveClass(/open/, { timeout: 5_000 });
 
     // Clic en dehors du champ de recherche
-    await page.locator('#k-hero').click({ force: true });
+    // (sur mobile, la recherche ouverte recouvre le hero : viser le menu ou le catalogue)
+    const nav = page.locator('#k-bnav button:has-text("Boutique")');
+    await (await nav.isVisible() ? nav : page.locator('#k-hero')).click({ force: true });
     await expect(dropdown).not.toHaveClass(/open/, { timeout: 3_000 });
   });
 });

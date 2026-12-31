@@ -147,6 +147,14 @@ describe('renderProductCard — suggestion canonique', () => {
 });
 
 describe('renderAddControl — compatibilité', () => {
+  it('Favoris : jamais de quantité, seulement « déjà au panier » qui ouvre le panier', () => {
+    expect(renderAddControl('1', 0, 'Chaise', 'favorite')).toContain('data-action="add"');
+    const inCart = renderAddControl('1', 2, 'Chaise', 'favorite');
+    expect(inCart).toContain('data-action="review"');
+    expect(inCart).toContain('✓');
+    expect(inCart).not.toMatch(/k-add-qty|k-add-minus|data-action="(in|de)crement"/);
+  });
+
   it('accepte encore un nombre pour les consommateurs historiques', () => {
     expect(renderAddControl('1', 0, 'Chaise', 'grid')).toContain('k-card-add-plus');
     expect(renderAddControl('1', 2, 'Chaise', 'grid')).toContain('k-add-qty');

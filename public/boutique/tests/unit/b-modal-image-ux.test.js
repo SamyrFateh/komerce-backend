@@ -278,6 +278,23 @@ describe('b-modal-image-ux', () => {
       expect(document.querySelector('.k-modal-fullscreen').classList.contains('is-open')).toBe(false);
     });
 
+    test('le retour du téléphone quitte la photo : elle a sa propre étape, au-dessus de la fiche', () => {
+      window.history.replaceState({ kModal: true }, '');
+      buildModalDom(3);
+      setupImageUX();
+      document.querySelector('.k-modal-view-full').click();
+      expect(window.history.state).toEqual({ kModal: true, kZoom: true });
+      const back = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+      window.dispatchEvent(new PopStateEvent('popstate', { state: { kModal: true } }));
+      expect(document.querySelector('.k-modal-fullscreen').classList.contains('is-open')).toBe(false);
+      expect(back).not.toHaveBeenCalled();
+      document.querySelector('.k-modal-view-full').click();
+      document.querySelector('.k-modal-fullscreen-close').click();
+      expect(back).toHaveBeenCalledTimes(1);
+      back.mockRestore();
+      window.history.replaceState(null, '');
+    });
+
     test('aucune image -> le clic ne fait rien (pas de lightbox vide)', () => {
       buildModalDom(0);
       setupImageUX();

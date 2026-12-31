@@ -375,6 +375,13 @@ describe('b-catalog — rendu et pagination', () => {
     expect(mockBus.emit).toHaveBeenCalledWith('catalog:cat-changed', 'Maison');
   });
 
+  test('appuyer dans la liste de résultats ne retire pas le focus du champ (sinon la recherche se replie avant le clic)', () => {
+    catalog.setupSearch();
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    mockDom.searchDrop.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
   test('setActiveCat clôt la recherche active avant de changer d’univers', () => {
     mockState.products = [
       product(1, 'Mode', { name: 'Chemise' }),

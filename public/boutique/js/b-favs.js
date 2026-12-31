@@ -75,7 +75,7 @@ export function renderFavView() {
 
   // Réutilise le renderer canonique : même DOM, même synthèse multi-lignes,
   // même fail-closed variantes et aucun template Favoris divergent.
-  const cardsHTML = favProducts.map((product) => renderProductCard(product)).join('');
+  const cardsHTML = favProducts.map((product) => renderProductCard(product, { variant: 'favorite' })).join('');
 
   const promoBanner = promoFavs.length > 0
     ? `<div class="k-fav-promo-banner">

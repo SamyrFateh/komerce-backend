@@ -192,7 +192,7 @@ module.exports = defineConfig({
     // explicitement ici pour ne pas les rejouer en double, sans session.
     {
       name: 'Desktop Chrome',
-      testIgnore: ['**/authenticated/**', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
+      testIgnore: ['**/authenticated/**', '**/mobile-gestures.spec.js', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },
@@ -201,7 +201,7 @@ module.exports = defineConfig({
     },
     {
       name: 'Desktop Firefox',
-      testIgnore: ['**/authenticated/**', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
+      testIgnore: ['**/authenticated/**', '**/mobile-gestures.spec.js', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
       use: {
         ...devices['Desktop Firefox'],
         viewport: { width: 1280, height: 800 },
@@ -210,7 +210,7 @@ module.exports = defineConfig({
     },
     {
       name: 'Desktop Safari',
-      testIgnore: ['**/authenticated/**', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
+      testIgnore: ['**/authenticated/**', '**/mobile-gestures.spec.js', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
       use: {
         ...devices['Desktop Safari'],
         viewport: { width: 1280, height: 800 },
@@ -218,10 +218,22 @@ module.exports = defineConfig({
       },
     },
 
+    // ── Gestes au doigt — les tailles de téléphone sont dans le spec ─────────
+    {
+      name: 'Gestes Android',
+      testMatch: '**/mobile-gestures.spec.js',
+      use: { ...devices['Galaxy S9+'], locale: 'fr-FR' },
+    },
+    {
+      name: 'Gestes iPhone',
+      testMatch: '**/mobile-gestures.spec.js',
+      use: { ...devices['iPhone 14'], locale: 'fr-FR' },
+    },
+
     // ── Mobile (la boutique est mobile-first — diaspora comorienne) ─────────
     {
       name: 'Mobile Chrome',
-      testIgnore: ['**/authenticated/**', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
+      testIgnore: ['**/authenticated/**', '**/mobile-gestures.spec.js', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
       use: {
         ...devices['Pixel 7'],
         locale: 'fr-FR',
@@ -229,7 +241,7 @@ module.exports = defineConfig({
     },
     {
       name: 'Mobile Safari',
-      testIgnore: ['**/authenticated/**', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
+      testIgnore: ['**/authenticated/**', '**/mobile-gestures.spec.js', '**/modal-mdm9-gallery-layout.spec.js', '**/modal-geometry.spec.js', '**/modal-visual-regression.spec.js', '**/hero-geometry.spec.js', '**/modal-backtop-zindex.spec.js', '**/csp-fronts.spec.js', '**/visual-geometry-audit.spec.js'],
       use: {
         ...devices['iPhone 14'],
         locale: 'fr-FR',

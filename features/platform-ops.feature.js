@@ -72,6 +72,7 @@ module.exports = {
       'js/b-bus.js',
       'js/b-utils.js',
       'js/b-scroll-owner.js',
+      'js/b-back.js',
       'index.html',
     ],
       tests: [

@@ -105,13 +105,21 @@ Responsable : Claude. Périmètre : styles de la boutique uniquement.
 - **Jeux de données :** le robot canonique est `g13-catalogue-seed` (workflow « G13 catalogue seed »). Ne pas en créer un second.
 - **Prochaine action :** produits de recette en vente, puis commande complète sur le staging.
 
+## Boutique mobile : recette au doigt et bouton retour — 31/12/2026 (Opus)
+
+- **Demande du propriétaire :** toute la boutique jouée, tous les gestes. Harnais Playwright existant complété (`mobile-gestures.spec.js`, 6 tailles Android, 4 iPhone), aucune écriture.
+- **Défauts corrigés :** toucher un résultat de recherche n'ouvrait rien ; le retour depuis une photo agrandie fermait aussi la fiche ; le retour depuis le panier, la commande, l'aide ou un rayon pouvait quitter la boutique.
+- **Règle de retour (propriétaire) :** un appui = l'écran d'avant ; on ne sort que depuis l'accueil. Autorité unique : `js/b-back.js`.
+- **Favoris (propriétaire) :** pas de quantité ; « + », ou « ✓ » si le produit est déjà au panier (ouvre le panier).
+- **Périmètre :** `public/boutique`. Responsable : Opus. Prochaine action : visa du propriétaire, fusion, essai sur son téléphone.
+
 ## Boutique mobile : onglets bloqués au défilement — 31/12/2026 (Opus)
 
 - **Signalé par le propriétaire sur son téléphone, reproduit sur staging :** Favoris, Commandes, Partages et Komerce ne défilaient pas.
 - **Causes :** `overflow-x: hidden` sur html et body faisait de body une zone de défilement vide, où `overscroll-behavior: none` arrêtait le geste (Chrome et Samsung récents ; règles de mai 2026). Sur Komerce, le rendu différé du catalogue remettait en plus la cage du pager.
 - **Révélés par la correction, corrigés aussi :** en-tête transparent hors Boutique ; page qui glissait derrière la fiche et le panier.
 - **Affichage :** Favoris et Commandes sans cadre dans un cadre, vide du bas retiré.
-- **Périmètre :** `public/boutique`. Responsable : Opus. Prochaine action : visa du propriétaire, fusion, puis essai sur son téléphone.
+- **Périmètre :** `public/boutique`. Responsable : Opus. Fusionné (#5994), en ligne sur staging.
 
 ## Boutique blanche, achat en mangue lumineuse — 31/12/2026 (Opus)
 

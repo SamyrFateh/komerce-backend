@@ -62,6 +62,7 @@ jest.mock('../../js/b-subcat.js', () => ({
   initFlatSubcat: mockInitFlatSubcat,
   renderSubcatChips: jest.fn(),
 }));
+jest.mock('../../js/b-back.js', () => ({ setupBack: jest.fn() }));
 jest.mock('../../js/b-modal.js', () => ({
   openModal: jest.fn(), closeModal: jest.fn(), modalGoBack: jest.fn(),
   setupModal: mockSetupModal,

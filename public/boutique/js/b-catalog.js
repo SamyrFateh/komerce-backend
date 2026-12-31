@@ -1026,6 +1026,9 @@ function setupSearch() {
       renderSearchDropdown(results.slice(0, 8));
     }, 250);
   });
+  // Sur mobile la recherche se replie dès que le champ perd le focus : sans ceci,
+  // l'appui sur un résultat la replie avant le clic et rien ne s'ouvre.
+  dom.searchDrop.addEventListener('mousedown', (e) => e.preventDefault());
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.k-search')) dom.searchDrop.classList.remove('open');
   });
@@ -1057,6 +1060,7 @@ function renderSearchDropdown(results) {
       // Le faire AVANT openModal(), qui verrouille ce scroll pour le PDP.
       // Sinon le pager peut neutraliser l'ouverture de la fiche produit.
       _resetSearchFilter();
+      dom.searchInput.blur(); // replie la recherche et le clavier
       openModal(productId);
     });
   });

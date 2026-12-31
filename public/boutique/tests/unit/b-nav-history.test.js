@@ -12,7 +12,7 @@
  * @status        production
  * @owner         public/boutique/tests/unit/b-nav-history.test.js
  * @purpose       G-03/G-04 — un clic d'onglet pose une entrée d'historique
- *                (push depuis la Boutique, replace entre onglets) ; le
+ *                (une par onglet traversé) ; le
  *                retour Android (popstate) restaure l'onglet précédent au
  *                lieu de quitter le site ; le popstate de la fiche produit
  *                (kModal) et une fiche ouverte restent prioritaires et ne
@@ -96,8 +96,8 @@ describe('setupBnav — historique des onglets (G-03/G-04)', () => {
     expect(renderTrackView).toHaveBeenCalledWith(options);
     expect(document.body.classList.contains('k-view-track')).toBe(true);
     expect(window.history.state.kTab).toBe('track');
-    expect(previous ? replaceSpy : pushSpy).toHaveBeenCalledWith({ kTab: 'track' }, '');
-    expect(previous ? pushSpy : replaceSpy).not.toHaveBeenCalled();
+    expect(pushSpy).toHaveBeenCalledWith(expect.objectContaining({ kTab: 'track', kUp: previous ? 2 : 1 }), '');
+    expect(replaceSpy).not.toHaveBeenCalled();
   });
 
   test("Boutique -> clic Favoris : pushState({kTab:'fav'})", () => {
@@ -106,21 +106,30 @@ describe('setupBnav — historique des onglets (G-03/G-04)', () => {
 
     document.querySelector('[data-tab="fav"]').click();
 
-    expect(pushSpy).toHaveBeenCalledWith({ kTab: 'fav' }, '');
+    expect(pushSpy).toHaveBeenCalledWith(expect.objectContaining({ kTab: 'fav', kUp: 1 }), '');
     expect(renderFavView).toHaveBeenCalled();
   });
 
-  test("Favoris -> clic Commandes : replaceState({kTab:'track'}), pas de push", () => {
+  test('Favoris -> Commandes : le retour revient à Favoris, puis à la Boutique', () => {
     setupBnav();
     document.querySelector('[data-tab="fav"]').click();
-    const pushSpy = jest.spyOn(window.history, 'pushState');
-    const replaceSpy = jest.spyOn(window.history, 'replaceState');
-
+    const favorites = window.history.state;
     document.querySelector('[data-tab="track"]').click();
+    expect(window.history.state).toMatchObject({ kTab: 'track', kUp: 2 });
+    window.dispatchEvent(new PopStateEvent('popstate', { state: favorites }));
+    expect(document.body.classList.contains('k-view-fav')).toBe(true);
+  });
 
-    expect(replaceSpy).toHaveBeenCalledWith({ kTab: 'track' }, '');
-    expect(pushSpy).not.toHaveBeenCalled();
-    expect(renderTrackView).toHaveBeenCalled();
+  test('un onglet déjà traversé remonte à son étape, la Boutique consomme tout', () => {
+    setupBnav();
+    const back = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+    const go = jest.spyOn(window.history, 'go').mockImplementation(() => {});
+    document.querySelector('[data-tab="fav"]').click();
+    document.querySelector('[data-tab="track"]').click();
+    document.querySelector('[data-tab="fav"]').click();
+    expect(back).toHaveBeenCalledTimes(1);
+    document.querySelector('[data-tab="shop"]').click();
+    expect(go).toHaveBeenCalledWith(-2);
   });
 
   test("popstate avec state=null depuis Favoris -> revient à la Boutique", () => {
@@ -184,7 +193,7 @@ describe('setupBnav — historique des onglets (G-03/G-04)', () => {
 
     document.querySelector('[data-tab="komerce"]').click();
 
-    expect(pushSpy).toHaveBeenCalledWith({ kTab: 'komerce' }, '');
+    expect(pushSpy).toHaveBeenCalledWith(expect.objectContaining({ kTab: 'komerce', kUp: 1 }), '');
     expect(openMonKomerce).toHaveBeenCalledWith(undefined);
   });
 });

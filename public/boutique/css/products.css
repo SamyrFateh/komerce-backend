@@ -285,6 +285,19 @@
   min-width: 18px;
 }
 
+/* Favoris : produit déjà au panier — même rond que le « + », un appui ouvre le panier. */
+.k-card-add.is-in-cart {
+  background: var(--state-positive);
+  border-color: var(--state-positive);
+}
+.k-card-add-check {
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
 /* Plusieurs lignes variantes : ce contrôle n'est volontairement pas un
    stepper agrégé. Il mène aux lignes exactes du panier et doit donc être
    visuellement distinct du vrai − qty +. */

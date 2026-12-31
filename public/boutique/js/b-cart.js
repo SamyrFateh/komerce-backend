@@ -501,14 +501,16 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
       const nameEl = control.closest('.k-card')?.querySelector('.k-card-name');
       const safeName = nameEl ? sanitize(nameEl.textContent || '') : '';
       const summary = getProductCartSummary(state.cart, pid);
-      const canAdjust = summary.totalQty > 0 && summary.canQuickAdjust;
-      const hasMultipleLines = summary.totalQty > 0 && !summary.canQuickAdjust;
+      const isFavoriteCard = Boolean(control.closest('#k-fav-grid'));
+      const canAdjust = summary.totalQty > 0 && !isFavoriteCard && summary.canQuickAdjust;
+      const hasMultipleLines = summary.totalQty > 0 && !isFavoriteCard && !summary.canQuickAdjust;
 
+      control.classList.toggle('is-in-cart', isFavoriteCard && summary.totalQty > 0);
       control.classList.toggle('in-cart', canAdjust);
       control.classList.toggle('has-multiple-lines', hasMultipleLines);
       const lines = String(summary.lineCount);
       if (control.dataset.cartLines !== lines) control.dataset.cartLines = lines;
-      const html = renderAddControl(pid, summary, safeName, 'grid');
+      const html = renderAddControl(pid, summary, safeName, isFavoriteCard ? 'favorite' : 'grid');
       // Preserve the actual touch targets while only the quantity changes.
       const next = document.createElement('template');
       next.innerHTML = html;
