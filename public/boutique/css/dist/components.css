@@ -15362,7 +15362,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 
 .ck-confirm-main { font-size: .88rem; font-weight: 900; }
-.ck-confirm-subtext { color: var(--action-commerce-text); font-size: 12px; opacity: .72; }
+.ck-confirm-subtext { color: var(--action-commerce-text); font-size: 12px; opacity: .85; }
 
 /* Ã¢â€â‚¬Ã¢â€â‚¬ Informations secondaires Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
@@ -15814,11 +15814,9 @@ body.k-id-scroll-lock { overflow: hidden; }
   margin: -14px -14px 19px;
   padding: 27px 24px 29px;
   border: 0;
-  border-bottom: 2px solid var(--coral);
+  border-bottom: 1px solid rgba(31,48,36,.10);
   border-radius: 20px 20px 0 0;
-  background:
-    radial-gradient(circle at 94% 12%, rgba(23,35,28,.17) 0, rgba(23,35,28,0) 43%),
-    linear-gradient(110deg, var(--cream-peach), var(--checkout-cream) 88%);
+  background: var(--white);
   color: var(--text);
   font-size: clamp(1.26rem, 2vw, 1.58rem);
   line-height: 1.18;
@@ -15831,7 +15829,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   position: absolute;
   inset: 0 auto 0 0;
   width: 5px;
-  background: var(--coral);
+  background: var(--commerce-yellow);
   border-radius: 0 4px 4px 0;
 }
 
@@ -15881,12 +15879,9 @@ body.k-id-scroll-lock { overflow: hidden; }
   gap: 14px;
   margin: 17px 0 0;
   padding: 20px 17px 20px 21px;
-  border: 1px solid rgba(23,35,28,.17);
+  border: 1px solid var(--border);
   border-radius: 17px;
-  background:
-    radial-gradient(circle at 96% 3%, rgba(23,35,28,.10), rgba(23,35,28,0) 45%),
-    linear-gradient(110deg, var(--checkout-sel-bg), var(--checkout-chip-active-bg));
-  box-shadow: 0 8px 22px rgba(23,35,28,.09);
+  background: var(--white);
 }
 .ck-recap-subtotal::before {
   content: "";
@@ -15896,7 +15891,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   bottom: 13px;
   width: 4px;
   border-radius: 0 4px 4px 0;
-  background: var(--coral);
+  background: var(--commerce-yellow);
 }
 .ck-recap-subtotal-caption { color: var(--text); font-size: .88rem; font-weight: 850; }
 .ck-recap-subtotal-caption small {
@@ -15931,6 +15926,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   font-size: 12px;
   font-weight: 700;
 }
+.ck-checkout-trust i { margin-right: 3px; font-style: normal; color: var(--cta-green); }
 .ck-checkout-trust span + span { border-left: 1px solid rgba(31,48,36,.12); }
 
 .k-order-overlay.open .k-ck-guest-hint {
@@ -15991,9 +15987,9 @@ body.k-id-scroll-lock { overflow: hidden; }
   transition: transform .17s ease, box-shadow .17s ease, border-color .17s ease, background-color .17s ease;
 }
 .k-order-overlay.open .ck-pay-chip--active {
-  border-color: var(--coral);
-  background: var(--checkout-sel-bg);
-  box-shadow: 0 0 0 1px rgba(23,35,28,.30), 0 9px 25px rgba(23,35,28,.12);
+  border-color: var(--commerce-yellow);
+  background: color-mix(in srgb, var(--commerce-yellow) 12%, var(--white));
+  box-shadow: 0 0 0 1px var(--commerce-yellow);
 }
 .k-order-overlay.open .ck-pay-chip .ck-chip-icon {
   display: grid;
@@ -16019,8 +16015,8 @@ body.k-id-scroll-lock { overflow: hidden; }
   width: 19px;
   height: 19px;
   border-radius: 50%;
-  background: var(--coral);
-  color: var(--white);
+  background: var(--commerce-yellow);
+  color: var(--text);
   font-size: 12px;
   font-weight: 900;
 }
@@ -16151,15 +16147,11 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-recap-subtotal {
     margin: 7px 0 0;
     padding: 12px 13px;
-    border-color: var(--border);
     border-radius: 14px;
-    background: linear-gradient(110deg,var(--cream-amber-bg),var(--cream-warm));
-    box-shadow: none;
   }
   .k-order-overlay.open .ck-recap-subtotal::before {
     top: 10px;
     bottom: 10px;
-    background: var(--text);
   }
   .k-order-overlay.open .ck-recap-subtotal-caption { font-size: .76rem; }
   .k-order-overlay.open .ck-recap-subtotal-caption small {
@@ -16265,8 +16257,6 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-final-total strong { font-size: 1.1rem; }
   .k-order-overlay.open .ck-confirm-btn:not(:disabled) {
     min-height: 54px;
-    background: var(--checkout-accent-deep);
-    color: var(--white);
     box-shadow: var(--shadow-md);
   }
   .k-order-overlay.open .ck-confirm-btn {
@@ -16276,14 +16266,13 @@ body.k-id-scroll-lock { overflow: hidden; }
     border-radius: 14px;
   }
   .k-order-overlay.open .ck-confirm-main { font-size: .85rem; }
-  .k-order-overlay.open .ck-confirm-btn:not(:disabled) .ck-confirm-subtext {
-    color: var(--white);
-  }
 }
 
 /* Lien de carte : une vraie cible, sans grossir la ligne. */
 .ck-relais-map-link { display: inline-flex; align-items: center; min-height: 44px; }
-.ck-relais-summary--todo { border-color: var(--coral-dark); }
+/* L'étape qui attend le client porte la mangue ; une étape faite redevient neutre. */
+.k-order-overlay.open .ck-relais-section .ck-relais-summary--todo { border-color: var(--commerce-yellow); background: color-mix(in srgb, var(--commerce-yellow) 12%, var(--white)); }
+.ck-relais-summary--todo .ck-step-header-change { border-color: var(--commerce-yellow); background: var(--commerce-yellow); }
 .ck-chip-why { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
 .ck-chip-why[hidden] { display: none; }
 

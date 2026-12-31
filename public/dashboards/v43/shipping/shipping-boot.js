@@ -107,9 +107,8 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   const A = window.V43ShippingAdapter;
   const entry = new URLSearchParams(location.search);
   const fromHub = embedded ? Boolean(reference) : entry.get('from') === 'hub';
-  const fromRecipe = !embedded && entry.has('recette');
-  const initialMarket = embedded ? market : fromHub || fromRecipe ? entry.get('market') : undefined;
-  const initialJourney = embedded ? reference : fromRecipe ? entry.get('shipment') : fromHub ? entry.get('reference') : null;
+  const initialMarket = embedded ? market : fromHub ? entry.get('market') : undefined;
+  const initialJourney = embedded ? reference : fromHub ? entry.get('reference') : null;
   async function load(market) {
     const next = await A.load(fetchJson, { market, fromHub });
     if (next.transit && (['admin', 'agent_hub', 'agent_transitaire'].includes(next.role) || clears(next))) {
@@ -172,16 +171,10 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   }
   try {
     const safeRef = value => /^[A-Za-z0-9_-]{1,80}$/.test(value || '');
-    if (fromRecipe && (!['G07','G08'].includes(entry.get('recette')) || !/^[A-Z]{2}$/.test(initialMarket || '')
-      || ![initialJourney, entry.get('box'), entry.get('order')].every(safeRef))) { denied(); return; }
     state = await load(initialMarket);
     if (state.denied) { denied(); return; }
     if (initialJourney && state.transit) state.journey = await readExactJourney(state.market, initialJourney);
-    if (fromRecipe && (state.market !== initialMarket || state.journey?.shipment?.reference !== initialJourney
-      || !state.journey?.hub_units?.some(unit => unit.reference === entry.get('box')
-        && unit.contents?.some(line => line.order_ref === entry.get('order'))))) { denied(); return; }
     draw();
-    if (fromRecipe) [...main.querySelectorAll('[data-carrier-box]')].find(row => row.dataset.carrierBox === entry.get('box'))?.scrollIntoView?.();
     if (!embedded) document.addEventListener('click', ev => {
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }

@@ -20,7 +20,7 @@
 | `category-cutout-navigation.css` | 406 | components.css |
 | `category-cutout-navigation-desktop.css` | 583 | desktop.css |
 | `checkout-desktop-v2.css` | 83 | checkout-desktop-v2.css |
-| `checkout-vertical-rail.css` | 1801 | components.css |
+| `checkout-vertical-rail.css` | 1790 | components.css |
 | `critical-home.css` | 1553 | critical-home.css |
 | `discovery-desktop-v2.css` | 165 | discovery-desktop-v2.css |
 | `discovery-rail.css` | 280 | components.css |
@@ -71,8 +71,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=309
  2. /boutique/css/dist/critical-home.css?v=21
- 3. /boutique/css/dist/components.css?v=755
- 4. /boutique/css/dist/components.css?v=755
+ 3. /boutique/css/dist/components.css?v=757
+ 4. /boutique/css/dist/components.css?v=757
  5. /boutique/css/dist/desktop.css?v=170
 ```
 

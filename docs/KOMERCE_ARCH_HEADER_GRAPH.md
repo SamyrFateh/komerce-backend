@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 928
-- Files with full headers: 835
+- Scanned code files: 927
+- Files with full headers: 834
 - Files with lite headers: 93
-- Files with any headers: 928
+- Files with any headers: 927
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2618
-- Edges: 12722
+- Graph nodes: 2614
+- Edges: 12709
 - DB tables: 296
-- Doctrines: 941
+- Doctrines: 938
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
@@ -57,7 +57,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - notification: 22
 - notifications: 2
 - operations: 11
-- orders: 49
+- orders: 48
 - payment: 33
 - payments: 1
 - platform-ops: 3
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 147
 - route-manifest: 1
 - schema: 1
-- service: 576
+- service: 575
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -457,7 +457,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/central-authority.js — central-authority-single-lookup (market-control-plane, high, full)
 - services/central-market-operation-service.js — central-market-operation-service (market-control-plane, high, full)
 - services/central-user-operation-service.js — central-user-operation-service (market-delegation, high, full)
-- services/checkout-observation-reader.js — checkout-observation-reader (orders, high, full)
 - services/client-360.js — canonical-client-360-service (admin-dashboard, high, full)
 - services/client-index.js — canonical-client-index-service (admin-dashboard, high, full)
 - services/client-notification-service.js — client-notification-service (notification, high, full)

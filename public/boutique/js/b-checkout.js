@@ -1251,7 +1251,7 @@ function _renderRelaisChoice(container, od, byIle, allIles) {
   const header = renderStepHeader({
     state:    'current',
     icon:     '📍',
-    label:    'Choisissez votre point de retrait',
+    label:    'Choisir un relais',
     sublabel: allIles.reduce((n, ile) => n + byIle[ile].length, 0) + ' points possibles',
     onChange: () => _openRelaisPicker(od, byIle, allIles, () => _onRelaisChosen(container, od, byIle, allIles)),
   });
@@ -2133,9 +2133,9 @@ export function renderCheckout() {
 
     const reassurance = document.createElement('div');
     reassurance.className = 'ck-checkout-trust';
-    reassurance.innerHTML = '<span>♢ Paiement sécurisé</span>'
-      + '<span>◈ Retrait protégé</span>'
-      + '<span>♡ Service client</span>';
+    reassurance.innerHTML = '<span><i aria-hidden="true">♢</i>Paiement sécurisé</span>'
+      + '<span><i aria-hidden="true">◈</i>Retrait protégé</span>'
+      + '<span><i aria-hidden="true">♡</i>Service client</span>';
     checkoutPrimary.appendChild(reassurance);
 
     if (od.checkoutSelection.source === 'personal-cart') {
@@ -2287,7 +2287,7 @@ export function renderCheckout() {
     /* ── 2b. Point relais ── */
     const sRelais = document.createElement('div');
     sRelais.className = 'ck-mobile-relay-heading';
-    sRelais.innerHTML = '<strong>Point de retrait</strong><span>Choisissez votre relais</span>';
+    sRelais.innerHTML = '<strong>Point de retrait</strong>';
     checkoutAside.appendChild(sRelais);
     const relaisSection = document.createElement('div');
     relaisSection.id = 'ck-relais-section';

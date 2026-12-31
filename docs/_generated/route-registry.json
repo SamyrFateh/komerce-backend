@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-30T15:01:58.145Z",
+  "generatedAt": "2026-12-31T08:41:00.205Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1112,
+  "count": 1111,
   "routes": [
     {
       "method": "GET",
@@ -1189,16 +1189,6 @@
       "mountPrefix": "/api/admin/economic",
       "localPath": "/variables/:key",
       "routeFile": "routes/economic.js",
-      "mountedFrom": [
-        "bootstrap/api-routes.js"
-      ]
-    },
-    {
-      "method": "GET",
-      "fullPath": "/api/admin/entities/checkout-observation/:marketCode",
-      "mountPrefix": "/api/admin/entities",
-      "localPath": "/checkout-observation/:marketCode",
-      "routeFile": "routes/admin-order-360.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

@@ -7642,13 +7642,6 @@
       {
         "feature": "dashboard",
         "category": "dash",
-        "declared": "dashboards/v43/records/records-recipe.css",
-        "resolvedPath": "public/dashboards/v43/records/records-recipe.css",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "dashboard",
-        "category": "dash",
         "declared": "dashboards/v43/records/records-reference.js",
         "resolvedPath": "public/dashboards/v43/records/records-reference.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -21761,13 +21754,6 @@
       {
         "feature": "orders",
         "category": "services",
-        "declared": "services/checkout-observation-reader.js",
-        "resolvedPath": "services/checkout-observation-reader.js",
-        "status": "resolved-in-technical-graph"
-      },
-      {
-        "feature": "orders",
-        "category": "services",
         "declared": "services/public-cart-quote-service.js",
         "resolvedPath": "services/public-cart-quote-service.js",
         "status": "resolved-in-technical-graph"
@@ -22022,13 +22008,6 @@
         "category": "tests",
         "declared": "tests/unit/guided-journey-route.test.js",
         "resolvedPath": "tests/unit/guided-journey-route.test.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "orders",
-        "category": "tests",
-        "declared": "tests/unit/checkout-observation-reader.test.js",
-        "resolvedPath": "tests/unit/checkout-observation-reader.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -22498,13 +22477,6 @@
         "category": "tests",
         "declared": "tests/unit/order-checkout-idempotency.test.js",
         "resolvedPath": "tests/unit/order-checkout-idempotency.test.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "orders",
-        "category": "tests",
-        "declared": "tests/unit/v43-checkout-observation.test.js",
-        "resolvedPath": "tests/unit/v43-checkout-observation.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -29393,14 +29365,6 @@
         "method": "GET",
         "path": "/api/admin/dashboard/unified/market/{id}",
         "routeFile": "routes/admin-dashboard-market.js",
-        "status": "resolved-owned"
-      },
-      {
-        "feature": "dashboard",
-        "entry": "GET /api/admin/entities/checkout-observation/:marketCode",
-        "method": "GET",
-        "path": "/api/admin/entities/checkout-observation/{id}",
-        "routeFile": "routes/admin-order-360.js",
         "status": "resolved-owned"
       },
       {
@@ -47754,10 +47718,6 @@
                 "targetFile": "services/order-reference-v2.js"
               },
               {
-                "sourceFileId": "routes/admin-order-360.js",
-                "targetFile": "services/checkout-observation-reader.js"
-              },
-              {
                 "sourceFileId": "routes/relay-dashboard.js",
                 "targetFile": "services/relay-return-request-service.js"
               },
@@ -63395,7 +63355,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2902
+        "filesObserved": 2899
       },
       "boutique": {
         "filesObserved": 234,
@@ -68220,8 +68180,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 810,
-        "technicalNodesOwned": 810,
+        "technicalNodesTotal": 809,
+        "technicalNodesOwned": 809,
         "technicalOrphans": 0
       },
       "dash": {
