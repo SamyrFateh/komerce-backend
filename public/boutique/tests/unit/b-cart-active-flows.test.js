@@ -39,6 +39,7 @@ jest.mock('../../js/b-utils.js', () => ({
   _currency: 'KMF',
   apiGet: mockApiGet,
   apiPost: mockApiPost,
+  announce: jest.fn(),
   PRODUCT_IMAGE_FALLBACK_URL: 'data:image/svg+xml,<svg/>',
   imageRemoveOnErrorAttr: jest.fn((host) => `data-k-remove-on-error=\"${host || ''}\"`),
   productImageFallbackAttr: jest.fn(() => 'onload="this.classList.add(\'k-img-ok\')" onerror="this.src=\'data:image/svg+xml,<svg/>\'"'),
@@ -241,88 +242,33 @@ test('P0 — un SKU explicite différent ne fusionne pas même avec un combo ide
   expect(state.cart.map(i => i.sku_id)).toEqual(['sku-m', 'sku-l']);
 });
 
-test('termine l’animation fly-to-cart et nettoie ses particules', () => {
+test('ajout : un halo bref et le compteur réagissent, rien ne vole ni ne reste', () => {
   const source = document.createElement('button');
-  source.getBoundingClientRect = () => ({ left: 10, top: 20, width: 20, height: 20 });
   dom.cartBtn.getBoundingClientRect = () => ({ left: 200, top: 40, width: 40, height: 40 });
-  // P1-fix (audit desktop 2026-07) : durée de vol 900ms → 500ms, pour que la
-  // particule libère la zone actions plus vite (owner : b-cart.js::flyToCart).
-  const timestamps = [1, 501];
-  global.requestAnimationFrame = jest.fn((callback) => {
-    callback(timestamps.shift() || 501);
-    return 1;
-  });
-
+  const before = document.body.querySelectorAll('*').length;
   addToCart(product(2, { image_url: '/img/p2.jpg' }), 1, source);
-  expect(document.body.querySelectorAll('[style*="z-index: 9998"]')).toHaveLength(6);
-  // Décollage : 350ms → 150ms.
-  jest.advanceTimersByTime(150);
+  expect(dom.cartBtn.classList.contains('cart-added')).toBe(true);
   expect(dom.cartBadge.classList.contains('bump')).toBe(true);
-  // Nettoyage post-impact : 200ms → 120ms.
-  jest.advanceTimersByTime(120);
-  expect(document.body.querySelectorAll('[style*="z-index: 9998"]')).toHaveLength(0);
-  // Verrouille aussi la classe stable utilisée par les oracles Playwright
-  // (assertNoOverlayOnActions) : l'élément doit être identifiable et
-  // effectivement retiré du DOM après nettoyage.
-  expect(document.body.querySelectorAll('.k-fly-particle')).toHaveLength(0);
+  expect(document.body.querySelectorAll('[style*="position: fixed"]')).toHaveLength(0);
+  expect(document.body.querySelectorAll('*').length).toBe(before);
+  jest.advanceTimersByTime(700);
+  expect(dom.cartBtn.classList.contains('cart-added')).toBe(false);
+  expect(dom.cartBadge.classList.contains('bump')).toBe(false);
 });
 
-
-/* FLY-CART-GEOMETRY regression :
-   un ajout depuis une modale ouverte ne doit jamais remplacer le transform
-   CSS qui centre #k-modal-cart-btn. */
-test('fly-to-cart vers le panier modal conserve sa géométrie après impact', () => {
-  const source = document.createElement('button');
-  source.getBoundingClientRect = () => ({
-    left: 10, top: 300, width: 40, height: 40,
-  });
-
-  const modalOverlay = document.createElement('div');
-  modalOverlay.classList.add('open');
-
-  const modalCartBtn = document.getElementById('k-modal-cart-btn');
-  const modalBadge = document.createElement('span');
-  modalBadge.className = 'k-modal-cart-badge';
-  modalCartBtn.appendChild(modalBadge);
-
-  modalCartBtn.getBoundingClientRect = () => ({
-    left: 180, top: 20, width: 42, height: 42,
-  });
-
-  const previousOverlay = dom.modalOverlay;
-  const previousModalCartBtn = dom.modalCartBtn;
-  const previousModalBadge = dom.modalCartBadge;
-
-  dom.modalOverlay = modalOverlay;
-  dom.modalCartBtn = modalCartBtn;
-  dom.modalCartBadge = modalBadge;
-
-  const timestamps = [1, 501];
-  global.requestAnimationFrame = jest.fn((callback) => {
-    callback(timestamps.shift() || 501);
-    return 1;
-  });
-
+/* Un ajout depuis la fiche ne doit jamais toucher la géométrie CSS de #k-modal-cart-btn. */
+test('ajout depuis la fiche : c’est le panier de la fiche qui réagit, sans style écrit sur lui', () => {
+  const overlay = document.createElement('div');overlay.classList.add('open');
+  const button = document.getElementById('k-modal-cart-btn'), badge = document.createElement('span');
+  button.getBoundingClientRect = () => ({ left: 180, top: 20, width: 42, height: 42 });
+  const saved = [dom.modalOverlay, dom.modalCartBtn, dom.modalCartBadge];
+  [dom.modalOverlay, dom.modalCartBtn, dom.modalCartBadge] = [overlay, button, badge];
   try {
-    addToCart(product(22, { image_url: '/img/p22.jpg' }), 1, source);
-
-    // 150 ms : départ de l'arc puis impact synchrone via le rAF stub.
-    jest.advanceTimersByTime(150);
-
-    expect(modalBadge.classList.contains('bump')).toBe(true);
-
-    // Invariant métier/visuel : le JS ne possède pas la géométrie du bouton.
-    // Le translate(-50%, -50%) reste donc exclusivement dans le CSS.
-    expect(modalCartBtn.style.transform).toBe('');
-    expect(modalCartBtn.style.transition).toBe('');
-
-    jest.advanceTimersByTime(120);
-    expect(document.querySelectorAll('.k-fly-particle')).toHaveLength(0);
-  } finally {
-    dom.modalOverlay = previousOverlay;
-    dom.modalCartBtn = previousModalCartBtn;
-    dom.modalCartBadge = previousModalBadge;
-  }
+    addToCart(product(22), 1, document.createElement('button'));
+    expect(button.classList.contains('cart-added')).toBe(true);
+    expect(badge.classList.contains('bump')).toBe(true);
+    expect(button.getAttribute('style')).toBeNull();
+  } finally { [dom.modalOverlay, dom.modalCartBtn, dom.modalCartBadge] = saved; }
 });
 
 test.each([false, true])('le vrai bouton Ajouter ferme la fiche seulement après mutation (%s desktop)', (desktop) => {
