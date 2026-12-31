@@ -220,6 +220,7 @@
 }
 .k-kmc-document-info small { color: var(--text-muted); font-size: .7rem; }
 .k-kmc-document-download {
+  min-height: 40px;
   flex-shrink: 0;
   padding: 8px 11px;
   border: 1.5px solid var(--ocean);

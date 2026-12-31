@@ -68,7 +68,7 @@ describe('market-delegation team UI', () => {
     expect(js).toContain("'settlement.receive': 'Confirmer la réception d’un règlement'");
     expect(js).toContain("'execution.parcel.ship': 'Expédier un colis'");
     expect(js).toContain("'execution.cash.confirm': 'Confirmer un encaissement terrain'");
-    expect(js).toContain('Preset terrain');
+    expect(js).toContain('Droits de terrain');
     expect(js).toContain('/team/invitations');
     expect(js).toContain('/capabilities');
     expect(js).not.toContain('market_id');

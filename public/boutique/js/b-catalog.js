@@ -983,6 +983,8 @@ function _resetSearchFilter() {
 }
 
 /* Résultats au clavier : ↑/↓ parcourent, Entrée ouvre, Échap ferme. */
+let submittedQuery = null;
+
 function _handleSearchKeys(e) {
   const items = [...dom.searchDrop.querySelectorAll('.k-search-item')];
   if (e.key === 'Escape') {
@@ -992,7 +994,7 @@ function _handleSearchKeys(e) {
   const current = items.findIndex(item => item.classList.contains('is-active'));
   if (e.key === 'Enter') {
     if (current >= 0) items[current].click();
-    else { dom.searchDrop.classList.remove('open'); dom.searchInput.blur(); }
+    else { submittedQuery = dom.searchInput.value.trim(); dom.searchDrop.classList.remove('open'); dom.searchInput.blur(); }
     e.preventDefault();
     return;
   }
@@ -1012,6 +1014,7 @@ function _handleSearchKeys(e) {
 function setupSearch() {
   dom.searchInput.addEventListener('keydown', _handleSearchKeys);
   dom.searchInput.addEventListener('input', () => {
+    submittedQuery = null;
     clearTimeout(state.searchTimeout);
     const q = dom.searchInput.value.trim();
     if (q.length < 2) {
@@ -1023,7 +1026,8 @@ function setupSearch() {
       const results = searchProducts(state.products, q);
       state.filtered = results;
       renderGrid();
-      renderSearchDropdown(results.slice(0, 8));
+      // « Entrée » a déjà rendu la grille : la liste ne doit pas se rouvrir après coup.
+      if (submittedQuery !== q) renderSearchDropdown(results.slice(0, 8));
     }, 250);
   });
   // Sur mobile la recherche se replie dès que le champ perd le focus : sans ceci,

@@ -282,7 +282,7 @@ html[data-v44-physical-post] #app .table-wrap {
 .v44-box-lines ul{margin:8px 0;padding-left:18px}
 .v44-kombox-card{min-height:0;align-items:flex-start}
 .v44-kombox-card .dispatch-meta{min-width:0;flex:1}
-.v44-logistics-progress{display:flex;flex-wrap:nowrap;gap:4px 8px;list-style:none;padding:4px 0;margin:0;width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;font-size:12px}
+.v44-logistics-progress{display:flex;flex-wrap:wrap;gap:6px 8px;list-style:none;padding:4px 0;margin:0;width:100%;min-width:0;max-width:100%;font-size:12px}
 .v44-logistics-progress li{flex:0 0 auto;white-space:nowrap;padding:4px 7px;border-radius:4px;color:var(--km-color-muted,#5f6b63);border:1px solid var(--km-color-line,#e6ded3)}
 .v44-logistics-progress li[aria-current="step"]{color:var(--km-color-ink,#1f2924);font-weight:700;border-color:currentColor;background:var(--km-color-surface,#fff)}
 @media(min-width:1000px){
@@ -370,7 +370,8 @@ html[data-v44-physical-post] [data-v44-transaction-forms] > .v44-logistics-conte
 .v44-journey-row > span:not(.v44-journey-open) { color:var(--km-color-muted,#5f6b63); font-size:12px; grid-column:1; }
 .v44-journey-row .v44-journey-open { grid-column:2; grid-row:1/3; align-self:center; font-size:12px; }
 .v44-journey-row[aria-current="true"] { border-color:#2a7a3e; background:#f7f4ee; }
-@media(max-width:767px){ .v44-journey-queue .v44-journey-row { grid-template-columns:minmax(0,1fr); } .v44-journey-row .v44-journey-open { grid-column:1; grid-row:auto; } }
+/* Téléphone : le dossier choisi passe au-dessus de la liste, il se voit aussitôt. */
+@media(max-width:767px){ [data-v44-shipping-reader] :has(> .v44-post-queue):has(> .v44-post-detail .v44-dossier-identity) { display:grid; } [data-v44-shipping-reader] .v44-post-detail:has(.v44-dossier-identity) { order:-1; } }
 
 /* Physical post context and direct access to the actual Kanban lanes. */
 [data-v44-hub-lane-shortcuts]{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
@@ -386,6 +387,12 @@ html[data-v44-physical-post] [data-v44-transaction-forms] > .v44-logistics-conte
 [data-v44-sourcing-post] {margin:6px 0 10px;min-width:0;max-width:100%;overflow-wrap:anywhere}
 [data-v44-sourcing-post] > strong {display:none}
 [data-v44-sourcing-post] span {color:#5f6b63;font-size:13px}
+/* KOMBOX et preuves : une ligne lisible qui s'ouvre, sans triangle ni lien souligné. */
+[data-v44-shipping-reader] details > summary{display:flex;align-items:center;gap:10px;min-height:40px;box-sizing:border-box;padding:8px 14px;border:1px solid #e6ded3;border-radius:10px;background:#fff;color:#1f2924;font-size:13px;font-weight:600;text-decoration:none;list-style:none;cursor:pointer}
+[data-v44-shipping-reader] details > summary::-webkit-details-marker{display:none}
+[data-v44-shipping-reader] details > summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+[data-v44-shipping-reader] details[open] > summary::after{transform:rotate(-135deg)}
+[data-v44-shipping-reader] .v44-logistics-boxes{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 /* Outils secondaires du shell : un bouton lisible, sans petite flèche. */
 :is([data-v44-sourcing],[data-v44-supplier-registry],[data-v44-workspace]) details > summary {display:inline-flex;align-items:center;min-height:36px;padding:4px 14px;border:1px solid var(--kmc-line-strong,#cfc7bc);border-radius:8px;background:#fff;color:var(--kmc-ink,#1f2924);font-size:13px;font-weight:650;list-style:none;cursor:pointer}
 :is([data-v44-sourcing],[data-v44-supplier-registry],[data-v44-workspace]) details > summary::-webkit-details-marker {display:none}
@@ -1188,7 +1195,7 @@ body.v44-post-shell > header :is(.km-market,#market) {align-self:center;line-hei
 
 /* V44 UX V3 — compact customs filters only. Not a change to the Hub Kanban. */
 [data-v44-shipping-reader="customs"] .v44-transport-metrics {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
   grid-auto-flow:row; grid-template-rows:none; grid-auto-rows:auto;
   gap:6px; align-items:stretch; align-content:start; width:100%; box-sizing:border-box;
   min-width:0; max-width:100%; overflow:visible;
@@ -1397,6 +1404,7 @@ body > header > [data-v44-logout]{
 [data-v44-to-validate] .tv-compact-list{display:grid;gap:0;max-width:980px;max-height:65vh;overflow:auto;min-width:0;background:#fdfaf5;border:1px solid #e6ded3;border-radius:12px;padding:0 12px;box-sizing:border-box}
 [data-v44-to-validate] .tv-compact-row{display:grid;grid-template-columns:52px minmax(0,1fr) 16px;align-items:center;gap:12px;text-align:left;width:100%;box-sizing:border-box;min-height:76px;padding:8px 4px;border:0;border-bottom:1px solid #e6ded3;border-radius:0;background:transparent;color:inherit;font:inherit}
 [data-v44-to-validate] .tv-compact-row:last-child{border-bottom:0}
+[data-v44-to-validate] .tv-empty{margin:0;padding:16px 4px;color:#5f6b63}
 [data-v44-to-validate] button.tv-compact-row{cursor:pointer}
 [data-v44-to-validate] button.tv-compact-row:hover{background:#f7f4ee}
 [data-v44-to-validate] button.tv-compact-row:focus-visible{outline:2px solid #2a7a3e;outline-offset:-2px}
@@ -1423,7 +1431,7 @@ body > header > [data-v44-logout]{
 @media(max-width:560px){[data-v44-to-validate] .tv-compact-row{grid-template-columns:48px minmax(0,1fr) 12px;gap:4px 8px}[data-v44-to-validate] .tv-row-meta{grid-column:2;grid-row:2}[data-v44-to-validate] .tv-chevron{grid-column:3;grid-row:1}}
 
 /* KOMERCE catalogue V3 — compact filters and canonical mobile preview */
-[data-v44-to-validate] .tv-compact-tools{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px!important;align-items:center;margin:8px 0 12px!important;width:100%;max-width:none}
+[data-v44-to-validate] .tv-compact-tools{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:8px!important;align-items:center;margin:8px 0 12px!important;width:100%;max-width:none}
 [data-v44-to-validate] .tv-compact-tools :is(input,select){width:100%!important;min-width:0!important;min-height:36px!important;max-width:none!important;padding:6px 9px!important;font-size:13px!important}
 [data-v44-to-validate] .tv-compact-tools input{grid-column:span 2}
 [data-v44-to-validate] .tv-compact-tools>.tv-note{grid-column:1/-1}

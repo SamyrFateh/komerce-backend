@@ -4,6 +4,7 @@
  */
 (function (root) {
   'use strict';
+  const REASONS = Object.freeze({ SALES_INCOMPLETE: 'des ventes', VARIABLE_COSTS_INCOMPLETE: 'des coûts variables', REFUNDS_INCOMPLETE: 'des remboursements', STRUCTURE_INCOMPLETE: 'les charges de structure', SHIPMENT_CHARGES_PENDING_RECONCILIATION: 'des charges d’expédition à rapprocher', RISK_REVIEW: 'la revue des risques', RISK_REVIEW_INCOMPLETE: 'la revue des risques', PARTIAL_REFERENCE_EVIDENCE: 'des preuves de référence' });
   const NP = 'Non disponible';
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const STATUS = { PROVISIONAL: 'provisoire', NOT_RECONCILED: 'non rapproché', MARKET_RESULT_NOT_RECONCILED: 'non rapproché', UNAVAILABLE: NP };
@@ -31,7 +32,7 @@
       metric: key => (value(key) == null ? NP : String(value(key))),
       resultSub: () => { const m = k.result && month(k.result.month); return m ? m.name + ' ' + m.year + ' · ' + st : NP; },
       closureTitle: () => { const m = k.result && month(k.result.month); return m ? m.name + ' : ' + st : NP; },
-      closureNote: () => (k.result && k.result.reasons && k.result.reasons.length ? 'Motifs serveur : ' + k.result.reasons.join(', ') : NP)
+      closureNote: () => (k.result && k.result.reasons && k.result.reasons.length ? 'Il manque : ' + k.result.reasons.map(r => REASONS[r] || 'un élément à vérifier').join(', ') : NP)
     };
   }
   const api = { make, NP, fmt, utc };

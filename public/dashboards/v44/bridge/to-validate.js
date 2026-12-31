@@ -280,7 +280,7 @@
     const row=choose?btn(null,list,()=>{const sc=scrollOwner(body);state.scroll=sc===body.ownerDocument.defaultView?sc.scrollY:sc.scrollTop;state.ref=d.ref;choose(item);},'tv-compact-row'):el('div',null,list,'tv-compact-row');row.dataset.productRef=d.ref;
     const thumb=el('span',null,row,'tv-thumb');if(item.image_url){const img=el('img',null,thumb);img.alt='';img.loading='lazy';img.addEventListener('error',()=>{img.remove();thumb.dataset.missing='';});img.src=item.image_url;}else thumb.dataset.missing='';
     const identity=el('span',null,row,'tv-identity');el('strong',d.name||d.ref,identity);el('small',[d.ref,d.meta].filter(Boolean).join(' · '),identity);const status=el('span',d.status,identity,'tv-row-status');status.classList.add(d.tone||'is-pending');const metadata=el('span',null,row,'tv-row-meta');el('strong',item.supplier||'Fournisseur non renseigné',metadata);el('small',[item.origin,item.circuit,item.market_code,item.category].filter(Boolean).join(' · '),metadata);if(choose)el('span','›',row,'tv-chevron');
-   }count.textContent=visible+' / '+items.length+' affichés'+(total>items.length?' · '+total+' au total (liste partielle)':'');if(!visible)el('p','Aucun produit trouvé.',list);
+   }count.textContent=visible+' / '+items.length+' affichés'+(total>items.length?' · '+total+' au total (liste partielle)':'');if(!visible)el('p','Aucun produit trouvé.',list,'tv-empty');
   };search.addEventListener('input',()=>{state.query=search.value;state.scroll=0;paint();});paint();if(state.ref)body.ownerDocument.defaultView.requestAnimationFrame(()=>{const sc=scrollOwner(body);if(sc===body.ownerDocument.defaultView)sc.scrollTo(0,state.scroll||0);else sc.scrollTop=state.scroll||0;});
   const previous=Array.from(list.children).find(n=>n.dataset.productRef===state.ref);if(previous?.tagName==='BUTTON')previous.focus({preventScroll:true});
  }
@@ -304,8 +304,9 @@
   const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),body=el('div',null,host);
   status.setAttribute('role','status');
   function drawBar(){
-   bar.replaceChildren();el('h2','Produits',bar);const group=el('div',null,bar,'tv-tabs');
-   if(onBack)btn('← Catalogue du marché',group,onBack);
+   // Dans le Catalogue d'un marché, le titre et le retour sont déjà au-dessus.
+   bar.replaceChildren();el('h2',market?'À valider localement':'Produits',bar);const group=el('div',null,bar,'tv-tabs');
+   if(onBack&&!market)btn('Retour au catalogue',group,onBack);
    for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+(queue?.counts?.[key]===0?'':' · '+(queue?.counts?.[key]??'…')),group,()=>{tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
    if(form&&!market)btn(['+ Produit Hub','fiche.creer'],group,()=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
     drawNewSheet(body,{el,btn,icon,call,win,form,base:API+'/product-sheet',local:false,submitUrl:API+'/product-sheet',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
@@ -322,7 +323,7 @@
   function list(){
    const items=queue.items.filter(i=>tab!=='todo'||!skipped.includes(i.product_ref));
    compact(body,{el,btn,items,state:states[tab],total:queue.counts?.[tab],describe:i=>({name:i.name,ref:i.product_ref,tone:tab==='done'&&i.markets?.length?'is-positive':tab==='rejected'?'is-negative':'',status:tab==='local'?i.lifecycle_status:tab==='todo'?'À valider':tab==='done'?(i.markets?.length?'En vente : '+i.markets.join(', '):'En attente du prix des marchés'):'Écarté'}),choose:['todo','done'].includes(tab)?i=>{say('');void open(i.product_ref,++revision,i);}:null});
-   if(tab==='todo'&&!items.length)el('p',queue.items.length?'Les autres sont gardés pour plus tard':'Tout est traité',body);
+   if(tab==='todo'&&!items.length)el('p',queue.items.length?'Les autres sont gardés pour plus tard':'Tout est traité',body,'tv-note');
    if(tab==='todo'&&skipped.length)btn('Les reprendre',body,()=>{skipped=[];list();});
   }
   function leaveRegistry(technical=false){

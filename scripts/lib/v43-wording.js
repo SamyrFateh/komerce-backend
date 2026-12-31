@@ -13,6 +13,9 @@ const EVERYWHERE = [
   [/Non projetée?s?/g, 'Non disponible'],
   [/non projetée?s?/g, 'non disponible'],
   [/\bKomBox(es)?\b/g, 'KOMBOX'],
+  // Aucune flèche décorative dans un bouton ou un lien : le mot suffit (décision propriétaire).
+  [/([\p{L})]) [→↓](?=['"`<])/gu, '$1'],
+  [/Réduire [×↑]/g, 'Fermer'],
 ];
 
 const BY_FILE = {
