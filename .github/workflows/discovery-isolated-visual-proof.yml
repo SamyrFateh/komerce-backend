@@ -21,7 +21,7 @@ concurrency:
 jobs:
   capture:
     name: Chromium desktop and mobile - local synthetic API
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
       CI: '1'
