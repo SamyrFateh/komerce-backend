@@ -97,7 +97,6 @@ module.exports = {
       'services/order-financial-closure-signal.js',
       'services/order-checkout-service.js',
       'services/order-checkout-idempotency.js',
-      'services/checkout-observation-reader.js',
       'services/public-cart-quote-service.js',
       'services/rct1-checkout-reference-guard.js',
       'services/hub-v1-fixture-checkout-guard.js',
@@ -143,7 +142,6 @@ module.exports = {
     tests: [
       'tests/unit/guided-journey-facts-service.test.js',
       'tests/unit/guided-journey-route.test.js',
-      'tests/unit/checkout-observation-reader.test.js',
       'tests/unit/order-fx-snapshot.test.js',
       'tests/unit/g6-hub-recipe-closure.test.js',
       'tests/unit/rct1-checkout-reference-guard.test.js',
@@ -239,7 +237,6 @@ module.exports = {
       'tests/unit/orders-create-route.test.js',
       'tests/unit/checkout-qualified-supplier-guard.test.js',
       'tests/unit/order-checkout-idempotency.test.js',
-      'tests/unit/v43-checkout-observation.test.js',
       'tests/integration/checkout-idempotency-postgres.test.js',
       'tests/unit/public-cart-quote-service.test.js',
       'tests/unit/order-checkout-market-lifecycle.test.js',

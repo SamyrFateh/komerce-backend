@@ -272,12 +272,6 @@ describe('Golden upstream route', () => {
   });
 });
 
-test('la corrélation checkout refuse un marché ou des en-têtes invalides sans servir un dossier', async()=>{
- const response=await require('supertest')(app()).get('/api/admin/entities/checkout-observation/ALL');
- expect([400,401,403]).toContain(response.status);
- expect(response.body.order).toBeUndefined();
-});
-
 describe('V2 Order 360 reference resolution', () => {
   const parent = 'KM-MO01-B7Q4X00';
   beforeEach(() => {

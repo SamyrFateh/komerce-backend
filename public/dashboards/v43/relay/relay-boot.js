@@ -13,18 +13,15 @@
   const denied = () => { app.innerHTML = '<section class="card"><h2>Poste non disponible</h2><p class="muted">Ce rôle ou cette affectation n’a pas accès au Comptoir Relais.</p></section>'; };
   try {
     const query = location.search ? new URLSearchParams(location.search) : null;
-    const step = query?.get('recette');
-    const recipe = query?.has('recette') ? { market: query.get('market'), order: query.get('order') } : null;
-    if (recipe && !['G09', 'G10'].includes(step)) { denied(); return; }
     // V44 #5795 : le suivi est le premier écran. Aucune lecture des
     // dossiers nominatifs opérationnels tant qu'un autre espace n'est pas ouvert.
-    const trackingFirst = embedded && !!nativeMount && !recipe;
+    const trackingFirst = embedded && !!nativeMount;
     const A = window.V43RelayAdapter;
-    const shellScope = !recipe && window.parent !== window ? query?.get('v44_scope') : null;
+    const shellScope = window.parent !== window ? query?.get('v44_scope') : null;
     const shellMarket = /^[A-Z]{2}$/.test(shellScope || '') ? shellScope : null;
     const trackingCaps = trackingFirst ? await fetchJson('/api/market-delegation/session/capabilities') : null;
     const trackingState = () => A.build({caps: trackingCaps, orders:{orders:[]}});
-    const state = trackingFirst ? trackingState() : await A.load(fetchJson, recipe, { operational: embedded && !!nativeMount, market: shellMarket });
+    const state = trackingFirst ? trackingState() : await A.load(fetchJson, null, { operational: embedded && !!nativeMount, market: shellMarket });
     const trackingAccess = trackingFirst ? {
       load: async (targetTab) => {
         const fresh = await A.load(fetchJson, null, {operational:true, historyOnly:targetTab==='history'});
@@ -52,20 +49,6 @@
         new window.parent.MutationObserver(apply).observe(banner, { childList: true, characterData: true, subtree: true });
       }
     } catch { /* bandeau facultatif */ }
-    if (recipe) {
-      const { market, order } = recipe;
-      const R = state._relay;
-      if (step === 'G09') {
-        const shipment = R.kombox?.markets[market]?.shipments.find(item => item.reference === query.get('shipment'));
-        if (!shipment?.boxes.some(box => box.ref === query.get('box') && box.orders.some(item => item.ref === order))) { denied(); return; }
-      }
-      state._context.market = market;
-      const context = document.createElement('p');
-      context.setAttribute('role','status');
-      context.textContent = step + ' · ' + market + ' · ' + order + (step === 'G09' ? ' · ' + query.get('box') : '')
-        + '. Effectuez le geste dans ce poste, puis fermez cet onglet pour revenir à la recette.';
-      app.before(context);
-    }
     // Consultation d'un scan (lecture pure) : capturée avant le moteur de la maquette, aucune écriture, résultat affiché sans être conservé.
     document.addEventListener('click', async ev => {
       if (nativeMount) return;
@@ -196,7 +179,7 @@
     const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel', 'pickup-attest-local']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
-      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount, market: shellMarket });
+      const fresh = await window.V43RelayAdapter.load(fetchJson, null, { operational: embedded && !!nativeMount, market: shellMarket });
       if (fresh.denied || (state._relay?.canScan && (!fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId))) {
         throw new Error('Périmètre du comptoir non relu.');
       }
@@ -206,7 +189,6 @@
         (previous.workspace?.markets[market] && !next?.workspace?.markets[market]))) {
         throw new Error('Lectures du comptoir incomplètes.');
       }
-      if (recipe) fresh._context.market = recipe.market;
       if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id;
       Object.keys(state).forEach(k => delete state[k]);
       Object.assign(state, fresh);
@@ -498,7 +480,6 @@
     if (nativeMount) native = nativeMount(state, trackingAccess);
     else if (document.body?.dataset?.relayReading === 'shell' && window.V43RelaySupervision) native = window.V43RelaySupervision.mount(app, state);
     else window.V43HubRender(state);
-    if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();
     sync();
     if (!embedded) window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
   } catch (err) {

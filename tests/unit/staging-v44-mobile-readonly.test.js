@@ -6,12 +6,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const workflow = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/staging-v44-mobile-readonly.yml'), 'utf8');
-describe('Permanent staging guided recipe guards', () => {
-  const guided = workflow.split('  guided_preflight:')[1];
-  test('main only', () => { expect(guided.match(/refs\/heads\/main/g)).toHaveLength(2); });
-  test('ancestor checks in both jobs', () => { expect(guided.match(/git merge-base --is-ancestor/g)).toHaveLength(2); });
-  test('exact checkout in both jobs', () => { expect(guided.match(/git checkout --detach/g)).toHaveLength(2); });
-  test('read-only database and staging attestation', () => { expect(guided).toContain('default_transaction_read_only=on'); expect(guided).toContain('EXPECTED_RAILWAY_ENVIRONMENT: staging'); });
-  test('scoped verdict required', () => { expect(guided).toContain('PASS_SCOPED_CONTROLS'); });
-});
 
+describe('Contrôle staging V44 mobile : lecture seule, depuis main', () => {
+  test('main seulement, base en lecture seule vérifiée, environnement attesté', () => {
+    expect(workflow).toContain("github.ref == 'refs/heads/main'");
+    expect(workflow).toContain('default_transaction_read_only=on');
+    expect(workflow).toContain('EXPECTED_RAILWAY_ENVIRONMENT: staging');
+  });
+  test('plus aucun contrôle des anciens guides retirés', () => { expect(workflow).not.toContain('guided_recipe:'); });
+});

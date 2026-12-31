@@ -5,6 +5,11 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Anciens guides V43 retirés — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/retrait-anciens-guides`.** Validé par le propriétaire : « Ma recette » et la visite guidée les remplacent, plus aucun écran n'y menait. Retirés : parcours, apprentissage, observations et bilans de `records-read.js` (1 407 → 331 lignes), entrées ciblées `recette=G06…G12` des postes, lecteur et route `checkout-observation`, feuille de style, contrôle staging `guided_recipe`. Les listes Commandes et Clients, et tous les postes, sont inchangés.
+**Reste :** l'audit local `audit-guide` (outillage Windows du propriétaire) vise ces écrans disparus ; il est laissé en place et sera à retirer avec lui.
+
 ## Boutique : messages discrets — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/boutique-messages`.** Validé par le propriétaire. La notification client devient une ligne mangue claire sous le hero, dans la page (elle ne recouvre plus rien), réservée à ce qui attend le client ; les simples nouvelles deviennent une pastille sur « Commandes ». Ajout au panier : halo mangue bref et compteur, sans bandeau vert ni particules ; l'ajout reste annoncé aux lecteurs d'écran. Depuis la fiche, confirmation courte en bas. Les erreurs restent en haut.

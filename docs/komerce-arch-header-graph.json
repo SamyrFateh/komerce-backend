@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 928,
-    "filesWithFullHeaders": 835,
+    "scannedCodeFiles": 927,
+    "filesWithFullHeaders": 834,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 928,
+    "filesWithAnyHeaders": 927,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2618,
-    "edges": 12722,
+    "graphNodes": 2614,
+    "edges": 12709,
     "dbTables": 296,
-    "doctrines": 941,
+    "doctrines": 938,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -53,7 +53,7 @@
     "auth-passkey": 7,
     "tracking": 1,
     "wallet": 3,
-    "orders": 49,
+    "orders": 48,
     "providers-services": 7,
     "customs": 8,
     "dashboard": 34,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 147,
     "entrypoint": 1,
-    "service": 576,
+    "service": 575,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 135,
     "medium": 167,
-    "high": 520,
+    "high": 519,
     "low": 104,
     "unknown": 2
   },
@@ -7882,7 +7882,6 @@
         "middleware/require-market-delegated-capability",
         "middleware/require-dashboard-global-authority",
         "services/order-360",
-        "services/checkout-observation-reader",
         "services/golden-upstream-evidence",
         "services/order-reference-v2.js"
       ],
@@ -18138,52 +18137,6 @@
         "delegation",
         "admin-dashboard",
         "users"
-      ],
-      "version": "2026-12"
-    },
-    {
-      "id": "services/checkout-observation-reader.js",
-      "file": "services/checkout-observation-reader.js",
-      "type": "file",
-      "headerType": "full",
-      "role": "checkout-observation-reader",
-      "domain": "orders",
-      "layer": "service",
-      "criticality": "high",
-      "owner": null,
-      "purpose": null,
-      "inputs": [
-        "authenticated order-read authority",
-        "market code",
-        "exact buyer and checkout key"
-      ],
-      "outputs": [
-        "minimal correlated committed order or non-conclusive absence"
-      ],
-      "depends": [
-        "services/order-checkout-idempotency.js"
-      ],
-      "usedBy": [
-        "routes/admin-order-360.js"
-      ],
-      "dbRead": [
-        "markets",
-        "order_checkout_idempotency",
-        "orders"
-      ],
-      "dbWrite": [],
-      "dbWriteVia": [],
-      "dbTxn": [],
-      "doctrine": [
-        "exact_committed_checkout_correlation",
-        "no_cross_market_disclosure",
-        "no_snapshot_or_secret_projection"
-      ],
-      "impactAreas": [
-        "orders",
-        "checkout",
-        "admin-dashboard",
-        "authorization"
       ],
       "version": "2026-12"
     },
@@ -46935,11 +46888,6 @@
       "table": "cost_components"
     },
     {
-      "id": "db:order_checkout_idempotency",
-      "type": "db-table",
-      "table": "order_checkout_idempotency"
-    },
-    {
       "id": "db:webauthn_credentials",
       "type": "db-table",
       "table": "webauthn_credentials"
@@ -47248,6 +47196,11 @@
       "id": "db:supplier_market_scopes",
       "type": "db-table",
       "table": "supplier_market_scopes"
+    },
+    {
+      "id": "db:order_checkout_idempotency",
+      "type": "db-table",
+      "table": "order_checkout_idempotency"
     },
     {
       "id": "db:order_reference_v2_cursors",
@@ -49383,21 +49336,6 @@
       "id": "doctrine:no_automatic_resend",
       "type": "doctrine",
       "doctrine": "no_automatic_resend"
-    },
-    {
-      "id": "doctrine:exact_committed_checkout_correlation",
-      "type": "doctrine",
-      "doctrine": "exact_committed_checkout_correlation"
-    },
-    {
-      "id": "doctrine:no_cross_market_disclosure",
-      "type": "doctrine",
-      "doctrine": "no_cross_market_disclosure"
-    },
-    {
-      "id": "doctrine:no_snapshot_or_secret_projection",
-      "type": "doctrine",
-      "doctrine": "no_snapshot_or_secret_projection"
     },
     {
       "id": "doctrine:server_market_scope_is_authority",
@@ -67068,12 +67006,6 @@
     },
     {
       "from": "routes/admin-order-360.js",
-      "to": "services/checkout-observation-reader.js",
-      "type": "depends",
-      "label": "services/checkout-observation-reader"
-    },
-    {
-      "from": "routes/admin-order-360.js",
       "to": "services/golden-upstream-evidence.js",
       "type": "depends",
       "label": "services/golden-upstream-evidence"
@@ -83812,78 +83744,6 @@
       "to": "impact:users",
       "type": "impact",
       "label": "users"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "services/order-checkout-idempotency.js",
-      "type": "depends",
-      "label": "services/order-checkout-idempotency.js"
-    },
-    {
-      "from": "routes/admin-order-360.js",
-      "to": "services/checkout-observation-reader.js",
-      "type": "uses",
-      "label": "routes/admin-order-360.js"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "db:markets",
-      "type": "db-read",
-      "label": "markets"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "db:order_checkout_idempotency",
-      "type": "db-read",
-      "label": "order_checkout_idempotency"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "db:orders",
-      "type": "db-read",
-      "label": "orders"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "doctrine:exact_committed_checkout_correlation",
-      "type": "doctrine",
-      "label": "exact_committed_checkout_correlation"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "doctrine:no_cross_market_disclosure",
-      "type": "doctrine",
-      "label": "no_cross_market_disclosure"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "doctrine:no_snapshot_or_secret_projection",
-      "type": "doctrine",
-      "label": "no_snapshot_or_secret_projection"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "impact:orders",
-      "type": "impact",
-      "label": "orders"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "impact:checkout",
-      "type": "impact",
-      "label": "checkout"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "impact:admin-dashboard",
-      "type": "impact",
-      "label": "admin-dashboard"
-    },
-    {
-      "from": "services/checkout-observation-reader.js",
-      "to": "impact:authorization",
-      "type": "impact",
-      "label": "authorization"
     },
     {
       "from": "services/checkout-qualified-supplier-guard.js",
@@ -139711,7 +139571,6 @@
         "middleware/require-market-delegated-capability.js",
         "middleware/require-dashboard-global-authority.js",
         "services/order-360.js",
-        "services/checkout-observation-reader.js",
         "services/golden-upstream-evidence.js",
         "services/order-reference-v2.js"
       ],
@@ -139761,7 +139620,6 @@
         "middleware/require-dashboard-global-authority.js",
         "middleware/require-market-delegated-capability.js",
         "middleware/require-market-delegated-role.js",
-        "services/checkout-observation-reader.js",
         "services/golden-e2e-cockpit.js",
         "services/golden-upstream-evidence.js",
         "services/market-delegation-service.js",
@@ -150450,53 +150308,6 @@
         "impact:users",
         "routes/admin/users.js",
         "services/market-delegation-service.js"
-      ]
-    },
-    "services/checkout-observation-reader.js": {
-      "role": "checkout-observation-reader",
-      "domain": "orders",
-      "criticality": "high",
-      "headerType": "full",
-      "owner": null,
-      "purpose": null,
-      "directDependsOn": [
-        "services/order-checkout-idempotency.js"
-      ],
-      "directUsedBy": [
-        "routes/admin-order-360.js"
-      ],
-      "ownedFiles": [],
-      "dbRead": [
-        "markets",
-        "order_checkout_idempotency",
-        "orders"
-      ],
-      "dbWrite": [],
-      "dbWriteVia": [],
-      "doctrines": [
-        "exact_committed_checkout_correlation",
-        "no_cross_market_disclosure",
-        "no_snapshot_or_secret_projection"
-      ],
-      "impactAreas": [
-        "orders",
-        "checkout",
-        "admin-dashboard",
-        "authorization"
-      ],
-      "mustCheck": [
-        "db:markets",
-        "db:order_checkout_idempotency",
-        "db:orders",
-        "doctrine:exact_committed_checkout_correlation",
-        "doctrine:no_cross_market_disclosure",
-        "doctrine:no_snapshot_or_secret_projection",
-        "impact:admin-dashboard",
-        "impact:authorization",
-        "impact:checkout",
-        "impact:orders",
-        "routes/admin-order-360.js",
-        "services/order-checkout-idempotency.js"
       ]
     },
     "services/checkout-qualified-supplier-guard.js": {
@@ -163235,7 +163046,6 @@
         "impact:orders",
         "impact:payments",
         "impact:wallet",
-        "services/checkout-observation-reader.js",
         "services/order-checkout-service.js"
       ]
     },
