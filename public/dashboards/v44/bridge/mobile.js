@@ -793,8 +793,8 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       const selected = current();
       const primary=[...nav.querySelectorAll('[data-v44-mock-entry]')].map(b=>({id:b.dataset.v44MockEntry,page:b.dataset.v44MockPage,label:b.textContent.trim(),disabled:b.disabled,active:b.getAttribute('aria-current')==='page'}));
       const covered=new Set(primary.map(e=>e.page).filter(Boolean));
-      // Entrées qui ouvrent leur propre page (Commande 360°, Ma recette) : mêmes liens que le menu du bureau.
-      const links=[...nav.querySelectorAll('[data-v44-order360],[data-v44-play-recipe]')].map(a=>({text:a.textContent.trim(),href:a.getAttribute('href'),group:a.closest('[data-v44-direction-group]')?.dataset.v44DirectionGroup}));
+      // Commande 360° ouvre sa propre page. Ma recette reste absente : elle se joue sur ordinateur.
+      const links=[...nav.querySelectorAll('[data-v44-order360]')].map(a=>({text:a.textContent.trim(),href:a.getAttribute('href'),group:a.closest('[data-v44-direction-group]')?.dataset.v44DirectionGroup}));
       const signature = JSON.stringify([state, selected,shippingStation?.(),primary,links]);
       document.body.classList.add('km-mobile-m1');
       if (signature === last) return;
