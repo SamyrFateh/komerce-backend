@@ -33973,7 +33973,7 @@
         "totalFiles": 48,
         "boutiqueManifest": "platform-ops",
         "boutiqueFiles": {
-          "count": 29,
+          "count": 30,
           "files": [
             {
               "declared": "../css/boutique-desktop.css",
@@ -34034,6 +34034,13 @@
             {
               "declared": "../js/anti-fouc.js",
               "resolvedPath": "public/boutique/js/anti-fouc.js",
+              "category": "boutique",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../js/b-back.js",
+              "resolvedPath": "public/boutique/js/b-back.js",
               "category": "boutique",
               "exists": true,
               "status": "resolved-on-disk"
