@@ -7653,7 +7653,7 @@
             ]
           },
           "dash": {
-            "count": 378,
+            "count": 377,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9138,11 +9138,6 @@
               {
                 "declared": "dashboards/v43/records/records-read.js",
                 "resolvedPath": "public/dashboards/v43/records/records-read.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "dashboards/v43/records/records-recipe.css",
-                "resolvedPath": "public/dashboards/v43/records/records-recipe.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11543,7 +11538,7 @@
             ]
           }
         },
-        "totalFiles": 786,
+        "totalFiles": 785,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -12077,7 +12072,7 @@
       "interfaces": {
         "internalApis": [],
         "httpInterfaces": {
-          "count": 218
+          "count": 217
         }
       },
       "businessDependencies": [
@@ -30404,7 +30399,7 @@
             ]
           },
           "services": {
-            "count": 37,
+            "count": 36,
             "files": [
               {
                 "declared": "services/admin-order-refund.js",
@@ -30414,11 +30409,6 @@
               {
                 "declared": "services/cancel-order-purchase-orders.js",
                 "resolvedPath": "services/cancel-order-purchase-orders.js",
-                "status": "resolved-in-technical-graph"
-              },
-              {
-                "declared": "services/checkout-observation-reader.js",
-                "resolvedPath": "services/checkout-observation-reader.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -30594,7 +30584,7 @@
             ]
           },
           "tests": {
-            "count": 77,
+            "count": 75,
             "files": [
               {
                 "declared": "tests/e2e-api/customer-to-customer.golden.e2e.test.js",
@@ -30684,11 +30674,6 @@
               {
                 "declared": "tests/unit/cash-operations.test.js",
                 "resolvedPath": "tests/unit/cash-operations.test.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "tests/unit/checkout-observation-reader.test.js",
-                "resolvedPath": "tests/unit/checkout-observation-reader.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -30972,11 +30957,6 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/v43-checkout-observation.test.js",
-                "resolvedPath": "tests/unit/v43-checkout-observation.test.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
                 "declared": "tests/unit/verify-qr-collection.test.js",
                 "resolvedPath": "tests/unit/verify-qr-collection.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -30994,7 +30974,7 @@
             ]
           }
         },
-        "totalFiles": 144,
+        "totalFiles": 141,
         "boutiqueManifest": "orders-client",
         "boutiqueFiles": {
           "count": 20,
@@ -33705,12 +33685,17 @@
             ]
           },
           "boutique": {
-            "count": 6,
+            "count": 7,
             "files": [
               {
                 "declared": "index.html",
                 "resolvedPath": "public/boutique/index.html",
                 "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "js/b-back.js",
+                "resolvedPath": "public/boutique/js/b-back.js",
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "js/b-bus.js",
@@ -33965,10 +33950,10 @@
             ]
           }
         },
-        "totalFiles": 47,
+        "totalFiles": 48,
         "boutiqueManifest": "platform-ops",
         "boutiqueFiles": {
-          "count": 29,
+          "count": 31,
           "files": [
             {
               "declared": "../css/boutique-desktop.css",
@@ -34029,6 +34014,13 @@
             {
               "declared": "../js/anti-fouc.js",
               "resolvedPath": "public/boutique/js/anti-fouc.js",
+              "category": "boutique",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../js/b-back.js",
+              "resolvedPath": "public/boutique/js/b-back.js",
               "category": "boutique",
               "exists": true,
               "status": "resolved-on-disk"
@@ -34155,6 +34147,13 @@
             {
               "declared": "../tests/unit/layout.test.js",
               "resolvedPath": "public/boutique/tests/unit/layout.test.js",
+              "category": "tests",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../tests/unit/mobile-shelf-header.test.js",
+              "resolvedPath": "public/boutique/tests/unit/mobile-shelf-header.test.js",
               "category": "tests",
               "exists": true,
               "status": "resolved-on-disk"

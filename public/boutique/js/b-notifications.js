@@ -35,9 +35,10 @@ function ensureBanner() {
   banner.className = 'k-client-notification';
   banner.setAttribute('aria-live', 'polite');
   banner.setAttribute('aria-atomic', 'true');
-  // Overlay global : il ne doit appartenir ni au header, ni au hero, ni à
-  // leur flux de mise en page.
-  document.body.append(banner);
+  // Ligne dans la page, juste sous le hero : elle ne recouvre jamais rien.
+  // Sur mobile, le pager mesure ce conteneur et décale la grille d'autant.
+  const hero = document.getElementById('k-hero');
+  if (hero) hero.after(banner); else document.body.prepend(banner);
   return banner;
 }
 
@@ -57,13 +58,41 @@ const COMPACT_ORDER_COPY = Object.freeze({
   'order.preparation': ['Commande en préparation', 'Nous préparons votre colis.'],
   'order.shipped': ['Commande expédiée', 'Votre colis a été expédié.'],
   'order.in_transit': ['Commande en transit', 'Votre colis est en route vers le relais.'],
-  'order.pickup_ready': ['Colis disponible', 'Retirez votre colis au relais.'],
+  'order.pickup_ready': ['Colis disponible au relais', 'Pensez à venir le retirer.'],
   'order.collected': ['Commande retirée', 'Votre retrait est enregistré.'],
   'order.cancelled': ['Commande annulée', 'Consultez le détail de votre paiement.'],
   'order.refunded': ['Commande remboursée', 'Consultez le détail du remboursement.'],
 });
+/** Seul ce qui attend un geste ou une lecture du client prend une ligne ; le reste devient une pastille. */
+const needsLine = row => row.severity === 'urgent' || row.action_target === 'client_requests'
+  || row.event_key === 'order.cancelled' || String(row.event_key || '').startsWith('order.exception.');
+
+function renderNews() {
+  const news = openNotifications.some(row => !needsLine(row));
+  document.querySelectorAll('.k-bnav-item[data-tab="track"], .k-header .k-header-nav-btn[data-tab="track"]').forEach(tab => {
+    tab.classList.toggle('has-news', news);
+    if (news) tab.setAttribute('aria-description', 'Du nouveau'); else tab.removeAttribute('aria-description');
+  });
+}
+
+/** Ouvrir « Commandes » vaut lecture des simples nouvelles, jamais des messages qui attendent un geste. */
+function readNews(event) {
+  if (!identityReady || !event.target.closest?.('[data-tab="track"]')) return;
+  const read = openNotifications.filter(row => !needsLine(row));
+  if (!read.length) return;
+  const epoch = identityEpoch;
+  openNotifications = openNotifications.filter(needsLine);
+  renderNews();
+  read.forEach(row => {
+    acknowledgedIds.add(row.id);
+    apiPost(`/api/auth/me/notifications/${encodeURIComponent(row.id)}/ack`, null, { retries: 0 })
+      .catch(() => { if (epoch === identityEpoch) acknowledgedIds.delete(row.id); }); // relue au prochain passage
+  });
+}
+
 function renderCurrent() {
-  const notification = openNotifications[0];
+  renderNews();
+  const notification = openNotifications.find(needsLine);
   if (!notification) {
     hideBanner();
     return;
@@ -96,7 +125,8 @@ function renderCurrent() {
   const view = document.createElement('button');
   view.type = 'button';
   view.className = 'k-client-notification__view';
-  view.textContent = notification.action_target === 'client_requests' ? 'Voir ma demande' : 'Voir ma commande';
+  view.textContent = 'Voir';
+  view.setAttribute('aria-label', notification.action_target === 'client_requests' ? 'Voir ma demande' : 'Voir ma commande');
   view.addEventListener('click', () => {
     if (notification.action_target === 'client_requests') bus.emit('on-demand:open', { reference: notification.order_reference });
     else bus.emit('nav:goto-track', { orderReference: notification.order_reference });
@@ -105,8 +135,8 @@ function renderCurrent() {
   const ack = document.createElement('button');
   ack.type = 'button';
   ack.className = 'k-client-notification__ack';
-  ack.textContent = 'OK';
-  ack.setAttribute('aria-label', `Acquitter : ${notification.title}`);
+  ack.textContent = '✕';
+  ack.setAttribute('aria-label', `Masquer : ${notification.title}`);
   ack.addEventListener('click', async () => {
     ack.disabled = true;
     const epoch = identityEpoch;
@@ -146,7 +176,7 @@ async function refreshClientNotifications({ force = false } = {}) {
     if (err?.status === 401 || err?.status === 403) {
       identityReady = false;
       openNotifications = [];
-      hideBanner();
+      renderCurrent();
     }
   }
 }
@@ -172,8 +202,9 @@ export function setupClientNotifications() {
     acknowledgedIds.clear();
     identityReady = false;
     openNotifications = [];
-    hideBanner();
+    renderCurrent();
   });
+  document.addEventListener('click', readNews);
   window.addEventListener('focus', () => refreshClientNotifications());
   document.addEventListener('visibilitychange', refreshWhenVisible);
   // Polling léger uniquement quand l'application est visible ET identifiée.

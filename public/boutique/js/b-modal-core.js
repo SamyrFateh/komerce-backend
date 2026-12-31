@@ -163,6 +163,8 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
   // Bouton « avancer » : l'adresse désigne de nouveau un produit, sa fiche se rouvre
   // sur l'entrée d'historique existante (aucune entrée ajoutée).
   function reopenFromAddress() {
+    // Fermeture en cours : les étapes « photo » puis « fiche » se dépilent, ne rien rouvrir.
+    if (_pendingHistoryBack) return;
     if (_modalHistoryPushed || dom.modalOverlay?.classList.contains('open')) return;
     const ref = requestedProductRef();
     const product = ref && state.products.find(p => p.product_ref === ref);
@@ -546,7 +548,7 @@ bus.on('modal:open', function({ id, pushHistory, kind, detail }) {
       // l'entrée d'historique kModal via replaceState (même URL, pas de
       // navigation), pour laisser le flux JS (openCart) se dérouler normalement.
       if (skipHistoryBack) {
-        try { history.replaceState({}, '', _addressBeforeModal || undefined); } catch (_) {}
+        try { history.replaceState({ kFree: true }, '', _addressBeforeModal || undefined); } catch (_) {}
       } else {
         _pendingHistoryBack = true; // BUG-03 : signale au handler popstate que ce back() est programmatique
         history.back();

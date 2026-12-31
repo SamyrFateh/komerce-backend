@@ -1689,6 +1689,19 @@ html.k-mobile-premium-v1 .k-chip-label {
   min-width: 18px;
 }
 
+/* Favoris : produit déjà au panier — même rond que le « + », un appui ouvre le panier. */
+.k-card-add.is-in-cart {
+  background: var(--state-positive);
+  border-color: var(--state-positive);
+}
+.k-card-add-check {
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
 /* Plusieurs lignes variantes : ce contrôle n'est volontairement pas un
    stepper agrégé. Il mène aux lignes exactes du panier et doit donc être
    visuellement distinct du vrai − qty +. */
@@ -2474,9 +2487,23 @@ html.k-mobile-premium-v1 .k-chip-label {
   }
 }
 
-/* Téléphone couché : le rail indique déjà le rayon, la hauteur revient aux produits. */
-@media (max-width: 899px) and (orientation: landscape) and (max-height: 500px) {
+/* Mobile : le rail indique déjà le rayon (icône et nom), ne pas le répéter au-dessus des produits. */
+@media (max-width: 899px) {
   .k-grid-cat-pager > .k-cat-section > .k-sec-header { display: none; }
+}
+
+/* Téléphone debout : les quatre premières cartes entières à l'écran, prix et « + » compris.
+   377px = en-tête, rail, menu et textes de deux rangées ; la photo ne cède que ce qui manque. */
+@media (max-width: 899px) and (orientation: portrait) {
+  #k-grid.k-grid-cat-pager:not(.k-grid-flat-subcat) > .k-cat-section > .k-sec-grid {
+    padding-top: 4px;
+    row-gap: 4px;
+  }
+  .k-grid-cat-pager > .k-cat-section .k-card-img-wrap {
+    width: 100%; /* reste centrée quand la hauteur cède */
+    max-height: max(92px, calc((100svh - 377px - env(safe-area-inset-bottom, 0px)) / 2));
+  }
+  .k-grid-cat-pager > .k-cat-section .k-card-info { padding-bottom: 4px; }
 }
 
 
@@ -8999,7 +9026,15 @@ body.cart-open .k-hero { pointer-events: none; }
 }
 .k-toast.show { top: calc(var(--header-h) + 10px); }
 .k-toast.error .k-toast-simple   { background: var(--red-danger); color: var(--white); }
-.k-toast.success .k-toast-simple { background: var(--cta-green); color: var(--white); }
+/* Confirmation : discrete, en bas, hors du chemin ; une erreur reste en haut. */
+.k-toast.success {
+  top: auto; bottom: -80px; transition: bottom .3s ease-out;
+  width: max-content; min-width: 0; max-width: calc(100vw - 32px); pointer-events: none;
+  background: var(--white); color: var(--text); border: 1px solid var(--commerce-yellow); border-radius: 999px;
+}
+.k-toast.success.show { top: auto; bottom: calc(var(--bnav-h, 0px) + 16px + env(safe-area-inset-bottom, 0px)); }
+.k-toast.success .k-toast-simple { padding: 9px 16px; font-size: 13px; }
+@media (min-width: 900px) { .k-toast.success.show { bottom: 24px; } }
 .k-toast-simple { padding: 10px 18px; display: flex; align-items: center; justify-content: center; }
 .k-toast-rich   { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
 .k-toast-thumb  { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
@@ -9468,22 +9503,15 @@ body.cart-open .k-wa-fab {
    pour pr�server l'animation slide-up sans clip du bouton sticky. */
 .k-order-overlay.open .ck-confirm-btn { flex:0 0 auto; position:relative; bottom:auto; z-index:1300; padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
 
-/* Ring pulse bouton panier */
-@keyframes k-ring-pulse { 0% { box-shadow:0 0 0 0 rgba(255,90,70,.5); } 65% { box-shadow:0 0 0 12px rgba(255,90,70,0); } 100% { box-shadow:0 0 0 0 rgba(255,90,70,0); } }
-/* FIX Bug 1: l'animation CSS cr�e un compositing layer isol� qui casse mix-blend-mode sur .k-cart-avatar.
-   On applique l'animation sur un pseudo-element ::after au lieu du parent,
-   et on force mix-blend-mode:multiply sur l'avatar m�me pendant l'animation. */
-.k-cart-btn.ring-pulse { border-radius:50%; }
-.k-cart-btn.ring-pulse::after {
+/* Article ajoute : un halo mangue bref autour du panier. Pseudo-element : la geometrie du bouton reste intacte. */
+@keyframes k-cart-added { from { box-shadow:0 0 0 0 var(--commerce-yellow); opacity:.9; } to { box-shadow:0 0 0 9px var(--commerce-yellow); opacity:0; } }
+:is(.k-cart-btn, .k-modal-cart-btn).cart-added::after {
   content:''; position:absolute; inset:0; border-radius:50%; pointer-events:none;
-  animation:k-ring-pulse .65s ease-out 2;
+  animation:k-cart-added .6s ease-out both;
 }
-.k-cart-btn.ring-pulse .k-cart-avatar,
-.k-cart-btn.avatar-wave .k-cart-avatar {
-  /* FIX : multiply retiré — l'avatar est désormais détouré (fond transparent),
-     multiply le salissait sur fond crème pendant l'animation d'ajout. */
-  mix-blend-mode: normal;
-}
+@keyframes k-badge-bump { 50% { scale:1.25; } }
+:is(.k-cart-badge, .k-modal-cart-badge).bump { animation:k-badge-bump .35s ease-out; }
+@media (prefers-reduced-motion:reduce) { :is(.k-cart-btn, .k-modal-cart-btn).cart-added::after, :is(.k-cart-badge, .k-modal-cart-badge).bump { animation:none; } }
 
 /* Bouton ajouter "confirmed" */
 .k-add-cart-btn.confirmed { background:var(--ocean); color:var(--white); font-size:13px; font-weight:700; justify-content:center; }
@@ -14405,50 +14433,37 @@ body.k-id-scroll-lock { overflow: hidden; }
 
 
 /* ── notifications.css ───────────────────────────────────── */
-/* Notification client essentielle : un seul bandeau, une seule action métier. */
+/* Message client qui attend un geste : une ligne mangue claire sous le hero, dans la page. Elle ne recouvre rien. */
 .k-client-notification {
-  position:fixed;
-  top:calc(var(--header-h,44px) + env(safe-area-inset-top,0px) + 10px);
-  left:50%;
-  z-index:180;
   display:flex;
   align-items:center;
-  gap:10px;
+  gap:8px;
   box-sizing:border-box;
-  width:max-content;
-  max-width:min(560px,calc(100vw - 24px));
-  margin:0;
-  padding:9px 12px;
-  border:1px solid var(--border);
+  width:fit-content;
+  max-width:calc(100% - 24px);
+  min-height:44px;
+  margin:8px auto;
+  padding:0 4px 0 14px;
+  border:1px solid color-mix(in srgb, var(--commerce-yellow) 60%, var(--white));
   border-radius:12px;
-  background:var(--white);
+  background:color-mix(in srgb, var(--commerce-yellow) 14%, var(--white));
   color:var(--text);
-  box-shadow:var(--shadow-sage-10);
-  transform:translateX(-50%);
+  font-size:13px;
 }
-.k-client-notification__icon { flex:0 0 auto; font-size:17px; }
-.k-client-notification__copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
-.k-client-notification__copy strong { font-size:13px; }
-.k-client-notification__copy span { color:var(--text-muted); font-size:12px; overflow-wrap:anywhere; }
-.k-client-notification__actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.k-client-notification__icon { flex:0 0 auto; font-size:16px; }
+.k-client-notification__copy { flex:0 1 auto; min-width:0; display:flex; align-items:baseline; gap:8px; white-space:nowrap; overflow:hidden; }
+.k-client-notification__copy strong { flex:0 0 auto; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.k-client-notification__copy span { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.k-client-notification__actions { display:flex; align-items:center; flex-shrink:0; }
 .k-client-notification__view,
-.k-client-notification__ack {
-  min-height:36px;
-  padding:6px 10px;
-  border-radius:9px;
-  font:inherit;
-  font-size:12px;
-  font-weight:700;
-  cursor:pointer;
-}
-/* Zone cliquable 40 px, visuel 36 px inchangé. */
-.k-client-notification__view, .k-client-notification__ack { position:relative; }
-.k-client-notification__view::after, .k-client-notification__ack::after { content:''; position:absolute; inset:-3px 0; }
-.k-client-notification__view { border:1px solid var(--cta-green); background:var(--cta-green); color:var(--white); }
-.k-client-notification__ack { border:1px solid var(--stone-border); background:var(--stone); color:var(--stone-text); }
+.k-client-notification__ack { min-width:44px; min-height:44px; padding:0 8px; border:0; background:none; color:inherit; font:inherit; cursor:pointer; }
+.k-client-notification__view { font-weight:700; text-decoration:underline; text-decoration-color:var(--commerce-yellow); text-decoration-thickness:2px; text-underline-offset:4px; }
 .k-client-notification__ack:disabled { opacity:.55; cursor:wait; }
-.k-client-notification--important { border-color:var(--border); background:var(--white); }
-.k-client-notification--urgent { border-color:var(--stone-border); border-left:3px solid var(--status-available-text); }
+
+/* Simple nouvelle de commande : une pastille mangue sur « Commandes ». */
+[data-tab="track"].has-news { position:relative; }
+[data-tab="track"].has-news::before { content:''; position:absolute; top:6px; right:6px; width:9px; height:9px; border:2px solid var(--white); border-radius:50%; background:var(--commerce-yellow); pointer-events:none; }
+.k-bnav-item[data-tab="track"].has-news::before { right:calc(50% - 16px); }
 
 .k-myorder-card[data-action-required="true"] {
   border-color:var(--status-available-text);
@@ -14460,17 +14475,10 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 
 @media (max-width:899px) {
-  .k-client-notification {
-    top:calc(var(--header-h,44px) + env(safe-area-inset-top,0px) + 8px);
-    align-items:flex-start;
-    flex-wrap:wrap;
-    width:min(420px,calc(100vw - 20px));
-    max-width:calc(100vw - 20px);
-  }
-  .k-client-notification__copy { flex:1 1 calc(100% - 36px); min-width:0; }
-  .k-client-notification__actions { width:100%; justify-content:flex-end; }
-  .k-client-notification__view, .k-client-notification__ack { min-height:44px; }
-  .k-client-notification__ack { min-width:48px; }
+  .k-client-notification { width:auto; margin:6px 12px; max-width:none; }
+  .k-client-notification__copy { flex:1 1 auto; }
+  /* Le titre dit tout : pas de phrase coupée. */
+  .k-client-notification__copy strong + span { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
   .k-myorder-card[data-action-required="true"] { animation:none; border-width:2px; }
@@ -15354,7 +15362,7 @@ body.k-id-scroll-lock { overflow: hidden; }
 }
 
 .ck-confirm-main { font-size: .88rem; font-weight: 900; }
-.ck-confirm-subtext { color: var(--action-commerce-text); font-size: 12px; opacity: .72; }
+.ck-confirm-subtext { color: var(--action-commerce-text); font-size: 12px; opacity: .85; }
 
 /* Ã¢â€â‚¬Ã¢â€â‚¬ Informations secondaires Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
@@ -15806,11 +15814,9 @@ body.k-id-scroll-lock { overflow: hidden; }
   margin: -14px -14px 19px;
   padding: 27px 24px 29px;
   border: 0;
-  border-bottom: 2px solid var(--coral);
+  border-bottom: 1px solid rgba(31,48,36,.10);
   border-radius: 20px 20px 0 0;
-  background:
-    radial-gradient(circle at 94% 12%, rgba(23,35,28,.17) 0, rgba(23,35,28,0) 43%),
-    linear-gradient(110deg, var(--cream-peach), var(--checkout-cream) 88%);
+  background: var(--white);
   color: var(--text);
   font-size: clamp(1.26rem, 2vw, 1.58rem);
   line-height: 1.18;
@@ -15823,7 +15829,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   position: absolute;
   inset: 0 auto 0 0;
   width: 5px;
-  background: var(--coral);
+  background: var(--commerce-yellow);
   border-radius: 0 4px 4px 0;
 }
 
@@ -15873,12 +15879,9 @@ body.k-id-scroll-lock { overflow: hidden; }
   gap: 14px;
   margin: 17px 0 0;
   padding: 20px 17px 20px 21px;
-  border: 1px solid rgba(23,35,28,.17);
+  border: 1px solid var(--border);
   border-radius: 17px;
-  background:
-    radial-gradient(circle at 96% 3%, rgba(23,35,28,.10), rgba(23,35,28,0) 45%),
-    linear-gradient(110deg, var(--checkout-sel-bg), var(--checkout-chip-active-bg));
-  box-shadow: 0 8px 22px rgba(23,35,28,.09);
+  background: var(--white);
 }
 .ck-recap-subtotal::before {
   content: "";
@@ -15888,7 +15891,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   bottom: 13px;
   width: 4px;
   border-radius: 0 4px 4px 0;
-  background: var(--coral);
+  background: var(--commerce-yellow);
 }
 .ck-recap-subtotal-caption { color: var(--text); font-size: .88rem; font-weight: 850; }
 .ck-recap-subtotal-caption small {
@@ -15923,6 +15926,7 @@ body.k-id-scroll-lock { overflow: hidden; }
   font-size: 12px;
   font-weight: 700;
 }
+.ck-checkout-trust i { margin-right: 3px; font-style: normal; color: var(--cta-green); }
 .ck-checkout-trust span + span { border-left: 1px solid rgba(31,48,36,.12); }
 
 .k-order-overlay.open .k-ck-guest-hint {
@@ -15983,9 +15987,9 @@ body.k-id-scroll-lock { overflow: hidden; }
   transition: transform .17s ease, box-shadow .17s ease, border-color .17s ease, background-color .17s ease;
 }
 .k-order-overlay.open .ck-pay-chip--active {
-  border-color: var(--coral);
-  background: var(--checkout-sel-bg);
-  box-shadow: 0 0 0 1px rgba(23,35,28,.30), 0 9px 25px rgba(23,35,28,.12);
+  border-color: var(--commerce-yellow);
+  background: color-mix(in srgb, var(--commerce-yellow) 12%, var(--white));
+  box-shadow: 0 0 0 1px var(--commerce-yellow);
 }
 .k-order-overlay.open .ck-pay-chip .ck-chip-icon {
   display: grid;
@@ -16011,8 +16015,8 @@ body.k-id-scroll-lock { overflow: hidden; }
   width: 19px;
   height: 19px;
   border-radius: 50%;
-  background: var(--coral);
-  color: var(--white);
+  background: var(--commerce-yellow);
+  color: var(--text);
   font-size: 12px;
   font-weight: 900;
 }
@@ -16143,15 +16147,11 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-recap-subtotal {
     margin: 7px 0 0;
     padding: 12px 13px;
-    border-color: var(--border);
     border-radius: 14px;
-    background: linear-gradient(110deg,var(--cream-amber-bg),var(--cream-warm));
-    box-shadow: none;
   }
   .k-order-overlay.open .ck-recap-subtotal::before {
     top: 10px;
     bottom: 10px;
-    background: var(--text);
   }
   .k-order-overlay.open .ck-recap-subtotal-caption { font-size: .76rem; }
   .k-order-overlay.open .ck-recap-subtotal-caption small {
@@ -16257,8 +16257,6 @@ body.k-id-scroll-lock { overflow: hidden; }
   .k-order-overlay.open .ck-final-total strong { font-size: 1.1rem; }
   .k-order-overlay.open .ck-confirm-btn:not(:disabled) {
     min-height: 54px;
-    background: var(--checkout-accent-deep);
-    color: var(--white);
     box-shadow: var(--shadow-md);
   }
   .k-order-overlay.open .ck-confirm-btn {
@@ -16268,14 +16266,13 @@ body.k-id-scroll-lock { overflow: hidden; }
     border-radius: 14px;
   }
   .k-order-overlay.open .ck-confirm-main { font-size: .85rem; }
-  .k-order-overlay.open .ck-confirm-btn:not(:disabled) .ck-confirm-subtext {
-    color: var(--white);
-  }
 }
 
 /* Lien de carte : une vraie cible, sans grossir la ligne. */
 .ck-relais-map-link { display: inline-flex; align-items: center; min-height: 44px; }
-.ck-relais-summary--todo { border-color: var(--coral-dark); }
+/* L'étape qui attend le client porte la mangue ; une étape faite redevient neutre. */
+.k-order-overlay.open .ck-relais-section .ck-relais-summary--todo { border-color: var(--commerce-yellow); background: color-mix(in srgb, var(--commerce-yellow) 12%, var(--white)); }
+.ck-relais-summary--todo .ck-step-header-change { border-color: var(--commerce-yellow); background: var(--commerce-yellow); }
 .ck-chip-why { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
 .ck-chip-why[hidden] { display: none; }
 

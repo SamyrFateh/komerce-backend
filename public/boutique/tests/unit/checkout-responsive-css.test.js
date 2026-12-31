@@ -46,8 +46,12 @@ describe('checkout — responsive intrinsèque sans seuil local', () => {
     expect(normalized).toMatch(/\.k-order-overlay\.open \.ck-mobile-relay-heading \{[^}]*display: flex/);
     expect(normalized).toMatch(/\.k-order-overlay\.open \.ck-checkout-aside \.ck-checkout-heading \{ display: none/);
     expect(normalized).toMatch(/\.k-order-overlay\.open \.ck-recap-toggle \{[^}]*min-height: 46px/);
-    expect(normalized).toMatch(/\.k-order-overlay\.open \.ck-recap-subtotal \{[^}]*--cream-amber-bg/);
-    expect(normalized).toMatch(/\.k-order-overlay\.open \.ck-confirm-btn:not\(:disabled\) \{[^}]*--checkout-accent-deep/);
+    // Accents mangue : le trait du sous-total et l'étape qui attend le client.
+    expect(normalized).toMatch(/\.ck-recap-subtotal::before \{[^}]*--commerce-yellow/);
+    expect(normalized).toMatch(/\.ck-relais-summary--todo \{[^}]*--commerce-yellow/);
+    // Un seul bouton d'achat, mangue à texte sombre : jamais de texte blanc dessus.
+    expect(normalized).toMatch(/\.k-order-overlay\.open \.ck-confirm-btn:not\(:disabled\) \{[^}]*--action-commerce-text/);
+    expect(normalized).not.toMatch(/\.ck-confirm-(?:btn:not\(:disabled\)|subtext) \{[^}]*[^-]color: var\(--white\)/);
   });
 
   it('livre le checkout mobile dans le bundle réel et invalide son cache CSS', () => {

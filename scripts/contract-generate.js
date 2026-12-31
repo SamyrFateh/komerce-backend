@@ -200,7 +200,6 @@ const ROUTE_SCHEMA_MAP = [
   { prefix: '/api/admin/dashboard/finance/market/{marketCode}', method: 'get', schema: null },
   // LOT 3A — Canonical Order 360
   { prefix: '/api/admin/entities/orders/{orderReference}', method: 'get', schema: null },
-  { prefix: '/api/admin/entities/checkout-observation/{marketCode}', method: 'get', schema: null },
   { prefix: '/api/market-delegation/management/recovery/cancel', method: 'post', schema: null },
   // LOT 3B — Canonical Client 360
   { prefix: '/api/admin/entities/clients/{clientPhone}', method: 'get', schema: null },
@@ -560,7 +559,6 @@ const KNOWN_RESPONSES = {
   '/api/market-delegation/markets/{marketCode}/settlements/operations/{action}/{operationKey}/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
   '/api/purchasing/supplier-payments/{payment_id}/finance-settlements/{settlement_id}': { get: { fields: ['settlement'], source: 'service-read' } },
   '/api/purchasing/supplier-payments/{payment_id}/finance-settlements/close': { post: { fields: ['terminal'], source: 'service-read' } },
-  '/api/admin/entities/checkout-observation/{marketCode}': { get: { fields: ['market_code','buyer_id','checkout_key','state','order','observed_at'], source: 'service-read' } },
   '/api/admin/markets/{marketCode}/assignment/replace-lead': { post: { fields: ['assignment_id','from_membership_id','to_membership_id','from_user_id','to_user_id','reason','handover_reference','correlation_id','replayed'], source: 'service-read' } },
   '/api/admin/workspaces/sourcing/operation-actor': { get: { fields: ['actor','role'], source: 'route-read' } },
   '/api/pickup/client-session/{id}': { get: { fields: ['sessionId','status','expiresAt','orders'], source: 'service-read' } },
@@ -1229,9 +1227,6 @@ const KNOWN_RESPONSES = {
     ], source: 'test' },
   },
 
-  '/api/admin/entities/checkout-observation/{marketCode}': {
-    get: { fields: ['market_code','buyer_id','checkout_key','state','order','observed_at'], source: 'test' },
-  },
   // V43 private communications registry, observed in communications-registry-route.test.js.
   '/api/admin/communications': {
     get: { fields: ['records','total','limit','offset','market_code','coverage'], source: 'test' },

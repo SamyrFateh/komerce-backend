@@ -285,6 +285,19 @@
   min-width: 18px;
 }
 
+/* Favoris : produit déjà au panier — même rond que le « + », un appui ouvre le panier. */
+.k-card-add.is-in-cart {
+  background: var(--state-positive);
+  border-color: var(--state-positive);
+}
+.k-card-add-check {
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
 /* Plusieurs lignes variantes : ce contrôle n'est volontairement pas un
    stepper agrégé. Il mène aux lignes exactes du panier et doit donc être
    visuellement distinct du vrai − qty +. */
@@ -1070,7 +1083,21 @@
   }
 }
 
-/* Téléphone couché : le rail indique déjà le rayon, la hauteur revient aux produits. */
-@media (max-width: 899px) and (orientation: landscape) and (max-height: 500px) {
+/* Mobile : le rail indique déjà le rayon (icône et nom), ne pas le répéter au-dessus des produits. */
+@media (max-width: 899px) {
   .k-grid-cat-pager > .k-cat-section > .k-sec-header { display: none; }
+}
+
+/* Téléphone debout : les quatre premières cartes entières à l'écran, prix et « + » compris.
+   377px = en-tête, rail, menu et textes de deux rangées ; la photo ne cède que ce qui manque. */
+@media (max-width: 899px) and (orientation: portrait) {
+  #k-grid.k-grid-cat-pager:not(.k-grid-flat-subcat) > .k-cat-section > .k-sec-grid {
+    padding-top: 4px;
+    row-gap: 4px;
+  }
+  .k-grid-cat-pager > .k-cat-section .k-card-img-wrap {
+    width: 100%; /* reste centrée quand la hauteur cède */
+    max-height: max(92px, calc((100svh - 377px - env(safe-area-inset-bottom, 0px)) / 2));
+  }
+  .k-grid-cat-pager > .k-cat-section .k-card-info { padding-bottom: 4px; }
 }

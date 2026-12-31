@@ -534,7 +534,15 @@ body.cart-open .k-hero { pointer-events: none; }
 }
 .k-toast.show { top: calc(var(--header-h) + 10px); }
 .k-toast.error .k-toast-simple   { background: var(--red-danger); color: var(--white); }
-.k-toast.success .k-toast-simple { background: var(--cta-green); color: var(--white); }
+/* Confirmation : discrete, en bas, hors du chemin ; une erreur reste en haut. */
+.k-toast.success {
+  top: auto; bottom: -80px; transition: bottom .3s ease-out;
+  width: max-content; min-width: 0; max-width: calc(100vw - 32px); pointer-events: none;
+  background: var(--white); color: var(--text); border: 1px solid var(--commerce-yellow); border-radius: 999px;
+}
+.k-toast.success.show { top: auto; bottom: calc(var(--bnav-h, 0px) + 16px + env(safe-area-inset-bottom, 0px)); }
+.k-toast.success .k-toast-simple { padding: 9px 16px; font-size: 13px; }
+@media (min-width: 900px) { .k-toast.success.show { bottom: 24px; } }
 .k-toast-simple { padding: 10px 18px; display: flex; align-items: center; justify-content: center; }
 .k-toast-rich   { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
 .k-toast-thumb  { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
@@ -1003,22 +1011,15 @@ body.cart-open .k-wa-fab {
    pour pr�server l'animation slide-up sans clip du bouton sticky. */
 .k-order-overlay.open .ck-confirm-btn { flex:0 0 auto; position:relative; bottom:auto; z-index:1300; padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
 
-/* Ring pulse bouton panier */
-@keyframes k-ring-pulse { 0% { box-shadow:0 0 0 0 rgba(255,90,70,.5); } 65% { box-shadow:0 0 0 12px rgba(255,90,70,0); } 100% { box-shadow:0 0 0 0 rgba(255,90,70,0); } }
-/* FIX Bug 1: l'animation CSS cr�e un compositing layer isol� qui casse mix-blend-mode sur .k-cart-avatar.
-   On applique l'animation sur un pseudo-element ::after au lieu du parent,
-   et on force mix-blend-mode:multiply sur l'avatar m�me pendant l'animation. */
-.k-cart-btn.ring-pulse { border-radius:50%; }
-.k-cart-btn.ring-pulse::after {
+/* Article ajoute : un halo mangue bref autour du panier. Pseudo-element : la geometrie du bouton reste intacte. */
+@keyframes k-cart-added { from { box-shadow:0 0 0 0 var(--commerce-yellow); opacity:.9; } to { box-shadow:0 0 0 9px var(--commerce-yellow); opacity:0; } }
+:is(.k-cart-btn, .k-modal-cart-btn).cart-added::after {
   content:''; position:absolute; inset:0; border-radius:50%; pointer-events:none;
-  animation:k-ring-pulse .65s ease-out 2;
+  animation:k-cart-added .6s ease-out both;
 }
-.k-cart-btn.ring-pulse .k-cart-avatar,
-.k-cart-btn.avatar-wave .k-cart-avatar {
-  /* FIX : multiply retiré — l'avatar est désormais détouré (fond transparent),
-     multiply le salissait sur fond crème pendant l'animation d'ajout. */
-  mix-blend-mode: normal;
-}
+@keyframes k-badge-bump { 50% { scale:1.25; } }
+:is(.k-cart-badge, .k-modal-cart-badge).bump { animation:k-badge-bump .35s ease-out; }
+@media (prefers-reduced-motion:reduce) { :is(.k-cart-btn, .k-modal-cart-btn).cart-added::after, :is(.k-cart-badge, .k-modal-cart-badge).bump { animation:none; } }
 
 /* Bouton ajouter "confirmed" */
 .k-add-cart-btn.confirmed { background:var(--ocean); color:var(--white); font-size:13px; font-weight:700; justify-content:center; }

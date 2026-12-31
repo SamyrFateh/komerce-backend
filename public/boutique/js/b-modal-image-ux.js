@@ -50,6 +50,7 @@ import { modalZone }  from './b-store.js';
 const COUNTER_THRESHOLD = 5;
 
 let _fsOpen      = false;
+let _fsHistory   = false; // le plein écran a sa propre étape de retour
 let _fsIdx       = 0;
 let _fsTouchX    = 0;
 let _fsTouchY    = 0;
@@ -290,6 +291,11 @@ function _openFs(startIdx) {
   fs.classList.add('is-open');
   fs.querySelector('.k-modal-fullscreen-close')?.focus();
   document.body.style.overflow = 'hidden';
+  // Le retour du téléphone quitte la photo, pas la fiche.
+  if (window.history.state?.kModal) {
+    window.history.pushState({ ...window.history.state, kZoom: true }, '');
+    _fsHistory = true;
+  }
 }
 
 /**
@@ -305,9 +311,12 @@ export function openCurrentImageFullscreen(startIdx = state.carouselIndex || 0) 
 }
 
 
-function _closeFs({ syncGallery = true } = {}) {
+function _closeFs({ syncGallery = true, fromHistory = false } = {}) {
   if (!_fsOpen) return;
   _fsOpen = false;
+  const ownsEntry = _fsHistory;
+  _fsHistory = false;
+  if (ownsEntry && !fromHistory) window.history.back();
   clearTimeout(_fsResetTimer);
   _fsResetTimer = null;
   _fsGhostPending = false;
@@ -388,6 +397,10 @@ function _setupFsHandlers(fs) {
     if (event.target === fs || event.target.classList.contains('k-modal-fullscreen-slide')) {
       _closeFs();
     }
+  });
+
+  window.addEventListener('popstate', (event) => {
+    if (_fsOpen && !event.state?.kZoom) _closeFs({ fromHistory: true });
   });
 
   document.addEventListener('keydown', (event) => {

@@ -105,7 +105,7 @@ test('Clients : onglet Activité récente et recherche envoyés au lecteur canon
   expect(last.searchParams.get('sort')).toBe('recent');
 });
 
-test('l’entrée standard des commandes masque le contrôle G01, la recette le conserve',async({page})=>{
+test('l’entrée standard des commandes n’offre aucun ancien outil de recette',async({page})=>{
   const orders='/dashboards/v43/orders/index.html';
   await mount(page,core,orders);
   await expect(page.getByText(ref,{exact:true})).toBeVisible();
@@ -117,8 +117,10 @@ test('l’entrée standard des commandes masque le contrôle G01, la recette le 
   await page.getByRole('button',{name:'Toutes',exact:true}).click();
   await expect(page.getByText(ref,{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toHaveCount(0);
+  // Les anciens outils de recette n'existent plus : l'adresse ouvre la liste ordinaire.
   await page.goto(origin+orders+'?recette=1');
-  await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toBeVisible();
+  await expect(page.getByText(ref,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toHaveCount(0);
 });
 
 test('registre Commandes : identité, statut exact et reflow aux trois résolutions',async({page})=>{

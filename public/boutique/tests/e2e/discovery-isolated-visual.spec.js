@@ -74,6 +74,13 @@ const PRODUCT = {
 async function installIsolatedApi(page) {
   const writes = [];
   const unexpected = [];
+  // La boutique n'appelle rien tant qu'elle ne connaît pas le pays.
+  await page.route('**/boutique/js/market-registry.js', (route) => route.fulfill({
+    status: 200, contentType: 'application/javascript',
+    body: 'window.KomerceMarketRegistry = ' + JSON.stringify([
+      { code: 'KM', name: 'Comores', currency: 'KMF', locale: 'fr-KM', flag: '🇰🇲', checkoutZone: 'comoros', isDefault: true },
+    ]) + ';',
+  }));
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());

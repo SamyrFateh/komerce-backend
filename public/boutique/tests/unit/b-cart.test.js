@@ -66,6 +66,7 @@ jest.mock('../../js/b-utils.js', () => ({
   _currency: 'KMF',
   apiGet: jest.fn(),
   apiPost: jest.fn(),
+  announce: jest.fn(),
 }));
 
 jest.mock('../../js/b-cart-core.js', () => ({
@@ -258,14 +259,15 @@ describe('b-cart', () => {
       expect(showToast).not.toHaveBeenCalled();
     });
 
-    it('avec un bouton grid classique : feedback added→in-cart après 800ms + toast succès', () => {
+    it('avec un bouton grid classique : added→in-cart après 800ms, sans bandeau ; ajout annoncé aux lecteurs d’écran', () => {
       jest.useFakeTimers();
       const btn = document.createElement('button');
       addToCart(makeProduct(), 1, btn);
 
       expect(btn.classList.contains('added')).toBe(true);
       expect(btn.disabled).toBe(true);
-      expect(showToast).toHaveBeenCalledWith(expect.stringContaining('ajouté'), 'success');
+      expect(showToast).not.toHaveBeenCalled();
+      expect(require('../../js/b-utils.js').announce).toHaveBeenCalledWith(expect.stringContaining('ajouté au panier'));
 
       jest.advanceTimersByTime(800);
       expect(btn.classList.contains('added')).toBe(false);

@@ -211,14 +211,6 @@
     market=next;search='';
     draw();
   });
-  if(window.parent===window){
-    const params=typeof location!=='undefined'&&location.search?new URLSearchParams(location.search):null;
-    if(params?.get('recette')==='G12'){
-      const code=params.get('market'),id=params.get('unsold');
-      if(!validId(id)||!codes.includes(code)||!(central||caps.markets.some(m=>m.market_code===code&&m.capabilities?.includes('operations.read')))){main.textContent='Dossier indisponible.';return;}
-      exactMarket=code;market=code;tab='Invendus';await openUnsold(id);return;
-    }
-    await draw();
-  }
+  if(window.parent===window)await draw();
   else window.parent.postMessage({type:'km-v43-stock-ready'},location.origin);
 })();

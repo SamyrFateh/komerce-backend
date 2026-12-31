@@ -246,14 +246,6 @@ async function addToCartFromModal(page) {
     { sel: '#k-modal-cart-badge', before: badgeBefore },
     { timeout: 6_000 }
   );
-  // Attend la disparition réelle de la particule fly-to-cart (b-cart.js) —
-  // un test/capture "état stable" pris avant cette disparition la verrait
-  // encore visible au-dessus des actions.
-  await page.waitForFunction(
-    () => !document.querySelector('.k-fly-particle'),
-    null,
-    { timeout: 3_000 }
-  );
 }
 
 /**

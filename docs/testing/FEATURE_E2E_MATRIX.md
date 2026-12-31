@@ -19,7 +19,7 @@
 | Intégration | `npm run test:integration` | `DATABASE_URL` (voir `.github/workflows/ci.yml`) |
 | E2E navigateur | `npm run test:e2e:business (depuis public/boutique)` | BASE_URL vers un environnement de staging + compte de test |
 
-E2E navigateur : 63 specs Playwright, dont 22 sous `authenticated/`.
+E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 
 ## Lot 1
 
@@ -29,7 +29,7 @@ E2E navigateur : 63 specs Playwright, dont 22 sous `authenticated/`.
 | `auth-identity` | feature / transversal | production | 28 | 2/5 | e2e-api:1 integration:2 invariant:1 unit:15 | `PROVEN` | 3/5 invariant(s) non exécutable(s). |
 | `auth-passkey` | feature / transversal | production | 8 | 2/13 | e2e-api:2 unit:6 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 11/13 invariant(s) non exécutable(s). |
 | `catalog` | feature / feature | production | 57 | 10/35 | e2e-api:1 integration:10 unit:219 | `PROVEN` | 25/35 invariant(s) non exécutable(s). |
-| `orders` | feature / feature | production | 44 | 14/17 | e2e-api:8 integration:6 invariant:1 unit:63 | `PROVEN` | 3/17 invariant(s) non exécutable(s). |
+| `orders` | feature / feature | production | 44 | 14/17 | e2e-api:8 integration:6 invariant:1 unit:61 | `PROVEN` | 3/17 invariant(s) non exécutable(s). |
 | `payments` | feature / feature | production | 30 | 14/16 | boutique-unit:1 e2e-api:3 integration:2 invariant:2 unit:41 | `PROVEN` | 2/16 invariant(s) non exécutable(s). |
 | `shared-cart` | feature / feature | production | 16 | 0/10 | e2e-api:1 unit:17 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 10/10 invariant(s) non exécutable(s). |
 
@@ -51,7 +51,7 @@ E2E navigateur : 63 specs Playwright, dont 22 sous `authenticated/`.
 | Feature | Nature | Cycle | Routes | Invariants (exéc./décl.) | Preuves exécutables | Couverture | Gap |
 |---|---|---|---|---|---|---|---|
 | `business-rules` | feature / transversal | production | 5 | 0/3 | integration:1 unit:2 | `PARTIAL` | Aucun E2E fonctionnel possédé. 3/3 invariant(s) non exécutable(s). |
-| `dashboard` | feature / transversal | production | 218 | 18/34 | autre:53 e2e-api:2 integration:7 unit:251 | `PROVEN` | 16/34 invariant(s) non exécutable(s). |
+| `dashboard` | feature / transversal | production | 217 | 18/34 | autre:53 e2e-api:2 integration:7 unit:251 | `PROVEN` | 16/34 invariant(s) non exécutable(s). |
 | `decision-signals` | capability | staging | 9 | 0/8 | unit:15 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 8/8 invariant(s) non exécutable(s). |
 | `documents` | feature / feature | production | 12 | 0/7 | e2e-api:1 integration:2 unit:18 | `PROVEN` | 7/7 invariant(s) non exécutable(s). |
 | `economic-engine` | feature / feature | production | 159 | 0/11 | integration:14 unit:110 | `PARTIAL` | Aucun E2E fonctionnel possédé. 11/11 invariant(s) non exécutable(s). |

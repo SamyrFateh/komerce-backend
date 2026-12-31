@@ -15,13 +15,13 @@
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
 | `boutique-desktop.css` | 1319 | desktop.css |
-| `cart.css` | 2450 | components.css |
+| `cart.css` | 2451 | components.css |
 | `categories.css` | 989 | components.css |
 | `category-cutout-navigation.css` | 406 | components.css |
 | `category-cutout-navigation-desktop.css` | 583 | desktop.css |
 | `checkout-desktop-v2.css` | 83 | checkout-desktop-v2.css |
-| `checkout-vertical-rail.css` | 1801 | components.css |
-| `critical-home.css` | 1534 | critical-home.css |
+| `checkout-vertical-rail.css` | 1790 | components.css |
+| `critical-home.css` | 1553 | critical-home.css |
 | `discovery-desktop-v2.css` | 165 | discovery-desktop-v2.css |
 | `discovery-rail.css` | 280 | components.css |
 | `hero.css` | 908 | base.css |
@@ -30,7 +30,7 @@
 | `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
 | `komerce.css` | 361 | components.css |
-| `layout.css` | 1284 | base.css |
+| `layout.css` | 1275 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 81 | components.css |
 | `mobile-money.css` | 97 | components.css |
@@ -47,11 +47,11 @@
 | `modal-shell.css` | 1608 | components.css |
 | `modal-suggestion-card-polish.css` | 26 | components.css |
 | `modal-suggestion-filter.css` | 22 | components.css |
-| `notifications.css` | 71 | components.css |
+| `notifications.css` | 51 | components.css |
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 102 | components.css |
-| `products.css` | 1077 | components.css |
+| `products.css` | 1104 | components.css |
 | `reset.css` | 104 | base.css |
 | `responsive-desktop-matrix.css` | 80 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
@@ -69,10 +69,10 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=308
- 2. /boutique/css/dist/critical-home.css?v=17
- 3. /boutique/css/dist/components.css?v=747
- 4. /boutique/css/dist/components.css?v=747
+ 1. /boutique/css/dist/base.css?v=309
+ 2. /boutique/css/dist/critical-home.css?v=21
+ 3. /boutique/css/dist/components.css?v=757
+ 4. /boutique/css/dist/components.css?v=757
  5. /boutique/css/dist/desktop.css?v=170
 ```
 
@@ -86,9 +86,9 @@ Cascade réelle des bundles livrés :
 | `#k-subcats-wrap` ⚠️ | `boutique-desktop.css` (12/30)<br>`categories.css` (7/0)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-subchip` ⚠️ | `boutique-desktop.css` (19/12)<br>`categories.css` (6/0) |
 | `.k-grid` ⚠️ | `cart.css` (2/0)<br>`layout.css` (0/1)<br>`products.css` (11/6)<br>`responsive-desktop-matrix.css` (0/2) |
-| `.k-sec-grid` ⚠️ | `categories.css` (1/0)<br>`products.css` (3/3)<br>`responsive-desktop-matrix.css` (0/2) |
+| `.k-sec-grid` ⚠️ | `categories.css` (1/0)<br>`products.css` (4/3)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-card` ⚠️ | `boutique-desktop.css` (0/1)<br>`categories.css` (9/0)<br>`products.css` (9/16) |
-| `.k-card-add` ⚠️ | `cart.css` (0/2)<br>`products.css` (14/3) |
+| `.k-card-add` ⚠️ | `cart.css` (0/2)<br>`products.css` (15/3) |
 | `.k-card-fav` ⚠️ | `cart.css` (0/1)<br>`products.css` (6/3) |
 | `.k-side-cart` ⚠️ | `boutique-desktop.css` (0/6)<br>`layout.css` (2/0)<br>`responsive-desktop-matrix.css` (0/2) |
 | `#k-desktop-catalog-wrap` | `layout.css` (1/6) |

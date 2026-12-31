@@ -5,6 +5,21 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Checkout : accents mangue — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/checkout-accents`.** Demandé par le propriétaire. La mangue désigne ce qui attend le client : relais à choisir, moyen de paiement retenu, bouton final. Bouton final identique sur mobile et ordinateur, à texte sombre (il pouvait s'afficher en blanc sur jaune). « Choisissez votre relais » ne reste plus affiché après le choix ; intitulé court « Choisir un relais », plus de texte coupé.
+**Preuve :** tests boutique, captures 390 et 1440 avant et après choix du relais ; téléphone réel : NOT_PROVEN.
+
+## Anciens guides V43 retirés — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/retrait-anciens-guides`.** Validé par le propriétaire : « Ma recette » et la visite guidée les remplacent, plus aucun écran n'y menait. Retirés : parcours, apprentissage, observations et bilans de `records-read.js` (1 407 → 331 lignes), entrées ciblées `recette=G06…G12` des postes, lecteur et route `checkout-observation`, feuille de style, contrôle staging `guided_recipe`. Les listes Commandes et Clients, et tous les postes, sont inchangés.
+**Reste :** l'audit local `audit-guide` (outillage Windows du propriétaire) vise ces écrans disparus ; il est laissé en place et sera à retirer avec lui.
+
+## Boutique : messages discrets — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/boutique-messages`.** Validé par le propriétaire. La notification client devient une ligne mangue claire sous le hero, dans la page (elle ne recouvre plus rien), réservée à ce qui attend le client ; les simples nouvelles deviennent une pastille sur « Commandes ». Ajout au panier : halo mangue bref et compteur, sans bandeau vert ni particules ; l'ajout reste annoncé aux lecteurs d'écran. Depuis la fiche, confirmation courte en bas. Les erreurs restent en haut.
+**Preuve :** tests unitaires boutique, captures 1440 et 390 sur banc d'essai ; téléphone réel : NOT_PROVEN.
+
 ## Suivi des relais refait — 31/12/2026 (Claude)
 
 **Responsable : Claude. PR #5993.** Demandé par le propriétaire (défilement confus, onglets inutiles). Côté responsable et administration : trois onglets, À encaisser, À réceptionner, À remettre ; le geste délégué se fait sur la ligne, plus de case à cocher ni de panneau séparé ; « Accueil & information » (doublon) et « Historique » (vide) retirés. Mêmes routes et mêmes gardes serveur. Poste de l'agent : réception en liste, retours et historique dans la présentation commune.
@@ -113,13 +128,22 @@ Responsable : Claude. Périmètre : styles de la boutique uniquement.
 - **Jeux de données :** le robot canonique est `g13-catalogue-seed` (workflow « G13 catalogue seed »). Ne pas en créer un second.
 - **Prochaine action :** produits de recette en vente, puis commande complète sur le staging.
 
+## Boutique mobile : recette au doigt et bouton retour — 31/12/2026 (Opus)
+
+- **Demande du propriétaire :** toute la boutique jouée, tous les gestes. Harnais Playwright existant complété (`mobile-gestures.spec.js`, 6 tailles Android, 4 iPhone), aucune écriture.
+- **Défauts corrigés :** toucher un résultat de recherche n'ouvrait rien ; le retour depuis une photo agrandie fermait aussi la fiche ; le retour depuis le panier, la commande, l'aide ou un rayon pouvait quitter la boutique.
+- **Règle de retour (propriétaire) :** un appui = l'écran d'avant ; on ne sort que depuis l'accueil. Autorité unique : `js/b-back.js`.
+- **Favoris (propriétaire) :** pas de quantité ; « + », ou « ✓ » si le produit est déjà au panier (ouvre le panier).
+- **Périmètre :** `public/boutique`. Responsable : Opus. Fusionné (#5996), en ligne sur staging. Prochaine action : essai sur son téléphone.
+- **Rayon en double (propriétaire) :** sur mobile, l'icône et le nom du rayon ne sont plus répétés sous le rail, et les quatre premières cartes tiennent entières à l'écran ; le bureau ne change pas.
+
 ## Boutique mobile : onglets bloqués au défilement — 31/12/2026 (Opus)
 
 - **Signalé par le propriétaire sur son téléphone, reproduit sur staging :** Favoris, Commandes, Partages et Komerce ne défilaient pas.
 - **Causes :** `overflow-x: hidden` sur html et body faisait de body une zone de défilement vide, où `overscroll-behavior: none` arrêtait le geste (Chrome et Samsung récents ; règles de mai 2026). Sur Komerce, le rendu différé du catalogue remettait en plus la cage du pager.
 - **Révélés par la correction, corrigés aussi :** en-tête transparent hors Boutique ; page qui glissait derrière la fiche et le panier.
 - **Affichage :** Favoris et Commandes sans cadre dans un cadre, vide du bas retiré.
-- **Périmètre :** `public/boutique`. Responsable : Opus. Prochaine action : visa du propriétaire, fusion, puis essai sur son téléphone.
+- **Périmètre :** `public/boutique`. Responsable : Opus. Fusionné (#5994), en ligne sur staging.
 
 ## Boutique blanche, achat en mangue lumineuse — 31/12/2026 (Opus)
 

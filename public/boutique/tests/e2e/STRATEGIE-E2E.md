@@ -62,6 +62,7 @@ npx playwright test --reporter=html
 | `home.spec.js` | Hero, chips catégories, greeting, WhatsApp FAB, logo | E25, E25b-c, E26, E26b, E27 | Oui |
 | `accessibility.spec.js` | Alt images, labels boutons, Escape, ARIA, lang | E40, E40b, E41, E41b, E42, E42b | Oui |
 | `cross-browser.spec.js` | dvh/safe-area, backdrop-filter, :has() fallback, scroll restore, images lazy | X1–X9 | Oui |
+| `mobile-gestures.spec.js` | Toute la boutique au doigt : 6 tailles Android (vrais appuis), 4 iPhone (WebKit, défilement vérifié par structure) ; retour du téléphone. `npm run test:e2e:gestes` | — | Oui, sans aucune écriture |
 
 ---
 

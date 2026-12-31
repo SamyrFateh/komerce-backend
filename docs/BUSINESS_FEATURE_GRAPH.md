@@ -82,9 +82,9 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 810 | 810 | 0 |
+| backend | 36 | 36 | 809 | 809 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
-| boutique | 16 | 16 | 117 | 117 | 0 |
+| boutique | 16 | 16 | 118 | 118 | 0 |
 
 _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipeline — non scanné par arch:gen backend, couverture non mesurable ici (SCOPE, pas un gap)
 
@@ -227,11 +227,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 48
 - routes: 29
 - migrations: 3
-- dash: 378
+- dash: 377
 - tests: 313
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
-- interfaces exposed: 218
+- interfaces exposed: 217
 - internal APIs: 0
 - dependencies (consumes): 28 — market-control-plane, shared-cart, incident-management, orders, infrastructure, payments, refunds, logistics, inventory, local-stock, economic-engine, wallet, auth, auth-identity, market-delegation, customs, documents, notifications, purchasing, supplier-connectivity, external-provider-contracts, business-rules, decision-signals, market, market-delegation, sourcing, catalog, market-autonomy
 - consumers: 13 — economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-delegation, orders, purchasing, settlement, sourcing, unsold-resolution, admin-dashboard, decision-signals
@@ -521,10 +521,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - ci: 11
 - migrations: 3
 - utils: 1
-- services: 37
+- services: 36
 - routes: 12
 - boutique: 3
-- tests: 77
+- tests: 75
 - tables owned (lifecycle): 18 — `order_items`, `orders`, `disputes`, `order_comments`, `order_item_cost_imputations`, `order_status_history`, `order_reference_units`, `recipients`, `sms_log`, `pickup_client_sessions`, `pickup_client_session_items`, `order_reference_unit_receipts`, `order_reference_unit_labels`, `customs_history`, `relay_return_compensations`, `order_delivery_waves`, `order_reference_v2_cursors`, `order_checkout_idempotency`
 - tables written: 19
 - interfaces exposed: 43
@@ -571,7 +571,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - compositionRoots: 3
 - services: 6
 - routes: 5
-- boutique: 6
+- boutique: 7
 - tests: 24
 - tables owned (lifecycle): 2 — `fabrics`, `garment_models`
 - tables written: 6
@@ -1183,7 +1183,6 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/admin/dashboard/orders/rct1` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
 | `GET /api/admin/dashboard/unified` | dashboard | `routes/admin-dashboard.js` (resolved-owned) |
 | `GET /api/admin/dashboard/unified/market/{id}` | dashboard | `routes/admin-dashboard-market.js` (resolved-owned) |
-| `GET /api/admin/entities/checkout-observation/{id}` | dashboard | `routes/admin-order-360.js` (resolved-owned) |
 | `GET /api/admin/entities/golden-upstream` | dashboard | `routes/admin-order-360.js` (resolved-owned) |
 | `GET /api/admin/entities/orders/{id}/golden-evidence` | dashboard | `routes/admin-order-360.js` (resolved-owned) |
 | `GET /api/admin/entities/suppliers/{id}` | dashboard | `routes/admin-supplier-360.js` (resolved-owned) |
@@ -2796,8 +2795,8 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2902 fichier(s) `.js`/`.mjs` observés (canal A)
-- boutique : 232 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
+- backend : 2899 fichier(s) `.js`/`.mjs` observés (canal A)
+- boutique : 234 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
   - _dash interface channel: consumer file resolution câblée via docs/DASHBOARDS_360.json (bridge vue -> fileId basé sur les entrées "views/" déjà gouvernées par implementedByEdges) — les modules dashboards référencés par META_GRAPH mais absents des vues gouvernées (ou ambigus) restent INTERFACE-CONSUMER-FILE-UNRESOLVED, jamais devinés_
@@ -2885,7 +2884,7 @@ Meta Graph monté : oui.
 | dashboard | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-delegation | static-code, interface | 42 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| dashboard | orders | static-code, interface, data-write, data-read | 26 | **DECLARED_AND_OBSERVED** |
+| dashboard | orders | static-code, interface, data-write, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | dashboard | platform | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | purchasing | static-code, interface, data-read | 34 | **DECLARED_AND_OBSERVED** |
@@ -3096,7 +3095,7 @@ Meta Graph monté : oui.
 | orders | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | orders | notifications | static-code | 14 | **DECLARED_AND_OBSERVED** |
 | orders | payments | static-code, interface | 9 | **DECLARED_AND_OBSERVED** |
-| orders | platform-ops | static-code | 44 | **DECLARED_AND_OBSERVED** |
+| orders | platform-ops | static-code | 46 | **DECLARED_AND_OBSERVED** |
 | orders | purchasing | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | orders | refunds | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | orders | shared-cart | static-code | 9 | **DECLARED_AND_OBSERVED** |
@@ -3123,7 +3122,7 @@ Meta Graph monté : oui.
 | platform-ops | auth-identity | static-code, interface, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | platform-ops | auth-passkey | static-code | 1 | **OBSERVED_UNDECLARED** |
 | platform-ops | business-rules | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| platform-ops | catalog | static-code, interface, data-read | 25 | **DECLARED_AND_OBSERVED** |
+| platform-ops | catalog | static-code, interface, data-read | 26 | **DECLARED_AND_OBSERVED** |
 | platform-ops | documents | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | economic-engine | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |

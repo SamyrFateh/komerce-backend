@@ -265,10 +265,7 @@ export function switchView(tab) {
 // b-checkout.js) ; le bus découple proprement les deux sens, dans le même
 // esprit qu'ARCH-1 (pill/mini-cart via bus.on('cart:update')).
 bus.on('nav:goto-track', (opts) => {
-  const inTabEntry = !!history.state?.kTab;
-  if (inTabEntry) history.replaceState({ kTab: 'track' }, '');
-  else history.pushState({ kTab: 'track' }, '');
-  showTab('track', opts);
+  goTab('track', opts);
 });
 
 // Lot 4 — lien discret checkout → Mon Komerce > Mon wallet (§5 : le checkout
@@ -293,9 +290,9 @@ export function activateNavTab(tab) {
   });
 }
 
-// G-03 — Onglets dans l'historique : retour Android = onglet précédent,
-// jamais sortie du site. Une seule entrée d'historique pour tout le séjour
-// hors Boutique (push depuis Boutique, replace entre onglets).
+// G-03 — Onglets dans l'historique : retour Android = onglet précédent, puis Boutique.
+// `kTrail` = onglets traversés depuis la Boutique, `kUp` = nombre d'étapes jusqu'à elle.
+// Revenir sur un onglet déjà traversé remonte à son étape : jamais d'allers-retours sans fin.
 const HISTORY_TABS = new Set(['track', 'shares', 'fav', 'komerce']);
 let _currentTab = 'shop';
 
@@ -316,14 +313,32 @@ function showTab(tab, opts) {
   switchView('shop');
 }
 
+function goBackBy(steps) {
+  if (steps === 1) history.back();
+  else if (steps > 1) history.go(-steps);
+}
+
+function goTab(tab, opts) {
+  const { kTab, kUp = 0, kTrail = [] } = history.state || {};
+  const seen = kTrail.find((step) => step.tab === tab);
+  if (seen) goBackBy(kUp - seen.up);
+  else if (kTab !== tab) {
+    const up = kUp + 1;
+    history.pushState({ kTab: tab, kUp: up, kTrail: [...kTrail, { tab, up }] }, '');
+  }
+  showTab(tab, opts);
+}
+
 // Explicit home navigation overrides the tab restored on reload.
 function goHome() {
   const nextState = { ...(history.state || {}) };
-  delete nextState.kTab;
+  const up = nextState.kUp || 0;
+  ['kTab', 'kUp', 'kTrail', 'kLayer'].forEach((key) => delete nextState[key]);
   const url = new URL(window.location.href);
   url.searchParams.delete('tab');
   history.replaceState(nextState, '', url.pathname + url.search + url.hash);
   showTab('shop');
+  goBackBy(up);
 }
 
 export function setupBnav() {
@@ -348,17 +363,11 @@ export function setupBnav() {
     item.addEventListener('click', () => {
       const tab = item.dataset.tab;
       if (tab === 'cart') { activateNavTab(tab); openCart(); return; }
-      const inTabEntry = !!(history.state && history.state.kTab);
-      if (HISTORY_TABS.has(tab)) {
-        if (inTabEntry) history.replaceState({ kTab: tab }, '');
-        else history.pushState({ kTab: tab }, '');
-        showTab(tab);
-        return;
-      }
-      // Retour à la Boutique depuis un onglet : consommer l'entrée d'onglet
-      // pour qu'un retour ultérieur ne revienne pas sur un onglet quitté.
-      showTab('shop');
-      if (inTabEntry) history.back();
+      if (HISTORY_TABS.has(tab)) { goTab(tab); return; }
+      // Boutique depuis un onglet : consommer les étapes traversées, pour que le
+      // retour suivant quitte la boutique au lieu de revenir sur un onglet quitté.
+      if (history.state?.kTab) goHome();
+      else showTab('shop');
     });
   });
 

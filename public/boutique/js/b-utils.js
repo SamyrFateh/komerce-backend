@@ -45,6 +45,19 @@ export function showToast(msg, type, duration) {
   dom.toast._t = setTimeout(() => dom.toast.classList.remove('show'), duration || 2800);
 }
 
+/** Annonce destinée aux seuls lecteurs d'écran, sans rien afficher. */
+export function announce(msg) {
+  let region = document.getElementById('k-announcer');
+  if (!region) {
+    region = document.createElement('p');
+    region.id = 'k-announcer';
+    region.className = 'sr-only';
+    region.setAttribute('role', 'status');
+    document.body.append(region);
+  }
+  region.textContent = String(msg || '');
+}
+
 /* ── TAUX DE CHANGE ─────────────────────────────────────── */
 export const _rates    = { EUR: 495, KMF: 1 };
 export const _currency = detectCurrency();

@@ -231,3 +231,13 @@ describe('saveFavs', () => {
     expect(JSON.parse(localStorage.getItem('k_favs'))).toEqual([]);
   });
 });
+
+test('announce : une seule région, invisible, annonce le dernier message', () => {
+  const { announce } = require('../../js/b-utils.js');
+  announce('Premier'); announce('<b>Second</b>');
+  const regions = document.querySelectorAll('#k-announcer');
+  expect(regions).toHaveLength(1);
+  expect(regions[0].className).toBe('sr-only');
+  expect(regions[0].getAttribute('role')).toBe('status');
+  expect(regions[0].textContent).toBe('<b>Second</b>');
+});
