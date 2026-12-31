@@ -46,6 +46,13 @@ html body :is(main, #app) :is(.panel, .card, .cg-panel, .hd-card, .km-accesses, 
 html body :is(main, #app) .panel :is(.panel, .card) { box-shadow: none; }
 html body :is(main, #app) :is(.card .value, .km-access > strong, .kpi strong) { font-weight: 800; }
 `;
+/** Oui / non : un interrupteur, jamais la case native du navigateur (décision propriétaire). */
+const SWITCH = `html:root body input[type="checkbox"] { appearance: none; -webkit-appearance: none; box-sizing: border-box; flex: 0 0 38px; width: 38px; min-width: 38px; max-width: 38px; height: 22px; min-height: 22px; margin: 0; padding: 0; border: 1px solid #cfc7bc; border-radius: 999px; background: #e6ded3 radial-gradient(circle at 10px 50%, #fff 0 7px, transparent 7.5px) no-repeat; vertical-align: middle; cursor: pointer; }
+html:root body input[type="checkbox"]:checked { border-color: #2a7a3e; background: #2a7a3e radial-gradient(circle at 26px 50%, #fff 0 7px, transparent 7.5px) no-repeat; }
+html:root body input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
+html:root body input[type="checkbox"]:focus-visible { outline: 2px solid #2a7a3e; outline-offset: 2px; }
+`;
+
 /** Feuille servie après les jetons extraits de la maquette : mêmes noms, valeurs Komerce. */
 function paletteCss(tokens) {
   const out = new Map();
@@ -58,6 +65,6 @@ function paletteCss(tokens) {
     '--kmc-legacy-bg': P.page, '--kmc-legacy-card': P.card, '--kmc-legacy-soft': P.soft, '--kmc-legacy-soft-strong': P.soft2, '--kmc-legacy-line': P.line, '--kmc-legacy-line-strong': P.lineStrong, '--kmc-legacy-ink': P.ink, '--kmc-legacy-ink-2': P.ink, '--kmc-legacy-muted': P.muted, '--kmc-legacy-faint': P.faint,
     '--kmc-legacy-orange': P.coral, '--kmc-legacy-orange-strong': P.coral, '--kmc-legacy-orange-soft': P.coralSoft, '--kmc-legacy-green': P.green, '--kmc-legacy-green-soft': P.greenSoft, '--kmc-legacy-blue': P.green, '--kmc-legacy-blue-soft': P.greenSoft };
   for (const [name, value] of Object.entries(named)) out.set(name, value);
-  return '/* Généré par scripts/v43-front-build.js depuis scripts/lib/komerce-palette.js. Ne pas éditer à la main. */\nhtml:root {\n' + [...out].map(([name, value]) => '  ' + name + ': ' + value + ';').join('\n') + '\n}\n' + FONT;
+  return '/* Généré par scripts/v43-front-build.js depuis scripts/lib/komerce-palette.js. Ne pas éditer à la main. */\nhtml:root {\n' + [...out].map(([name, value]) => '  ' + name + ': ' + value + ';').join('\n') + '\n}\n' + FONT + SWITCH;
 }
 module.exports = { PALETTE, warm, warmText, paletteCss };

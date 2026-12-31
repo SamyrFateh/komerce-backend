@@ -13,6 +13,8 @@
   // Responsable de marché : les gestes d'exécution ne viennent PAS du rôle mais des capabilities effectives par marché
   // (session/capabilities -> markets[].capabilities). Aucune capability détenue sur un marché = consultation seule ici.
   const EXEC = Object.freeze({ ship: 'execution.parcel.ship', distribute: 'execution.distribution.run', assign: 'execution.inventory.assign', receive: 'execution.parcel.receive' });
+  // Administrateur : gestes ouverts seulement là où le serveur l'annonce (every_post, site de recette).
+  const consults = $caps => CONSULT[$caps.role] !== false && !($caps.role === 'admin' && $caps.every_post === true);
   function execution($caps) {
     if ($caps.role !== 'market_operator') return null;
     const held = {};
@@ -24,7 +26,7 @@
   function context($caps) {
     const codes = [...new Set(($caps.markets || []).map($m => $m.market_code))].sort();
     const exec = execution($caps);
-    const consultation = exec ? exec.ship.length === 0 : CONSULT[$caps.role] !== false;
+    const consultation = exec ? exec.ship.length === 0 : consults($caps);
     return { consultation, market: codes.length === 1 ? codes[0] : 'ALL' };
   }
   // A supplier package can appear in several market dossiers. Join only by
@@ -79,7 +81,7 @@
     // Droits d'écriture des achats : lus du serveur (GET /api/hub/administration -> viewer_grants), jamais figés ; null = non lus (le serveur tranche et son refus s'affiche tel quel).
     const $g = $adm && $adm.viewer_grants ? $adm.viewer_grants : null;
     const rights = { po: $caps.role === 'admin' || ($caps.role === 'agent_hub' && $g?.purchase_commitment === true), commitment: $g ? $g.purchase_commitment === true : null, payment: $g ? $g.supplier_payment === true : null };
-    return { canWrite: CONSULT[$caps.role] === false || (execution($caps)?.ship.length > 0), ...(execution($caps) ? { exec: execution($caps) } : {}), rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments, anomalyLines };
+    return { canWrite: !consults($caps) || (execution($caps)?.ship.length > 0), ...(execution($caps) ? { exec: execution($caps) } : {}), rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments, anomalyLines };
   }
   const BOARD_READERS=Object.freeze(['agent_relais','finance','sourcing','support']);
   const CONSULTATION_STAGES = ['po', 'supplier', 'reception', 'labels', 'cartons', 'departure', 'remaining'];

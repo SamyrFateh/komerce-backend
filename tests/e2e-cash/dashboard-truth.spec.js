@@ -76,10 +76,11 @@ function after(text, label, { anchor, gap = 90 } = {}) {
 }
 const before = (text, label) => { const m = text.match(new RegExp(`(\\d+)\\s+${label}`)); if (!m) throw new Error(`compteur introuvable avant : ${label}`); return Number(m[1]); };
 // Une ligne de preuve = valeur SQL (oracle indépendant) = valeur API = valeur écran.
-function prove(screen, indicator, market, role, sql, api, ui) {
-  report.rows.push({ screen, indicator, market, role, sql, api, ui });
+// `shown` = la même valeur telle que l'écran doit la montrer, quand il affiche la monnaie du marché.
+function prove(screen, indicator, market, role, sql, api, ui, shown = sql) {
+  report.rows.push({ screen, indicator, market, role, sql, api, ui, shown });
   expect({ screen, indicator, api }, `API ≠ SQL — ${screen}/${indicator}`).toEqual({ screen, indicator, api: sql });
-  expect({ screen, indicator, ui }, `ÉCRAN ≠ SQL — ${screen}/${indicator}`).toEqual({ screen, indicator, ui: sql });
+  expect({ screen, indicator, ui }, `ÉCRAN ≠ SQL — ${screen}/${indicator}`).toEqual({ screen, indicator, ui: shown });
 }
 const kpi = (list, key) => (list.find(k => k.key === key) || {}).value;
 const refuse = (name, res, codes = [403, 404]) => {
@@ -262,10 +263,10 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     const r = c.reconciliation;
     const expected = await sqlN(`SELECT COALESCE(SUM(total_kmf),0) n FROM orders WHERE market_id = $1 AND payment_mode = 'cash_relais' AND status IN ('available','collected')`, [A]);
     const collected = await sqlN(`SELECT COALESCE(SUM(cc.amount_kmf),0) n FROM cash_collections cc JOIN orders o ON o.id = cc.order_id WHERE o.market_id = $1`, [A]);
-    prove('Comptabilité · cash', 'Attendu (cash relais disponible ou retiré)', M.A, 'manager A', expected, r.expected_kmf, ui('ATTENDU'));
-    prove('Comptabilité · cash', 'Collecté', M.A, 'manager A', collected, r.collected_kmf, ui('COLLECTÉ'));
-    prove('Comptabilité · cash', 'Détenu maintenant (aucun transfert dans cette fixture)', M.A, 'manager A', collected, r.held_kmf, ui('DÉTENU'));
-    prove('Comptabilité · cash', 'Écart de collecte (attendu − collecté)', M.A, 'manager A', expected - collected, r.gap_collection_kmf, ui('ÉCART COLLECTE'));
+    prove('Comptabilité · cash', 'Attendu (cash relais disponible ou retiré)', M.A, 'manager A', expected, r.expected_kmf, ui('ATTENDU'), XAF(expected));
+    prove('Comptabilité · cash', 'Collecté', M.A, 'manager A', collected, r.collected_kmf, ui('COLLECTÉ'), XAF(collected));
+    prove('Comptabilité · cash', 'Détenu maintenant (aucun transfert dans cette fixture)', M.A, 'manager A', collected, r.held_kmf, ui('DÉTENU'), XAF(collected));
+    prove('Comptabilité · cash', 'Écart de collecte (attendu − collecté)', M.A, 'manager A', expected - collected, r.gap_collection_kmf, ui('ÉCART COLLECTE'), XAF(expected - collected));
   });
 
   test('4 · Hub Live (agent hub) : suivi global lu depuis les tables, et isolation par Market côté API', async ({ browser }) => {

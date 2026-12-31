@@ -12,7 +12,7 @@ const block = src.slice(src.indexOf('function mountNativeUserEntries(){'), src.i
 test('Utilisateurs : chaque ligne ouvre la fiche, le lien Marchés est nommé comme tel', () => {
   expect(block).toContain("open.textContent='Ouvrir la fiche'");
   expect(block).toContain('open.dataset.b5CentralUsers=u.id');
-  expect(block).toContain('Aller à la page Marchés →');
+  expect(block).toContain('Aller à la page Marchés');
   expect(block).not.toContain('Consulter la fiche');
 });
 test('Équipes locales : fiche liée seulement si une seule identité correspond', () => {

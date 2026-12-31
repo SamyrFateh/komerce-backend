@@ -1,7 +1,7 @@
 {
  "destination": "catalog",
  "status": "partial",
- "generatedSha256": "077afe91aa2059608d19d1ba60d62862fa1137832b7589ba69dc4aeef3a2e120",
+ "generatedSha256": "0e22a5c27751b5ad531c48e9ca1db82e25ae52052555c3bbbbbc1a59523833b2",
  "modules": {
   "catalog-reference.generated": {
    "partial": true,

@@ -308,3 +308,7 @@ html body :is(main, #app) th { font-weight: 800; }
 html body :is(main, #app) :is(.panel, .card, .cg-panel, .hd-card, .km-accesses, .sheet-card, .tv-compact, .kmc-cockpit-card) { box-shadow: 0 1px 2px #1f29240f, 0 8px 20px -8px #1f29241f; }
 html body :is(main, #app) .panel :is(.panel, .card) { box-shadow: none; }
 html body :is(main, #app) :is(.card .value, .km-access > strong, .kpi strong) { font-weight: 800; }
+html:root body input[type="checkbox"] { appearance: none; -webkit-appearance: none; box-sizing: border-box; flex: 0 0 38px; width: 38px; min-width: 38px; max-width: 38px; height: 22px; min-height: 22px; margin: 0; padding: 0; border: 1px solid #cfc7bc; border-radius: 999px; background: #e6ded3 radial-gradient(circle at 10px 50%, #fff 0 7px, transparent 7.5px) no-repeat; vertical-align: middle; cursor: pointer; }
+html:root body input[type="checkbox"]:checked { border-color: #2a7a3e; background: #2a7a3e radial-gradient(circle at 26px 50%, #fff 0 7px, transparent 7.5px) no-repeat; }
+html:root body input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
+html:root body input[type="checkbox"]:focus-visible { outline: 2px solid #2a7a3e; outline-offset: 2px; }

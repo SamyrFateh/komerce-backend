@@ -90,6 +90,8 @@
 
   // ── Relais ──────────────────────────────────────────────────────────
 
+  const counted = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+
   function renderRelaisCreateForm(marketCode, canCreate, refresh, islandOptions = [], existing = null) {
     if (!canCreate) return null;
     const card = el('article', 'kmc-team-invite');
@@ -288,14 +290,17 @@
     const name = global.document.createElement('input');
     name.type = 'text';
     name.className = 'kmc-team-input';
-    name.placeholder = 'Nom du prestataire';
     const phone = global.document.createElement('input');
     phone.type = 'text';
     phone.className = 'kmc-team-input';
-    phone.placeholder = 'Téléphone';
     if(existing){name.value=existing.name??'';phone.value=existing.phone??'';}
-    row.appendChild(name);
-    row.appendChild(phone);
+    for (const [text, input] of [['Nom du prestataire', name], ['Téléphone', phone]]) {
+      const field = el('label', 'kmc-team-capability');
+      field.style.display = 'grid';
+      field.style.gridTemplateColumns = '1fr';
+      field.append(el('span', '', text), input);
+      row.appendChild(field);
+    }
     card.appendChild(row);
 
     const submit = el('button', 'kmc-workspace-action', existing?'Enregistrer les modifications':'Ajouter');
@@ -448,8 +453,8 @@
 
         const summary = el('div', 'kmc-team-summary');
         summary.appendChild(pill('Relais', true));
-        summary.appendChild(pill(`${(relaisData.relais || []).filter(r => r.is_active).length} actifs`));
-        summary.appendChild(pill(`${(relaisData.relais || []).filter(r => !r.is_active).length} suspendus`));
+        summary.appendChild(pill(counted((relaisData.relais || []).filter(r => r.is_active).length, 'actif')));
+        summary.appendChild(pill(counted((relaisData.relais || []).filter(r => !r.is_active).length, 'suspendu')));
         const buildRelais = () => renderRelaisCreateForm(marketCode, canCreate, refresh, relaisData.island_options || []);
         const relaisRegistry = registry;
         relaisRegistry.appendChild(summary);
@@ -477,7 +482,7 @@
         summary.id = 'market-providers';
         summary.dataset.marketProviders = '';
         summary.appendChild(pill('Prestataires', true));
-        summary.appendChild(pill(`${(providersData.providers || []).filter(p => p.status === 'active').length} actifs`));
+        summary.appendChild(pill(counted((providersData.providers || []).filter(p => p.status === 'active').length, 'actif')));
         summary.appendChild(pill(`${(providersData.providers || []).filter(p => p.status === 'pending').length} en attente`));
         const buildProvider = () => renderProviderCreateForm(marketCode, canManage, refresh);
         const provRegistry = registry;

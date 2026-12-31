@@ -73,3 +73,18 @@ test('le film d’une commande : étapes dans l’ordre, missions réelles, fich
  expect(fs.statSync(path.join(root,'public/dashboards/v44/bridge/gestes/commande-complete.mp4')).size).toBeLessThan(6e6);
  const guard=read('middleware/internal-static-guard.js');expect(guard).toContain('commande-complete\\.mp4');expect(guard).not.toMatch(/\.\*\\\.mp4/);
 });
+
+test('une étape menée par quelqu’un d’autre se remet à plus tard, avec la personne attendue',()=>{
+ const state=R.clean(null),all={role:'admin',central:true,destinations:R.MISSIONS.map(m=>m.page),markets:[{market_code:'CM',capabilities:[]}]},hub=R.MISSIONS.find(m=>m.id==='hub');
+ state.order={ref:'CM-CM01-AAAA0000',circuit:'hub'};expect(R.later(state,all,'CM',hub)).toBe('transport');
+ for(const m of R.MISSIONS)if(m.id!=='hub')state.answers[m.id]={verdict:'ok',note:''};
+ expect(R.later(state,all,'CM',hub)).toBeNull();
+ const step={id:'kombox',state:'TODO',now:()=>'Articles emballés : 0 sur 1.'};
+ expect(R.stateOf({facts:{},view:{steps:[step],current:{title:'Préparer l’achat',actor:'Directeur Hub'}}},hub)).toBe('Pas encore fait : la commande attend « Préparer l’achat » (Directeur Hub). Articles emballés : 0 sur 1.');
+});
+test('la recette se joue sur ordinateur : un écran étroit reçoit l’explication, aucune mission',()=>{
+ const make=tag=>({tag,children:[],dataset:{},style:{},append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},setAttribute(){},addEventListener(){}});
+ const doc={createElement:make},host=make('section'),win={matchMedia:()=>({matches:true,addEventListener(){}}),navigator:{},location:{href:'x'}};
+ R.mountPage({win,doc,host,quit(){}});const card=host.children[0];expect(card.dataset.mission).toBe('ordinateur');expect(card.children[0].textContent).toBe('La recette se fait sur un ordinateur');
+ return expect(R.mountBar({win,doc:{querySelector:()=>null},caps,json(){},owner:'x'})).resolves.toBeNull();
+});

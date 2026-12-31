@@ -162,7 +162,7 @@
     if (!s.rights.journal || s.market === 'ALL') return panel('Clôtures & exports', np('journal non accessible pour ce périmètre.'));
     const rc = s.journal?.reconciliation;
     const eco = s.economicClosing;
-    const labels = { CLOSED: 'Clôturé (ECO)', PROVISIONAL: 'Provisoire (ECO)', REOPENED: 'Réouvert (ECO)' };
+    const labels = { CLOSED: 'Clôturé (ECO)', PROVISIONAL: 'Provisoire (ECO)', REOPENED: 'Réouvert (ECO)', NOT_RECONCILED: 'Non rapproché', MARKET_RESULT_NOT_RECONCILED: 'Non rapproché', UNAVAILABLE: 'Non disponible' };
     const close = panel('Clôtures', '<p class="muted">Aucune clôture comptable autonome attestée par ce poste. Le résultat et la décision économique restent dans ECO.</p>'
       + (eco ? '<p>État économique · période ' + esc(eco.periodStart) + ' : ' + esc(labels[eco.status] || eco.status) + '</p>' : np('état économique non fourni.'))
       + (s.caps?.destinations?.includes('eco') ? '<button data-km-nav="eco">Consulter Prix & économie</button>' : ''));
@@ -301,7 +301,7 @@
   function situation(s) {
     const w=s.workspace, x=w?.summary, c=s.customerCash;
     const cash=c?.native.length?c.native.map(mon).join(' · '):c?.empty?'Aucun':NP;
-    const access=(label,value,tab,hint)=>'<button type="button" class="km-access" data-tab="'+esc(tab)+'"><span>'+esc(label)+'<small>'+esc(hint)+' →</small></span><strong>'+value+'</strong></button>';
+    const access=(label,value,tab,hint)=>'<button type="button" class="km-access" data-tab="'+esc(tab)+'"><span>'+esc(label)+'<small>'+esc(hint)+'</small></span><strong>'+value+'</strong></button>';
     const count=v=>v==null?NP:esc(v);
     const accesses='<div class="km-accesses">'+access('Transferts à traiter',count(x?.transfersToAct),'À valider','Voir les dossiers')
       +access('Détenteurs en retard',count(x?.overdue),'Garde cash','Voir les détenteurs')

@@ -56,6 +56,7 @@ jest.mock('../../js/b-catalog.js', () => ({
 }));
 
 jest.mock('../../js/b-utils.js', () => ({
+  marketPlace: () => '',
   sanitize: jest.fn((s) => (s === null || s === undefined ? '' : String(s))),
   fmt: jest.fn((n) => String(n) + ' KMF'),
   fmtPrice: jest.fn((n) => String(n)),

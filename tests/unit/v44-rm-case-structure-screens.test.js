@@ -22,7 +22,7 @@ describe('RM09 : litiges clients', () => {
   });
   test('liste du marché sur la bonne route ; vide et erreur explicites', async () => {
     const h = host(), n = net(() => list(D)); await K.mount({ host: h, fetchFn: n.fetchFn, caps: caps('KM', ['client.case.handle']) });
-    expect(n.calls[0]).toMatchObject({ method: 'GET', url: '/api/market-delegation/markets/KM/client-cases/disputes' }); expect(h.innerHTML).toContain('Colis abîmé'); expect(h.innerHTML).toContain('<select name="id"');
+    expect(n.calls[0]).toMatchObject({ method: 'GET', url: '/api/market-delegation/markets/KM/client-cases/disputes' }); expect(h.innerHTML).toContain('Colis abîmé'); expect(h.innerHTML).toContain('data-rm-case-open="d1"'); expect(h.innerHTML).not.toContain('data-rm-case-form');
     const e = host(); await K.mount({ host: e, fetchFn: net(() => list([])).fetchFn, caps: caps('KM', ['client.case.handle']) }); expect(e.innerHTML).toContain('data-rm-empty');
     const f = host(); await K.mount({ host: f, fetchFn: net(() => ({ status: 403, data: { error: 'Refusé' } })).fetchFn, caps: caps('KM', ['client.case.handle']) }); expect(f.innerHTML).toContain('data-rm-error'); expect(f.innerHTML).not.toContain('data-rm-case-form');
   });

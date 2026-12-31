@@ -27,17 +27,10 @@
  * fichier (RECHALLENGE_DOCTRINE_DISCOVERY_LOCALE_V2.md §10).
  */
 
-import { sanitize } from './b-utils.js';
+import { sanitize, marketPlace } from './b-utils.js';
 import { fetchLocalStockAvailability } from './discovery-api.js';
 
 const BADGE_CLASS = 'k-local-stock-badge';
-
-// Tournure française par pays ; un marché absent de la liste reçoit la formule neutre.
-const PLACE = { KM: 'aux Comores', CM: 'au Cameroun', CG: 'au Congo', DJ: 'à Djibouti', YT: 'à Mayotte' };
-
-function localPlace() {
-  try { return PLACE[window.KomerceMarket.get().code] || 'sur place'; } catch { return 'sur place'; }
-}
 
 /**
  * Construit le DOM du badge. Fonction pure — aucun accès réseau, testable
@@ -51,7 +44,7 @@ function buildBadgeElement() {
   el.className = BADGE_CLASS;
   el.innerHTML = `
     <span class="${BADGE_CLASS}__primary">${sanitize('Disponible maintenant')}</span>
-    <span class="${BADGE_CLASS}__secondary">${sanitize(`Déjà en stock ${localPlace()}`)}</span>
+    <span class="${BADGE_CLASS}__secondary">${sanitize(`Déjà en stock ${marketPlace() || 'sur place'}`)}</span>
   `;
   return el;
 }

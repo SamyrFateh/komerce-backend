@@ -1045,7 +1045,7 @@
             ]
           },
           "routes": {
-            "count": 7,
+            "count": 8,
             "files": [
               {
                 "declared": "public/activate-account.html",
@@ -1055,6 +1055,11 @@
               {
                 "declared": "public/forgot-password.html",
                 "resolvedPath": "public/forgot-password.html",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "public/js/activate-account.js",
+                "resolvedPath": "public/js/activate-account.js",
                 "status": "resolved-on-disk-no-header"
               },
               {
@@ -1250,7 +1255,7 @@
             ]
           }
         },
-        "totalFiles": 43,
+        "totalFiles": 44,
         "boutiqueManifest": "auth",
         "boutiqueFiles": {
           "count": 5,

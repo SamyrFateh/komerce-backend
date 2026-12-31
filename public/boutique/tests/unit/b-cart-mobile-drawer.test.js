@@ -22,6 +22,7 @@
 jest.mock('../../js/b-catalog.js', () => ({ scrollToCategorySection: jest.fn() }));
 
 jest.mock('../../js/b-utils.js', () => ({
+  marketPlace: () => '',
   sanitize: jest.fn((s) => (s == null ? '' : String(s))),
   fmt: jest.fn((n, cur) => new Intl.NumberFormat('fr-FR').format(n) + ' ' + (cur || 'KMF')),
   fmtPrice: jest.fn((n) => new Intl.NumberFormat('fr-FR').format(n) + ' KMF'),

@@ -31,6 +31,7 @@ jest.mock('../../js/b-catalog.js', () => ({
 }));
 
 jest.mock('../../js/b-utils.js', () => ({
+  marketPlace: () => '',
   sanitize: jest.fn((value) => String(value == null ? '' : value)),
   fmt: jest.fn((value, currency) => `${value} ${currency || 'KMF'}`),
   fmtPrice: jest.fn((value) => `${value} KMF`),

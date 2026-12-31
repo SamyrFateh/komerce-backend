@@ -5,6 +5,73 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Revue complète des écrans, boutique et back-office — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/revue-complete`.** Demande du propriétaire : parcourir tous les écrans, formulaires et gestes. Parcours Chromium de neuf profils, ordinateur et téléphone, écritures bloquées : environ 740 états photographiés, aucune erreur de page.
+**Pannes corrigées :** onglet « Prestataires » de la gestion du réseau vide ; noms de l'équipe illisibles au téléphone ; dossier de douane ouvert sous la liste au téléphone ; suivi d'une commande par sa référence complète ; panier posé sur « Mon Komerce » ; « 0 XAF » affiché au visiteur.
+**Présentation :** interrupteur unique à la place des cases, flèches décoratives retirées, codes techniques traduits, en-tête des postes allégé.
+**Prochaine action :** poste de l'agent relais à refaire sur le modèle Relais du responsable, après accord du propriétaire.
+
+## L'administrateur tient les postes sur le site de recette — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/admin-gestes`.** Décision du propriétaire : l'administrateur doit pouvoir tout faire pour assurer les tests. Avec `KOMERCE_ENV` `staging` ou `test`, il encaisse, réceptionne et remet au relais, et passe les gardes d'exécution du Hub, sous son nom, sur un marché ACTIVE, avec trace `central_admin`. Production ou variable absente : rien ne change. Le code du client reste exigé.
+**Joué en administrateur, Chromium, banc :** `CM-CM01-CE7Y300`, encaissement, réception locale, remise.
+**Reste réservé à l'agent du relais :** contrôle d'une KomBox à l'arrivée et retours client.
+
+## Relais vu par l'administrateur : paiements attendus — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/relais-admin`.** Constat du propriétaire : une commande neuve à payer au relais n'apparaissait pas dans Relais pour l'administrateur (liste limitée aux commandes expédiées ; relecture des paiements réservée au responsable de marché). L'administrateur la voit maintenant dans « À encaisser », en lecture : l'encaissement reste au relais ou au responsable. Vérifié en Chromium sur le banc.
+
+## Lien d'activation sans expiration sur le site de recette — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/lien-sans-expiration`. Confirmé par le propriétaire le 31/12/2026.** Avec `KOMERCE_ENV=staging`, un lien d'activation reste bon jusqu'à son utilisation, y compris ceux déjà envoyés et non remplacés. Usage unique, annulation par un nouveau lien ou un accès retiré : inchangés. Production (24 h) et mot de passe oublié (30 min) : inchangés. Vérifié sur la base d'essai, transactions annulées.
+## Audit « encaisser le premier vrai client » — 31/12/2026 (Opus)
+
+- **Question :** qu'est-ce qui empêche d'encaisser le premier vrai client, dans quel pays, et qui le prouve ? Cadre et inventaire (28 processus) publiés sur #5427. Lecture seule, aucune production.
+- **Constat :** mécanique interne largement prouvée ; aucun processus prouvé avec un prestataire réel ou une personne réelle dans les preuves lues.
+- **Défauts à confirmer :** facture sans vendeur légal par pays ; QR des étiquettes vers `komerce.km` ; aucune sauvegarde planifiée ; Sentry prévu mais non installé ; certification de nuit rouge le 31/12.
+- **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire a choisi : ouverture KM, CG et CM ensemble ; vendeurs « Komerce Congo » (CG) et « Komerce Cameroun » (CM), immatriculation à fournir. Reste à choisir : moyens de paiement.
+
+## Lien d'activation : messages justes — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/lien-activation`.** Une page d'activation rechargée annonçait « lien invalide » alors que le lien restait bon. Elle demande maintenant de rouvrir le lien reçu, distingue une panne passagère d'un lien déjà utilisé, et propose « Se connecter ». La durée du lien (24 h) ne change pas ici.
+## « Ma recette » : ordinateur seulement, attente du Hub explicite — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/recette-ordinateur`.** Décision du propriétaire : la recette se joue sur ordinateur. Sous 900 px, la page l'explique et aucune mission ne s'ouvre ; l'entrée est retirée du menu du téléphone. Étapes menées par le Hub ou le transitaire : la mission dit qui doit agir et propose « Plus tard ».
+**Congo, gestes réels sur le banc :** commande locale `CG-CG01-B98YZ00`, 19 missions sur 19, responsable seul. Commande importée `CG-CG01-B2SQ700` : attente du Hub affichée et remise à plus tard.
+**Constat sur komerce.co :** Cameroun et Congo ont chacun un relais et les six mêmes produits, tous importés. Une commande de partenaire attend donc le Hub.
+
+## « Ma recette » jouée en gestes réels — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/recette-jouee`.** Banc d'essai, Chromium, version servie `1b7579d9`.
+- Commande mixte Cameroun `CM-CM01-CD83E00` : 17 étapes sur 17, par chaque métier.
+- Responsable Cameroun, 24 missions : publication, prix, retrait et remise en vente vérifiés dans la boutique ; alerte, litige et invendu sans objet au Cameroun.
+- Responsable seul sur `CM-CM01-C3V2M00` (stock local) : encaissement, réception, remise avec le code du client.
+- Litige traité aux Comores.
+**Corrigé :** message au comptoir quand une offre fournisseur n'est plus garantie (dit de ne pas encaisser et qui appeler) ; double point du relevé ; hauteur de trois commandes tactiles.
+**NON PROUVÉ :** alerte et invendu réels ; personne réelle, téléphone et matériel réels sur komerce.co.
+
+## Back-office sur téléphone — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/telephone-net`.** Revue des 21 menus du responsable en 390 × 844 sur le banc d'essai : aucune erreur, aucun débordement. Corrigé : « Ma recette » et « Commande 360° » manquaient au menu du téléphone ; liste des commandes collée au bord et sur fond sable ; en-tête sur deux lignes (la déconnexion passe en bas du menu) ; pays coupé de son drapeau dans les fiches ; onglets de l'Atelier économique.
+**NON PROUVÉ :** téléphone réel.
+
+## Revue de tous les écrans — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/atelier-net`.** Parcours automatique en Chromium sur le banc d'essai, écritures bloquées : responsables Cameroun et Comores (21 menus, leurs onglets), agent relais, agent et directeur Hub, transitaire, pages de connexion. Aucune erreur JavaScript, aucun refus serveur.
+**Défauts corrigés :** « Refacturation marchés » n'affichait jamais le relevé (hôte de montage absent) ; litiges clients refaits en liste avec traitement sous la ligne ; Finance, Ventes et Chaîne opérationnelle proposent le marché au lieu d'annoncer un refus quand plusieurs marchés sont suivis ; menu qui passait sous les choix de l'en-tête ; onglet « Exploitation » mort et bouton d'activité coupé retirés ; état brut `NOT_RECONCILED` traduit ; boutons de retenue douanière.
+**NON PROUVÉ :** les mêmes gestes par un vrai responsable sur komerce.co ; téléphone réel ; douchette, imprimante, écran mural.
+
+## Offre locale refaite — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/offre-locale`.** Écran signalé par le propriétaire (liste à puces, boutons collés au texte). Deux listes : stock local, offres de prestataires ; recherche au-delà de dix lignes ; formulaire ouvert à la demande. Mêmes routes, mêmes droits. Robots de recette locaux adaptés. Film : l'étape Douane ne commence plus sur cet écran.
+**« Ma recette » jouée en entier** par le compte responsable KM sur le banc d'essai : 24 missions, toutes ouvertes sans refus ; les étapes de la commande KM-RM01-JSF6600 constatées par le serveur.
+**À discuter :** « Offre locale » se trouve dans Argent › Atelier économique ; sa place naturelle serait Produits.
+
+## Film de la commande refait — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/film-commande`.** Le film de « Ma recette » montre la boutique actuelle (notification et ajout discrets, checkout mangue) ; 14 étapes, 17 contrôles métier sur 17 réussis pendant le tournage, banc d'essai, données fictives. La confirmation d'ajout ne peut plus passer sur le bouton final du checkout.
+
 ## Checkout : accents mangue — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/checkout-accents`.** Demandé par le propriétaire. La mangue désigne ce qui attend le client : relais à choisir, moyen de paiement retenu, bouton final. Bouton final identique sur mobile et ordinateur, à texte sombre (il pouvait s'afficher en blanc sur jaune). « Choisissez votre relais » ne reste plus affiché après le choix ; intitulé court « Choisir un relais », plus de texte coupé.

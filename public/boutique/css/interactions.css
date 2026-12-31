@@ -126,7 +126,7 @@ body.modal-open .k-bnav { opacity: .7; }
 .k-myorder-img img  { width:100%; height:100%; object-fit:cover; }
 .k-myorder-emoji    { font-size:28px; }
 .k-myorder-body     { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
-.k-myorder-ref      { font-size:13px; font-weight:700; color:var(--text); font-family:'SF Mono',Menlo,monospace; }
+.k-myorder-ref      { font-size:13px; font-weight:700; color:var(--text); font-family:inherit; font-variant-numeric:tabular-nums; }
 .k-myorder-items    { font-size:13px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .k-myorder-bottom   { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:3px; }
 .k-myorder-status   { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:50px; font-size:11px; font-weight:600; white-space:nowrap; }
@@ -140,7 +140,7 @@ body.modal-open .k-bnav { opacity: .7; }
 .k-myorder-total        { font-size:14px; font-weight:700; color:var(--cta-green); white-space:nowrap; }
 .k-myorder-date         { font-size:11px; color:var(--text-muted); margin-top:2px; }
 .k-myorder-arrow        { flex:0 0 auto; font-size:24px; color:var(--text-muted); font-weight:300; margin-right:4px; }
-.k-myorders-new-search  { margin-top:20px; width:100%; }
+.k-myorders-new-search  { margin-top:20px; width:100%; min-height:44px; }
 
 /* ═══════════════════════════════════════════════════════════════
    FAVORIS — bannière + partage

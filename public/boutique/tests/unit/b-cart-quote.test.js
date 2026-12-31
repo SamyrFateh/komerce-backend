@@ -4,6 +4,7 @@
 jest.mock('../../js/b-store.js', () => ({ state: { cart: [], cartSurface: 'personal' } }));
 jest.mock('../../js/b-bus.js', () => ({ bus: { on: jest.fn(), off: jest.fn() } }));
 jest.mock('../../js/b-utils.js', () => ({
+  marketPlace: () => '',
   apiPost: jest.fn(),
   fmt: jest.fn(amount => Number(amount).toLocaleString('fr-FR') + ' KMF'),
 }));

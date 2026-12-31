@@ -260,7 +260,7 @@ describe('renderOrderDetail', () => {
     );
     expect(container.textContent).toContain('Facture');
     expect(container.textContent).toContain('Remboursement partiel');
-    expect(container.textContent).toContain('Solde wallet');
+    expect(container.textContent).toContain('Mon crédit');
     expect(container.textContent).not.toContain('WLT-1');
     expect(container.textContent).not.toContain('INV-PENDING');
     expect(container.querySelectorAll('.k-order-document-download')).toHaveLength(2);
@@ -547,12 +547,12 @@ describe('renderTrackViewSearchMode', () => {
     expect(el.querySelector('#k-otp-step3').classList.contains('u-hidden')).toBe(false);
   });
 
-  it('recherche rapide : moins de 6 caractères -> toast erreur, pas d\'appel API', async () => {
+  it('recherche rapide : référence incomplète -> toast erreur, pas d\'appel API', async () => {
     const el = mountSearchMode();
     el.querySelector('#k-track-digits').value = 'X';
     el.querySelector('#k-track-quick-btn').click();
     await flush();
-    expect(showToast).toHaveBeenCalledWith('Entrez les 6 caractères de votre référence.', 'error');
+    expect(showToast).toHaveBeenCalledWith('Recopiez la référence entière, par exemple CM-CM01-C7RQ900.', 'error');
     expect(apiGet).not.toHaveBeenCalled();
   });
 
@@ -563,19 +563,20 @@ describe('renderTrackViewSearchMode', () => {
     const btn = el.querySelector('#k-track-quick-btn');
     btn.click();
     await flush();
-    expect(showToast).toHaveBeenCalledWith('Commande introuvable. Vérifiez la référence (ex : K3XR7F).', 'error');
+    expect(showToast).toHaveBeenCalledWith('Commande introuvable. Vérifiez la référence, par exemple CM-CM01-C7RQ900.', 'error');
     expect(btn.disabled).toBe(false);
   });
 
-  it('la saisie de 6 caractères déclenche automatiquement la recherche', async () => {
+  it('une vraie référence de commande est acceptée, avec ou sans tirets, et la touche Entrée lance la recherche', async () => {
     const el = mountSearchMode();
-    apiGet.mockResolvedValue({ order: { reference: 'K3XR7FZ', status: 'pending' } });
+    apiGet.mockResolvedValue({ order: { reference: 'CM-CM01-C7RQ900', status: 'pending' } });
     const input = el.querySelector('#k-track-digits');
-    input.value = '3xr7fz';
+    input.value = 'cm cm01 c7rq900';
     input.dispatchEvent(new Event('input'));
+    expect(input.value).toBe('CMCM01C7RQ900');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await flush();
-    expect(input.value).toBe('3XR7FZ');
-    expect(apiGet).toHaveBeenCalledWith('/api/orders/K3XR7FZ');
+    expect(apiGet).toHaveBeenCalledWith('/api/orders/CM-CM01-C7RQ900');
   });
 
   it('bascule vers le mode OTP historique puis retour au mode rapide', () => {

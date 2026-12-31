@@ -111,7 +111,8 @@ async function confirmCashByReference({ cashRefCode, actor, triggerPurchasing, d
     const qualifiedPayment = await checkQualifiedPayment({client,orderId:order.id});
     if (!qualifiedPayment.ok) {
       await client.query('ROLLBACK');
-      return {status:qualifiedPayment.status,body: qualifiedPayment.body};
+      // Au comptoir, la personne doit savoir quoi faire de l'argent et du client.
+      return {status:qualifiedPayment.status,body: {...qualifiedPayment.body,error:'N’encaissez pas : un article de cette commande n’est plus garanti par le fournisseur. Demandez au Hub de revalider l’offre, puis réessayez.'}};
     }
     const control = await prepareCashConfirmation({
       dbClient: client,

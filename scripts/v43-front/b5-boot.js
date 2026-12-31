@@ -449,8 +449,11 @@ function v44MarketOpen(panel,dialog,root,title){
  const before=[...panel.children];before.forEach(n=>{n.hidden=true;});panel.append(dialog);
  dialog.addEventListener('close',()=>{before.forEach(n=>{if(n.isConnected)n.hidden=false;});},{once:true});
  if(!document.getElementById('v44-market-post-style')){const style=document.createElement('style');style.id='v44-market-post-style';style.textContent=`
- [data-v44-market-post][open]{position:relative;inset:auto;display:block;width:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:16px;border:1px solid #e6ded3;border-radius:12px;background:#fff;color:#1f2924;box-shadow:none;overflow:visible}
- [data-v44-market-post] h2{font-size:19px;margin:0 0 12px}[data-v44-market-post] h3{font-size:16px;margin:8px 0}
+ [data-v44-market-post][open]{position:relative;inset:auto;display:block;width:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:16px;border:1px solid #e6ded3;border-radius:12px;background:#fdfaf5;color:#1f2924;box-shadow:none;overflow:visible}
+ [data-v44-market-post] h2{font-size:19px;margin:0 0 12px}[data-v44-market-post]>h2{min-height:40px;display:flex;align-items:center;padding-right:110px}[data-v44-market-post]>h2+button{position:absolute;top:14px;right:16px;margin:0}
+ [data-v44-market-post] .kmc-market-atelier-title,[data-v44-market-post] .kmc-market-atelier:has(.kmc-market-atelier-slot>.kmc-team-help:only-child),[data-v44-market-post] [data-market-network]>.kmc-section-title{display:none}
+ [data-v44-market-post] .kmc-market-workbench:has(.kmc-market-atelier-slot>.kmc-team-help:only-child){grid-template-columns:minmax(0,1fr)}
+[data-v44-market-post] h3{font-size:16px;margin:8px 0}
  [data-v44-market-post] p{font-size:13px;line-height:1.45;margin:6px 0 12px}[data-v44-market-post] [role=status]{color:#2a7a3e}
  [data-v44-market-post] button{font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #cfc7bc;background:#f7f4ee;color:#1f2924;border-radius:7px;padding:8px 12px;margin:3px 4px 3px 0}
  [data-v44-market-post] button.is-primary,[data-v44-market-post] .kmc-workspace-action:not(.is-secondary){background:#2a7a3e;color:#fff;border-color:#2a7a3e}
@@ -466,7 +469,8 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post] details{margin:8px 0}[data-v44-market-post] summary{cursor:pointer;font-size:13px;font-weight:600;color:#1f2924}
  main > [hidden],[data-v44-market-post] [hidden]{display:none!important}[data-v44-market-post] .kmc-team-member[data-v44-selected=true]{border-color:#1f2924;background:#f7f4ee}
  [data-v44-market-post] .kmc-markets-mgmt-form>p{grid-column:1/-1}[data-v44-market-post] table{max-width:100%;border-collapse:collapse;font-size:13px}[data-v44-market-post] td,[data-v44-market-post] th{padding:8px;text-align:left;border-bottom:1px solid #e6ded3}
- [data-v44-market-post][open]{padding:clamp(10px,2vw,20px);border:0;border-radius:10px;background:#f7f4ee}
+ [data-v44-market-post][open]{padding:clamp(10px,2vw,20px);border:1px solid #e6ded3;border-radius:12px;background:#fdfaf5}
+ @media(max-width:767px){[data-v44-market-post] .kmc-team-member>.kmc-team-member-head{display:flex;flex-wrap:wrap;justify-content:flex-start}[data-v44-market-post] .kmc-market-workbench[data-v44-grammar]{grid-template-columns:minmax(0,1fr)}[data-v44-market-post] .kmc-team-member>.kmc-team-member-head>.kmc-team-member-copy{flex:1 0 100%}[data-v44-market-post] .kmc-team-capabilities{grid-template-columns:minmax(0,1fr)}[data-v44-market-post] .kmc-team-invite{max-width:100%;box-sizing:border-box}}
  [data-v44-market-post] > h2{margin:0 0 8px;letter-spacing:-.02em}
  [data-v44-market-post] > button:first-of-type{background:white;border-color:#e6ded3}
  [data-v44-market-post] .kmc-team-section{display:grid;gap:8px;margin:6px 0}
@@ -505,6 +509,7 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post] .kmc-team-invite .kmc-team-form-row > input{flex:0 1 270px;max-width:100%}
  [data-v44-market-post] .kmc-team-member-editor{max-width:760px}
  [data-v44-market-post] .kmc-team-capabilities{max-width:720px}
+ [data-v44-market-post] :has(>.kmc-markets-onboarding)>:is(h2,p.kmc-access-muted,button,table){display:none}
  [data-v44-market-post] .kmc-markets-onboarding{width:100%;box-sizing:border-box}
  [data-v44-market-post] .kmc-team-member-head{min-width:0}
  [data-v44-market-post] .kmc-team-member-copy{overflow-wrap:anywhere;min-width:0}
@@ -533,6 +538,7 @@ function v44MarketOpen(panel,dialog,root,title){
  [data-v44-market-post] aside{position:sticky;top:12px;bottom:auto;width:auto;overflow:visible;padding:14px 16px;border:1px solid #e6ded3;border-radius:9px;background:#fff;color:inherit}
  [data-v44-market-post] aside button{display:inline-flex;width:auto}
  @media(max-width:1000px){[data-v44-market-post] .kmc-market-workbench{grid-template-columns:1fr}[data-v44-market-post] aside{position:static}}
+ [data-v44-market-post] :has(>.kmc-markets-onboarding)>:is(h2,p.kmc-access-muted,button,table){display:none}
  [data-v44-market-post] .kmc-markets-onboarding{background:#fff;border:1px solid #e6ded3;border-radius:9px;padding:14px;max-width:900px}
  [data-v44-market-post] .kmc-markets-mgmt-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px 14px}
  [data-v44-market-post] .kmc-markets-mgmt-form>button{justify-self:start;align-self:end}
@@ -559,7 +565,8 @@ function v44MarketRegister(root){
     form.hidden=selected!==form;
    }
    if(network&&section.querySelector('[data-v44-market-tabs]')){
-    let family='relais';for(const node of section.children){if(node.hasAttribute('data-v44-market-tabs')||node.matches('h2,p.kmc-workspace-note'))continue;if(node.hasAttribute('data-market-providers'))family='providers';node.dataset.v44NetworkFamily=family;node.hidden=family!==tab||(node.matches('article.kmc-team-invite')&&selected!==node);}
+    // Relais et prestataires partagent un même registre : on trie ses lignes, pas la page.
+    let family='relais';for(const node of (section.querySelector('.kmc-market-registry')||section).children){if(node.hasAttribute('data-v44-market-tabs')||node.matches('h2,p.kmc-workspace-note'))continue;if(node.hasAttribute('data-market-providers'))family='providers';node.dataset.v44NetworkFamily=family;node.hidden=family!==tab||(node.matches('article.kmc-team-invite')&&selected!==node);}
     for(const b of section.querySelectorAll('[data-v44-network-tab]'))b.setAttribute('aria-pressed',String(b.dataset.v44NetworkTab===tab));
    }
    for(const item of section.querySelectorAll('article.kmc-team-member')){
@@ -870,7 +877,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
     btn(actions,'Préparer le message à lui envoyer',()=>void run(async()=>{
      const result=await write('/api/admin/users/'+encodeURIComponent(user.id)+'/resend-invitation','POST',{delivery:'link'});
      if(!result.activation_link)throw Error('Lien non reçu');
-     out.value='Bonjour '+user.full_name.split(' ')[0]+',\n\nVotre accès Komerce ('+places+') est prêt.\n\n1. Ouvrez ce lien sur votre ordinateur et choisissez votre mot de passe : '+result.activation_link+'\n\n2. Connectez-vous ensuite sur komerce.co/admin avec '+user.email+'.\n\n3. Pour découvrir votre espace : menu « Réglages & aide », puis « Ma recette ».\n\nLe lien est personnel. Il marche une seule fois, pendant 24 heures.';out.hidden=false;
+     out.value='Bonjour '+user.full_name.split(' ')[0]+',\n\nVotre accès Komerce ('+places+') est prêt.\n\n1. Ouvrez ce lien sur votre ordinateur et choisissez votre mot de passe : '+result.activation_link+'\n\n2. Connectez-vous ensuite sur komerce.co/admin avec '+user.email+'.\n\n3. Pour découvrir votre espace : menu « Réglages & aide », puis « Ma recette ».\n\nLe lien est personnel. Il reste bon jusqu’à ce que vous l’utilisiez, une seule fois.';out.hidden=false;
      let copied=false;try{await navigator.clipboard.writeText(out.value);copied=true;}catch{/* Copie refusée : le message reste sélectionnable. */}
      say.textContent=copied?'Message copié. Collez-le dans WhatsApp ou dans un e-mail, à '+user.email+' uniquement.':'Message prêt : sélectionnez-le et copiez-le.';
     })).className='primary';
@@ -924,7 +931,7 @@ async function mountNativeCentralUser(root,{allowed,selectedUser,guardedFetch,cu
    gate.querySelector('[data-activation-link]')?.remove();
    const box=add(gate,'label','Lien à envoyer à '+data.user.email+' uniquement'),out=add(box,'input');box.dataset.activationLink='';out.readOnly=true;out.value=result.activation_link;out.addEventListener('focus',()=>out.select());
    let copied=false;try{await navigator.clipboard.writeText(result.activation_link);copied=true;}catch{/* Copie refusée : le lien reste sélectionnable. */}
-   msg.textContent=(copied?'Lien copié':'Lien prêt à copier')+'. Valable 24 heures, une seule fois.';
+   msg.textContent=(copied?'Lien copié':'Lien prêt à copier')+'. Bon jusqu’à son utilisation. Un nouveau lien annule celui-ci.';
   });}).className='primary';
    btn(gate,'Renvoyer l’invitation par e-mail',()=>{if(window.confirm('Renvoyer le lien d’activation à '+data.user.email+' ?'))void run(async()=>{const result=await write('/api/admin/users/'+encodeURIComponent(selectedUser.id)+'/resend-invitation','POST');msg.textContent=result.invitation_sent?'Invitation envoyée.':'Invitation non envoyée ; identité relue.';});});
   }

@@ -214,7 +214,7 @@ function appendEssentialOrderResources(container, order, resources) {
     const row = document.createElement('div');
     row.className = 'k-order-essential-row k-order-wallet-balance';
     const label = document.createElement('strong');
-    label.textContent = 'Solde wallet';
+    label.textContent = 'Mon crédit';
     const amount = document.createElement('span');
     amount.textContent = fmt(walletBalance, 'KMF');
     row.append(label, amount);
@@ -222,6 +222,15 @@ function appendEssentialOrderResources(container, order, resources) {
   }
 
   container.querySelector('.k-order-card')?.appendChild(section);
+}
+
+/** Référence complète (CM-CM01-C7RQ900), tirets facultatifs ; l'ancien format K + 6 caractères reste accepté. */
+export function normalizeOrderReference(raw) {
+  const value = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const full = /^([A-Z]{2})([A-Z]{2}\d{2})([A-Z0-9]{7})$/.exec(value);
+  if (full) return full.slice(1).join('-');
+  if (/^[A-Z0-9]{6}$/.test(value)) return 'K' + value;
+  return /^K[A-Z0-9]{6}$/.test(value) ? value : null;
 }
 
 // #3900 R1 / G6 Chromium : révélation du secret existant au destinataire,
@@ -365,7 +374,7 @@ export function renderOrderDetail(order, container, { privateResources = null } 
         <span class="k-order-ref">${sanitize(order.reference || order.id || "")}</span>
         <span class="k-order-date">${order.created_at ? new Date(order.created_at).toLocaleDateString('fr-FR') : ''}</span>
       </div>
-      <div class="k-order-card-total">${fmt(orderTotalKmf(order), 'KMF')}</div>
+      ${orderTotalKmf(order) > 0 ? `<div class="k-order-card-total">${fmt(orderTotalKmf(order), 'KMF')}</div>` : ''}
       ${cashInstruction}
       <div class="k-track-steps">${buildTimeline(order.status || 'pending')}</div>
     </div>`;
@@ -829,17 +838,15 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
           <h2>📦 Suivi de commande</h2>
           <p>Retrouvez une commande avec sa référence, ou identifiez-vous pour consulter tout votre historique.</p>
         </div>
-        <div class="k-secondary-page-visual" aria-hidden="true">↗</div>
       </div>
       <section class="k-track-orders-panel k-secondary-page-panel">
         <h3>Retrouver une commande</h3>
 
         <div id="k-track-quick">
-          <p class="k-otp-hint">Entrez votre référence de commande (ex : K3XR7F)</p>
+          <p class="k-otp-hint">Recopiez la référence reçue avec votre commande.</p>
           <div class="k-track-form">
             <div class="k-track-ref-wrap">
-              <span class="k-track-ref-prefix">K</span>
-              <input class="k-track-input k-track-input--ref" id="k-track-digits" type="text" inputmode="text" placeholder="3XR7F" maxlength="6" autocomplete="off" style="text-transform:uppercase">
+              <input class="k-track-input k-track-input--ref" id="k-track-digits" type="text" inputmode="text" placeholder="CM-CM01-C7RQ900" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Référence de commande" style="text-transform:uppercase">
             </div>
             <button class="k-track-btn" id="k-track-quick-btn">🔍 Suivre</button>
           </div>
@@ -877,14 +884,13 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
 
   const digitsInput = el.querySelector('#k-track-digits');
   digitsInput.addEventListener('input', () => {
-    digitsInput.value = digitsInput.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
-    if (digitsInput.value.length === 6) el.querySelector('#k-track-quick-btn').click();
+    digitsInput.value = digitsInput.value.replace(/[^A-Za-z0-9-]/g, '').toUpperCase().slice(0, 24);
   });
+  digitsInput.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('#k-track-quick-btn').click(); });
 
   el.querySelector('#k-track-quick-btn').addEventListener('click', async () => {
-    const suffix = digitsInput.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (suffix.length !== 6) { showToast('Entrez les 6 caractères de votre référence.', 'error'); return; }
-    const ref = 'K' + suffix;
+    const ref = normalizeOrderReference(digitsInput.value);
+    if (!ref) { showToast('Recopiez la référence entière, par exemple CM-CM01-C7RQ900.', 'error'); return; }
     const btn = el.querySelector('#k-track-quick-btn');
     btn.disabled = true; btn.textContent = '⏳ Recherche…';
     try {
@@ -893,7 +899,7 @@ export function renderTrackViewSearchMode(el, { startWithHistory = false } = {})
       el.querySelector('#k-otp-step3').classList.remove('u-hidden');
       renderOrderDetail(data.order || data, el.querySelector('#k-orders-list'));
     } catch(e) {
-      showToast('Commande introuvable. Vérifiez la référence (ex : K3XR7F).', 'error');
+      showToast('Commande introuvable. Vérifiez la référence, par exemple CM-CM01-C7RQ900.', 'error');
       btn.disabled = false; btn.textContent = '🔍 Suivre';
     }
   });

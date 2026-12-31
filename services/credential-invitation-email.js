@@ -8,6 +8,7 @@
  */
 'use strict';
 
+const { withoutExpiry } = require('./credential-action-store');
 const { PURPOSES } = require('./credential-link-token');
 
 function credentialLink(token, purpose) {
@@ -43,7 +44,7 @@ async function sendCredentialLink({ email, token, purpose }) {
     '<!doctype html><html><body><h2>Komerce</h2>',
     '<p>Une demande sécurisée concernant votre compte a été enregistrée.</p>',
     '<p><a href="' + link + '">', activation ? 'Activer mon compte' : 'Choisir un nouveau mot de passe', '</a></p>',
-    '<p>Ce lien est valable ' + expiration + ' et ne peut être utilisé qu’une fois.</p>',
+    '<p>Ce lien ' + (withoutExpiry(purpose) ? 'reste valable jusqu’à son utilisation' : 'est valable ' + expiration) + ' et ne peut être utilisé qu’une fois.</p>',
     '<p>Si vous n’êtes pas à l’origine de cette demande, ignorez cet email.</p>',
     '</body></html>',
   ].join('');

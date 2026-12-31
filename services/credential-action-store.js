@@ -40,6 +40,9 @@ async function createActionToken(client, { userId, purpose, now = new Date() }) 
   // Raw token only returns to trusted notification orchestration; never log or return via public API.
   return { token: issued.token, expiresAt: issued.expiresAt };
 }
+// Décision propriétaire du 31/12/2026 : sur le site de recette, un lien d'activation reste bon tant qu'il n'a pas servi.
+// Il reste à usage unique, et un nouveau lien ou un accès retiré l'annule. Production et mot de passe oublié : inchangés.
+const withoutExpiry = (purpose, env = process.env) => purpose === 'account_activation' && env.KOMERCE_ENV === 'staging';
 async function consumeActionToken(client, { token, purpose }) {
   executor(client);
   if (!['account_activation','password_reset'].includes(purpose)) throw new TypeError('Invalid purpose');
@@ -50,13 +53,13 @@ async function consumeActionToken(client, { token, purpose }) {
     `UPDATE credential_action_tokens
          SET consumed_at=NOW()
        WHERE token_hash=$1 AND purpose=$2
-         AND consumed_at IS NULL AND expires_at>NOW()
+         AND consumed_at IS NULL AND (expires_at>NOW() OR $3::boolean)
        RETURNING user_id`,
-    [hash, purpose]
+    [hash, purpose, withoutExpiry(purpose)]
   );
   return rows[0] ? rows[0].user_id : null;
 }
 async function revokeUserActionTokens(client,userId) {
   return executor(client).query('UPDATE credential_action_tokens SET consumed_at=NOW() WHERE user_id=$1::uuid AND consumed_at IS NULL',[userId]);
 }
-module.exports = { createActionToken, consumeActionToken, revokeUserActionTokens };
+module.exports = { createActionToken, consumeActionToken, revokeUserActionTokens, withoutExpiry };
