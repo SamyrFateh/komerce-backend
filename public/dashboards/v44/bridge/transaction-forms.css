@@ -1896,3 +1896,6 @@ body.v44-post-shell iframe.integrated-frame{border:0;border-radius:0;background:
 
 /* Trois choix dans l'en-tête sur un écran étroit : ils se resserrent, le menu reste lisible. */
 body.v44-post-shell:not(.km-mobile-m1) > header:has([data-v44-domains]) select{max-width:clamp(96px,calc(100vw - 1184px),260px);text-overflow:ellipsis}
+
+/* Comptoir du relais : recherche et état à hauteur de doigt. */
+[data-v44-relay-tracking] form.row :is(input,select,button){min-height:44px}

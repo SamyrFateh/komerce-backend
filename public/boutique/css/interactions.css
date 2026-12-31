@@ -140,7 +140,7 @@ body.modal-open .k-bnav { opacity: .7; }
 .k-myorder-total        { font-size:14px; font-weight:700; color:var(--cta-green); white-space:nowrap; }
 .k-myorder-date         { font-size:11px; color:var(--text-muted); margin-top:2px; }
 .k-myorder-arrow        { flex:0 0 auto; font-size:24px; color:var(--text-muted); font-weight:300; margin-right:4px; }
-.k-myorders-new-search  { margin-top:20px; width:100%; }
+.k-myorders-new-search  { margin-top:20px; width:100%; min-height:44px; }
 
 /* ═══════════════════════════════════════════════════════════════
    FAVORIS — bannière + partage
