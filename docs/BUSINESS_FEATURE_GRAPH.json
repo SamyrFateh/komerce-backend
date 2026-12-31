@@ -11233,6 +11233,13 @@
       {
         "feature": "documents",
         "category": "services",
+        "declared": "services/documents/invoice-payments.js",
+        "resolvedPath": "services/documents/invoice-payments.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "documents",
+        "category": "services",
         "declared": "services/documents/cart-quote-pdf.js",
         "resolvedPath": "services/documents/cart-quote-pdf.js",
         "status": "resolved-in-technical-graph"
@@ -11323,6 +11330,13 @@
       },
       {
         "feature": "documents",
+        "category": "migrations",
+        "declared": "migrations/523_invoice_native_amounts.sql",
+        "resolvedPath": "migrations/523_invoice_native_amounts.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "documents",
         "category": "utils",
         "declared": "utils/documents/refund-receipt-html.js",
         "resolvedPath": "utils/documents/refund-receipt-html.js",
@@ -11396,6 +11410,13 @@
         "category": "tests",
         "declared": "tests/integration/communications-registry-postgres.test.js",
         "resolvedPath": "tests/integration/communications-registry-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "documents",
+        "category": "tests",
+        "declared": "tests/integration/invoice-native-amounts-postgres.test.js",
+        "resolvedPath": "tests/integration/invoice-native-amounts-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -63376,7 +63397,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2901
+        "filesObserved": 2903
       },
       "boutique": {
         "filesObserved": 234,
@@ -68201,8 +68222,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 810,
-        "technicalNodesOwned": 810,
+        "technicalNodesTotal": 811,
+        "technicalNodesOwned": 811,
         "technicalOrphans": 0
       },
       "dash": {

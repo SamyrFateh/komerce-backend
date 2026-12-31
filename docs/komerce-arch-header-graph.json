@@ -13,15 +13,15 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 928,
-    "filesWithFullHeaders": 835,
+    "scannedCodeFiles": 929,
+    "filesWithFullHeaders": 836,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 928,
+    "filesWithAnyHeaders": 929,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2617,
-    "edges": 12715,
+    "graphNodes": 2618,
+    "edges": 12723,
     "dbTables": 296,
     "doctrines": 940,
     "impactAreas": 221,
@@ -62,7 +62,7 @@
     "settlement": 3,
     "purchasing": 64,
     "business-rules": 1,
-    "documents": 18,
+    "documents": 19,
     "auth-identity": 13,
     "operations": 11,
     "inventory": 2,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 147,
     "entrypoint": 1,
-    "service": 576,
+    "service": 577,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 135,
     "medium": 167,
-    "high": 520,
+    "high": 521,
     "low": 104,
     "unknown": 2
   },
@@ -21038,6 +21038,44 @@
       "version": "2026-06"
     },
     {
+      "id": "services/documents/invoice-payments.js",
+      "file": "services/documents/invoice-payments.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "invoice-payments",
+      "domain": "documents",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "order row",
+        "wallet debit fact",
+        "mobile money fact"
+      ],
+      "outputs": [
+        "payments actually made",
+        "each in its own currency"
+      ],
+      "depends": [],
+      "usedBy": [
+        "services/invoice-service.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "invoice_displays_actual_payment_currency",
+        "native_fact_before_projection"
+      ],
+      "impactAreas": [
+        "documents",
+        "payment"
+      ],
+      "version": "2026-12"
+    },
+    {
       "id": "services/documents/legal-seller.js",
       "file": "services/documents/legal-seller.js",
       "type": "file",
@@ -25716,6 +25754,7 @@
       ],
       "depends": [
         "db",
+        "services/documents/invoice-payments.js",
         "services/documents/legal-seller.js",
         "services/documents/pdf-renderer.js",
         "utils/documents/logo-base64.js"
@@ -25740,7 +25779,9 @@
         "parcels",
         "products",
         "recipients",
-        "relais"
+        "relais",
+        "wallet_transactions",
+        "wallets"
       ],
       "dbWrite": [
         "invoices"
@@ -49616,6 +49657,11 @@
       "doctrine": "un document ne prouve jamais une intention"
     },
     {
+      "id": "doctrine:invoice_displays_actual_payment_currency",
+      "type": "doctrine",
+      "doctrine": "invoice_displays_actual_payment_currency"
+    },
+    {
       "id": "doctrine:issued_invoice_is_immutable",
       "type": "doctrine",
       "doctrine": "issued_invoice_is_immutable"
@@ -50304,11 +50350,6 @@
       "id": "doctrine:no_customs_clearance_inferred",
       "type": "doctrine",
       "doctrine": "no_customs_clearance_inferred"
-    },
-    {
-      "id": "doctrine:invoice_displays_actual_payment_currency",
-      "type": "doctrine",
-      "doctrine": "invoice_displays_actual_payment_currency"
     },
     {
       "id": "doctrine:no_psp_inside_sql_transaction",
@@ -88783,6 +88824,36 @@
     },
     {
       "from": "services/invoice-service.js",
+      "to": "services/documents/invoice-payments.js",
+      "type": "uses",
+      "label": "services/invoice-service.js"
+    },
+    {
+      "from": "services/documents/invoice-payments.js",
+      "to": "doctrine:invoice_displays_actual_payment_currency",
+      "type": "doctrine",
+      "label": "invoice_displays_actual_payment_currency"
+    },
+    {
+      "from": "services/documents/invoice-payments.js",
+      "to": "doctrine:native_fact_before_projection",
+      "type": "doctrine",
+      "label": "native_fact_before_projection"
+    },
+    {
+      "from": "services/documents/invoice-payments.js",
+      "to": "impact:documents",
+      "type": "impact",
+      "label": "documents"
+    },
+    {
+      "from": "services/documents/invoice-payments.js",
+      "to": "impact:payment",
+      "type": "impact",
+      "label": "payment"
+    },
+    {
+      "from": "services/invoice-service.js",
       "to": "services/documents/legal-seller.js",
       "type": "uses",
       "label": "services/invoice-service.js"
@@ -97632,6 +97703,12 @@
     },
     {
       "from": "services/invoice-service.js",
+      "to": "services/documents/invoice-payments.js",
+      "type": "depends",
+      "label": "services/documents/invoice-payments.js"
+    },
+    {
+      "from": "services/invoice-service.js",
       "to": "services/documents/legal-seller.js",
       "type": "depends",
       "label": "services/documents/legal-seller.js"
@@ -97755,6 +97832,18 @@
       "to": "db:relais",
       "type": "db-read",
       "label": "relais"
+    },
+    {
+      "from": "services/invoice-service.js",
+      "to": "db:wallet_transactions",
+      "type": "db-read",
+      "label": "wallet_transactions"
+    },
+    {
+      "from": "services/invoice-service.js",
+      "to": "db:wallets",
+      "type": "db-read",
+      "label": "wallets"
     },
     {
       "from": "services/invoice-service.js",
@@ -153470,6 +153559,37 @@
         "utils/logger.js"
       ]
     },
+    "services/documents/invoice-payments.js": {
+      "role": "invoice-payments",
+      "domain": "documents",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "services/invoice-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "invoice_displays_actual_payment_currency",
+        "native_fact_before_projection"
+      ],
+      "impactAreas": [
+        "documents",
+        "payment"
+      ],
+      "mustCheck": [
+        "doctrine:invoice_displays_actual_payment_currency",
+        "doctrine:native_fact_before_projection",
+        "impact:documents",
+        "impact:payment",
+        "services/invoice-service.js"
+      ]
+    },
     "services/documents/legal-seller.js": {
       "role": "legal-seller",
       "domain": "documents",
@@ -158543,6 +158663,7 @@
       "purpose": null,
       "directDependsOn": [
         "db.js",
+        "services/documents/invoice-payments.js",
         "services/documents/legal-seller.js",
         "services/documents/pdf-renderer.js",
         "utils/documents/logo-base64.js"
@@ -158568,7 +158689,9 @@
         "parcels",
         "products",
         "recipients",
-        "relais"
+        "relais",
+        "wallet_transactions",
+        "wallets"
       ],
       "dbWrite": [
         "invoices"
@@ -158594,6 +158717,8 @@
         "db:products",
         "db:recipients",
         "db:relais",
+        "db:wallet_transactions",
+        "db:wallets",
         "doctrine:invoice_displays_actual_payment_currency",
         "doctrine:resolve_before_behavior_change",
         "impact:checkout",
@@ -158603,6 +158728,7 @@
         "routes/documents.js",
         "routes/invoices.js",
         "services/documents/document-reconciliation.js",
+        "services/documents/invoice-payments.js",
         "services/documents/legal-seller.js",
         "services/documents/pdf-renderer.js",
         "services/order-payment-confirmation.js",

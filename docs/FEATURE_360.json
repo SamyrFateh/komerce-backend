@@ -13185,7 +13185,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 8,
+            "count": 9,
             "files": [
               {
                 "declared": "migrations/014_transaction_documents.sql",
@@ -13226,6 +13226,11 @@
                 "declared": "migrations/522_invoice_legal_seller.sql",
                 "resolvedPath": "migrations/522_invoice_legal_seller.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/523_invoice_native_amounts.sql",
+                "resolvedPath": "migrations/523_invoice_native_amounts.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
@@ -13250,7 +13255,7 @@
             ]
           },
           "services": {
-            "count": 11,
+            "count": 12,
             "files": [
               {
                 "declared": "services/documents/cart-quote-pdf.js",
@@ -13275,6 +13280,11 @@
               {
                 "declared": "services/documents/document-service.js",
                 "resolvedPath": "services/documents/document-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/documents/invoice-payments.js",
+                "resolvedPath": "services/documents/invoice-payments.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -13310,7 +13320,7 @@
             ]
           },
           "tests": {
-            "count": 21,
+            "count": 22,
             "files": [
               {
                 "declared": "tests/e2e-api/invoices-finance-config.kmf-numeric.e2e.test.js",
@@ -13325,6 +13335,11 @@
               {
                 "declared": "tests/integration/communications-registry-postgres.test.js",
                 "resolvedPath": "tests/integration/communications-registry-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/invoice-native-amounts-postgres.test.js",
+                "resolvedPath": "tests/integration/invoice-native-amounts-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -13450,7 +13465,7 @@
             ]
           }
         },
-        "totalFiles": 48,
+        "totalFiles": 51,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
