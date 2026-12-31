@@ -53,7 +53,7 @@ E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 | `business-rules` | feature / transversal | production | 5 | 0/3 | integration:1 unit:2 | `PARTIAL` | Aucun E2E fonctionnel possédé. 3/3 invariant(s) non exécutable(s). |
 | `dashboard` | feature / transversal | production | 217 | 18/34 | autre:53 e2e-api:2 integration:7 unit:251 | `PROVEN` | 16/34 invariant(s) non exécutable(s). |
 | `decision-signals` | capability | staging | 9 | 0/8 | unit:15 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 8/8 invariant(s) non exécutable(s). |
-| `documents` | feature / feature | production | 12 | 0/7 | e2e-api:1 integration:2 unit:18 | `PROVEN` | 7/7 invariant(s) non exécutable(s). |
+| `documents` | feature / feature | production | 12 | 0/7 | e2e-api:1 integration:3 unit:18 | `PROVEN` | 7/7 invariant(s) non exécutable(s). |
 | `economic-engine` | feature / feature | production | 159 | 0/11 | integration:14 unit:110 | `PARTIAL` | Aucun E2E fonctionnel possédé. 11/11 invariant(s) non exécutable(s). |
 | `incident-management` | feature / transversal | production | 0 | 0/10 | integration:2 unit:6 | `PARTIAL` | Aucun E2E fonctionnel possédé. 10/10 invariant(s) non exécutable(s). |
 | `infrastructure` | feature / transversal | production | 6 | 12/16 | autre:3 e2e-api:2 integration:8 unit:101 | `PROVEN` | 4/16 invariant(s) non exécutable(s). |

@@ -21,7 +21,7 @@ const { LOGO_KOMERCE_BASE64 } = require('../../utils/documents/logo-base64');
 const money = (value) => {
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) throw new Error('Montant du devis invalide');
-  return Math.round(n).toLocaleString('fr-FR') + ' KMF';
+  return Math.round(n).toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0') + ' KMF';
 };
 
 function variantLabel(combo) {

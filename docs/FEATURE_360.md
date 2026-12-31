@@ -715,11 +715,11 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 46 fichier(s) déclaré(s)
-  - migrations : 7
+**Implementation** : 51 fichier(s) déclaré(s)
+  - migrations : 9
   - routes : 3
-  - services : 10
-  - tests : 21
+  - services : 12
+  - tests : 22
   - utils : 5
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="documents"]_

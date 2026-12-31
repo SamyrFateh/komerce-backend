@@ -1862,8 +1862,8 @@
         "tests": []
       },
       "tests": {
-        "declared": 21,
-        "proofs": 21,
+        "declared": 22,
+        "proofs": 22,
         "byCategory": {
           "unit": [
             "tests/unit/customs-invoice-html.test.js",
@@ -1887,6 +1887,7 @@
           ],
           "integration": [
             "tests/integration/communications-registry-postgres.test.js",
+            "tests/integration/invoice-native-amounts-postgres.test.js",
             "tests/integration/admin-documents-contract.test.js"
           ],
           "e2e-api": [
