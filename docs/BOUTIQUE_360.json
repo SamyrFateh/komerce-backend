@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T01:00:42.117Z",
+  "generatedAt": "2026-12-31T08:05:48.471Z",
   "summary": {
     "modules": 117,
     "withHeader": 117,
@@ -4458,6 +4458,13 @@
       "raw": "/api/relais/public",
       "dynamic": false,
       "contractStatus": "UNKNOWN"
+    },
+    {
+      "module": "b-notifications",
+      "route": "/api/auth/me/notifications/{id}/ack",
+      "raw": "/api/auth/me/notifications/${encodeURIComponent(row.id)}/ack",
+      "dynamic": true,
+      "contractStatus": "DYNAMIC"
     },
     {
       "module": "b-notifications",

@@ -5,6 +5,11 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Boutique : messages discrets — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/boutique-messages`.** Validé par le propriétaire. La notification client devient une ligne mangue claire sous le hero, dans la page (elle ne recouvre plus rien), réservée à ce qui attend le client ; les simples nouvelles deviennent une pastille sur « Commandes ». Ajout au panier : halo mangue bref et compteur, sans bandeau vert ni particules ; l'ajout reste annoncé aux lecteurs d'écran. Depuis la fiche, confirmation courte en bas. Les erreurs restent en haut.
+**Preuve :** tests unitaires boutique, captures 1440 et 390 sur banc d'essai ; téléphone réel : NOT_PROVEN.
+
 ## Suivi des relais refait — 31/12/2026 (Claude)
 
 **Responsable : Claude. PR #5993.** Demandé par le propriétaire (défilement confus, onglets inutiles). Côté responsable et administration : trois onglets, À encaisser, À réceptionner, À remettre ; le geste délégué se fait sur la ligne, plus de case à cocher ni de panneau séparé ; « Accueil & information » (doublon) et « Historique » (vide) retirés. Mêmes routes et mêmes gardes serveur. Poste de l'agent : réception en liste, retours et historique dans la présentation commune.

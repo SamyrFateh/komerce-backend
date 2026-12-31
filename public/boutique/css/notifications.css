@@ -1,47 +1,34 @@
-/* Notification client essentielle : un seul bandeau, une seule action métier. */
+/* Message client qui attend un geste : une ligne mangue claire sous le hero, dans la page. Elle ne recouvre rien. */
 .k-client-notification {
-  position:fixed;
-  top:calc(var(--header-h,44px) + env(safe-area-inset-top,0px) + 10px);
-  left:50%;
-  z-index:180;
   display:flex;
   align-items:center;
-  gap:10px;
+  gap:8px;
   box-sizing:border-box;
-  width:max-content;
-  max-width:min(560px,calc(100vw - 24px));
-  margin:0;
-  padding:9px 12px;
-  border:1px solid var(--border);
+  width:fit-content;
+  max-width:calc(100% - 24px);
+  min-height:44px;
+  margin:8px auto;
+  padding:0 4px 0 14px;
+  border:1px solid color-mix(in srgb, var(--commerce-yellow) 60%, var(--white));
   border-radius:12px;
-  background:var(--white);
+  background:color-mix(in srgb, var(--commerce-yellow) 14%, var(--white));
   color:var(--text);
-  box-shadow:var(--shadow-sage-10);
-  transform:translateX(-50%);
+  font-size:13px;
 }
-.k-client-notification__icon { flex:0 0 auto; font-size:17px; }
-.k-client-notification__copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
-.k-client-notification__copy strong { font-size:13px; }
-.k-client-notification__copy span { color:var(--text-muted); font-size:12px; overflow-wrap:anywhere; }
-.k-client-notification__actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.k-client-notification__icon { flex:0 0 auto; font-size:16px; }
+.k-client-notification__copy { flex:0 1 auto; min-width:0; display:flex; align-items:baseline; gap:8px; white-space:nowrap; overflow:hidden; }
+.k-client-notification__copy strong { flex:0 0 auto; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.k-client-notification__copy span { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.k-client-notification__actions { display:flex; align-items:center; flex-shrink:0; }
 .k-client-notification__view,
-.k-client-notification__ack {
-  min-height:36px;
-  padding:6px 10px;
-  border-radius:9px;
-  font:inherit;
-  font-size:12px;
-  font-weight:700;
-  cursor:pointer;
-}
-/* Zone cliquable 40 px, visuel 36 px inchangé. */
-.k-client-notification__view, .k-client-notification__ack { position:relative; }
-.k-client-notification__view::after, .k-client-notification__ack::after { content:''; position:absolute; inset:-3px 0; }
-.k-client-notification__view { border:1px solid var(--cta-green); background:var(--cta-green); color:var(--white); }
-.k-client-notification__ack { border:1px solid var(--stone-border); background:var(--stone); color:var(--stone-text); }
+.k-client-notification__ack { min-width:44px; min-height:44px; padding:0 8px; border:0; background:none; color:inherit; font:inherit; cursor:pointer; }
+.k-client-notification__view { font-weight:700; text-decoration:underline; text-decoration-color:var(--commerce-yellow); text-decoration-thickness:2px; text-underline-offset:4px; }
 .k-client-notification__ack:disabled { opacity:.55; cursor:wait; }
-.k-client-notification--important { border-color:var(--border); background:var(--white); }
-.k-client-notification--urgent { border-color:var(--stone-border); border-left:3px solid var(--status-available-text); }
+
+/* Simple nouvelle de commande : une pastille mangue sur « Commandes ». */
+[data-tab="track"].has-news { position:relative; }
+[data-tab="track"].has-news::before { content:''; position:absolute; top:6px; right:6px; width:9px; height:9px; border:2px solid var(--white); border-radius:50%; background:var(--commerce-yellow); pointer-events:none; }
+.k-bnav-item[data-tab="track"].has-news::before { right:calc(50% - 16px); }
 
 .k-myorder-card[data-action-required="true"] {
   border-color:var(--status-available-text);
@@ -53,17 +40,10 @@
 }
 
 @media (max-width:899px) {
-  .k-client-notification {
-    top:calc(var(--header-h,44px) + env(safe-area-inset-top,0px) + 8px);
-    align-items:flex-start;
-    flex-wrap:wrap;
-    width:min(420px,calc(100vw - 20px));
-    max-width:calc(100vw - 20px);
-  }
-  .k-client-notification__copy { flex:1 1 calc(100% - 36px); min-width:0; }
-  .k-client-notification__actions { width:100%; justify-content:flex-end; }
-  .k-client-notification__view, .k-client-notification__ack { min-height:44px; }
-  .k-client-notification__ack { min-width:48px; }
+  .k-client-notification { width:auto; margin:6px 12px; max-width:none; }
+  .k-client-notification__copy { flex:1 1 auto; }
+  /* Le titre dit tout : pas de phrase coupée. */
+  .k-client-notification__copy strong + span { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
   .k-myorder-card[data-action-required="true"] { animation:none; border-width:2px; }

@@ -57340,6 +57340,10 @@
                 "targetFile": "public/boutique/js/b-bus.js"
               },
               {
+                "sourceFileId": "public/boutique/tests/unit/b-cart-core.test.js",
+                "targetFile": "public/boutique/js/b-utils.js"
+              },
+              {
                 "sourceFileId": "public/boutique/tests/unit/b-cart.test.js",
                 "targetFile": "public/boutique/js/b-store.js"
               },
@@ -57350,6 +57354,10 @@
               {
                 "sourceFileId": "public/boutique/tests/unit/b-cart.test.js",
                 "targetFile": "public/boutique/js/b-bus.js"
+              },
+              {
+                "sourceFileId": "public/boutique/tests/unit/b-cart.test.js",
+                "targetFile": "public/boutique/js/b-utils.js"
               },
               {
                 "sourceFileId": "public/boutique/tests/unit/b-cart-quote.test.js",

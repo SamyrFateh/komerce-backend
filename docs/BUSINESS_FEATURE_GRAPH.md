@@ -3096,7 +3096,7 @@ Meta Graph monté : oui.
 | orders | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | orders | notifications | static-code | 14 | **DECLARED_AND_OBSERVED** |
 | orders | payments | static-code, interface | 9 | **DECLARED_AND_OBSERVED** |
-| orders | platform-ops | static-code | 44 | **DECLARED_AND_OBSERVED** |
+| orders | platform-ops | static-code | 46 | **DECLARED_AND_OBSERVED** |
 | orders | purchasing | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | orders | refunds | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | orders | shared-cart | static-code | 9 | **DECLARED_AND_OBSERVED** |

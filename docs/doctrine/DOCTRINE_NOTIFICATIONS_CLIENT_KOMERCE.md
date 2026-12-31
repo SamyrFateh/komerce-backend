@@ -39,7 +39,8 @@ Une exception sans action ou simple détail technique ne devient pas une notific
 - Une émission manquée est réconciliée depuis la vérité du statut commande à la prochaine lecture authentifiée.
 - L'absence de session masque silencieusement le bandeau et ne déclenche pas un parcours OTP.
 - Sans notification réelle, aucun conteneur de bandeau n'est monté et le header conserve sa géométrie canonique.
-- Avec un message réel, le bandeau flotte sous la navigation sur desktop comme mobile sans réserver d'espace dans le header ou le hero ; il disparaît après acquittement.
+- Un message qui attend un geste ou une lecture du client (paiement au relais, colis à retirer, incident, annulation, réponse à une demande) s'affiche sur une seule ligne mangue claire, dans la page sous le hero, sur desktop comme mobile. Il ne recouvre ni le header, ni le hero, ni le catalogue, et disparaît après acquittement (décision du propriétaire, 31/12/2026).
+- Une simple nouvelle (commande enregistrée, paiement confirmé, préparation, transit, retrait, remboursement) devient une pastille mangue sur « Commandes » ; ouvrir « Commandes » l'acquitte.
 - L'application visible rafraîchit au plus une fois par minute ; ce polling ne crée aucun nouvel événement.
 - Aucun document ni lien documentaire n'est envoyé par WhatsApp.
 - Les notifications standard de commande passent exclusivement par le moteur in-app ; WhatsApp demeure un canal OTP, et non un canal de suivi de commande.

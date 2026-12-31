@@ -31,7 +31,7 @@ import {
 import { scrollToCategorySection } from './b-catalog.js';
 import {
   sanitize, fmt, fmtPrice, optimizeImgUrl,
-  productEmoji, _currency, apiGet, apiPost,
+  productEmoji, _currency, apiGet, apiPost, announce,
   productImageFallbackAttr, imageRemoveOnErrorAttr,
 }                         from './b-utils.js';
 import { fmtLocalProductPrice, fmtLocalLinesTotal, fmtMarketAmount } from './b-market-price-format.js';
@@ -72,12 +72,11 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
   }
 
   /**
-   * Détermine la cible réelle de l'animation flyToCart selon le contexte :
-   * si la modale est ouverte et son bouton panier visible, on vole vers
-   * lui plutôt que vers la petite dame du header (masquée derrière l'overlay).
+   * Panier réellement visible au moment de l'ajout : celui de la fiche si elle
+   * est ouverte, sinon celui du header (masqué derrière l'overlay).
    * @returns {HTMLElement|null}
    */
-  function getFlyToCartTarget() {
+  function getVisibleCartButton() {
     const modalOverlay = dom.modalOverlay;
     const modalCartButton = dom.modalCartBtn;
     const globalCartButton = dom.cartBtn;
@@ -93,148 +92,6 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
     }
 
     return null;
-  }
-
-  /**
-   * Animation "fly to cart" — produit vole de la carte vers le panier actif
-   * (petite dame du header ou icône panier de la modale selon le contexte).
-   * Clone l'image → arc de Bézier → burst sparkles → updateCartBadge.
-   * Exception légitime : animation frame-by-frame (rAF).
-   * @param {HTMLElement} btn - Bouton panier cliqué
-   * @param {number} productId - ID du produit ajouté
-   */
-  function flyToCart(sourceEl, product) {
-    const cartIcon = getFlyToCartTarget();
-    if (!cartIcon || !sourceEl) return;
-    const srcRect = sourceEl.getBoundingClientRect();
-    const dstRect = cartIcon.getBoundingClientRect();
-    const startX = srcRect.left + srcRect.width / 2;
-    // P1-fix : décollage au-dessus du bouton source (jamais centré dessus),
-    // pour ne jamais apparaître visuellement superposée au libellé/CTA
-    // qu'elle quitte. Owner : b-cart.js::flyToCart (seul créateur de cet
-    // élément — cf. audit-modal-ownership.js).
-    const startY = srcRect.top - 18;
-    const endX = dstRect.left + dstRect.width / 2;
-    const endY = dstRect.top + dstRect.height / 2;
-
-    // Main particle — .k-fly-particle : sélecteur stable pour les oracles
-    // Playwright (assertNoOverlayOnActions / addToCartFromModal), plus
-    // fiable qu'un div anonyme.
-    const particle = document.createElement('div');
-    particle.className = 'k-fly-particle';
-    particle.style.cssText = [
-      'position:fixed', 'z-index:9999', 'pointer-events:none',
-      'border-radius:50%', 'background:var(--ocean)',
-      'width:56px', 'height:56px',
-      'display:flex', 'align-items:center', 'justify-content:center',
-      'font-size:1.5rem',
-      'box-shadow:0 4px 20px rgba(67,160,71,0.6)',
-      'overflow:hidden',
-      'left:' + startX + 'px', 'top:' + startY + 'px',
-      'transform:translate(-50%,-50%) scale(0)', 'opacity:0'
-    ].join(';');
-
-    if (product.image_url) {
-      const img = document.createElement('img');
-      img.src = optimizeImgUrl(product.image_url, 80);
-      img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;';
-      particle.appendChild(img);
-    } else {
-      particle.textContent = productEmoji(product);
-    }
-    document.body.appendChild(particle);
-
-    // Sparkle trail
-    const sparkles = [];
-    for (let s = 0; s < 6; s++) {
-      const sp = document.createElement('div');
-      sp.style.cssText = [
-        'position:fixed', 'z-index:9998', 'pointer-events:none',
-        'border-radius:50%', 'background:var(--coral)',
-        'width:8px', 'height:8px',
-        'left:' + startX + 'px', 'top:' + startY + 'px',
-        'transform:translate(-50%,-50%)', 'opacity:0'
-      ].join(';');
-      document.body.appendChild(sp);
-      sparkles.push(sp);
-    }
-
-    // Phase 1: Pop-in
-    particle.getBoundingClientRect();
-    particle.style.transition = 'transform 0.35s cubic-bezier(0.34,1.56,0.64,1), opacity 0.2s ease-out';
-    particle.style.transform = 'translate(-50%,-50%) scale(1.15)';
-    particle.style.opacity = '1';
-
-    // Phase 2: Arc flight — P1-fix : 900ms → 500ms (durée totale visée
-    // ~770ms au lieu de ~1450ms, cf. audit desktop 2026-07).
-    const duration = 500;
-    let startTime = null;
-
-    /**
-     * Frame d'animation rAF pour l'arc de vol panier (flyToCart).
-     * Calcule la position courbe via Bézier quadratique.
-     * @param {DOMHighResTimeStamp} timestamp - Horodatage fourni par requestAnimationFrame
-     */
-    function animateArc(timestamp) {
-      if (!startTime) startTime = timestamp;
-      const elapsed = timestamp - startTime;
-      const t = Math.min(elapsed / duration, 1);
-      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const x = startX + (endX - startX) * ease;
-      const arcT = 1 - Math.pow(2 * t - 1, 2);
-      const y = startY + (endY - startY) * ease - arcT * 120;
-      const scale = 1.15 - (0.85 * ease);
-      const rot = ease * 360;
-
-      particle.style.transition = 'none';
-      particle.style.left = x + 'px';
-      particle.style.top = y + 'px';
-      particle.style.transform = 'translate(-50%,-50%) scale(' + scale + ') rotate(' + rot + 'deg)';
-      particle.style.opacity = String(1 - ease * 0.3);
-
-      for (let i = 0; i < sparkles.length; i++) {
-        const delay = i * 0.12;
-        const st = Math.max(0, t - delay);
-        if (st > 0 && st < 1) {
-          const sx = startX + (endX - startX) * st;
-          const sArc = 1 - Math.pow(2 * st - 1, 2);
-          const sy = startY + (endY - startY) * st - sArc * 120;
-          const scatter = (Math.random() - 0.5) * 16;
-          sparkles[i].style.transition = 'none';
-          sparkles[i].style.left = (sx + scatter) + 'px';
-          sparkles[i].style.top = (sy + scatter) + 'px';
-          sparkles[i].style.opacity = String(0.8 - st);
-          sparkles[i].style.transform = 'translate(-50%,-50%) scale(' + (1 - st * 0.7) + ')';
-        }
-      }
-
-      if (t < 1) {
-        requestAnimationFrame(animateArc);
-      } else {
-        // Phase 3: Impact
-        particle.style.transition = 'transform 0.15s ease-in, opacity 0.15s ease-in';
-        particle.style.transform = 'translate(-50%,-50%) scale(0)';
-        particle.style.opacity = '0';
-        // FLY-CART-GEOMETRY — ne jamais écrire transform sur le bouton
-        // cible. #k-modal-cart-btn est centré par translate(-50%, -50%) :
-        // un scale() inline écraserait ce transform CSS et déplacerait
-        // durablement le panier après un ajout. Le feedback d'impact reste
-        // porté par la particule + le bump du badge.
-        setTimeout(() => {
-          particle.remove();
-          sparkles.forEach(sp => sp.remove());
-        }, 120);
-        // Badge bump — celui du bouton réellement ciblé par l'animation
-        const targetBadge = cartIcon === dom.modalCartBtn ? dom.modalCartBadge : dom.cartBadge;
-        if (targetBadge) {
-          targetBadge.classList.remove('bump');
-          void targetBadge.offsetWidth;
-          targetBadge.classList.add('bump');
-        }
-      }
-    }
-
-    setTimeout(() => requestAnimationFrame(animateArc), 150);
   }
 
   /**
@@ -373,11 +230,6 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
     state.cart.push(cartLine);
   }
 
-  // Fly animation
-  if (sourceBtn) {
-    flyToCart(sourceBtn, product);
-  }
-
   // Une liste publiée est une référence figée. Si l'utilisateur ajoute un
   // produit pendant qu'elle est affichée, l'ajout appartient au panier
   // personnel et l'UI bascule immédiatement vers cet espace vivant.
@@ -412,27 +264,17 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
 
   // Feedback uniquement sur la destination visuelle réelle de l'ajout.
   // L'avatar du catalogue ne s'anime jamais derrière une modale ouverte.
-  const feedbackTarget = getFlyToCartTarget();
-  if (feedbackTarget === dom.cartBtn) {
-    // La cible est capturée maintenant : les timers ne doivent jamais
-    // relire dom.cartBtn, qui peut changer avant leur exécution.
-    feedbackTarget.classList.remove('ring-pulse');
-    void feedbackTarget.offsetWidth;
-    feedbackTarget.classList.add('ring-pulse');
-    setTimeout(() => feedbackTarget.classList.remove('ring-pulse'), 1500);
-
-    feedbackTarget.classList.remove('avatar-wave');
-    void feedbackTarget.offsetWidth;
-    feedbackTarget.classList.add('avatar-wave');
-    setTimeout(() => feedbackTarget.classList.remove('avatar-wave'), 900);
-  } else if (feedbackTarget === dom.modalCartBtn) {
-    // Même invariant pour la modale : la référence DOM peut être restaurée
-    // ou remplacée avant la fin des animations.
-    feedbackTarget.classList.remove('ring-pulse', 'cart-icon-pulse');
-    void feedbackTarget.offsetWidth;
-    feedbackTarget.classList.add('ring-pulse', 'cart-icon-pulse');
-    setTimeout(() => feedbackTarget.classList.remove('ring-pulse'), 1500);
-    setTimeout(() => feedbackTarget.classList.remove('cart-icon-pulse'), 350);
+  // Un seul signal, discret : halo mangue bref et compteur qui réagit. La carte montre déjà « − 1 + ».
+  const feedbackTarget = getVisibleCartButton();
+  if (sourceBtn && feedbackTarget) {
+    const badge = feedbackTarget === dom.modalCartBtn ? dom.modalCartBadge : dom.cartBadge;
+    [[feedbackTarget, 'cart-added'], [badge, 'bump']].forEach(([node, name]) => {
+      if (!node) return;
+      node.classList.remove(name);
+      void node.offsetWidth;
+      node.classList.add(name);
+      setTimeout(() => node.classList.remove(name), 700);
+    });
   }
 
   if (isModalAdd) {
@@ -447,8 +289,8 @@ import { isSharedListSurfaceActive, hasOpenSharedListInSlot, renderSharedListInC
       bus.emit('side-cart:render');
     }
   } else if (sourceBtn) {
-    // Toast de confirmation (grid / rail uniquement)
-    showToast('✓ ' + (product.name || 'Produit') + ' ajouté', 'success');
+    // Grille et rails : la carte et le panier suffisent à l'œil ; l'ajout reste annoncé aux lecteurs d'écran.
+    announce((product.name || 'Produit') + ' ajouté au panier');
   }
   return cartLine;
 }

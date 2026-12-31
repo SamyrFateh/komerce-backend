@@ -15,7 +15,7 @@
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
 | `boutique-desktop.css` | 1319 | desktop.css |
-| `cart.css` | 2450 | components.css |
+| `cart.css` | 2451 | components.css |
 | `categories.css` | 989 | components.css |
 | `category-cutout-navigation.css` | 406 | components.css |
 | `category-cutout-navigation-desktop.css` | 583 | desktop.css |
@@ -30,7 +30,7 @@
 | `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
 | `komerce.css` | 361 | components.css |
-| `layout.css` | 1284 | base.css |
+| `layout.css` | 1275 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 81 | components.css |
 | `mobile-money.css` | 97 | components.css |
@@ -47,7 +47,7 @@
 | `modal-shell.css` | 1608 | components.css |
 | `modal-suggestion-card-polish.css` | 26 | components.css |
 | `modal-suggestion-filter.css` | 22 | components.css |
-| `notifications.css` | 71 | components.css |
+| `notifications.css` | 51 | components.css |
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 102 | components.css |
@@ -69,10 +69,10 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=308
+ 1. /boutique/css/dist/base.css?v=309
  2. /boutique/css/dist/critical-home.css?v=21
- 3. /boutique/css/dist/components.css?v=752
- 4. /boutique/css/dist/components.css?v=752
+ 3. /boutique/css/dist/components.css?v=755
+ 4. /boutique/css/dist/components.css?v=755
  5. /boutique/css/dist/desktop.css?v=170
 ```
 

@@ -31,9 +31,9 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | Module JS | DOM | CSS-inj | bus on/emit | Composants ciblés |
 |-----------|:---:|:-------:|:-----------:|-------------------|
 | `b-checkout.js` | 122 | 7 | 0/5 | Bottom-nav mobile |
-| `b-cart.js` | 96 | 24 | 5/7 | Modal produit, Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
 | `b-modal-desktop-product.js` | 107 | 1 | 0/2 | Modal produit |
 | `b-modal-mobile-product.js` | 100 | 1 | 0/1 | Modal produit |
+| `b-cart.js` | 90 | 2 | 5/7 | Side-cart desktop, Panier, Carte produit, Chips catégories, Bottom-nav mobile |
 | `b-checkout-render.js` | 78 | 0 | 0/0 | — |
 | `b-modal-core.js` | 9 | 65 | 4/5 | Modal produit, Side-cart desktop, Carte produit, Grille produits |
 | `boutique.js` | 15 | 49 | 3/1 | Modal produit, Grille produits, Header, Chips catégories, Bottom-nav mobile |
@@ -58,7 +58,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-modal-social-proof.js` | 9 | 0 | 0/0 | Modal produit |
 | `b-modal-video.js` | 6 | 2 | 2/0 | Modal produit |
 | `b-nav.js` | 5 | 3 | 4/1 | Panier, Carte produit, Grille produits, Header, Hero, Panier groupe, Bottom-nav mobile, Section catalogue |
-| `b-notifications.js` | 8 | 0 | 0/2 | — |
+| `b-notifications.js` | 8 | 0 | 0/2 | Header, Hero, Bottom-nav mobile |
 | `hero-bootstrap.js` | 0 | 8 | 0/0 | Grille produits, Hero, Section catalogue |
 | `b-desktop-upgrade.js` | 3 | 4 | 0/0 | Side-cart desktop |
 | `b-modal-suggestions.js` | 6 | 0 | 3/2 | Modal produit |
@@ -67,6 +67,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-home-premium-v1.js` | 4 | 0 | 2/0 | Hero, Chips catégories |
 | `b-modal-discovery-detail.js` | 4 | 0 | 2/0 | Modal produit |
 | `b-scroll-owner.js` | 0 | 4 | 0/0 | Modal produit, Side-cart desktop, Panier, Grille produits |
+| `b-utils.js` | 4 | 0 | 0/0 | Carte produit |
 | `komerce-api.js` | 4 | 0 | 0/0 | — |
 | `local-stock-badge.js` | 4 | 0 | 0/0 | — |
 | `b-catalog-desktop-enhancers.js` | 0 | 3 | 1/0 | Header, Chips catégories |
@@ -75,7 +76,6 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
 | `b-pdp-draft-preview.js` | 3 | 0 | 1/0 | Modal produit, Side-cart desktop |
-| `b-utils.js` | 3 | 0 | 0/0 | Carte produit |
 | `discovery-rail.js` | 3 | 0 | 3/0 | Modal produit, Carte produit, Grille produits, Chips catégories |
 | `b-greeting.js` | 2 | 0 | 0/0 | — |
 | `b-pdp-curation-suggestions.js` | 2 | 0 | 2/0 | Modal produit |

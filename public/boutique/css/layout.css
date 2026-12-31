@@ -315,15 +315,6 @@ html {
 .k-cart-btn.is-empty .k-cart-badge,
 .k-modal-cart-btn.is-empty .k-modal-cart-badge { display: none; }
 
-@keyframes avatarWave {
-  0%   { transform: translate(0,-50%) scale(1) rotate(0deg); }
-  20%  { transform: translate(0,-50%) scale(1.25) rotate(-10deg); }
-  40%  { transform: translate(0,-50%) scale(1.2) rotate(12deg); }
-  60%  { transform: translate(0,-50%) scale(1.22) rotate(-8deg); }
-  80%  { transform: translate(0,-50%) scale(1.18) rotate(6deg); }
-  100% { transform: translate(0,-50%) scale(1) rotate(0deg); }
-}
-.k-cart-btn.avatar-wave .k-cart-avatar { animation: avatarWave .9s cubic-bezier(.34,1.56,.64,1); }
 
 /* Boutons nav desktop (favoris, suivi) */
 .k-header-nav-btn { display: none; }
