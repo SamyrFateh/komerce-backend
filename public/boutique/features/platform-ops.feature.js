@@ -79,6 +79,7 @@ module.exports = {
       '../tests/unit/layout.test.js',
       '../tests/unit/mobile-shell-convergence.test.js',
       '../tests/unit/mobile-tabs-scroll.test.js',
+      '../tests/unit/mobile-shelf-header.test.js',
     ],
   },
 
