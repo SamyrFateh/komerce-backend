@@ -2304,12 +2304,12 @@ export function renderCheckout() {
     walletSection.id = 'wallet-section';
     walletSection.className = 'k-wallet-section';
     walletSection.innerHTML = '<label class="k-wallet-label">'
-      + '<input type="checkbox" id="cb-use-wallet" class="k-wallet-cb">'
+      + '<input type="checkbox" role="switch" id="cb-use-wallet" class="k-wallet-cb">'
       + '<div class="k-wallet-info"><div class="k-wallet-title">💰 Utiliser mon crédit</div>'
       + '<div id="wallet-balance-text" class="k-wallet-balance">Chargement…</div>'
       + '<div id="wallet-expiry-text" class="k-wallet-expiry-text"></div></div></label>'
       + '<div id="wallet-deduction" class="k-wallet-ded"></div>'
-      + '<button type="button" id="wallet-goto-komerce" class="k-wallet-goto-komerce">Voir mon wallet dans Mon Komerce</button>';
+      + '<button type="button" id="wallet-goto-komerce" class="k-wallet-goto-komerce">Voir mon crédit</button>';
     checkoutAside.appendChild(walletSection);
     // Lot 4 §5 — lien discret, jamais l'écran de gestion du wallet lui-même.
     document.getElementById('wallet-goto-komerce')?.addEventListener('click', () => {

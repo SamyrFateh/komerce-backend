@@ -178,16 +178,16 @@
 
   function presetControls(checklist, available, actorCapabilities = []) {
     const wrap = el('div', 'kmc-team-presets');
-    const read = el('button', 'kmc-workspace-action is-secondary', 'Preset lecture');
+    const read = el('button', 'kmc-workspace-action is-secondary', 'Lecture seule');
     read.type = 'button';
     read.addEventListener('click', () => setChecked(checklist, READ_PRESET.filter(cap => available.includes(cap))));
-    const terrain = el('button', 'kmc-workspace-action is-secondary', 'Preset terrain');
+    const terrain = el('button', 'kmc-workspace-action is-secondary', 'Droits de terrain');
     terrain.type = 'button';
     terrain.addEventListener('click', () => setChecked(checklist, TERRAIN_PRESET.filter(cap => available.includes(cap))));
     const same = el('button', 'kmc-workspace-action is-secondary', 'Même périmètre que moi');
     same.type = 'button';
     same.addEventListener('click', () => setChecked(checklist, actorCapabilities.filter(cap => available.includes(cap))));
-    const none = el('button', 'kmc-workspace-action is-secondary', 'Tout décocher');
+    const none = el('button', 'kmc-workspace-action is-secondary', 'Tout retirer');
     none.type = 'button';
     none.addEventListener('click', () => setChecked(checklist, []));
     wrap.append(read, terrain, same, none);
@@ -251,7 +251,7 @@
     rightsBody.addEventListener('change', paintProposed);
     rightsBody.addEventListener('click', () => setTimeout(paintProposed, 0));
     card.appendChild(proposed);
-    card.appendChild(togglePanel('Configurer les droits', rightsBody, 'Masquer la configuration'));
+    card.appendChild(togglePanel('Configurer les droits', rightsBody, 'Masquer les droits'));
     card.appendChild(rightsBody);
 
     const submit = el('button', 'kmc-workspace-action', 'Inviter ce collaborateur');

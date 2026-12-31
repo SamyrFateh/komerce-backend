@@ -5,6 +5,13 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Revue complète des écrans, boutique et back-office — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/revue-complete`.** Demande du propriétaire : parcourir tous les écrans, formulaires et gestes. Parcours Chromium de neuf profils, ordinateur et téléphone, écritures bloquées : environ 740 états photographiés, aucune erreur de page.
+**Pannes corrigées :** onglet « Prestataires » de la gestion du réseau vide ; noms de l'équipe illisibles au téléphone ; dossier de douane ouvert sous la liste au téléphone ; suivi d'une commande par sa référence complète ; panier posé sur « Mon Komerce » ; « 0 XAF » affiché au visiteur.
+**Présentation :** interrupteur unique à la place des cases, flèches décoratives retirées, codes techniques traduits, en-tête des postes allégé.
+**Prochaine action :** poste de l'agent relais à refaire sur le modèle Relais du responsable, après accord du propriétaire.
+
 ## L'administrateur tient les postes sur le site de recette — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/admin-gestes`.** Décision du propriétaire : l'administrateur doit pouvoir tout faire pour assurer les tests. Avec `KOMERCE_ENV` `staging` ou `test`, il encaisse, réceptionne et remet au relais, et passe les gardes d'exécution du Hub, sous son nom, sur un marché ACTIVE, avec trace `central_admin`. Production ou variable absente : rien ne change. Le code du client reste exigé.

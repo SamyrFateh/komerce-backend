@@ -62,12 +62,14 @@
    * Sans phase (légende par état), une lecture par phase portant des commandes de cet état (jamais un filtre local sur des lignes déjà chargées).
    */
   async function loadDrill(fetchJson, rs, phase, health, phases) { // phases : phases portant des commandes de cet état (lecteur E.count)
-    if (!rs || rs.denied || !rs.chain || !rs.chain.census || !rs.chain.census.token) return { ...rs, drill: null };
+    if (!rs || rs.denied || !rs.chain || !rs.chain.census) return { ...rs, drill: null };
     const base = urlOf(rs.market) + '?chain_drill=';
     const token = '&token=' + encodeURIComponent(rs.chain.census.token);
     // Une étape que le recensement donne à zéro est vide : le serveur refuse de paginer une sélection sans ligne.
     const count = k => { const c = rs.chain.census.cells; return (PHASE_STAGES[k] || []).reduce((n, stage) => n + Object.entries(c[stage] || {}).reduce((m, [h, v]) => m + (!health || h === health ? v : 0), 0), 0); };
     const keys = (phase ? [phase] : phases).filter(k => !PHASE_STAGES[k] || count(k) > 0);
+    // Une étape vide se dit vide, même sans jeton : il ne sert qu'à lire des lignes.
+    if (keys.length && !rs.chain.census.token) return { ...rs, drill: null };
     const rows = [];
     let total = 0, failed = false;
     for (const k of keys) {

@@ -1212,6 +1212,15 @@
     padding-right: var(--sc-reserve-w);
   }
 
+  /* Commandes, favoris, espace client : le panier latéral n'y est pas affiché, aucune place à réserver. */
+  body:is(.k-view-track, .k-view-fav, .k-view-group, .k-view-komerce) {
+    padding-right: 0;
+  }
+
+  body:is(.k-view-group, .k-view-komerce):not(.modal-open):not(.cart-open) #k-side-cart:not(.k-side-cart--in-modal) {
+    display: none;
+  }
+
   /* Les overlays plein écran récupèrent tout le viewport ; le side cart y
      est masqué ou reparenté dans la modale et ne doit plus réserver de place. */
   body.modal-open,

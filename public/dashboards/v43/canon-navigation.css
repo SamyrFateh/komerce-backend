@@ -71,6 +71,7 @@ html body .relay-tabs > .tab.active > button::after {
 }
 html body :is(.tabs, .tv-tabs, .relay-tabs) button:focus-visible { outline: 3px solid var(--kmc-n2-gold); outline-offset: -3px; }
 /* Créer n'est pas une vue : l'action se détache des onglets. */
+html body .ops52-detail button.ops52-clear { min-height: 40px; padding: 8px 14px; border: 1px solid #cfc7bc; border-radius: 10px; background: #fff; color: #1f2924; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 html body .tv-tabs > .is-create { order: 1; margin: 0 0 6px auto; }
 @media (max-width: 767px) {
   html body :is(.tabs, .tv-tabs, .relay-tabs, .mk43 .tabs) button { min-height: 44px; padding-inline: 10px; font-size: 15px; }

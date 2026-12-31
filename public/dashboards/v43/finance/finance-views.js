@@ -301,7 +301,7 @@
   function situation(s) {
     const w=s.workspace, x=w?.summary, c=s.customerCash;
     const cash=c?.native.length?c.native.map(mon).join(' · '):c?.empty?'Aucun':NP;
-    const access=(label,value,tab,hint)=>'<button type="button" class="km-access" data-tab="'+esc(tab)+'"><span>'+esc(label)+'<small>'+esc(hint)+' →</small></span><strong>'+value+'</strong></button>';
+    const access=(label,value,tab,hint)=>'<button type="button" class="km-access" data-tab="'+esc(tab)+'"><span>'+esc(label)+'<small>'+esc(hint)+'</small></span><strong>'+value+'</strong></button>';
     const count=v=>v==null?NP:esc(v);
     const accesses='<div class="km-accesses">'+access('Transferts à traiter',count(x?.transfersToAct),'À valider','Voir les dossiers')
       +access('Détenteurs en retard',count(x?.overdue),'Garde cash','Voir les détenteurs')
