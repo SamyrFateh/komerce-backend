@@ -67,6 +67,12 @@ function addRow(parent, name, amount, bold = false) {
   parent.appendChild(row);
 }
 
+/** Prix exact du marché renvoyé par le serveur ; sinon projection habituelle du KMF. */
+function quoteMoney(quote, native, kmf) {
+  if (quote.market_currency && native != null) return Number(native).toLocaleString('fr-FR') + ' ' + quote.market_currency;
+  return fmt(Number(kmf), 'KMF');
+}
+
 export function renderQuotePreview(container, quote) {
   if (!quote || !Array.isArray(quote.items) || !quote.items.length ||
       !Number.isFinite(Number(quote.total_kmf)) ||
@@ -113,12 +119,12 @@ export function renderQuotePreview(container, quote) {
     const detail = document.createElement('span');
     detail.className = 'k-quote-line-detail';
     detail.textContent = String(Number(item.quantity)) + ' × ' +
-      fmt(Number(item.unit_price_kmf), 'KMF');
+      quoteMoney(quote, item.unit_price_market, item.unit_price_kmf);
     product.appendChild(detail);
 
     const amount = document.createElement('strong');
     amount.className = 'k-quote-line-amount';
-    amount.textContent = fmt(Number(item.line_total_kmf), 'KMF');
+    amount.textContent = quoteMoney(quote, item.line_total_market, item.line_total_kmf);
     line.append(product, amount);
     rows.appendChild(line);
   });
@@ -129,7 +135,7 @@ export function renderQuotePreview(container, quote) {
   const totalLabel = document.createElement('span');
   totalLabel.textContent = 'Total estimatif';
   const totalValue = document.createElement('strong');
-  totalValue.textContent = fmt(Number(quote.total_kmf), 'KMF');
+  totalValue.textContent = quoteMoney(quote, quote.total_market_amount, quote.total_kmf);
   total.append(totalLabel, totalValue);
   container.appendChild(total);
 

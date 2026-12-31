@@ -838,6 +838,8 @@ body[data-relay-reading="shell"] #other-actions { display: none; }
 .km-relais button:is(.quiet, .more) { background: #fff; color: #1d5b2a; border-color: #cfc7bc; }
 .km-relais button.more { margin-top: 10px; }
 .km-relais button.ref { min-height: 40px; padding: 0; border: 0; background: none; color: #1d5b2a; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.km-relais .placed { display: inline-flex; align-items: center; gap: 12px; }
+.km-relais .zone { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: #efe7da; color: #1d5b2a; font-size: 22px; font-weight: 800; line-height: 1; }
 .km-relais button.ref:hover { text-decoration: underline; }
 .km-relais :is(button, input, select):focus-visible { outline: 2px solid #2a7a3e; outline-offset: 2px; }
 .km-relais .state { color: #5b665f; }

@@ -125,7 +125,7 @@ test('la V44 reçoit la KOMBOX et remet la commande payée via V35', async ({ pa
   await button('pickup-finish').click();
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await expect(frame.locator('#pickupActive')).toHaveCount(0);
-  await expect(app).toContainText('Remis au client');
+  await expect(app).toContainText('Déjà remises');
 
   await expect(menu('funds')).toHaveAttribute('data-v44-mock-page', 'cash');
   expect(leases.operations.filter(x => x.operation === 'claim').map(x => x.path)).toEqual([cashLease, receiptLease]);
@@ -233,10 +233,10 @@ test('V44 suivi par commande : données personnelles uniquement après demande e
     expect(await slot.evaluate(node=>node.scrollWidth<=node.clientWidth+2)).toBe(true);
   }
   await page.setViewportSize({width:1440,height:900});
-  await slot.locator('[data-counter-filter=departing]').click();
+  await slot.locator('[data-v44-counter-status]').selectOption('preparation');await slot.locator('[data-v44-counter-search]').click();
   await expect(slot.locator('[data-v44-counter-status]')).toHaveValue('preparation');
   await expect(slot.locator('[data-v44-counter-status] option:checked')).toHaveText('Bientôt en départ');
-  await slot.locator('[data-counter-filter=cash]').click();
+  await frame.locator('[data-counter-filter=cash]').click();
   await expect(frame.locator('[data-do="v43-cash-open"]')).toHaveCount(0);
   await expect(frame.locator('#app')).toContainText('Encaissement à la commande');
   expect(reads).toContain('/api/relay/orders');

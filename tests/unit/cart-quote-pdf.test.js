@@ -30,6 +30,19 @@ describe('devis boutique public non transactionnel', () => {
     expect(pdf.toString('latin1')).toMatch(/\/Subtype\s*\/Image/); // logo PNG officiel embarqué, comme la facture
     expect(variantLabel({ cj_color: 'Rouge', cj_size: 'S' })).toBe('Couleur : Rouge / Taille : S');
   });
+  test('Cameroun : PDF dans la monnaie du marché, au prix exact du serveur ; Comores inchangé', async () => {
+    const PDFDocument = require('pdfkit');
+    const text = jest.spyOn(PDFDocument.prototype, 'text');
+    const printed = async preview => { text.mockClear(); await renderCartQuotePdf(preview); return text.mock.calls.map(([v]) => String(v)).join('|'); };
+    const xaf = { ...canonicalPreview, market_code: 'CM', market_currency: 'XAF', total_market_amount: 19987,
+      items: [{ ...canonicalPreview.items[0], unit_price_market: 19987, line_total_market: 19987 }] };
+    const cm = await printed(xaf);
+    expect(cm.match(/19\u00a0987 XAF/g)).toHaveLength(3);
+    expect(cm).not.toContain('KMF');
+    expect(await printed(canonicalPreview)).toContain('7\u00a0990 KMF');
+    text.mockRestore();
+    expect(() => renderCartQuotePdf({ ...xaf, total_market_amount: 20000 })).toThrow('monnaie du marché');
+  });
   test('refuse les incohérences et tout transport maritime facturé', () => {
     expect(() => renderCartQuotePdf({ ...canonicalPreview, items: [] })).toThrow('Lignes');
     expect(() => renderCartQuotePdf({ ...canonicalPreview, transport_price_kmf: 26 })).toThrow(/incohérent/);

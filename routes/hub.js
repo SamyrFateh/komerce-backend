@@ -40,6 +40,7 @@ const express = require('express');
 const router  = express.Router();
 const db      = require('../db');
 const { authenticate, requireRole } = require('../middleware/auth');
+const { adminHoldsEveryPost } = require('../middleware/require-market-execution-capability');
 const { attachMarketDelegatedRoleFor } = require('../middleware/require-market-delegated-role');
 const denyTransitaireHub = require('../middleware/deny-transitaire-hub');
 const { attachAuthorizedMarketsForCapability } = require('../middleware/require-market-delegated-capability');
@@ -272,7 +273,9 @@ const hubBoardRead = [
 router.get('/administration', authenticate, requireRole(['admin', 'agent_hub']), async (req, res, next) => {
   try {
     res.set('Cache-Control', 'private, no-store');
-    return res.json(await administrationBoard.getAdministrationBoard(undefined, undefined, req.user && req.user.id));
+    const board = await administrationBoard.getAdministrationBoard(undefined, undefined, req.user && req.user.id);
+    if (req.user.role === 'admin' && adminHoldsEveryPost()) board.viewer_grants = { purchase_commitment: true, supplier_payment: true };
+    return res.json(board);
   } catch (err) { return next(err); }
 });
 

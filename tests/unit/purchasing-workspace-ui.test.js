@@ -41,7 +41,7 @@ test('la confirmation manuelle permet plusieurs allocations tracées et vérifie
   expect(source).toContain("data-purchase-execution-proof");
   expect(source).toContain('manualExecutions.push({ purchase_line_id: purchaseLineId, seller_label: sellerLabel');
   expect(source).toContain('manualExecutions ? { executions: manualExecutions }');
-  expect(source).toContain('Les allocations vendeurs doivent couvrir exactement la quantité confirmée de chaque ligne.');
+  expect(source).toContain('Les quantités des vendeurs doivent couvrir exactement la quantité confirmée de chaque article.');
 });
 
 test('V44 réutilise exactement le formulaire canonique exporté sans prix ou devise inventés',()=>{

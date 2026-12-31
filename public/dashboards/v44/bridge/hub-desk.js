@@ -71,7 +71,7 @@
    const out=await res.json().catch(()=>null);if(!res.ok)throw Object.assign(Error(refusal(out,res.status)),{status:res.status,code:out?.code});return out;
   };
   const soft=url=>call(url).catch(e=>{if([401,403].includes(e.status))return null;throw e;});
-  const officer=role==='agent_hub',full=role!=='market_operator';
+  let officer=role==='agent_hub';const full=role!=='market_operator';
   let data=null,busy=false,tab=null;const view={achats:{q:'',f:''},suivi:{q:'',f:''},histo:{q:''}};
 
   const head=el('header',null,host,'hd-head'),title=el('div',null,head);el('h1','Hub',title);el('p',full?'Achats, suivi et historique · l’entrepôt est géré par les agents':'Suivi de vos commandes au Hub',title);
@@ -82,10 +82,12 @@
   async function read(){
    const [admin,open,board,warehouse]=await Promise.all([full?soft('/api/hub/administration'):null,full?soft(PUR+'/open-lines'):null,soft('/api/hub/board'),full?soft('/api/hub-station/supervision'):null]);
    const mine=code=>market==='ALL'||code===market;
+   // L'administrateur agit ici seulement si le serveur lui donne ces droits (site de recette).
+   if(role==='admin')officer=Object.values(admin?.viewer_grants||{}).includes(true);
    data={grants:admin?.viewer_grants||{},purchases:(admin?.purchase_orders||[]).filter(p=>mine(p.market)),groups:toBuy(open,market),orders:(board?.orders||[]).filter(o=>mine(o.market)),warehouse:market==='ALL'?warehouse:warehouse&&{...warehouse,exceptions:warehouse.exceptions.filter(e=>e.market===market)}};
   }
   const can=kind=>officer&&data.grants[kind]===true;
-  const tabs=()=>TABS.filter(([k])=>full?k!=='produits'||officer:k==='suivi');
+  const tabs=()=>TABS.filter(([k])=>full?k!=='produits'||role==='agent_hub':k==='suivi');
   function draw(){
    const active=data.purchases.filter(p=>nextStep(p).key!=='fini'),numbers={faire:todo(data).length,achats:active.length+data.groups.length,suivi:data.orders.length,histo:'',produits:''};
    const wanted=openTab||tab||remembered;openTab=null;tab=tabs().some(([k])=>k===wanted)?wanted:tabs()[0][0];remembered=tab;bar.replaceChildren();
@@ -95,7 +97,7 @@
   function table(parent,heads,rows,empty){
    if(!rows.length){el('p',empty,parent,'hd-empty');return;}
    const t=el('table',null,parent,'v44-business-table'),tr=el('tr',null,el('thead',null,t));for(const h of heads){const th=el('th',h,tr);th.scope='col';}
-   const tb=el('tbody',null,t);for(const fill of rows)fill(el('tr',null,tb));
+   const tb=el('tbody',null,t);for(const fill of rows){const row=el('tr',null,tb);fill(row);[...row.children].forEach((td,i)=>{if(i&&heads[i]&&heads[i]!=='Action'&&td.textContent)td.dataset.label=heads[i];});}
   }
   const card=(heading,parent=body)=>{const s=el('section',null,parent,'hd-card'),top=el('div',null,s,'hd-bar');el('h2',heading,top);return {s,top};};
   const cell=(tr,main,sub)=>{const td=el('td',null,tr);if(main!=null)el('strong',main,td);if(sub)el('small',sub,td);return td;};
@@ -169,7 +171,7 @@
    const {content,actions}=dialog('Préparer l’achat',g.supplier_name+' · '+place(g.market_code)),checks=[];
    el('p','Un seul achat peut réunir plusieurs commandes du même fournisseur.',content,'hd-help');
    table(content,['','Commande','Article','Pièces','Prix prévu'],g.lines.map(l=>tr=>{const i=el('input',null,el('td',null,tr));i.type='checkbox';i.checked=true;i.disabled=!can('purchase_commitment');i.setAttribute('aria-label','Acheter '+l.product_name+' pour '+l.order_reference);checks.push([i,l]);cell(tr,l.order_reference);el('td',l.product_name||'Article',tr);el('td',String(l.effective_quantity),tr);el('td',l.expected_unit_price==null?'À saisir':money(l.expected_unit_price,l.supplier_currency),tr);}),'');
-   if(!can('purchase_commitment'))return;
+   if(!can('purchase_commitment')){el('p','Cet achat revient au responsable Hub : l’autorisation d’achat vous manque.',content,'hd-help');return;}
    const b=btn(['Préparer l’achat','hub.preparer-valider'],actions,guarded(()=>{
     const ids=checks.filter(([i])=>i.checked).map(([,l])=>l.line_id).sort();if(!ids.length)throw Error('Gardez au moins un article.');
     void act(send=>send(PUR+'/po/prepare',{supplier_id:g.supplier_id,procurement_hub_ref:g.procurement_hub_ref,line_ids:ids}),{button:b,done:'Achat préparé. Autorisez-le pour continuer.',reopen:out=>out?.purchase_order?.id});
@@ -216,10 +218,12 @@
      el('h3','Envoyé au fournisseur ?',work);const grid=el('div',null,work,'hd-fields'),channel=field(grid,'Par quel moyen','channel',{options:[['','Choisir…'],...CHANNELS],value:po.trigger_mode==='whatsapp'?'whatsapp':''}),ref=field(grid,'Référence chez lui (facultatif)','supplier_order_id',{max:160}),note=field(grid,'Note (facultatif)','note',{max:240});
      primary('Noter l’envoi','hub.envoyer',b=>{const body={channel:need(channel,'Choisissez le moyen d’envoi.')};if(ref.value.trim())body.supplier_order_id=ref.value.trim();if(note.value.trim())body.note=note.value.trim();void act(send=>send(url+'/sent',body),{...again,button:b,done:'Envoi noté. Confirmez dès que le fournisseur répond.'});});
     }else{
-     el('h3','Réponse du fournisseur',work);const slot=el('div',null,work,'hd-confirm'),feedback=el('p','',work,'hd-help');feedback.dataset.workspaceFeedback='';feedback.setAttribute('role','status');
+     el('h3','Réponse du fournisseur',work);const slot=el('div',null,work,'hd-confirm'),feedback=el('p','',null,'hd-status is-bad');actions.before(feedback);feedback.dataset.workspaceFeedback='';say('');feedback.setAttribute('role','status');
      loadScript('/dashboards/canonical/js/purchasing-workspace.js').then(()=>{if(!slot.isConnected)return;const locks=new Set();
       // Formulaire d'achat existant : plusieurs vendeurs, reliquat et écart y sont déjà contrôlés.
-      root.KomerceCanonicalPurchasingWorkspace.renderConfirmForm(doc,slot,{...po,reference:poRef(po.id)},d.lines,{root:work,busy:locks,embedded:true,act:async(button,lock,spec)=>{await act(send=>send(spec.url,spec.body),{...again,button,done:out=>typeof spec.successMessage==='function'?spec.successMessage(out).replace('Lignes à acheter','Commandes payées à acheter'):'Confirmation enregistrée.'});locks.delete(lock);}});
+      root.KomerceCanonicalPurchasingWorkspace.renderConfirmForm(doc,slot,{...po,reference:poRef(po.id)},d.lines,{root:actions.closest('.hd-dialog'),busy:locks,embedded:true,act:async(button,lock,spec)=>{feedback.textContent='';await act(send=>send(spec.url,spec.body),{...again,button,done:out=>typeof spec.successMessage==='function'?spec.successMessage(out).replace('Lignes à acheter','Commandes payées à acheter'):'Confirmation enregistrée.'});locks.delete(lock);}});
+      // L'action attendue reste en bas de la fenêtre, comme aux autres étapes.
+      const send=slot.querySelector('[data-workspace-action="confirm-po"]');if(send){send.classList.add('hd-btn','is-primary');send.addEventListener('click',()=>{if(!busy)say('');});actions.prepend(send);}
      }).catch(()=>{slot.textContent='Formulaire de confirmation indisponible.';});
     }
    }else if(key==='regler'){

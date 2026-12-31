@@ -5,12 +5,38 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## L'administrateur mène l'achat fournisseur en recette — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/admin-achats`.** Le propriétaire était bloqué en administrateur sur « Préparer l'achat » : fenêtre sans bouton ni explication. Suite de sa décision du 31/12/2026 (« l'admin doit pouvoir tout et tout faire »), limitée à `KOMERCE_ENV` staging et test : il tient l'autorisation d'achat et de règlement, sous son nom. En production, seule la délégation nominative compte.
+**Écran :** sans le droit, la fenêtre dit à qui revient l'achat ; au téléphone, chaque valeur porte son nom et l'en-tête ne déborde plus.
+**Fusionnée :** #6021. Suite `claude/achat-telephone` : contenu entier de la fenêtre d'achat lisible au téléphone (#6022, fusionnée).
+**Réponse du fournisseur** (`claude/confirmation-achat`) : bouton toujours visible en bas de la fenêtre, un nom au-dessus de chaque champ, « Allocation » devient « Vendeur ». Règles et envoi inchangés (#6023, fusionnée). Suite `claude/champ-manquant` : un oubli ramène au champ à remplir.
+
+## Lettre de zone visible à la remise — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/lettre-zone`.** Accord du propriétaire le 31/12/2026. La lettre du tri s'affiche en grand dans « Commandes prêtes » (agent, responsable, administrateur), pendant la remise du responsable et de l'administrateur, et à la réception du stock local dans le suivi des relais. Une ancienne référence n'a pas de lettre : rien n'est inventé.
+**Joué, Chromium, banc :** `CM-CM01-C72WP00` remise par le responsable, code client vérifié, lettre C.
+
+## Alertes : « En retard » branché, « Déléguées » retiré — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/alertes-retard`.** Délais fixés par le propriétaire le 31/12/2026 : critique 4 h, urgente 24 h, à surveiller 3 jours ; une information n'a pas d'échéance ; un report suspend le retard. Calcul serveur (`due_at`, `overdue`), visible par la direction et par le responsable de marché.
+**Retiré :** « Déléguées », jamais branché et presque identique à « En cours », où chaque responsable est affiché.
+**Non prouvé :** affichage avec une vraie alerte en retard, le banc n'en a aucune.
+
+## Poste de l'agent relais au canon — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/poste-relais`.** Accord du propriétaire le 31/12/2026 (« Vas y modernise »). Le comptoir prend les onglets du suivi des relais (Commandes, À encaisser, À remettre) ; scanner sur une ligne ; listes et boutons communs. Prise en charge, scan, code et preuves inchangés.
+**Retiré du poste :** boutons et bandeau en double, lectures financières de la direction dans « Caisse & dépôts ».
+**Boutique :** le bloc « Mes retraits » (QR et code du client) n'avait aucun habillage ; il en a un.
+**Fusionnée :** #6016, servie sur le site de recette.
+**Joué, Chromium, banc :** deux commandes mixtes Cameroun complètes, 17 étapes sur 17, 9 formats sur 9. Images de la visite guidée refaites.
+
 ## Revue complète des écrans, boutique et back-office — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/revue-complete`.** Demande du propriétaire : parcourir tous les écrans, formulaires et gestes. Parcours Chromium de neuf profils, ordinateur et téléphone, écritures bloquées : environ 740 états photographiés, aucune erreur de page.
 **Pannes corrigées :** onglet « Prestataires » de la gestion du réseau vide ; noms de l'équipe illisibles au téléphone ; dossier de douane ouvert sous la liste au téléphone ; suivi d'une commande par sa référence complète ; panier posé sur « Mon Komerce » ; « 0 XAF » affiché au visiteur.
 **Présentation :** interrupteur unique à la place des cases, flèches décoratives retirées, codes techniques traduits, en-tête des postes allégé.
-**Prochaine action :** poste de l'agent relais à refaire sur le modèle Relais du responsable, après accord du propriétaire.
+**Fusionnée :** #6015, servie sur le site de recette.
 
 ## L'administrateur tient les postes sur le site de recette — 31/12/2026 (Claude)
 
@@ -31,6 +57,10 @@
 - **Constat :** mécanique interne largement prouvée ; aucun processus prouvé avec un prestataire réel ou une personne réelle dans les preuves lues.
 - **Défauts à confirmer :** facture sans vendeur légal par pays ; QR des étiquettes vers `komerce.km` ; aucune sauvegarde planifiée ; Sentry prévu mais non installé ; certification de nuit rouge le 31/12.
 - **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire a choisi : ouverture KM, CG et CM ensemble ; vendeurs « Komerce Congo » (CG) et « Komerce Cameroun » (CM), immatriculation à fournir. Reste à choisir : moyens de paiement.
+- **Textes par pays (#6011) :** fusionné ; certification de nuit rejouée, 37/37.
+- **Facture par pays (Opus, PR en cours) :** vendeur du marché figé à l'émission, mentions manquantes signalées ; total des espèces en XAF hors Comores ; articles de nouveau listés dans le PDF. Prix des lignes en XAF gardés par la commande, wallet facturé à son montant exact (il affichait 0). Fusionné (#6013), en ligne. Reste : identités légales à fournir.
+- **Devis par pays (Opus, PR en cours) :** le PDF affichait des KMF au Cameroun et au Congo ; il reprend le prix exact du marché, comme l'écran.
+- **Sauvegarde :** refusée par Railway, l'espace n'est pas sur l'offre Pro. Décision du propriétaire attendue.
 
 ## Lien d'activation : messages justes — 31/12/2026 (Claude)
 

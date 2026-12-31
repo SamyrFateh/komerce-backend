@@ -167,13 +167,13 @@ router.post('/po/:po_id/stage-notes/:stage', ...groupedGuard, async (req,res,nex
 router.get('/po/:po_id/anomalies', ...groupedGuard, async (req, res, next) => {
   try {
     const data = await lineAnomaly.listPoAnomalies(req.params.po_id);
-    const canResolve = await hubAuth.hasGrant(db, req.user.id, 'purchase_commitment');
+    const canResolve = await hubAuth.holdsAuthorization(db, req.user, 'purchase_commitment');
     res.set('Cache-Control', 'private, no-store').json({ ...data, can_resolve: canResolve });
   } catch (err) { groupedError(err, res, next); }
 });
 router.post('/po/:po_id/anomalies/:incident_id/resolve', ...groupedGuard, async (req, res, next) => {
   try {
-    if (!await hubAuth.hasGrant(db, req.user.id, 'purchase_commitment')) {
+    if (!await hubAuth.holdsAuthorization(db, req.user, 'purchase_commitment')) {
       return res.status(403).json({ code: 'ANOMALY_RESOLUTION_FORBIDDEN', error: 'Décision réservée à la Responsable Hub' });
     }
     const incident = await lineAnomaly.resolvePoAnomaly({

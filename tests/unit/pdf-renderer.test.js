@@ -40,7 +40,7 @@ test('génère la facture PDF depuis le HTML canonique et son vrai logo', async 
   expect(logoFromHtml(html).length).toBeGreaterThan(1000);
   const result = await renderPdf({ documentType: 'invoice', document: invoice, html });
   expect(result.buffer.subarray(0, 4).toString()).toBe('%PDF');
-  expect(result.templateVersion).toBe('2026-08-html-logo-v2');
+  expect(result.templateVersion).toBe('2026-12-html-seller-v3');
 });
 
 // ── P4 (freeze 22-08-2026) — Payment Boundary : la facture affiche ce qui
@@ -104,6 +104,23 @@ describe('P4 — devise de la facture selon payment_mode réel', () => {
     });
     expect(result.buffer.subarray(0, 4).toString()).toBe('%PDF');
   });
+});
+
+test('la facture PDF liste les articles du HTML canonique, montants lisibles et paiement en clair', async () => {
+  const PDFDocument = require('pdfkit');
+  const text = jest.spyOn(PDFDocument.prototype, 'text');
+  const invoice = { invoice_number: 'INV-9', client_name: 'Ali', relay_name: 'Yaoundé', payment_mode: 'cash_relais', payment_status: 'paid',
+    total_kmf: 14990, payment_total_amount: 19987, payment_currency: 'XAF', payment_minor_unit: 0, created_at: '2026-12-31',
+    seller_snapshot: { name: 'Komerce Cameroun', market_name: 'Cameroun' },
+    items_snapshot: [{ name: 'Tissu wax', qty: 1, unit_price: 14990, total: 14990 }] };
+  await renderPdf({ documentType: 'invoice', document: invoice, html: invoiceService.generateHTML(invoice) });
+  const printed = text.mock.calls.map(([value]) => String(value)).join('\n');
+  text.mockRestore();
+  expect(printed).toContain('1 × Tissu wax');
+  expect(printed).toContain('Komerce Cameroun');
+  expect(printed).toContain('19\u00a0987 XAF');
+  expect(printed).toContain('Espèces au relais');
+  expect(printed).not.toMatch(/\u202f|cash_relais/);
 });
 
 test('rend le bon de commande interne avec des lignes tarifées et des lignes sans prix', async () => {

@@ -145,7 +145,7 @@
       if (!r.ok) { out.textContent = native?.notice ? pickupText(r) || r.message : (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
       if (kind === 'sessionOpen') {
         if (!r.data || !r.data.sessionId) { invalidate(true); return; }
-        opSession = { id: r.data.sessionId, market: mk, units: SES.localUnitsOf(r.data.orders) };
+        opSession = { id: r.data.sessionId, market: mk, units: SES.localUnitsOf(r.data.orders), refs: (Array.isArray(r.data.orders) ? r.data.orders : []).map(o => o.reference).filter(Boolean) };
       } else if (kind === 'sessionScan') {
         if (Array.isArray(r.data?.orders)) opSession.units = SES.localUnitsOf(r.data.orders);
       } else if (kind === 'sessionConfirm' || kind === 'sessionCancel') opSession = null;

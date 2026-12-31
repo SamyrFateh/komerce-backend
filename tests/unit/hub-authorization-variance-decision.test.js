@@ -92,3 +92,19 @@ describe('L5: décision indépendante de la directrice Hub', () => {
       .rejects.toMatchObject({ code: 'SUPPLIER_PAYMENT_EXCEEDS_AUTHORIZATION' });
   });
 });
+
+describe('qui tient l’autorisation d’achat', () => {
+  const before = process.env.KOMERCE_ENV;
+  afterEach(() => { if (before === undefined) delete process.env.KOMERCE_ENV; else process.env.KOMERCE_ENV = before; });
+  const none = { query: jest.fn(async () => ({ rows: [] })) };
+  test('l’administrateur la tient sur le site de recette, jamais en production sans délégation', async () => {
+    const admin = { id: ADMIN, role: 'admin' };
+    process.env.KOMERCE_ENV = 'staging'; await expect(auth.holdsAuthorization(none, admin, 'purchase_commitment')).resolves.toBe(true);
+    process.env.KOMERCE_ENV = 'production'; await expect(auth.holdsAuthorization(none, admin, 'purchase_commitment')).resolves.toBe(false);
+    delete process.env.KOMERCE_ENV; await expect(auth.holdsAuthorization(none, admin, 'supplier_payment')).resolves.toBe(false);
+  });
+  test('un agent Hub sans délégation reste refusé, même en recette', async () => {
+    process.env.KOMERCE_ENV = 'staging';
+    await expect(auth.holdsAuthorization(none, { id: ADMIN, role: 'agent_hub' }, 'purchase_commitment')).resolves.toBe(false);
+  });
+});
