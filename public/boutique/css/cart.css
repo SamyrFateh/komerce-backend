@@ -543,6 +543,8 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-toast.success.show { top: auto; bottom: calc(var(--bnav-h, 0px) + 16px + env(safe-area-inset-bottom, 0px)); }
 .k-toast.success .k-toast-simple { padding: 9px 16px; font-size: 13px; }
 @media (min-width: 900px) { .k-toast.success.show { bottom: 24px; } }
+/* Le bouton final reste degage : le recapitulatif montre deja l'article. */
+body:has(.k-order-overlay.open) .k-toast.success { display: none; }
 .k-toast-simple { padding: 10px 18px; display: flex; align-items: center; justify-content: center; }
 .k-toast-rich   { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
 .k-toast-thumb  { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
