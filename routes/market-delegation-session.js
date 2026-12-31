@@ -19,6 +19,7 @@
 'use strict';
 
 const express = require('express');
+const { adminHoldsEveryPost } = require('../middleware/require-market-execution-capability');
 const router = express.Router();
 const db = require('../db');
 const { authenticate } = require('../middleware/auth');
@@ -36,7 +37,7 @@ router.get('/session/capabilities', authenticate, async (req, res, next) => {
     const guidedRecipe = projection.role === 'admin' || await isE2eTestAccount(req.user.id, db);
     // « Ma recette » : ouverte à tout responsable de marché (décision propriétaire du 30/12/2026). Elle ne montre aucune commande simulée.
     const managerRecipe = guidedRecipe || projection.role === 'market_operator';
-    return res.json({ guidedRecipe, managerRecipe, role: projection.role, central: projection.central, relay: projection.relay, markets: projection.markets, destinations: projection.destinations, contextual: projection.contextual, sourcingWrite: projection.sourcingWrite, financePosting: projection.financePosting, financeMarkets: projection.financeMarkets });
+    return res.json({ guidedRecipe, managerRecipe, ...(projection.role === 'admin' && adminHoldsEveryPost() ? { every_post: true } : {}), role: projection.role, central: projection.central, relay: projection.relay, markets: projection.markets, destinations: projection.destinations, contextual: projection.contextual, sourcingWrite: projection.sourcingWrite, financePosting: projection.financePosting, financeMarkets: projection.financeMarkets });
   } catch (err) {
     next(err);
   }

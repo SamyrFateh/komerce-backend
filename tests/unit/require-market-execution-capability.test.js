@@ -242,3 +242,27 @@ describe('Hub central (centralRoles) — une seule garde canonique', () => {
     }
   });
 });
+
+describe('Administrateur sur le site de recette', () => {
+  const { adminHoldsEveryPost } = require('../../middleware/require-market-execution-capability');
+  const before = process.env.KOMERCE_ENV;
+  afterEach(() => { if (before === undefined) delete process.env.KOMERCE_ENV; else process.env.KOMERCE_ENV = before; });
+  const call = async (role, lifecycle = 'ACTIVE') => {
+    mockResolveAuthorization.mockClear(); mockAudit.mockClear();
+    const req = { user: { id: 'a1', role }, workspaceMarket: { id: 'm', code: 'CM', lifecycle_status: lifecycle }, headers: {}, params: { marketCode: 'CM' }, method: 'POST' };
+    await attachMarketExecutionRoleFor({ capability: 'execution.cash.confirm', compatibilityRole: 'agent_relais', forceCapability: true })(req, res(), jest.fn());
+    return req;
+  };
+  test('passe sous son nom, avec trace', async () => {
+    process.env.KOMERCE_ENV = 'staging';
+    const req = await call('admin');
+    expect(mockResolveAuthorization).not.toHaveBeenCalled(); expect(req.user.role).toBe('admin');
+    expect(mockAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ actorUserId: 'a1', after: expect.objectContaining({ source: 'central_admin' }) }));
+  });
+  test('production, marché inactif ou autre rôle : capability exigée', async () => {
+    expect([undefined, '', 'production', 'staging'].map(KOMERCE_ENV => adminHoldsEveryPost({ KOMERCE_ENV }))).toEqual([false, false, false, true]);
+    process.env.KOMERCE_ENV = 'production'; await call('admin'); expect(mockResolveAuthorization).toHaveBeenCalledTimes(1);
+    process.env.KOMERCE_ENV = 'staging'; await call('admin', 'SUSPENDED'); expect(mockResolveAuthorization).toHaveBeenCalledTimes(1);
+    await call('agent_relais'); expect(mockResolveAuthorization).toHaveBeenCalledTimes(1);
+  });
+});
