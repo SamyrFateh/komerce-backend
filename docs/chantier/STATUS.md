@@ -5,6 +5,10 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Relais vu par l'administrateur : paiements attendus — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/relais-admin`.** Constat du propriétaire : une commande neuve à payer au relais n'apparaissait pas dans Relais pour l'administrateur (liste limitée aux commandes expédiées ; relecture des paiements réservée au responsable de marché). L'administrateur la voit maintenant dans « À encaisser », en lecture : l'encaissement reste au relais ou au responsable. Vérifié en Chromium sur le banc.
+
 ## Lien d'activation sans expiration sur le site de recette — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/lien-sans-expiration`. Confirmé par le propriétaire le 31/12/2026.** Avec `KOMERCE_ENV=staging`, un lien d'activation reste bon jusqu'à son utilisation, y compris ceux déjà envoyés et non remplacés. Usage unique, annulation par un nouveau lien ou un accès retiré : inchangés. Production (24 h) et mot de passe oublié (30 min) : inchangés. Vérifié sur la base d'essai, transactions annulées.

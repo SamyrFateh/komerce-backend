@@ -277,3 +277,12 @@ test('comptoir opérationnel : pagination complète et encaissement uniquement p
   expect(state._relay.orders.slice(0,4).map(row=>row.cashPending)).toEqual([true,false,false,false]);
   expect(calls).toContain('/api/relay/orders?view=counter&limit=100&offset=100');
 });
+
+test('administrateur : une commande neuve à payer au relais est lue, sans pouvoir de l’encaisser',async()=>{
+  const A=require('../../scripts/v43-front/relay-adapter'),urls=[];
+  const row={id:'o1',reference:'KM-RM01-NEUVE00',status:'pending',payment_mode:'cash_relais',payment_status:'pending',market_code:'KM',relais_nom:'R',client_nom:'C',a_encaisser:{available:true,amount:15000,currency:'KMF'}};
+  const read=async url=>{urls.push(url);if(url.includes('session/capabilities'))return {role:'admin',destinations:['relay'],markets:[{market_code:'KM',capabilities:[]}]};if(url.includes('status=pending'))return {orders:[row]};if(url.startsWith('/api/relay/orders?'))return {orders:[]};return {};};
+  const relay=(await A.load(read,null,{market:'KM'}))._relay;
+  expect(relay.orders.filter(o=>o.cashPending).map(o=>o.ref)).toEqual(['KM-RM01-NEUVE00']);expect(relay.exec).toBeUndefined();
+  expect(urls).toContain('/api/relay/orders?limit=100&status=pending&market=KM');
+});
