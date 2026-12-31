@@ -5,6 +5,12 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## « Ma recette » : ordinateur seulement, attente du Hub explicite — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/recette-ordinateur`.** Décision du propriétaire : la recette se joue sur ordinateur. Sous 900 px, la page l'explique et aucune mission ne s'ouvre ; l'entrée est retirée du menu du téléphone. Étapes menées par le Hub ou le transitaire : la mission dit qui doit agir et propose « Plus tard ».
+**Congo, gestes réels sur le banc :** commande locale `CG-CG01-B98YZ00`, 19 missions sur 19, responsable seul. Commande importée `CG-CG01-B2SQ700` : attente du Hub affichée et remise à plus tard.
+**Constat sur komerce.co :** Cameroun et Congo ont chacun un relais et les six mêmes produits, tous importés. Une commande de partenaire attend donc le Hub.
+
 ## « Ma recette » jouée en gestes réels — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/recette-jouee`.** Banc d'essai, Chromium, version servie `1b7579d9`.
