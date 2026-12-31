@@ -35,3 +35,17 @@ describe('apiDownload', () => {
       .toThrow('komerce-api.js manquant');
   });
 });
+
+describe('marketPlace — le pays de la boutique affichée', () => {
+  const { marketPlace } = require('../../js/b-utils.js');
+  const previous = window.KomerceMarket;
+  afterEach(() => { window.KomerceMarket = previous; });
+  test.each([['KM', 'aux Comores'], ['CM', 'au Cameroun'], ['CG', 'au Congo'], ['ZZ', '']])('%s → « %s »', (code, place) => {
+    window.KomerceMarket = { get: () => ({ code }) };
+    expect(marketPlace()).toBe(place);
+  });
+  test('pays inconnu au démarrage : aucune mention', () => {
+    window.KomerceMarket = undefined;
+    expect(marketPlace()).toBe('');
+  });
+});

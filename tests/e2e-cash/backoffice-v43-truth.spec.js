@@ -81,7 +81,7 @@ test.describe.serial('Vérité du nouveau back-office — Comores', () => {
   test('Alertes : paiement en retard et perte non réglée visibles dans le pays, avec leur âge', async () => {
     await screen('/dashboards/v43/action/index.html');
     const open = await n(`SELECT COUNT(*) n FROM signals WHERE market_id = $1 AND status IN ('open','acknowledged')`, [market.id]);
-    await expect(page.locator('body')).toContainText(`${open} exception(s)`, { timeout: 20000 });
+    await expect(page.locator('body')).toContainText(open === 0 ? 'Aucune alerte' : open === 1 ? '1 alerte' : `${open} alertes`, { timeout: 20000 });
     const late = page.locator('tr', { hasText: `${PREFIX}-${tag}-V3` });
     await expect(late).toContainText('Finance');
     await expect(late).toContainText('moins d’une heure');

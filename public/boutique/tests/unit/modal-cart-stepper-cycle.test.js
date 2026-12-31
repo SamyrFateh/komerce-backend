@@ -23,6 +23,7 @@
 jest.mock('../../js/b-catalog.js', () => ({ scrollToCategorySection: jest.fn() }));
 
 jest.mock('../../js/b-utils.js', () => ({
+  marketPlace: () => '',
   sanitize: jest.fn((s) => s),
   fmt: jest.fn((n) => String(n) + ' KMF'),
   fmtPrice: jest.fn((n) => String(n)),

@@ -168,6 +168,14 @@ export function promoImgUrl(url, w) {
  * @param {string} s - Chaîne à sécuriser
  * @returns {string} HTML échappé
  */
+// Tournure française par pays ; un marché absent de la liste rend une chaîne vide.
+const MARKET_PLACES = { KM: 'aux Comores', CM: 'au Cameroun', CG: 'au Congo', DJ: 'à Djibouti', YT: 'à Mayotte' };
+
+/** « au Cameroun », « aux Comores »… pour la boutique affichée. */
+export function marketPlace() {
+  try { return MARKET_PLACES[window.KomerceMarket.get().code] || ''; } catch { return ''; }
+}
+
 export function sanitize(s) {
   const div = document.createElement('div');
   div.textContent = s;
