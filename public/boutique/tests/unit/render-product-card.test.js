@@ -146,6 +146,23 @@ describe('renderProductCard — suggestion canonique', () => {
   });
 });
 
+describe('carte Favoris', () => {
+  const card = (cart) => { state.cart = cart; return renderProductCard({ id: 1 }, { variant: 'favorite' }); };
+  it('hors panier : « + »', () => {
+    expect(card([])).toContain('k-card-add-plus');
+    expect(card([])).not.toContain('is-in-cart');
+  });
+  it('au panier, une ou plusieurs lignes : « ✓ », jamais de quantité', () => {
+    const line = { product: { id: 1 }, qty: 2 };
+    for (const cart of [[line], [{ ...line, variant: 'S' }, { ...line, variant: 'M' }]]) {
+      const html = card(cart);
+      expect(html).toContain('is-in-cart');
+      expect(html).toContain('aria-label="Panier Chaise"');
+      expect(html).not.toMatch(/k-add-qty|has-multiple-lines| in-cart/);
+    }
+  });
+});
+
 describe('renderAddControl — compatibilité', () => {
   it('Favoris : jamais de quantité, seulement « déjà au panier » qui ouvre le panier', () => {
     expect(renderAddControl('1', 0, 'Chaise', 'favorite')).toContain('data-action="add"');
