@@ -1839,7 +1839,9 @@ html body .hd-confirm form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10p
 @media(max-width:820px){.hd table thead{display:none}html body .hd :is(tr,td){display:block;border:0}html body .hd tr{padding:8px 0;border-bottom:1px solid #e6ded3}html body .hd td{padding:3px 16px}.hd-head{flex-wrap:wrap}.hd-steps{flex-wrap:wrap}
  html body .hd .hd-head{height:auto;min-height:0;padding:12px 16px}
  html body .hd td[data-label]::before{content:attr(data-label) ' : ';color:#5f6b63}
- .hd-dialog .hd-content{padding:16px}html body .hd .hd-dialog td{padding-inline:0}html body .hd .hd-dialog tr{position:relative}html body .hd .hd-dialog td:has(>input[type=checkbox]){position:absolute;top:8px;right:0;padding:0}
+ html body .hd .hd-dialog .hd-content{padding:16px;align-content:start;grid-auto-rows:max-content}html body .hd .hd-dialog .hd-content>*{flex-shrink:0}
+ html body .hd .hd-dialog .hd-steps{gap:6px}html body .hd .hd-dialog .hd-steps li{flex:0 0 auto;padding:6px 10px;white-space:nowrap}html body .hd .hd-dialog .hd-actions .hd-btn.is-primary{justify-content:center;text-align:center}
+html body .hd .hd-dialog td{padding-inline:0}html body .hd .hd-dialog tr{position:relative}html body .hd .hd-dialog :is(table,tbody){display:block!important;width:100%!important;min-width:0!important}html body .hd .hd-dialog>header{height:auto;padding-block:14px}html body .hd .hd-dialog td:has(>input[type=checkbox]){position:absolute;top:8px;right:0;padding:0}
  html body .hd .hd-dialog .hd-actions .hd-btn.is-primary{flex:1 1 100%}
 }
 
