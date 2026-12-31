@@ -440,7 +440,7 @@
   }
   const mobileOrdersCss = `
 @media (max-width:767px) {
-  html.km-mobile-components body[data-destination="orders"] { background:var(--km-color-surface,#fff); }
+  html.km-mobile-components body[data-destination="orders"] { background:#fff; }
   html.km-mobile-components body[data-destination="orders"] main#main {
     padding:12px; margin:0; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
   }
@@ -513,6 +513,9 @@
     display:block; font-size:14px; font-weight:650; border-bottom:1px solid var(--km-color-line,#e6ded3);
     padding-bottom:6px; margin-bottom:2px; overflow-wrap:anywhere;
   }
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] > tbody > tr > td[data-label]:not(:first-child):has(> .km-flag) { display:flex; align-items:center; }
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] td[data-label]:has(> .km-flag)::before { flex:0 0 5rem; }
+  html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] td[data-label]:not(:first-child) > span { justify-self:start; }
   html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] td:first-child::before { content:none; }
   html.km-mobile-components body[data-destination="orders"] main#main table[data-v44-mobile-order-list] td > :is(span,button,a) {
     min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere;
@@ -563,6 +566,9 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   body.km-mobile-m1 > header .grow { flex:1 1 4px; }
   body.km-mobile-m1 > header select { min-height:44px; max-width:100%; min-width:0; font-size:13px; flex:0 1 auto; }
   body.km-mobile-m1 > header #role { max-width:58%; opacity:1; }
+  /* Un seul métier : rien à choisir, l'en-tête tient sur une ligne. */
+  body.km-mobile-m1 > header #role:disabled { display:none; }
+  body.km-mobile-m1.km-mobile-logout > header [data-v44-logout] { display:none; }
   body.km-mobile-m1 > header #market-label { white-space:normal; overflow-wrap:anywhere; }
   body.km-mobile-m1 > #nav { display:none; }
   /* The functional post strip is shared across viewports; only the legacy
@@ -580,9 +586,6 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   body.km-mobile-m1 > #integrated-stage:not([hidden]) {
     height:calc(100dvh - var(--km-shell-height, 52px) - var(--km-mobile-bottom));
     padding:4px 8px; min-height:0;
-  }
-  body.km-mobile-m1 > main#main:has(> [data-v44-workspace="orders"]) {
-    padding-inline:0;
   }
   /* One outer surface for a direct workspace; preserve controls and appended actions. */
   body.km-mobile-m1 > main#main > [data-v44-workspace] {
@@ -629,6 +632,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   .km-mobile-menu-list button { display:block; width:100%; padding-left:20px; }
   [data-v44-mobile-direction-group] { border-bottom:1px solid var(--km-color-line,#e6ded3); padding:6px 0; }
   [data-v44-mobile-direction-group] > h3 { font-size:12px; color:var(--km-color-muted,#5f6b63); margin:8px 12px 4px; font-weight:650; }
+  .km-mobile-menu > [data-v44-mobile-logout] { flex:none; min-height:48px; margin:8px 16px calc(12px + env(safe-area-inset-bottom,0px)); border:1px solid #d9cfc0; border-radius:8px; background:#fff; color:#1f2924; font:inherit; font-weight:600; }
   .km-mobile-menu-list button[aria-current=page] { font-weight:700; background:#f7f4ee; color:var(--km-color-brand,#2a7a3e); }
   .km-mobile-bar button:focus-visible,.km-mobile-menu button:focus-visible,.km-mobile-menu summary:focus-visible { outline:2px solid #2a7a3e; outline-offset:2px; }
 }
@@ -789,7 +793,9 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       const selected = current();
       const primary=[...nav.querySelectorAll('[data-v44-mock-entry]')].map(b=>({id:b.dataset.v44MockEntry,page:b.dataset.v44MockPage,label:b.textContent.trim(),disabled:b.disabled,active:b.getAttribute('aria-current')==='page'}));
       const covered=new Set(primary.map(e=>e.page).filter(Boolean));
-      const signature = JSON.stringify([state, selected,shippingStation?.(),primary]);
+      // Entrées qui ouvrent leur propre page (Commande 360°, Ma recette) : mêmes liens que le menu du bureau.
+      const links=[...nav.querySelectorAll('[data-v44-order360],[data-v44-play-recipe]')].map(a=>({text:a.textContent.trim(),href:a.getAttribute('href'),group:a.closest('[data-v44-direction-group]')?.dataset.v44DirectionGroup}));
+      const signature = JSON.stringify([state, selected,shippingStation?.(),primary,links]);
       document.body.classList.add('km-mobile-m1');
       if (signature === last) return;
       last = signature;
@@ -838,6 +844,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
               }
             } else section.append(button(key,label(key),null,null,key===selected));
           }
+          for(const link of links.filter(l=>l.group===group.id))section.append(button(null,link.text,null,()=>{if(dialog.open)dialog.close();root.location.assign(link.href);}));
           list.append(section);
         }
       } else {
@@ -869,6 +876,10 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       }
       }
     }
+    // La déconnexion rejoint le bas du menu : l'en-tête du téléphone garde le marché et la période.
+    const leave=document.createElement('button');leave.type='button';leave.textContent='Déconnexion';leave.dataset.v44MobileLogout='';
+    leave.addEventListener('click',()=>{dialog.close();header.querySelector('[data-v44-logout]')?.click();});
+    dialog.append(leave);document.body.classList.add('km-mobile-logout');
     dialog.addEventListener('close', () => {
       menuButton?.setAttribute('aria-expanded','false');
       if (media.matches) menuButton?.focus();
