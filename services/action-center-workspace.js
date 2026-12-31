@@ -25,6 +25,19 @@ const currency = require('../utils/currency');
 
 const SIGNAL_REF_RE = /^KSG-\d{6,}$/;
 
+// Délai de traitement par gravité, en heures (décision propriétaire du 31/12/2026). Une simple information n'a pas d'échéance.
+const TREATMENT_HOURS = Object.freeze({ critical: 4, urgent: 24, warning: 72 });
+
+/** Échéance d'une alerte active. Un report volontaire suspend le retard jusqu'à sa fin. */
+function deadlineOf(signal, now = Date.now()) {
+  const hours = TREATMENT_HOURS[signal.severity];
+  const created = new Date(signal.created_at).getTime();
+  if (!hours || !Number.isFinite(created) || !['open', 'acknowledged', 'snoozed'].includes(signal.status)) return { due_at: null, overdue: false };
+  const snoozed = signal.status === 'snoozed' ? new Date(signal.snoozed_until).getTime() : NaN;
+  const due = Math.max(created + hours * 3600000, Number.isFinite(snoozed) ? snoozed : 0);
+  return { due_at: new Date(due).toISOString(), overdue: due < now };
+}
+
 function httpError(status, message, code) {
   return Object.assign(new Error(message), { status, code });
 }
@@ -215,6 +228,7 @@ function publicSignal(signal, entityMaps, canManage = true) {
     snoozed_until: signal.status === 'snoozed' ? signal.snoozed_until || null : null,
     source_module: signal.source_module || null,
     created_at: signal.created_at,
+    ...deadlineOf(signal),
     updated_at: signal.updated_at,
     expires_at: signal.expires_at || null,
     auto_resolves: signalAdminService.isAutoResolved(signal.signal_type),
@@ -376,6 +390,7 @@ module.exports = {
   snooze,
   resolve,
   publicSignal,
+  deadlineOf,
   workQueues,
   actionSet,
   requireSignalRef,

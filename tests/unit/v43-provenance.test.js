@@ -248,13 +248,13 @@ describe('Alertes & exceptions V43 : rendu extrait de la référence, modèle si
     const E = reader.make(S, h, 'Comores'); const ref = globalThis.V43ActionReference(E);
     let out = ref.body();
     expect(out).toContain('2 exception(s) · En cours'); expect(out).toContain('KSG-000001'); expect(out).toContain('Transitaire'); expect(out).not.toMatch(/INC-|4 j|6 h/);
-    for (const tab of ['En retard', 'Déléguées']) {
-      E.tab = tab;
-      out = globalThis.V43ActionReference(E).body();
-      expect(out).toContain('Non disponible : aucun indicateur serveur pour ce filtre.');
-      expect(out).not.toContain('KSG-000001');
-      expect(out).not.toContain('KSG-000002');
-    }
+    const late = reader.make({ ...S, active: { total: 2, rows: [{ ...rows[0], overdue: true, dueAt: new Date(Date.now() - 3 * 36e5).toISOString() }, { ...rows[1], owner: 'admin' }] } }, h, 'Comores');
+    late.tab = 'En retard'; out = globalThis.V43ActionReference(late).body();
+    expect(out).toContain('1 exception(s) · En retard'); expect(out).toContain('retard 3 h'); expect(out).not.toContain('KSG-000002');
+    expect(out).not.toContain('Déléguées');
+    const manager = reader.make({ ...S, role: 'market_operator' }, h, 'Comores'), agent = reader.make({ ...S, role: 'agent_hub', agent: true }, h, 'Hub');
+    expect(manager.tabs()).toEqual(['Mes exceptions', 'En retard', 'Historique']); expect(agent.tabs()).toEqual(['Mes exceptions', 'Historique']);
+    E.tab = 'En retard'; expect(globalThis.V43ActionReference(E).body()).toContain('0 exception(s) · En retard');
     const none = reader.make({ ...S, active: null, history: null }, h, 'Comores'); expect(none.count('En cours', 0)).toBe('Non disponible');
   });
 });
