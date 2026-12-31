@@ -5,6 +5,10 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Film de la commande refait — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/film-commande`.** Le film de « Ma recette » montre la boutique actuelle (notification et ajout discrets, checkout mangue) ; 14 étapes, 17 contrôles métier sur 17 réussis pendant le tournage, banc d'essai, données fictives. La confirmation d'ajout ne peut plus passer sur le bouton final du checkout.
+
 ## Checkout : accents mangue — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/checkout-accents`.** Demandé par le propriétaire. La mangue désigne ce qui attend le client : relais à choisir, moyen de paiement retenu, bouton final. Bouton final identique sur mobile et ordinateur, à texte sombre (il pouvait s'afficher en blanc sur jaune). « Choisissez votre relais » ne reste plus affiché après le choix ; intitulé court « Choisir un relais », plus de texte coupé.
