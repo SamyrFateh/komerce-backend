@@ -38,6 +38,8 @@ for(const width of [1440,390])test('Recette du responsable : constat, problème 
  const url='http://visite.test/dashboards/v44/bridge/commande-360.html?recette=1&market=CM';await page.goto(url);
  const box=page.locator('#recipe'),card=box.locator('[data-mission]');
  await expect(page.locator('#title')).toHaveText('Ma recette de responsable');await expect(card.locator('h2')).toHaveText('Commander dans ma boutique');
+ await box.getByRole('button',{name:'Voir une commande complète'}).click();const film=page.locator('dialog.film');await expect(film.getByRole('button',{name:'Le client commande'})).toBeVisible();await expect(film.locator('ol button')).toHaveCount(14);
+ await film.getByRole('button',{name:'Fermer'}).click();await expect(film).toHaveCount(0);
  // La recette part d'une vraie commande : référence contrôlée, puis étapes de son circuit seulement.
  const ref=card.getByLabel('Référence de votre commande'),go=card.getByRole('button',{name:'Suivre cette commande'});
  await ref.fill('KM-KM01-AB12CD');await go.click();await expect(card).toContainText('Indiquez une référence de ce pays');await ref.fill('cm-cm01-ab12cd');await go.click();
