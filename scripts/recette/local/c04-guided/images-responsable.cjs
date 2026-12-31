@@ -16,7 +16,7 @@ const email='rm5712.manager.'+market.toLowerCase()+'@komerce.test';if(!out||!vau
 const {chromium}=createRequire(path.join(process.env.KOMERCE_RECIPE_RUNTIME,'package.json'))('playwright');
 // Onglets à ouvrir, puis commande encadrée.
 const AIM={pilotage:[[],'Voir les alertes'],equipe:[['Équipe & accès']],relais:[['Réseau & relais']],prestataires:[[],'Gérer les prestataires'],produits:[['@first'],/^Publier$/],prix:[['En vente','@first'],'Enregistrer le prix'],retrait:[['En vente','@first'],'Retirer de la vente'],
- commande:[[],'@row'],clients:[[],'@row'],transport:[[],'Commande'],hub:[[],'Voir'],remise:[[],'Remise client'],ventes:[[],'Paiements en attente'],caisse:[[],'Trésorerie'],resultat:[[],'Rentabilité'],alertes:[[],'Mes exceptions'],litige:[[],'Litiges clients'],invendus:[[],'Invendus']};
+ commande:[[],'@row'],clients:[[],'@row'],transport:[[],'Commande'],hub:[[],'Voir'],encaisser:[['À encaisser'],'Encaisser'],preparation:[['À réceptionner']],douane:[[],'Douane'],arrivee:[['À réceptionner']],remise:[['À remettre']],ventes:[[],'Paiements en attente'],caisse:[[],'Trésorerie'],resultat:[[],'Rentabilité'],alertes:[[],'Mes exceptions'],litige:[[],'Litiges clients'],invendus:[[],'Invendus']};
 (async()=>{const browser=await chromium.launch(),page=await (await browser.newContext({viewport:{width:1440,height:900}})).newPage();
  await page.goto(base+'/login.html');const ok=await page.evaluate(a=>fetch('/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(a)}).then(r=>r.status),{email,password:vault[email].password});if(ok!==200)throw Error('CONNEXION_REFUSEE');
  const only=process.argv.slice(2);

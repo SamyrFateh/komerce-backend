@@ -924,7 +924,7 @@
       const fromClientContext = ['clients','communications'].includes(page) && destinations.includes(page) &&
         (caps.central === true || (caps.role === 'market_operator' && caps.markets?.some(entry =>
           entry.market_code === message.orderMarket && ['client.read','dashboard.market.read','operations.read'].every(key => entry.capabilities?.includes(key)))));
-      const fromOperationalContext = ['ops','cash'].includes(page) && destinations.includes(page) &&
+      const fromOperationalContext = ['ops','cash','relay'].includes(page) && destinations.includes(page) &&
         (caps.central===true || (caps.role==='market_operator' && caps.markets?.some(entry =>
           entry.market_code===message.orderMarket &&
           ['dashboard.market.read','operations.read',...(page==='cash'?['finance.read']:[])].every(key=>entry.capabilities?.includes(key)))));

@@ -32,20 +32,25 @@ for(const width of [1440,390])test('Recette du responsable : constat, problème 
    if(url.pathname.endsWith('capabilities'))return route.fulfill({json:{role:'market_operator',destinations:['pilot','markets','catalog'],markets:[{market_code:'CM',capabilities:['operations.read','dashboard.market.read','team.read','catalog.expose']}]}});
    if(url.pathname.endsWith('/auth/me'))return route.fulfill({json:{id:'u1'}});
    if(url.pathname.endsWith('/team'))return route.fulfill({json:{members:Array.from({length:team},()=>({status:'active'}))}});
+   if(url.pathname.endsWith('/guided-journey/orders/CM-CM01-AB12CD'))return route.fulfill({json:{reference:'CM-CM01-AB12CD',market:{code:'CM'},circuit:'local',payment_status:'paid',status:'confirmed',facts:{local_units:1,local_received:0}}});
    return route.fulfill({status:404,json:{}});}
   const file=path.join(PUBLIC,url.pathname);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({contentType:TYPES[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)}):route.fulfill({contentType:'text/html; charset=utf-8',body:'<main>écran</main>'});});
  const url='http://visite.test/dashboards/v44/bridge/commande-360.html?recette=1&market=CM';await page.goto(url);
  const box=page.locator('#recipe'),card=box.locator('[data-mission]');
- await expect(page.locator('#title')).toHaveText('Ma recette de responsable');await expect(card.locator('h2')).toHaveText('Lire la situation de mon marché');
+ await expect(page.locator('#title')).toHaveText('Ma recette de responsable');await expect(card.locator('h2')).toHaveText('Commander dans ma boutique');
+ // La recette part d'une vraie commande : référence contrôlée, puis étapes de son circuit seulement.
+ const ref=card.getByLabel('Référence de votre commande'),go=card.getByRole('button',{name:'Suivre cette commande'});
+ await ref.fill('KM-KM01-AB12CD');await go.click();await expect(card).toContainText('Indiquez une référence de ce pays');await ref.fill('cm-cm01-ab12cd');await go.click();
+ await expect(card.locator('h2')).toHaveText('Lire la situation de mon marché');await expect(box.locator('nav button').filter({hasText:'La dédouaner'})).toContainText('Sans objet');
  await expect.poll(()=>card.locator('img').evaluate(e=>{e.scrollIntoView();return e.naturalWidth;})).toBeGreaterThan(0);
  // « Ça marche » suffit ; la mission suivante s'ouvre avec le relevé du serveur.
  await card.getByRole('button',{name:'Ça marche'}).click();await expect(card.locator('h2')).toHaveText('Vérifier mon équipe');await expect(card).toContainText('Personnes dans l’équipe : 2');
  await card.getByRole('button',{name:'Problème'}).click();const keep=card.getByRole('button',{name:'Enregistrer et continuer'});await expect(keep).toBeDisabled();
- await card.getByRole('textbox').fill('Il manque un agent');await keep.click();
+ await card.getByRole('textbox',{name:'Qu’est-ce qui ne va pas ?'}).fill('Il manque un agent');await keep.click();
  // Droit absent : la mission le dit et n'offre aucun geste.
  await box.locator('nav button').filter({hasText:'Vérifier mes relais'}).click();await expect(card).toContainText('n’a pas ce droit');await expect(card.getByRole('link',{name:'Ouvrir l’écran'})).toHaveCount(0);
  // Reprise après rechargement, puis bilan.
- await page.goto(url);await expect(box.locator('nav [data-verdict=ok]')).toHaveCount(1);await box.getByRole('button',{name:'Mon bilan'}).click();
+ await page.goto(url);await expect(box.locator('nav [data-verdict=ok]')).toHaveCount(2);await box.getByRole('button',{name:'Mon bilan'}).click();
  await expect(card).toContainText('Il manque un agent');expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
  // La barre suit la mission ouverte dans l'écran natif.
  await box.locator('nav button').filter({hasText:'Vérifier mon équipe'}).click();await expect(card).toContainText('Personnes dans l’équipe : 2');await card.getByRole('link',{name:'Ouvrir l’écran'}).click();await page.waitForURL('**/admin#page=markets&market=CM');team=3;

@@ -21,6 +21,7 @@ const {
   getCurrentPrice,
   computeSubtotal,
   renderSubtotalInto,
+  fmtDetailPrice,
   renderPaymentModes,
   PAYMENT_MODES,
   _buyboxSharedTestApi,
@@ -203,6 +204,19 @@ describe('b-modal-buybox-shared — prix & sous-total', () => {
     expect(computeSubtotal(detail, selection, 0)).toBe(2000);
     expect(computeSubtotal(detail, selection, -5)).toBe(2000);
     expect(computeSubtotal(detailWith(null, null), { selected_sku_id: null }, 2)).toBeNull();
+  });
+
+  test('le prix du pays s’affiche exactement, sans détour par le KMF arrondi', () => {
+    const detail = { ...detailWith(4991, 4991), pricing: { price_kmf: 4991, market_price: { amount: 6654, base_amount: null, currency: 'XAF' } } };
+    const el = document.createElement('div');
+    renderSubtotalInto(el, detail, { selected_sku_id: 'sku-1' }, 2);
+    expect(el.textContent.replace(/\s/g, ' ')).toBe('Sous-total : 13 308 XAF');
+    expect(fmtDetailPrice(detail, 4991).replace(/\s/g, ' ')).toBe('6 654 XAF');
+    expect(fmtDetailPrice(detail, 4991, 0).replace(/\s/g, ' ')).toBe('6 654 XAF');
+    expect(fmtDetailPrice(undefined, 500)).toBe('500 KMF');
+    expect(fmtDetailPrice({ pricing: { price_kmf: 500 } }, 500, 2)).toBe('1000 KMF');
+    // Une déclinaison à un autre prix ne reçoit pas le prix du produit.
+    expect(fmtDetailPrice(detail, 7000)).not.toContain('6');
   });
 
   test('renderSubtotalInto garde DOM absent, peuple le texte et le vide sans prix', () => {

@@ -484,7 +484,7 @@
         const nav = app.querySelector('.v43-nav');
         const scanner = app.querySelector('.scannerbar');
         if (scanner && nav) nav.after(scanner);
-        app.querySelectorAll('.dispatch-qr').forEach(node => node.remove());
+        app.querySelectorAll('.dispatch-qr,.v38-flow').forEach(node => node.remove());
         app.querySelectorAll('.dispatch-meta p').forEach(node => {
           node.textContent = node.textContent.replace(/ · 0,00 kg$/, '');
         });

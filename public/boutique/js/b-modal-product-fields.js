@@ -27,7 +27,8 @@
 
 import { state, dom } from './b-store.js';
 import { fmt, fmtPrice } from './b-utils.js';
-import { getCurrentPrice } from './b-modal-buybox-shared.js';
+import { getCurrentPrice, fmtDetailPrice } from './b-modal-buybox-shared.js';
+import { fmtLocalProductPrice, fmtMarketAmount } from './b-market-price-format.js';
 
 export function paintProvisionalFields(product) {
   dom.modalName.textContent = product.name;
@@ -43,7 +44,7 @@ export function paintProvisionalFields(product) {
   dom.modalDesc.textContent = product.description || '';
   dom.modalDesc.classList.remove('is-expanded'); // reset truncation on each open
   dom.modalDesc.onclick = function () { dom.modalDesc.classList.toggle('is-expanded'); };
-  const formattedPrice = fmtPrice(product.price_kmf);
+  const formattedPrice = product.market_price_source === 'LOCAL_ACTIVE' ? fmtLocalProductPrice(product) : fmtPrice(product.price_kmf);
   dom.modalPrice.textContent = formattedPrice;
   paintEurEquivalent(product.price_kmf);
   state.modalIdentityProjection = { name: product.name, price: formattedPrice };
@@ -105,14 +106,15 @@ export function paintDetailFields(detail, selection) {
   }
 
   const price = getCurrentPrice(detail, selection);
-  const formattedPrice = price != null ? fmtPrice(price) : '';
+  const formattedPrice = price != null ? fmtDetailPrice(detail, price) : '';
   if (dom.modalPrice) dom.modalPrice.textContent = formattedPrice;
   paintEurEquivalent(price);
   state.modalIdentityProjection = { name: detail.product.name, price: formattedPrice };
 
   if (dom.modalOldPrice) {
     const oldPrice = detail.pricing.old_price_kmf;
-    dom.modalOldPrice.textContent = oldPrice != null ? fmtPrice(oldPrice) : '';
+    const local = detail.pricing.market_price;
+    dom.modalOldPrice.textContent = oldPrice != null ? local?.base_amount != null ? fmtMarketAmount(local.base_amount, local.currency) : fmtPrice(oldPrice) : '';
     dom.modalOldPrice.classList.toggle('u-hidden', oldPrice == null);
   }
 
