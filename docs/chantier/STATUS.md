@@ -10,7 +10,7 @@
 **Responsable : Claude. Branche `claude/admin-achats`.** Le propriétaire était bloqué en administrateur sur « Préparer l'achat » : fenêtre sans bouton ni explication. Suite de sa décision du 31/12/2026 (« l'admin doit pouvoir tout et tout faire »), limitée à `KOMERCE_ENV` staging et test : il tient l'autorisation d'achat et de règlement, sous son nom. En production, seule la délégation nominative compte.
 **Écran :** sans le droit, la fenêtre dit à qui revient l'achat ; au téléphone, chaque valeur porte son nom et l'en-tête ne déborde plus.
 **Fusionnée :** #6021. Suite `claude/achat-telephone` : contenu entier de la fenêtre d'achat lisible au téléphone (#6022, fusionnée).
-**Réponse du fournisseur** (`claude/confirmation-achat`) : bouton toujours visible en bas de la fenêtre, un nom au-dessus de chaque champ, « Allocation » devient « Vendeur ». Règles et envoi inchangés.
+**Réponse du fournisseur** (`claude/confirmation-achat`) : bouton toujours visible en bas de la fenêtre, un nom au-dessus de chaque champ, « Allocation » devient « Vendeur ». Règles et envoi inchangés (#6023, fusionnée). Suite `claude/champ-manquant` : un oubli ramène au champ à remplir.
 
 ## Lettre de zone visible à la remise — 31/12/2026 (Claude)
 

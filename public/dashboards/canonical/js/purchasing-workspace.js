@@ -623,6 +623,14 @@
     bar.appendChild(submit);
     form.appendChild(bar);
 
+    // Un oubli ramène au champ concerné : l'écran remonte, le champ est encadré et prêt à écrire.
+    const missing = (input, message) => {
+      setFeedback(context.root, message, 'critical');
+      input.setAttribute('aria-invalid', 'true');
+      input.addEventListener('input', () => { input.setAttribute('aria-invalid', 'false'); setFeedback(context.root, ''); }, { once: true });
+      input.scrollIntoView?.({ block: 'center' });
+      input.focus?.({ preventScroll: true });
+    };
     const confirm = (event) => {
       event.preventDefault();
       if (submit.disabled || context.busy.has('confirm')) return;
@@ -653,8 +661,12 @@
         }
         payloadLines.push(entry);
       }
+      if (manual && !executions.length && payloadLines.some((l) => l.confirmed_quantity > 0) && seller.value.trim().length < 2) {
+        missing(seller, 'Remplissez le champ « Vendeur » : le nom du magasin ou du fournisseur.');
+        return;
+      }
       if (manual && payloadLines.some((l) => l.confirmed_quantity > 0) && proof.value.trim().length < 4) {
-        setFeedback(context.root, 'Ajoutez une référence de facture, de reçu ou de photo avant de confirmer l’achat manuel.', 'critical');
+        missing(proof, 'Remplissez le champ « Justificatif » : facture, reçu ou lien (4 caractères au moins).');
         return;
       }
       let manualExecutions;
@@ -685,9 +697,6 @@
             setFeedback(context.root, 'Les quantités des vendeurs doivent couvrir exactement la quantité confirmée de chaque article.', 'critical'); return;
           }
         }
-      } else if (manual && payloadLines.some((l) => l.confirmed_quantity > 0) && seller.value.trim().length < 2) {
-        setFeedback(context.root, 'Indiquez le vendeur réel (magasin ou fournisseur) avant de confirmer l’achat manuel.', 'critical');
-        return;
       }
       if (manual && payloadLines.some(l => l.confirmed_quantity > 0)) {
         if (legacyCentral) {

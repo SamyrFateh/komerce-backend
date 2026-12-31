@@ -247,6 +247,23 @@ test.describe('Achats fournisseurs — espace canonique', () => {
     expect(api.state.calls.filter(call => call.key.startsWith('POST '))).toEqual([]);
   });
 
+  test('un oubli ramène au champ : vendeur puis justificatif, sans écriture', async ({ page }) => {
+    const api = createFakeApi(), poId = 'cccccccc-cccc-4ccc-8ccc-000000000077';
+    api.state.pos.set(poId,{id:poId,status:'notified',procurement_hub_ref:HUB,trigger_mode:'manual'});
+    api.state.lines[0].purchase_order_id = poId;
+    await mountWorkspace(page,api,{search:'?po='+poId});
+    const form = page.locator('form[data-purchasing-confirm]'), send = form.locator('[data-workspace-action="confirm-po"]');
+    const seller = form.locator('[data-purchase-seller-label]'), proof = form.locator('[data-purchase-proof-ref]');
+    await send.click();
+    await expect(seller).toBeFocused();
+    await expect(seller).toHaveAttribute('aria-invalid','true');
+    await seller.fill('CJ test');
+    await expect(seller).toHaveAttribute('aria-invalid','false');
+    await send.click();
+    await expect(proof).toBeFocused();
+    expect(api.state.calls.filter(call => call.key.startsWith('POST '))).toEqual([]);
+  });
+
   for (const scenario of [
     {name:'G6-only',scopes:['G6-BUYER'],expected:true},
     {name:'commercial-only',scopes:[null],expected:false},
