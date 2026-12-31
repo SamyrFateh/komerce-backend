@@ -5,6 +5,13 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Audit « encaisser le premier vrai client » — 31/12/2026 (Opus)
+
+- **Question :** qu'est-ce qui empêche d'encaisser le premier vrai client, dans quel pays, et qui le prouve ? Cadre et inventaire (28 processus) publiés sur #5427. Lecture seule, aucune production.
+- **Constat :** mécanique interne largement prouvée ; aucun processus prouvé avec un prestataire réel ou une personne réelle dans les preuves lues.
+- **Défauts à confirmer :** facture sans vendeur légal par pays ; QR des étiquettes vers `komerce.km` ; aucune sauvegarde planifiée ; Sentry prévu mais non installé ; certification de nuit rouge le 31/12.
+- **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire a choisi : ouverture KM, CG et CM ensemble ; vendeurs « Komerce Congo » (CG) et « Komerce Cameroun » (CM), immatriculation à fournir. Reste à choisir : moyens de paiement.
+
 ## Lien d'activation : messages justes — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/lien-activation`.** Une page d'activation rechargée annonçait « lien invalide » alors que le lien restait bon. Elle demande maintenant de rouvrir le lien reçu, distingue une panne passagère d'un lien déjà utilisé, et propose « Se connecter ». La durée du lien (24 h) ne change pas ici.
