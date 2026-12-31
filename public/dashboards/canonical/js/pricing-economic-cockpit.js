@@ -1046,28 +1046,49 @@
 
   // Offre locale (responsable marché) : réception déclarée, publication, suspension, réactivation ; le serveur reste l'autorité (local_offer.manage).
   function createLocalOfferPanel(doc,actions){
-    const panel=el(doc,'section','kmc-v6-panel kmc-local-offer');
+    const LIMIT=10,panel=el(doc,'section','kmc-local-offer');
     panel.dataset.localOffer='';
-    panel.append(el(doc,'h4','','Offre locale du marché'));
-    const body=el(doc,'div','');panel.append(body);
-    body.append(el(doc,'p','kmc-v7-coverage','Lecture de l’offre locale…'));
-    const load=()=>Promise.resolve().then(()=>actions.loadLocalOffer()).then(data=>{
-      const rows=el(doc,'ul','kmc-local-offer-rows');
-      for(const row of data.stock||[]){
-        const li=el(doc,'li','');li.dataset.localOfferRow=row.product_id;
-        const enabled=row.commercial_exposure==='ENABLED';
-        li.append(el(doc,'strong','',row.name||row.product_id),el(doc,'span','',' · '+row.qty_physical+' unité(s) · origine : stock local · '+(enabled?'publié':'non publié')));
+    const body=el(doc,'div','kmc-local-offer-body'),note=text=>el(doc,'p','kmc-local-offer-note',text);
+    panel.append(body);body.append(note('Lecture de l’offre locale…'));
+    // Un formulaire ne s'ouvre qu'à la demande, au-dessus de la liste qu'il complète.
+    const opener=(label,form)=>{
+      const b=el(doc,'button','kmc-local-offer-open',label);b.type='button';form.hidden=true;b.setAttribute('aria-expanded','false');
+      b.addEventListener('click',()=>{form.hidden=!form.hidden;b.textContent=form.hidden?label:'Fermer';b.setAttribute('aria-expanded',String(!form.hidden));if(!form.hidden)form.querySelector?.('input,select')?.focus?.();});
+      return b;
+    };
+    const heading=(title,button)=>{const h=el(doc,'header','');h.append(el(doc,'h4','',title));if(button)h.append(button);return h;};
+    const state=(on,yes,no)=>el(doc,'span','kmc-local-offer-state'+(on?' is-on':''),on?yes:no);
+    function table(heads,items,line,searchLabel){
+      const box=el(doc,'div','');let all=false,query='';
+      const draw=()=>{
+        const found=query?items.filter(x=>String(x.name||x.title||'').toLocaleLowerCase('fr').includes(query)):items,shown=all||query?found:found.slice(0,LIMIT);
+        const t=el(doc,'table',''),head=el(doc,'tr',''),th=el(doc,'thead',''),tb=el(doc,'tbody','');
+        for(const x of heads){const c=el(doc,'th','',x);c.setAttribute('scope','col');head.append(c);}
+        th.append(head);for(const item of shown)tb.append(line(item));t.append(th,tb);
+        const nodes=[t];if(!found.length)nodes.push(note('Aucun résultat.'));
+        if(shown.length<found.length){const more=el(doc,'button','kmc-local-offer-more','Voir les '+found.length);more.type='button';more.addEventListener('click',()=>{all=true;draw();});nodes.push(more);}
+        list.replaceChildren(...nodes);
+      };
+      const list=el(doc,'div','');
+      if(items.length>LIMIT){const q=el(doc,'input','kmc-local-offer-search');q.type='search';q.placeholder=searchLabel;q.setAttribute('aria-label',searchLabel);q.addEventListener('input',()=>{query=q.value.trim().toLocaleLowerCase('fr');draw();});box.append(q);}
+      box.append(list);draw();return box;
+    }
+    const cells=(tr,values)=>{for(const v of values){const td=el(doc,'td','');td.append(typeof v==='string'?el(doc,'span','',v):v);tr.append(td);}return tr;};
+    const load=message=>Promise.resolve().then(()=>actions.loadLocalOffer()).then(data=>{
+      const stock=data.stock||[],section=el(doc,'section','kmc-local-offer-card');
+      const line=row=>{
+        const tr=el(doc,'tr',''),enabled=row.commercial_exposure==='ENABLED',action=el(doc,'div','kmc-local-offer-action');tr.dataset.localOfferRow=row.product_id;
         if(data.can_manage){
-          const b=el(doc,'button','kmc-v7-action',enabled?'Suspendre':'Publier');b.type='button';b.dataset.localOfferToggle=enabled?'DISABLED':'ENABLED';
-          b.addEventListener('click',async()=>{b.disabled=true;try{await actions.setLocalExposure(row.product_id,enabled?'DISABLED':'ENABLED');await load();}catch(e){li.append(el(doc,'small','kmc-v7-coverage',e.message||'Opération refusée.'));b.disabled=false;}});
-          li.append(b);
+          const b=el(doc,'button',enabled?'kmc-local-offer-quiet':'kmc-local-offer-open',enabled?'Suspendre':'Publier');b.type='button';b.dataset.localOfferToggle=enabled?'DISABLED':'ENABLED';
+          b.addEventListener('click',async()=>{b.disabled=true;try{await actions.setLocalExposure(row.product_id,enabled?'DISABLED':'ENABLED');await load('« '+(row.name||'Article')+' » est '+(enabled?'suspendu.':'publié.'));}catch(e){action.append(el(doc,'small','',e.message||'Opération refusée.'));b.disabled=false;}});
+          action.append(b);
         }
-        rows.append(li);
-      }
-      const children=[el(doc,'p','kmc-v7-coverage',(data.stock||[]).length?'Les offres locales cohabitent avec l’import ; l’origine reste visible.':'Aucune offre locale déclarée.'),rows];
+        return cells(tr,[el(doc,'strong','',row.name||'Article sans nom'),row.qty_physical+(Number(row.qty_physical)>1?' unités':' unité'),state(enabled,'En vente','Non publié'),action]);
+      };
+      let receipt=null;
       if(data.can_manage){
-        const kit=createEcoForm(doc,{title:'Déclarer une réception locale',submitLabel:'Enregistrer la réception',okMessage:'Réception enregistrée.',category:'OFFRE_LOCALE'});
-        kit.form.dataset.localOfferReceipt='';
+        const kit=createEcoForm(doc,{title:null,submitLabel:'Enregistrer la réception',okMessage:'Réception enregistrée.',category:'OFFRE_LOCALE'});
+        receipt=kit.form;kit.form.dataset.localOfferReceipt='';
         const {product,sku}=createProductPicker(doc,kit,actions.searchLocalProducts);
         const relais=kit.field({label:'Relais de réception',name:'relais_id',choices:[['','Choisir un relais'],...(data.relais||[]).map(r=>[r.id,r.name])],value:''});
         const qty=kit.field({label:'Quantité reçue',unit:'unités',name:'qty_received'});qty.type='number';qty.min='1';qty.step='1';
@@ -1078,26 +1099,26 @@
           if(sku.value.trim())body.sku_id=sku.value.trim();
           if(!body.product_id||!body.relais_id||!Number.isInteger(body.qty_received)||body.qty_received<1||!body.proof_ref)return kit.invalid('Produit, relais, quantité entière et justificatif requis.');
           const key=kit.requestKey(body);if(!key)return kit.invalid('Identifiant de requête indisponible.');
-          await actions.declareLocalReceipt(body,key);await load();
+          await actions.declareLocalReceipt(body,key);await load('Réception enregistrée.');
         });
-        children.push(kit.form);
       }
-      if(actions.loadLocalPhysicalOffers){
-        const section=el(doc,'section','kmc-local-physical-offers');section.dataset.localPhysicalOffers='';
-        section.append(el(doc,'h5','','Offres physiques de prestataires locaux'));
-        body.replaceChildren(...children,section);
-        Promise.resolve().then(()=>actions.loadLocalPhysicalOffers()).then(po=>{
-          const list=el(doc,'ul','kmc-local-offer-rows');
-          const names=new Map((po.providers||[]).map(x=>[x.id,x.name]));
-          for(const o of po.offers||[]){
-            const li=el(doc,'li','');li.dataset.localPhysicalOfferRow=o.id;
-            li.append(el(doc,'strong','',o.title),el(doc,'span','',' · '+(names.get(o.provider_id)||'prestataire')+' · origine : prestataire local · '+(o.commercial_exposure==='ENABLED'?'publiée':'non publiée')+' · '+(o.status==='draft'?'brouillon':o.status==='active'?'active':'suspendue')));
-            list.append(li);
-          }
-          section.append(el(doc,'p','kmc-v7-coverage',(po.offers||[]).length?'Créer une offre ne crée aucun stock et ne la publie pas.':'Aucune offre physique locale.'),list);
-          if(!data.can_manage||!actions.createLocalPhysicalOffer)return;
-          const kit=createEcoForm(doc,{title:'Créer une offre physique locale',submitLabel:'Créer l’offre (brouillon)',okMessage:'Offre créée en brouillon, non publiée, sans stock.',category:'OFFRE_LOCALE'});
-          kit.form.dataset.localPhysicalOfferCreate='';
+      section.append(heading('Stock local',receipt&&opener('Déclarer une réception',receipt)));
+      if(receipt)section.append(receipt);
+      section.append(stock.length?table(['Article','Stock','État',''],stock,line,'Chercher un article'):note('Aucun article en stock local.'));
+      const children=[];
+      if(message){const m=el(doc,'p','kmc-local-offer-done',message);m.setAttribute('role','status');children.push(m);}
+      children.push(section);
+      if(!actions.loadLocalPhysicalOffers){body.replaceChildren(...children);return;}
+      const partners=el(doc,'section','kmc-local-offer-card');partners.dataset.localPhysicalOffers='';
+      body.replaceChildren(...children,partners);
+      return Promise.resolve().then(()=>actions.loadLocalPhysicalOffers()).then(po=>{
+        const names=new Map((po.providers||[]).map(x=>[x.id,x.name])),offers=po.offers||[];
+        const offerLine=o=>{const tr=el(doc,'tr',''),on=o.commercial_exposure==='ENABLED';tr.dataset.localPhysicalOfferRow=o.id;
+          return cells(tr,[el(doc,'strong','',o.title),names.get(o.provider_id)||'Prestataire non précisé',state(on,'En vente','Non publiée'),o.status==='draft'?'Brouillon':o.status==='active'?'Active':'Suspendue']);};
+        let create=null;
+        if(data.can_manage&&actions.createLocalPhysicalOffer){
+          const kit=createEcoForm(doc,{title:null,submitLabel:'Créer l’offre (brouillon)',okMessage:'Offre créée en brouillon, non publiée, sans stock.',category:'OFFRE_LOCALE'});
+          create=kit.form;kit.form.dataset.localPhysicalOfferCreate='';
           const qualified=(po.providers||[]).filter(x=>x.status==='active');
           const provider=kit.field({label:'Prestataire qualifié',name:'provider_id',choices:[['','Choisir un prestataire actif'],...qualified.map(x=>[x.id,x.name])],value:'',hint:'Seuls les prestataires actifs du marché sont proposés ; le serveur revérifie.'});
           const title=kit.field({label:'Titre de l’offre',name:'title'});
@@ -1110,14 +1131,14 @@
             if(sku.value.trim())b.sku_id=sku.value.trim();if(zone.value.trim())b.zone=zone.value.trim();if(desc.value.trim())b.description=desc.value.trim();
             if(!b.provider_id||b.title.length<3||!b.product_id)return kit.invalid('Prestataire, titre (3 caractères min.) et produit exact requis.');
             const key=kit.requestKey(b);if(!key)return kit.invalid('Identifiant de requête indisponible.');
-            await actions.createLocalPhysicalOffer(b,key);await load();
+            await actions.createLocalPhysicalOffer(b,key);await load('Offre créée en brouillon : ni stock, ni publication.');
           });
-          section.append(kit.form);
-        }).catch(error=>{section.append(el(doc,'p','kmc-v7-coverage','Offres physiques indisponibles : '+(error.message||'erreur')));});
-        return;
-      }
-      body.replaceChildren(...children);
-    }).catch(error=>{body.replaceChildren(el(doc,'p','kmc-v7-coverage','Offre locale indisponible : '+(error.message||'erreur')));});
+        }
+        partners.append(heading('Offres de prestataires locaux',create&&opener('Créer une offre',create)));
+        if(create)partners.append(create);
+        partners.append(offers.length?table(['Offre','Prestataire','État','Statut'],offers,offerLine,'Chercher une offre'):note('Aucune offre de prestataire.'));
+      }).catch(error=>{partners.append(heading('Offres de prestataires locaux'),note('Lecture impossible : '+(error.message||'erreur')));});
+    }).catch(error=>{body.replaceChildren(note('Offre locale indisponible : '+(error.message||'erreur')));});
     load();
     return panel;
   }
@@ -1533,7 +1554,7 @@ function field(name,label,value='',type='text',extra=''){return '<label>'+label+
        case 'configure':if(c&&writeRef(c)&&actions.configureReference)sheetNodes('Référentiel du centre',c.label,['FAMILY','RESOURCE','RESPONSIBLE'].map(k=>createV7ReferenceForm(document,model,c,k,actions)));else{closeSheet();navigate('costs');}break;
        case 'initialize':if(canCost(model,'reference')&&actions.initializeReferences){const b=el(document,'button','btn','Initialiser les centres, familles et postes');b.addEventListener('click',async()=>{b.disabled=true;try{await actions.initializeReferences();}catch(e){toast(e.message);}finally{b.disabled=false;}});sheetNodes('Référentiel économique','Centres',[b]);}break;
        case 'evidence':if(model.profitability){sheetNodes('Preuves et clôture',period,[createV6Profitability(document,model,actions)]);$('#sheet-back').classList.add('is-wide');}break;
-       case 'localoffer':if(actions.loadLocalOffer)sheetNodes('Offre locale',market,[createLocalOfferPanel(document,actions)]);break;
+       case 'localoffer':if(actions.loadLocalOffer){sheetNodes('Offre locale',market,[createLocalOfferPanel(document,actions)]);$('#sheet-back').classList.add('is-wide');}break;
        case 'observed':if(actions.loadObservedCost)sheetNodes('Prix de revient observés',market,[createObservedCostPanel(document,actions.loadObservedCost)]);break;
        case 'prices':{const root=doc.getElementById('market-autonomy-root');if(root){root.dataset.v44Open='1';root.scrollIntoView?.({block:'start'});}}break;
        case 'settings':openSheet('Règles & paramètres','Référentiel commun','<div class="panel table-wrap"><table class="settings-table"><tbody><tr><td>Coût direct</td><td>Rattachement à la source</td></tr><tr><td>Coût mutualisé</td><td>Clé causale documentée</td></tr><tr><td>Coût fixe</td><td>Période économique</td></tr><tr><td>Ventes reconnues</td><td>Remise attestée au client</td></tr><tr><td>Expéditions</td><td>Réception attestée</td></tr><tr><td>Inconnues</td><td>Jamais assimilées à zéro</td></tr></tbody></table></div>','settings');apply();break;

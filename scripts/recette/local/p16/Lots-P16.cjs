@@ -725,7 +725,9 @@ async function locOpenPanel(H,p){
  const F=await H.cockpit(p,true);
  await F.locator('nav.kmc-v13-nav button',{hasText:/Vue/}).first().click();
  const panel=F.locator('[data-local-offer]').first();await panel.waitFor({timeout:20000});
- await panel.locator('[data-local-offer-row],[data-local-offer-receipt]').first().waitFor({timeout:20000});
+ await panel.locator('[data-local-offer-row],[data-local-offer-receipt]').first().waitFor({timeout:20000,state:'attached'});
+ // Les formulaires s'ouvrent à la demande : même geste que la personne.
+ for(const label of ['Déclarer une réception','Créer une offre']){const open=panel.getByRole('button',{name:label,exact:true});if(await open.count())await open.first().click();}
  return panel;
 }
 async function locAudit(H,mid,actions,pid){

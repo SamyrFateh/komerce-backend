@@ -459,9 +459,11 @@ test('Offre locale V44 : publier/suspendre/réceptionner depuis le poste, origin
   const panel=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));
   const toggles=all(panel).filter(n=>n.dataset&&n.dataset.localOfferToggle);
   expect(toggles.map(n=>n.textContent)).toEqual(['Publier','Suspendre']);
-  expect(texts(panel).some(t=>/origine : stock local/.test(t))).toBe(true);
+  expect(texts(panel)).toEqual(expect.arrayContaining(['Stock local','4 unités','En vente','Non publié']));
   await toggles[0].click();expect(actions.setLocalExposure).toHaveBeenCalledWith('p1','ENABLED');
   const form=all(panel).find(n=>n.tag==='form');
+  // Le formulaire reste fermé tant qu'on ne le demande pas.
+  const open=all(panel).find(n=>n.textContent==='Déclarer une réception');expect(form.hidden).toBe(true);await open.click();expect(form.hidden).toBe(false);
   expect(form.dataset.ecoCategory).toBe('OFFRE_LOCALE');
   expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['product_search','product_id','sku_id','relais_id','qty_received','proof_ref']);
   const set=(n,v)=>{all(form).find(x=>x.name===n).value=v;};
@@ -491,7 +493,7 @@ test('Offre locale V44 : création native d\u2019offre physique, prestataires qu
     createLocalPhysicalOffer:jest.fn(async()=>({}))};
   const panel=createLocalOfferPanel(doc,actions);await new Promise(r=>setTimeout(r,0));await new Promise(r=>setTimeout(r,0));
   const section=all(panel).find(n=>n.dataset&&n.dataset.localPhysicalOffers!==undefined);expect(section).toBeTruthy();
-  expect(texts(panel).some(t=>/origine : prestataire local · non publiée · brouillon/.test(t))).toBe(true);
+  expect(texts(panel)).toEqual(expect.arrayContaining(['Offres de prestataires locaux','Atelier A','Non publiée','Brouillon']));
   const form=all(panel).find(n=>n.tag==='form'&&n.dataset&&n.dataset.localPhysicalOfferCreate!==undefined);
   expect(form.dataset.ecoCategory).toBe('OFFRE_LOCALE');
   expect(all(form).filter(n=>n.name).map(n=>n.name)).toEqual(['provider_id','title','product_search','product_id','sku_id','zone','description']);

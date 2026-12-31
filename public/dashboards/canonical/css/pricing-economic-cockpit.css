@@ -2135,3 +2135,39 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
 [data-eco-mock="V12d"] .sheet-back.is-wide .sheet{width:min(860px,100%)}
 [data-eco-mock="V12d"] .sheet-back.is-wide .kmc-v7-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 [data-eco-mock="V12d"] .sheet-back.is-wide .kmc-v6-chart{overflow-x:auto}
+
+/* Offre locale : deux listes de travail ; un formulaire s'ouvre à la demande. */
+.kmc-local-offer-body { display:grid; gap:14px; }
+.kmc-local-offer-card { padding:14px 16px; border:1px solid #e6ded3; border-radius:14px; background:#fdfaf5; }
+.kmc-local-offer-card > header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin:0 0 8px; padding:0; border:0; background:none; }
+.kmc-local-offer-card h4 { margin:0; font-size:16px; }
+.kmc-local-offer-note { margin:0; color:#5b665f; }
+.kmc-local-offer-done { margin:0; padding:10px 14px; border-radius:10px; background:#e8f3ea; color:#1d5b2a; font-weight:600; }
+.kmc-local-offer form[hidden] { display:none; }
+[data-eco-mock="V12d"] .sheet .kmc-local-offer .kmc-local-offer-card form.kmc-eco-form:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px 16px; align-items:start; max-width:none; margin:0 0 14px; padding:14px; border:1px solid #e6ded3; border-radius:12px; background:#fff; }
+[data-eco-mock="V12d"] .kmc-local-offer form.kmc-eco-form button[type="submit"] { justify-self:start; align-self:end; min-height:40px; padding:0 16px; border:1px solid #1d5b2a; border-radius:10px; background:#1d5b2a; color:#fff; font-size:14px; font-weight:600; }
+[data-eco-mock="V12d"] .kmc-local-offer form.kmc-eco-form [role="status"] { grid-column:1/-1; }
+[data-eco-mock="V12d"] .kmc-local-offer form.kmc-eco-form [role="status"]:empty { display:none; }
+.kmc-local-offer table { width:100%; border-collapse:collapse; table-layout:fixed; }
+.kmc-local-offer th { padding:6px 8px; border:0; background:none; color:#5b665f; font-size:12px; font-weight:600; text-align:left; text-transform:none; letter-spacing:0; }
+.kmc-local-offer td { height:52px; padding:4px 8px; border:0; border-top:1px solid #ece4d8; background:none; font-size:14px; overflow-wrap:anywhere; }
+.kmc-local-offer th:first-child { width:44%; }
+.kmc-local-offer-action { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; }
+.kmc-local-offer-action small { flex-basis:100%; color:#8a3b12; text-align:right; }
+.kmc-local-offer-state { color:#5b665f; }
+.kmc-local-offer-state.is-on { color:#1d5b2a; font-weight:600; }
+.kmc-local-offer button:is(.kmc-local-offer-open, .kmc-local-offer-quiet, .kmc-local-offer-more) { min-height:40px; padding:0 16px; border:1px solid #1d5b2a; border-radius:10px; background:#1d5b2a; color:#fff; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.kmc-local-offer button:is(.kmc-local-offer-quiet, .kmc-local-offer-more, .kmc-local-offer-open[aria-expanded="true"]) { border-color:#cfc7bc; background:#fff; color:#1d5b2a; }
+.kmc-local-offer button:disabled { opacity:.55; cursor:wait; }
+.kmc-local-offer button:focus-visible { outline:2px solid #2a7a3e; outline-offset:2px; }
+.kmc-local-offer-more { margin-top:10px; }
+.kmc-local-offer-search { box-sizing:border-box; width:min(100%,280px); min-height:40px; margin:0 0 4px; padding:8px 12px; border:1px solid #cfc7bc; border-radius:10px; background:#fff; font:inherit; font-size:14px; }
+@media (max-width:767px) {
+  .kmc-local-offer thead { display:none; }
+  .kmc-local-offer :is(table, tbody) { display:block; width:100%; min-width:0; }
+  .kmc-local-offer tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 12px; padding:8px 0; border-top:1px solid #ece4d8; }
+  .kmc-local-offer td { display:block; height:auto; padding:2px 0; border:0; }
+  .kmc-local-offer td:nth-child(even) { text-align:right; }
+  .kmc-local-offer button:is(.kmc-local-offer-open, .kmc-local-offer-quiet, .kmc-local-offer-more) { min-height:44px; }
+  .kmc-local-offer-search { width:100%; min-height:44px; font-size:16px; }
+}
