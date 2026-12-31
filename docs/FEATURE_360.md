@@ -209,10 +209,10 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 43 fichier(s) déclaré(s), boutique: 5 fichier(s)
+**Implementation** : 44 fichier(s) déclaré(s), boutique: 5 fichier(s)
   - boutique : 3
   - migrations : 4
-  - routes : 7
+  - routes : 8
   - scripts : 1
   - services : 8
   - tests : 18

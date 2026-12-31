@@ -5,6 +5,9 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Lien d'activation : messages justes — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/lien-activation`.** Une page d'activation rechargée annonçait « lien invalide » alors que le lien restait bon. Elle demande maintenant de rouvrir le lien reçu, distingue une panne passagère d'un lien déjà utilisé, et propose « Se connecter ». La durée du lien (24 h) ne change pas ici.
 ## « Ma recette » : ordinateur seulement, attente du Hub explicite — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/recette-ordinateur`.** Décision du propriétaire : la recette se joue sur ordinateur. Sous 900 px, la page l'explique et aucune mission ne s'ouvre ; l'entrée est retirée du menu du téléphone. Étapes menées par le Hub ou le transitaire : la mission dit qui doit agir et propose « Plus tard ».
