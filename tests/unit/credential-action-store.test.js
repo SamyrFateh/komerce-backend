@@ -22,3 +22,8 @@ test('révocation des liens d’un compte sans lecture ni stockage de secret',as
  await store.revokeUserActionTokens(db,'target');
  expect(db.query).toHaveBeenCalledWith(expect.stringContaining('consumed_at IS NULL'),['target']);
 });
+
+test('sans expiration : seulement l’activation, seulement sur le site de recette',()=>{
+  const {withoutExpiry}=require('../../services/credential-action-store');
+  expect([['account_activation','staging'],['account_activation','production'],['account_activation',undefined],['password_reset','staging']].map(([p,e])=>withoutExpiry(p,{KOMERCE_ENV:e}))).toEqual([true,false,false,false]);
+});
