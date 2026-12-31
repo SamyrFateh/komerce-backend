@@ -157,8 +157,7 @@
       trackingSlot=slot;
       const make=(tag,cls,value)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(value!=null)node.textContent=String(value);return node;};
       const button=(label)=>{const b=make('button','btn',label);b.type='button';return b;};
-      const head=make('h1','title','Comptoir client');
-      const subtitle=make('p','muted','Choisissez un geste ou recherchez une commande ou un article, quel que soit son état.');
+      const head=make('h2','','Commandes du relais');
       const form=make('form','row');
       const input=make('input');input.type='search';input.maxLength=120;input.placeholder='Référence commande ou article';input.autocomplete='off';input.setAttribute('aria-label','Référence commande ou article');
       const select=make('select');select.setAttribute('aria-label','État de commande');
@@ -169,18 +168,8 @@
       const search=button('Rechercher');search.type='submit';search.dataset.v44CounterSearch='';form.append(input,select,search);
       const summary=make('p','muted');summary.setAttribute('role','status');
       const rows=make('div','v44-counter-register');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
-      const filters=make('div','dispatch-summary v44-counter-filters');
-      for(const [label,key] of [['À encaisser','cash'],['À remettre','pickup'],['Bientôt en départ','departing'],['En approche','transit']]){
-        const b=button(label);b.dataset.counterFilter=key;
-        b.addEventListener('click',()=>{
-          // Annonce pour le relais : tout est arrivé au Hub (preparation), puis en route. Le tableau du Hub reste au Hub.
-          const stage={departing:'preparation',transit:'shipped,in_transit'}[key];
-          if(stage){exactHistory='';select.value=stage;status=select.value;reference=input.value.trim();offset=0;load();}
-          else action('v43-tab',key,b);
-        });filters.append(b);
-      }
       const columns=make('div','v44-counter-columns');columns.setAttribute('aria-hidden','true');columns.append(make('span','','Commande'),make('span','','Prêts / total'),make('span','','Action'));
-      slot.dataset.v44CompactRegister='';slot.append(head,subtitle,filters,form,summary,columns,rows,pager);
+      slot.dataset.v44CompactRegister='';slot.append(head,form,summary,columns,rows,pager);
       let offset=0,reference=historyReference,status=historyReference?'':activeStatuses,activeIdentity=null,exactHistory=historyReference;
       historyReference='';input.value=reference;select.value=status;
       const clearIdentity=()=>{if(activeIdentity){activeIdentity.clear();activeIdentity=null;}};
@@ -283,7 +272,7 @@
             if(matches.length===1){const dossier=matches[0].querySelector('[data-v44-counter-dossier]');if(dossier)dossier.open=true;}
             else summary.textContent+=' · Référence exacte non retrouvée sur cette page.';
           }
-          prev.disabled=offset===0;next.disabled=!data.has_more;slot.dataset.v44CounterLoaded=JSON.stringify({reference,status,offset});
+          prev.disabled=offset===0;next.disabled=!data.has_more;pager.hidden=prev.disabled&&next.disabled;slot.dataset.v44CounterLoaded=JSON.stringify({reference,status,offset});
         }catch(e){if(seq===trackingRevision&&tab()==='tracking'&&trackingSlot===slot)summary.textContent='Suivi indisponible. Réessayez la recherche.';}
       }
       // V44_COUNTER_TRANSVERSE_SEARCH: same handler for click and keyboard submit.
@@ -340,10 +329,9 @@
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
       }
       const facts=pickupFacts(orders());
-      const summary='<div class="dispatch-summary v44-relay-pickup-metrics" aria-label="Situation des remises"><div><small>Commandes à remettre</small><strong>'+esc(facts.ready??'Non disponible')+'</strong></div><div><small>Commandes avec remise attestée</small><strong>'+esc(facts.handed??'Non disponible')+'</strong></div></div>';
-      const queue = summary + status('À remettre au client', readyOrders.map(card).join('') || '<p>Aucune commande disponible.</p>') +
-        '<details class="card" data-v44-relay-pickup-follow><summary>Remises déjà attestées · lecture de la file actuelle</summary>' +
-        (handed.map(card).join('') || '<p>Aucune remise attestée dans cette lecture.</p>') + '</details>';
+      const count=value=>value?' <span class="v44-count">'+esc(value)+'</span>':'';
+      const queue = status('Commandes prêtes'+count(facts.ready), readyOrders.map(card).join('') || '<p>Aucune commande à remettre.</p>') +
+        (handed.length?'<section class="card" data-v44-relay-pickup-follow><h2>Déjà remises'+count(handed.length)+'</h2><ul class="v44-relay-rows">'+handed.map(order=>'<li><strong>'+esc(order.ref)+'</strong><span>'+esc(numberLabel(order.facts.handed))+(order.facts.handed>1?' articles remis':' article remis')+'</span></li>').join('')+'</ul></section>':'');
       return '<div class="v44-relay-workbench'+(current?' v44-pickup-current':' v44-pickup-queue-only')+'"><div class="v44-relay-work-queue" aria-label="File de remise"'+(current?' hidden aria-hidden="true"':'')+'>' + queue +
         '</div><div class="v44-relay-work-detail" aria-label="Dossier sélectionné"'+(!current?' hidden aria-hidden="true"':'')+'>' + detail + '</div></div>';
     }
@@ -442,6 +430,21 @@
       Object.assign(product, state._product);
     }
 
+    // Un seul jeu d'onglets pour le comptoir, le même que le suivi des relais du responsable.
+    function counterTabs(){
+      const doc=app.ownerDocument,nav=doc.createElement('nav'),list=doc.createElement('div');
+      nav.className='km-relais-tabs';nav.setAttribute('aria-label','Comptoir');list.setAttribute('role','tablist');
+      // Au comptoir, les files ne sont pas encore relues : pas de nombre plutôt qu'un zéro inventé.
+      const known=tab()!=='tracking',n={cash:known?orders().filter(o=>o.cashPending===true).length:0,pickup:known?pickupFacts(orders()).ready:0};
+      for(const [key,label] of [['tracking','Commandes'],['cash','À encaisser'],['pickup','À remettre']]){
+        const b=doc.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(tab()===key));
+        b.dataset.counterFilter=key;b.textContent=label;
+        if(n[key]>0){const count=doc.createElement('span');count.textContent=String(n[key]);b.append(' ',count);}
+        b.addEventListener('click',()=>{if(tab()!==key)action('v43-tab',key,b);});list.append(b);
+      }
+      nav.append(list);return nav;
+    }
+
     render = function () {
       project();
       if(!physical())scannerEnabled=false;
@@ -453,13 +456,8 @@
         // Keep native controls in the DOM: the shell, recipe and writer
         // still use their exact IDs and the active tab for authorization.
         if(trackingAccess){postNav.hidden=true;postNav.style.setProperty('display','none','important');}
-        if(trackingAccess&&['cash','pickup'].includes(tab())){
-          const back=app.ownerDocument.createElement('button');back.type='button';
-          back.className='btn';back.textContent='← Comptoir client';
-          back.dataset.do='v43-tab';back.dataset.id='tracking';
-          const counter=app.ownerDocument.createElement('section');counter.className='v44-counter-back';
-          const label=app.ownerDocument.createElement('strong');label.textContent='Comptoir client';
-          counter.append(label,back);postNav.after(counter);
+        if(trackingAccess&&['tracking','cash','pickup'].includes(tab())){
+          postNav.after(counterTabs());
         }
         const description = {
           tracking: ['Suivi des commandes','Rechercher un dossier de votre relais. Consultation sans geste physique.'],
@@ -489,7 +487,7 @@
       if (physical()) {
         const nav = app.querySelector('.v43-nav');
         const scanner = app.querySelector('.scannerbar');
-        if (scanner && nav) nav.after(scanner);
+        if (scanner && nav) (app.querySelector('.km-relais-tabs')||nav).after(scanner);
         app.querySelectorAll('.dispatch-qr,.v38-flow').forEach(node => node.remove());
         app.querySelectorAll('.dispatch-meta p').forEach(node => {
           node.textContent = node.textContent.replace(/ · 0,00 kg$/, '');
