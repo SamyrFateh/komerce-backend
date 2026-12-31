@@ -469,6 +469,20 @@ body.cart-open .k-hero { pointer-events: none; }
   font-size: .8rem;
   font-weight: 800;
 }
+/* Mes retraits : le QR et le code que le client montre au relais. */
+.k-withdrawals { display: grid; gap: 10px; margin: 0 0 16px; }
+.k-withdrawals-title { margin: 0; font-size: 18px; font-weight: 800; color: var(--text); }
+.k-withdrawal { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--border-sage-35); border-radius: 14px; background: var(--white); }
+.k-withdrawal-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--text); }
+.k-withdrawal-count { margin: 0; color: var(--text-muted); font-size: 14px; }
+.k-withdrawal-action { justify-self: start; min-height: 44px; margin-top: 8px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--ocean-dark); color: var(--white); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.k-withdrawal-action:disabled { opacity: .6; cursor: wait; }
+.k-withdrawal-action:focus-visible { outline: 2px solid var(--ocean); outline-offset: 2px; }
+.k-withdrawal-credential { display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--text-muted); font-size: 14px; }
+.k-withdrawal-credential:empty { display: none; }
+.k-withdrawal-qr { width: 200px; height: 200px; margin-top: 12px; padding: 8px; border: 1px solid var(--border-sage-35); border-radius: 12px; background: var(--white); box-sizing: content-box; }
+.k-withdrawal-code { font-size: 24px; font-weight: 800; letter-spacing: .06em; color: var(--text); }
+.k-withdrawal-hint { max-width: 420px; margin: 0; line-height: 1.5; }
 .k-track-form { background: var(--white); border-radius: 12px; padding: 18px; box-shadow: 0 2px 12px var(--overlay-black-sm); margin-bottom: 16px; }
 .k-track-ref-wrap { display: flex; align-items: center; gap: 0; width: 100%; border: 1.5px solid var(--sand-dark); border-radius: 8px; overflow: hidden; background: var(--white); transition: border-color .2s; }
 .k-track-ref-wrap:focus-within { border-color: var(--accent-editorial); }
