@@ -84,6 +84,52 @@ test('le rendu HTML historique échappe les noms de produit', () => {
   expect(html).toContain('name="komerce-invoice-payload"');
 });
 
+describe('vendeur et devise par marché', () => {
+  async function insertedFor(order) {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'o', reference: 'CMD-9', total_kmf: 14990, payment_status: 'paid', ...order }] })
+      .mockResolvedValueOnce({ rows: [{ quantity: 1, price_kmf: 14990, product_name: 'Tissu wax' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ seq: 9 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'inv-9' }] });
+    await invoiceService.getOrCreateInvoice('o');
+    const values = mockQuery.mock.calls.find(([sql]) => /INSERT INTO invoices/i.test(sql))[1];
+    return { amount: values[14], currency: values[15], minor: values[16], seller: JSON.parse(values[17]) };
+  }
+  const base = { invoice_number: 'INV-9', client_name: 'Ali', relay_name: 'Relais', total_kmf: 14990, payment_mode: 'cash_relais',
+    payment_status: 'paid', created_at: '2026-12-31', items_snapshot: [{ name: 'Tissu wax', qty: 1, unit_price: 14990, total: 14990 }] };
+
+  test('espèces au Cameroun : montant réellement remis en XAF et vendeur du pays figés', async () => {
+    await expect(insertedFor({ payment_mode: 'cash_relais', display_total_amount: '19987', display_currency: 'XAF', market_minor_unit: 0,
+      market_name: 'Cameroun', legal_seller: { name: 'Komerce Cameroun' } })).resolves.toEqual({
+      amount: 19987, currency: 'XAF', minor: 0, seller: { name: 'Komerce Cameroun', market_name: 'Cameroun' } });
+  });
+
+  test('espèces aux Comores : KMF inchangé ; carte : jamais le montant présenté', async () => {
+    expect((await insertedFor({ payment_mode: 'cash_relais', display_total_amount: '14990', display_currency: 'KMF' })).currency).toBeNull();
+    mockQuery.mockReset();
+    expect((await insertedFor({ payment_mode: 'stripe_eur', display_total_amount: '19987', display_currency: 'XAF' })).currency).toBeNull();
+  });
+
+  test('la facture nomme le vendeur du pays et dit ce qui manque, sans Comores par défaut', () => {
+    const html = invoiceService.generateHTML({ ...base, payment_total_amount: '19987', payment_currency: 'XAF', payment_minor_unit: 0,
+      seller_snapshot: { name: 'Komerce Cameroun', market_name: 'Cameroun' } });
+    expect(html).toContain('Komerce Cameroun');
+    expect(html).toContain('19\u202f987 XAF');
+    expect(html).toContain('Mentions légales à compléter : immatriculation, numéro fiscal, adresse');
+    expect(html).not.toMatch(/Comores|Moroni|komerce\.km/);
+  });
+
+  test('identité complète : aucune réserve ; facture ancienne : vendeur non inventé', () => {
+    const full = { name: 'Komerce Congo', legal_form: 'SARL', registration_number: 'R1', tax_number: 'N1', address: 'Brazzaville' };
+    const html = invoiceService.generateHTML({ ...base, seller_snapshot: JSON.stringify(full) });
+    expect(html).toContain('Komerce Congo — SARL');
+    expect(html).not.toContain('à compléter');
+    expect(invoiceService.generateHTML(base)).toContain('Vendeur à préciser');
+  });
+});
+
 test('ne facture pas une commande interne de remplacement SAV', async () => {
   mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{
     id: 'order-1', reference: 'CMD-1', payment_status: 'paid', payment_mode: 'sav_replacement',

@@ -9697,7 +9697,9 @@ CREATE TABLE public.invoices (
     total_eur numeric(10,2),
     payment_total_amount numeric(18,4),
     payment_currency text,
-    payment_minor_unit integer
+    payment_minor_unit integer,
+    seller_snapshot jsonb,
+    payment_breakdown jsonb
 );
 
 
@@ -9720,6 +9722,20 @@ COMMENT ON COLUMN public.invoices.total_eur IS 'Montant en EUR — snapshot de o
 --
 
 COMMENT ON COLUMN public.invoices.payment_total_amount IS 'Montant réellement encaissé dans payment_currency ; alimenté par les rails dont la devise n est pas déductible de total_kmf/total_eur (ex. Mobile Money XAF).';
+
+
+--
+-- Name: COLUMN invoices.seller_snapshot; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.invoices.seller_snapshot IS 'Vendeur légal et nom du marché figés à l''émission. NULL pour les factures antérieures à la migration 522.';
+
+
+--
+-- Name: COLUMN invoices.payment_breakdown; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.invoices.payment_breakdown IS 'Paiements figés à l''émission : [{method, amount, currency, minor_unit}]. NULL pour les factures antérieures à la migration 523.';
 
 
 --
@@ -10611,6 +10627,7 @@ CREATE TABLE public.markets (
     lifecycle_status text DEFAULT 'PROVISIONING'::text NOT NULL,
     storefront_texts jsonb DEFAULT '{}'::jsonb NOT NULL,
     business_timezone text,
+    legal_seller jsonb,
     CONSTRAINT markets_lifecycle_is_active_check CHECK ((is_active = (lifecycle_status = ANY (ARRAY['ACTIVE'::text, 'SUSPENDED'::text])))),
     CONSTRAINT markets_lifecycle_status_check CHECK ((lifecycle_status = ANY (ARRAY['PROVISIONING'::text, 'ACTIVE'::text, 'SUSPENDED'::text, 'CLOSED'::text]))),
     CONSTRAINT markets_minor_unit_check CHECK (((minor_unit >= 0) AND (minor_unit <= 4))),
@@ -10658,6 +10675,13 @@ COMMENT ON COLUMN public.markets.storefront_texts IS 'Market-owned storefront co
 --
 
 COMMENT ON COLUMN public.markets.business_timezone IS 'Canonical IANA business timezone; NULL means no explicit decision.';
+
+
+--
+-- Name: COLUMN markets.legal_seller; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.markets.legal_seller IS 'Vendeur légal du marché : name, legal_form, registration_number, tax_number, address, phone, email. NULL = non décidé.';
 
 
 --
@@ -11036,6 +11060,8 @@ CREATE TABLE public.order_items (
     qty_refunded integer DEFAULT 0 NOT NULL,
     replacement_source_item_id uuid,
     procure_on_order boolean DEFAULT false NOT NULL,
+    market_unit_price numeric(14,3),
+    market_currency text,
     CONSTRAINT chk_order_items_price CHECK ((((replacement_source_item_id IS NULL) AND (price_kmf > (0)::numeric)) OR ((replacement_source_item_id IS NOT NULL) AND (price_kmf = (0)::numeric)))),
     CONSTRAINT chk_order_items_procure_on_order_import CHECK (((NOT procure_on_order) OR ((sku_id IS NOT NULL) AND (fulfillment_source = 'IMPORT'::text)))),
     CONSTRAINT chk_order_items_qty CHECK ((quantity > 0)),
@@ -11163,6 +11189,20 @@ COMMENT ON COLUMN public.order_items.fulfillment_source IS 'Snapshot immuable de
 --
 
 COMMENT ON COLUMN public.order_items.procure_on_order IS 'Immutable purchase-on-order snapshot: verified manual Central Hub import; no stock debit or restore on payment, cancellation, or backorder.';
+
+
+--
+-- Name: COLUMN order_items.market_unit_price; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.order_items.market_unit_price IS 'Prix unitaire effectif accepté, promotion incluse, en market_currency. price_kmf reste le grand livre.';
+
+
+--
+-- Name: COLUMN order_items.market_currency; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.order_items.market_currency IS 'Monnaie de market_unit_price. NULL = commande antérieure ou sans prix local.';
 
 
 --
