@@ -21,7 +21,7 @@
       "command": "npm run test:e2e:business (depuis public/boutique)",
       "requires": "BASE_URL vers un environnement de staging + compte de test",
       "specs": {
-        "total": 63,
+        "total": 64,
         "authenticated": 22
       }
     }

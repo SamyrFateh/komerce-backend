@@ -1,12 +1,12 @@
 # Boutique 360 — carte d'architecture front (générée)
 
 > ⚠️ Généré par `scripts/gen-boutique-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-30T22:56:58.126Z.
+> Régénéré le 2026-12-31T01:00:42.117Z.
 > Couplage par **bus d'événements**. Couture backend par **endpoints → contrat OpenAPI**.
 
 ## Synthèse
 
-- Modules JS : **116** (116 headés) · Événements bus : **27** · Bundles CSS : **7**
+- Modules JS : **117** (117 headés) · Événements bus : **27** · Bundles CSS : **7**
 - Endpoints appelés : **72** — 🔴 0 hors contrat · ⚪ 49 non prouvés · 🔵 27 dynamiques
 - Santé bus : 0 émission(s) orpheline(s), 0 écouteur(s) orphelin(s), 0 non déclaré(s)
 
@@ -97,7 +97,7 @@
 | `cart-snapshot:cleanup` | group-side-cart | b-cart | 🟢 sain |
 | `cart-snapshot:render` | group-side-cart | b-cart | 🟢 sain |
 | `cart:update` | b-cart-core | b-cart, b-cart-pill, b-cart-quote, b-mini-cart, b-modal-cart, b-modal-suggestions, b-on-demand | 🟢 sain |
-| `catalog:cat-changed` | b-catalog, b-store | b-catalog, b-home-premium-v1, discovery-rail | 🟢 sain |
+| `catalog:cat-changed` | b-catalog, b-store | b-back, b-catalog, b-home-premium-v1, discovery-rail | 🟢 sain |
 | `checkout:open` | b-cart, b-modal-buybox-shared, b-modal-core | boutique | 🟢 sain |
 | `checkout:order-failed` | b-checkout | group-side-cart | 🟢 sain |
 | `chip:center` | b-pager | b-catalog, discovery-rail | 🟢 sain |
@@ -123,6 +123,13 @@
 
 ```mermaid
 graph LR
+  b_catalog["b-catalog"] -->|catalog:cat-changed| b_back["b-back"]
+  b_catalog["b-catalog"] -->|catalog:cat-changed| b_home_premium_v1["b-home-premium-v1"]
+  b_catalog["b-catalog"] -->|catalog:cat-changed| discovery_rail["discovery-rail"]
+  b_store["b-store"] -->|catalog:cat-changed| b_back["b-back"]
+  b_store["b-store"] -->|catalog:cat-changed| b_catalog["b-catalog"]
+  b_store["b-store"] -->|catalog:cat-changed| b_home_premium_v1["b-home-premium-v1"]
+  b_store["b-store"] -->|catalog:cat-changed| discovery_rail["discovery-rail"]
   b_cart["b-cart"] -->|side-cart:render| b_cart_quote["b-cart-quote"]
   b_cart["b-cart"] -->|side-cart:render| group_library_remove["group-library-remove"]
   b_cart["b-cart"] -->|side-cart:render| group_side_cart["group-side-cart"]
@@ -164,11 +171,6 @@ graph LR
   group_side_cart["group-side-cart"] -->|cart-body:render-personal| b_cart["b-cart"]
   b_nav["b-nav"] -->|view:changed| b_catalog_desktop_enhancers["b-catalog-desktop-enhancers"]
   b_nav["b-nav"] -->|view:changed| b_home_premium_v1["b-home-premium-v1"]
-  b_catalog["b-catalog"] -->|catalog:cat-changed| b_home_premium_v1["b-home-premium-v1"]
-  b_catalog["b-catalog"] -->|catalog:cat-changed| discovery_rail["discovery-rail"]
-  b_store["b-store"] -->|catalog:cat-changed| b_catalog["b-catalog"]
-  b_store["b-store"] -->|catalog:cat-changed| b_home_premium_v1["b-home-premium-v1"]
-  b_store["b-store"] -->|catalog:cat-changed| discovery_rail["discovery-rail"]
   b_catalog["b-catalog"] -->|favorites:view-refresh| b_favs["b-favs"]
   b_pager["b-pager"] -->|chip:center| b_catalog["b-catalog"]
   b_pager["b-pager"] -->|chip:center| discovery_rail["discovery-rail"]

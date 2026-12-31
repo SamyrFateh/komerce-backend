@@ -23427,6 +23427,13 @@
       {
         "feature": "platform-ops",
         "category": "boutique",
+        "declared": "js/b-back.js",
+        "resolvedPath": "public/boutique/js/b-back.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "platform-ops",
+        "category": "boutique",
         "declared": "index.html",
         "resolvedPath": "public/boutique/index.html",
         "status": "resolved-on-disk-no-header"
@@ -63363,7 +63370,7 @@
         "filesObserved": 2902
       },
       "boutique": {
-        "filesObserved": 232,
+        "filesObserved": 233,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -68200,8 +68207,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 117,
-        "technicalNodesOwned": 117,
+        "technicalNodesTotal": 118,
+        "technicalNodesOwned": 118,
         "technicalOrphans": 0
       }
     },

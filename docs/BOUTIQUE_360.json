@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-30T22:56:58.126Z",
+  "generatedAt": "2026-12-31T01:00:42.117Z",
   "summary": {
-    "modules": 116,
-    "withHeader": 116,
+    "modules": 117,
+    "withHeader": 117,
     "events": 27,
     "declaredActive": 44,
     "declaredDead": 9,
@@ -33,6 +33,29 @@
       "emits": [],
       "listens": [],
       "imports": [],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
+      "file": "public/boutique/js/b-back.js",
+      "id": "b-back",
+      "hasHeader": true,
+      "role": "boutique-back-owner",
+      "domain": "boutique",
+      "layer": "ui-infrastructure",
+      "criticality": null,
+      "doctrine": [],
+      "depends": [],
+      "usedBy": [],
+      "emits": [],
+      "listens": [
+        "catalog:cat-changed"
+      ],
+      "imports": [
+        "b-store",
+        "b-bus",
+        "b-catalog"
+      ],
       "bodyClasses": [],
       "emitCalls": []
     },
@@ -2613,6 +2636,7 @@
         "checkout:open"
       ],
       "imports": [
+        "b-back",
         "b-bus",
         "b-store",
         "b-utils",
@@ -3853,6 +3877,18 @@
     }
   ],
   "events": {
+    "catalog:cat-changed": {
+      "emitters": [
+        "b-catalog",
+        "b-store"
+      ],
+      "listeners": [
+        "b-back",
+        "b-catalog",
+        "b-home-premium-v1",
+        "discovery-rail"
+      ]
+    },
     "side-cart:render": {
       "emitters": [
         "b-cart",
@@ -3936,17 +3972,6 @@
       "listeners": [
         "b-catalog-desktop-enhancers",
         "b-home-premium-v1"
-      ]
-    },
-    "catalog:cat-changed": {
-      "emitters": [
-        "b-catalog",
-        "b-store"
-      ],
-      "listeners": [
-        "b-catalog",
-        "b-home-premium-v1",
-        "discovery-rail"
       ]
     },
     "favorites:view-refresh": {

@@ -13,18 +13,18 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 927,
+    "scannedCodeFiles": 928,
     "filesWithFullHeaders": 835,
-    "filesWithLiteHeaders": 92,
-    "filesWithAnyHeaders": 927,
+    "filesWithLiteHeaders": 93,
+    "filesWithAnyHeaders": 928,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2615,
-    "edges": 12718,
+    "graphNodes": 2618,
+    "edges": 12722,
     "dbTables": 296,
     "doctrines": 941,
-    "impactAreas": 219,
+    "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 115
@@ -43,7 +43,7 @@
     "economic-engine": 79,
     "sourcing": 46,
     "logistics": 87,
-    "boutique": 25,
+    "boutique": 26,
     "checkout": 4,
     "shared-cart": 25,
     "account": 3,
@@ -90,6 +90,7 @@
     "manual-test": 1,
     "middleware": 31,
     "ui-bootstrap": 4,
+    "ui-infrastructure": 2,
     "ui-component": 44,
     "ui-enhancer": 4,
     "ui-renderer": 12,
@@ -101,7 +102,6 @@
     "ui-controller": 3,
     "ui-state": 1,
     "util-ui": 1,
-    "ui-infrastructure": 1,
     "state": 1,
     "util": 33,
     "frontend": 1,
@@ -132,7 +132,7 @@
     "critical": 135,
     "medium": 167,
     "high": 520,
-    "low": 103,
+    "low": 104,
     "unknown": 2
   },
   "nodes": [
@@ -2136,6 +2136,33 @@
         "csp"
       ],
       "version": "2026-08"
+    },
+    {
+      "id": "public/boutique/js/b-back.js",
+      "file": "public/boutique/js/b-back.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "boutique-back-owner",
+      "domain": "boutique",
+      "layer": "ui-infrastructure",
+      "criticality": "low",
+      "owner": "public/boutique/js/b-back.js",
+      "purpose": "Retour du téléphone : un appui referme le dernier écran ouvert, et ne quitte la",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "boutique-navigation",
+        "history",
+        "android-back"
+      ],
+      "version": "2026-12"
     },
     {
       "id": "public/boutique/js/b-boutique-wow-style.js",
@@ -52308,6 +52335,21 @@
       "area": "csp"
     },
     {
+      "id": "impact:boutique-navigation",
+      "type": "impact-area",
+      "area": "boutique-navigation"
+    },
+    {
+      "id": "impact:history",
+      "type": "impact-area",
+      "area": "history"
+    },
+    {
+      "id": "impact:android-back",
+      "type": "impact-area",
+      "area": "android-back"
+    },
+    {
       "id": "impact:product-media",
       "type": "impact-area",
       "area": "product-media"
@@ -52476,11 +52518,6 @@
       "id": "impact:documents",
       "type": "impact-area",
       "area": "documents"
-    },
-    {
-      "id": "impact:boutique-navigation",
-      "type": "impact-area",
-      "area": "boutique-navigation"
     },
     {
       "id": "impact:product-modal",
@@ -57641,6 +57678,30 @@
       "to": "impact:csp",
       "type": "impact",
       "label": "csp"
+    },
+    {
+      "from": "public/boutique/js/b-back.js",
+      "to": "public/boutique/js/b-back.js",
+      "type": "owned-by",
+      "label": "public/boutique/js/b-back.js"
+    },
+    {
+      "from": "public/boutique/js/b-back.js",
+      "to": "impact:boutique-navigation",
+      "type": "impact",
+      "label": "boutique-navigation"
+    },
+    {
+      "from": "public/boutique/js/b-back.js",
+      "to": "impact:history",
+      "type": "impact",
+      "label": "history"
+    },
+    {
+      "from": "public/boutique/js/b-back.js",
+      "to": "impact:android-back",
+      "type": "impact",
+      "label": "android-back"
     },
     {
       "from": "public/boutique/js/b-boutique-wow-style.js",
@@ -133384,6 +133445,34 @@
         "impact:csp",
         "impact:hero",
         "public/boutique/js/b-home-premium-v1.js"
+      ]
+    },
+    "public/boutique/js/b-back.js": {
+      "role": "boutique-back-owner",
+      "domain": "boutique",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "public/boutique/js/b-back.js",
+      "purpose": "Retour du téléphone : un appui referme le dernier écran ouvert, et ne quitte la",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [
+        "public/boutique/js/b-back.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "boutique-navigation",
+        "history",
+        "android-back"
+      ],
+      "mustCheck": [
+        "impact:android-back",
+        "impact:boutique-navigation",
+        "impact:history",
+        "public/boutique/js/b-back.js"
       ]
     },
     "public/boutique/js/b-boutique-wow-style.js": {

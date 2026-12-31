@@ -84,7 +84,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 |---|---|---|---|---|---|
 | backend | 36 | 36 | 810 | 810 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
-| boutique | 16 | 16 | 117 | 117 | 0 |
+| boutique | 16 | 16 | 118 | 118 | 0 |
 
 _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipeline — non scanné par arch:gen backend, couverture non mesurable ici (SCOPE, pas un gap)
 
@@ -571,7 +571,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - compositionRoots: 3
 - services: 6
 - routes: 5
-- boutique: 6
+- boutique: 7
 - tests: 24
 - tables owned (lifecycle): 2 — `fabrics`, `garment_models`
 - tables written: 6
@@ -2797,7 +2797,7 @@ Meta Graph monté : oui.
 ### Coverage par scope
 
 - backend : 2902 fichier(s) `.js`/`.mjs` observés (canal A)
-- boutique : 232 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
+- boutique : 233 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
   - _dash interface channel: consumer file resolution câblée via docs/DASHBOARDS_360.json (bridge vue -> fileId basé sur les entrées "views/" déjà gouvernées par implementedByEdges) — les modules dashboards référencés par META_GRAPH mais absents des vues gouvernées (ou ambigus) restent INTERFACE-CONSUMER-FILE-UNRESOLVED, jamais devinés_
