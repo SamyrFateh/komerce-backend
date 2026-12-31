@@ -5,6 +5,16 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## « Ma recette » jouée en gestes réels — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/recette-jouee`.** Banc d'essai, Chromium, version servie `1b7579d9`.
+- Commande mixte Cameroun `CM-CM01-CD83E00` : 17 étapes sur 17, par chaque métier.
+- Responsable Cameroun, 24 missions : publication, prix, retrait et remise en vente vérifiés dans la boutique ; alerte, litige et invendu sans objet au Cameroun.
+- Responsable seul sur `CM-CM01-C3V2M00` (stock local) : encaissement, réception, remise avec le code du client.
+- Litige traité aux Comores.
+**Corrigé :** message au comptoir quand une offre fournisseur n'est plus garantie (dit de ne pas encaisser et qui appeler) ; double point du relevé ; hauteur de trois commandes tactiles.
+**NON PROUVÉ :** alerte et invendu réels ; personne réelle, téléphone et matériel réels sur komerce.co.
+
 ## Back-office sur téléphone — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/telephone-net`.** Revue des 21 menus du responsable en 390 × 844 sur le banc d'essai : aucune erreur, aucun débordement. Corrigé : « Ma recette » et « Commande 360° » manquaient au menu du téléphone ; liste des commandes collée au bord et sur fond sable ; en-tête sur deux lignes (la déconnexion passe en bas du menu) ; pays coupé de son drapeau dans les fiches ; onglets de l'Atelier économique.

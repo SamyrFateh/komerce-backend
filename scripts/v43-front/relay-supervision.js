@@ -83,7 +83,7 @@
     const units = s.units || [];
     return card('Remise en cours', (units.length ? '<ul class="units">' + units.map(u => '<li><b>' + E(u.ref) + '</b>' + (u.selected ? '<span class="state on">Vérifié</span>'
       : '<span data-wform="sessionScan">' + hidden('code', 'ARTICLE:' + u.ref) + go('sessionScan', 'Article remis') + '</span>') + '</li>').join('') + '</ul>' : '')
-      + '<div class="step" data-wform="sessionScan">' + input('code', 'Étiquette d’un article importé') + go('sessionScan', 'Valider l’article', 'quiet') + '</div>'
+      + '<div class="step" data-wform="sessionScan">' + input('code', 'Étiquette d’un article importé, s’il y en a') + go('sessionScan', 'Valider l’article', 'quiet') + '</div>'
       + '<div class="step end" data-wform="sessionConfirm">' + go('sessionConfirm', 'Confirmer la remise') + '</div><div class="step end" data-wform="sessionCancel">' + go('sessionCancel', 'Quitter', 'quiet') + '</div>');
   }
 

@@ -887,3 +887,8 @@ table.rm-case-table{width:100%;border-collapse:collapse}
 @media(max-width:899px){.rm-case-edit form{grid-template-columns:minmax(0,1fr)}.rm-case-table button{min-height:44px}}
 .v43-market-choice{display:flex;flex-wrap:wrap;gap:8px}
 .v43-market-choice button{min-height:44px;padding:8px 16px;border:1px solid #d9cfc0;border-radius:8px;background:#fff;color:#1d5b2a;font:inherit;font-weight:600;cursor:pointer}
+/* Gestes du suivi des relais : ni trait hérité, ni intitulé centré au-dessus d'un champ aligné à gauche. */
+#app.km-relais .step{border:0;padding-top:0}
+#app.km-relais .step::before,#app.km-relais .step::after{content:none}
+#app.km-relais .step label{justify-items:start;text-align:left}
+#app.km-relais .step label > :is(input,select){width:100%}
