@@ -53,8 +53,9 @@
   "T02-owner": 1,
   "T03-tab-click": 1,
   "T04-open-signal": 1,
-  "T06-unprojected-filters": 1,
-  "T07-no-heuristic": 1,
+  "T06-rows": 1,
+  "T07-server-filters": 1,
+  "T10-tabs": 1,
   "T08-count": 1,
   "T09-post": 1
  },
@@ -87,5 +88,5 @@
   "action-reader.js : lecteurs E (aucun corps de page)",
   "action-views.js : refus, sélecteur de marché, Autres actions"
  ],
- "generatedSha256": "d4947ee1e8fb0b21c8350e040d7d160477bb9d0d42d1b4e507301cfa7bdacdfe"
+ "generatedSha256": "fd26326885254de07f9e46be8d02a00007adbaed9aab67a0d06ca046e17d2ba0"
 }

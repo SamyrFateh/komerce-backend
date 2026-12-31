@@ -27,7 +27,7 @@
   function list($w) {
     if (!$w || !Array.isArray($w.signals)) return null;
     const $pg = $w.pagination || {};
-    return { total: nz($pg.total), rows: $w.signals.map($s => ({ ref: nz($s.signal_ref), severity: nz($s.severity), title: signalTitle($s), owner: nz($s.owner_role), status: nz($s.status), createdAt: nz($s.created_at), actions: Array.isArray($s.actions) ? $s.actions : [], href: $s.work_item ? nz($s.work_item.href) : null })) };
+    return { total: nz($pg.total), rows: $w.signals.map($s => ({ ref: nz($s.signal_ref), severity: nz($s.severity), title: signalTitle($s), owner: nz($s.owner_role), status: nz($s.status), createdAt: nz($s.created_at), dueAt: nz($s.due_at), overdue: $s.overdue === true, actions: Array.isArray($s.actions) ? $s.actions : [], href: $s.work_item ? nz($s.work_item.href) : null })) };
   }
   function build({ caps, market, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);
@@ -37,6 +37,18 @@
     const $w = exact(data?.active);
     return { denied: false, role: $caps.role, scopes, market, caps: $caps, scope: $w && $w.scope && $w.scope.market ? { name: nz($w.scope.market.name), currency: nz($w.scope.market.currency) } : null,
       active: list($w), history: list(exact(data?.history)) };
+  }
+  /** Les alertes actives sont lues en entier : un retard au-delà de la première page doit se voir. */
+  async function readAll(fetchJson, url, filter) {
+    const first = await optional(fetchJson, url + (filter ? '?' + filter : ''));
+    if (!first || !Array.isArray(first.signals)) return first;
+    const signals = [...first.signals], total = Number(first.pagination?.total) || 0;
+    while (signals.length < total && signals.length < 2000) {
+      const next = await optional(fetchJson, url + '?limit=100&offset=' + signals.length + (filter ? '&' + filter : ''));
+      if (!next?.signals?.length) break;
+      signals.push(...next.signals);
+    }
+    return { ...first, signals };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
   /** Tous les pays : une seule liste, chaque alerte garde son pays. Un pays illisible est nommé, jamais compté à zéro. */
@@ -68,7 +80,7 @@
     if (!scopes.includes(code)) return { ...build({ caps, market: code }), caps, data: {} };
     const filter = severity ? 'severity=' + encodeURIComponent(severity) : '';
     const u = AC + encodeURIComponent(code);
-    const [active, history] = await Promise.all([optional(fetchJson, u + (filter ? '?' + filter : '')), optional(fetchJson, u + '?status=resolved' + (filter ? '&' + filter : ''))]);
+    const [active, history] = await Promise.all([readAll(fetchJson, u, filter), optional(fetchJson, u + '?status=resolved' + (filter ? '&' + filter : ''))]);
     const data = { active, history };
     return { ...build({ caps, market: code, data }), caps, data, severity };
   }

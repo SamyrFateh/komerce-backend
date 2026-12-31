@@ -350,3 +350,15 @@ test('cash alert projects the uncovered base to the scoped market, not the legac
  expect(invalid.signals[0].amount.value).toBeNull();
  expect(invalid.signals[0].amount_display.value).toBeNull();
 });
+
+describe('délai de traitement', () => {
+  const now = Date.parse('2026-12-31T12:00:00Z'), hoursAgo = h => new Date(now - h * 3600000).toISOString();
+  test.each([['critical', 3, false], ['critical', 5, true], ['urgent', 23, false], ['urgent', 25, true], ['warning', 71, false], ['warning', 73, true]])('%s après %i h : retard %s', (severity, age, overdue) => {
+    expect(workspace.deadlineOf({ severity, status: 'acknowledged', created_at: hoursAgo(age) }, now).overdue).toBe(overdue);
+  });
+  test('une information, un signal clos ou un report en cours ne sont jamais en retard', () => {
+    expect(workspace.deadlineOf({ severity: 'info', status: 'open', created_at: hoursAgo(900) }, now)).toEqual({ due_at: null, overdue: false });
+    expect(workspace.deadlineOf({ severity: 'critical', status: 'resolved', created_at: hoursAgo(900) }, now).overdue).toBe(false);
+    expect(workspace.deadlineOf({ severity: 'critical', status: 'snoozed', created_at: hoursAgo(50), snoozed_until: hoursAgo(-2) }, now)).toEqual({ due_at: hoursAgo(-2), overdue: false });
+  });
+});
