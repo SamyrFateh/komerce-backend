@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 927
-- Files with full headers: 834
+- Scanned code files: 928
+- Files with full headers: 835
 - Files with lite headers: 93
-- Files with any headers: 927
+- Files with any headers: 928
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2614
-- Edges: 12709
+- Graph nodes: 2617
+- Edges: 12715
 - DB tables: 296
-- Doctrines: 938
+- Doctrines: 940
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
@@ -38,7 +38,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - customs: 8
 - dashboard: 34
 - decision-signals: 14
-- documents: 17
+- documents: 18
 - economic-engine: 79
 - external-provider-contracts: 1
 - finance: 3
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 147
 - route-manifest: 1
 - schema: 1
-- service: 575
+- service: 576
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -497,6 +497,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/dashboard-pilotage-market.js — dashboard-pilotage-market-aggregate (admin-dashboard, high, full)
 - services/documents/communications-registry.js — communications-registry-read-model (documents, high, full)
 - services/documents/customs-invoice.js — customs-invoice (documents, high, full)
+- services/documents/legal-seller.js — legal-seller (documents, high, full)
 - services/documents/pdf-renderer.js — private-document-pdf-renderer (documents, high, full)
 - services/e2e-recette-eligibility.js — e2e-recette-eligibility-policy (market-delegation, high, full)
 - services/economic-config.js — economic-config-canonical-bridge (economic-engine, high, full)

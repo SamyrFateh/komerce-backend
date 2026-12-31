@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 809 | 809 | 0 |
+| backend | 36 | 36 | 810 | 810 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 118 | 118 | 0 |
 
@@ -256,9 +256,9 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Generer et conserver un PDF officiel privé (facture, remboursement, wallet, retrait, douane) après événement confirmé ; exposer au client authentifié uniquement ses factures et remboursements essentiels.
 
-- services: 10
+- services: 11
 - routes: 3
-- migrations: 7
+- migrations: 8
 - utils: 5
 - tests: 21
 - tables owned (lifecycle): 2 — `invoices`, `transaction_documents`
@@ -2795,7 +2795,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2900 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2901 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 234 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_

@@ -13185,7 +13185,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 7,
+            "count": 8,
             "files": [
               {
                 "declared": "migrations/014_transaction_documents.sql",
@@ -13221,6 +13221,11 @@
                 "declared": "migrations/144_invoices_total_eur.sql",
                 "resolvedPath": "migrations/144_invoices_total_eur.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/522_invoice_legal_seller.sql",
+                "resolvedPath": "migrations/522_invoice_legal_seller.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
@@ -13245,7 +13250,7 @@
             ]
           },
           "services": {
-            "count": 10,
+            "count": 11,
             "files": [
               {
                 "declared": "services/documents/cart-quote-pdf.js",
@@ -13270,6 +13275,11 @@
               {
                 "declared": "services/documents/document-service.js",
                 "resolvedPath": "services/documents/document-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/documents/legal-seller.js",
+                "resolvedPath": "services/documents/legal-seller.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -13440,7 +13450,7 @@
             ]
           }
         },
-        "totalFiles": 46,
+        "totalFiles": 48,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

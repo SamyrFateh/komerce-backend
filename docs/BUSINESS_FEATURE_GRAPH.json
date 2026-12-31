@@ -11226,6 +11226,13 @@
       {
         "feature": "documents",
         "category": "services",
+        "declared": "services/documents/legal-seller.js",
+        "resolvedPath": "services/documents/legal-seller.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "documents",
+        "category": "services",
         "declared": "services/documents/cart-quote-pdf.js",
         "resolvedPath": "services/documents/cart-quote-pdf.js",
         "status": "resolved-in-technical-graph"
@@ -11305,6 +11312,13 @@
         "category": "migrations",
         "declared": "migrations/144_invoices_total_eur.sql",
         "resolvedPath": "migrations/144_invoices_total_eur.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "documents",
+        "category": "migrations",
+        "declared": "migrations/522_invoice_legal_seller.sql",
+        "resolvedPath": "migrations/522_invoice_legal_seller.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -63362,7 +63376,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2900
+        "filesObserved": 2901
       },
       "boutique": {
         "filesObserved": 234,
@@ -68187,8 +68201,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 809,
-        "technicalNodesOwned": 809,
+        "technicalNodesTotal": 810,
+        "technicalNodesOwned": 810,
         "technicalOrphans": 0
       },
       "dash": {
