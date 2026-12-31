@@ -389,13 +389,16 @@
         '<label><input type="checkbox" data-local-proof> Articles physiquement reçus et contrôlés</label>' +
         '<label>Référence ou observation <input type="text" maxlength="500" data-local-note></label>' +
         btn('Attester la réception', 'relay-local-receipt', row.ref, 'good') + '</article>').join('');
-      app.insertAdjacentHTML('beforeend', status('Réception locale directe', rows == null ? '<p>File serveur non disponible.</p>' : cards || '<p>Aucune commande locale en attente de réception physique.</p>'));
+      const block = status('Réception locale directe', rows == null ? '<p>File serveur non disponible.</p>' : cards || '<p>Aucune commande locale en attente de réception physique.</p>');
+      // Une commande qui attend passe avant les KomBox ; une file vide ou illisible reste en bas.
+      const first = rows?.length && [...app.querySelectorAll('section.card')].find(node => node.querySelector('.relay-tile'));
+      if (first) first.insertAdjacentHTML('beforebegin', block); else app.insertAdjacentHTML('beforeend', block);
     }
 
     function drawReceipt() {
       const draft = state._relay.receiptDraft;
       if (!draft || tab() !== 'tri') return;
-      app.insertAdjacentHTML('beforeend', status('Tri physique · ' + esc(draft.box),
+      const block = status('Tri physique · ' + esc(draft.box),
         (window.V44RelayReceiptLease?'<div class="panel" data-v44-relay-receipt-lease><p role="status" data-v44-relay-lease-status>Vérification de la disponibilité…</p><button type="button" class="btn" data-v44-relay-lease-claim disabled>Prendre en charge</button><button type="button" class="btn" data-v44-relay-lease-release hidden>Libérer</button></div>':'')+
         '<p>' + draft.scans.length + ' / ' + draft.items.reduce((sum, item) => sum + item.expected, 0) + ' scanné(s)</p>' +
         list(draft.items.map(item => '<span class="v44-sort-letter" aria-label="Lettre de tri">'+esc(typeof item.repere==='string'&&/^[A-Z](?:[A-HJ-NP-Z2-9]{2})?$/.test(item.repere)?item.repere[0]:'—')+'</span> <strong>'+esc(item.product)+'</strong> · '+
@@ -403,7 +406,10 @@
         '<label>Référence de preuve <input id="v43ReceiptProof" value="' + esc(draft.proof) + '"></label>' +
         '<label><input id="v43ReceiptGap" type="checkbox"' + (draft.gap ? ' checked' : '') + '> Clôturer avec écart (pièce manquante ou KOMBOX vide)</label>' +
         btn('Confirmer le contrôle de cette KOMBOX', 'relay-finish', draft.box, 'good', !draft.scans.length && !draft.gap) +
-        btn('Quitter le contrôle', 'relay-receipt-cancel')));
+        btn('Quitter le contrôle', 'relay-receipt-cancel'));
+      // Le contrôle ouvert passe devant la liste des KomBox.
+      const before = [...app.querySelectorAll('section.card')].find(node => node.querySelector('.relay-tile'));
+      if (before) before.insertAdjacentHTML('beforebegin', block); else app.insertAdjacentHTML('beforeend', block);
       // KOMBOX vide : l'écart coché suffit, aucun article à scanner.
       const gapBox = app.querySelector('#v43ReceiptGap'), finish = app.querySelector('[data-do="relay-finish"]');
       gapBox?.addEventListener?.('change', () => { if (finish) finish.disabled = !draft.scans.length && !gapBox.checked; });

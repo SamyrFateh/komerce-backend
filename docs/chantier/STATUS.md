@@ -10,7 +10,8 @@
 **Responsable : Claude. PR #5993.** Demandé par le propriétaire (défilement confus, onglets inutiles). Côté responsable et administration : trois onglets, À encaisser, À réceptionner, À remettre ; le geste délégué se fait sur la ligne, plus de case à cocher ni de panneau séparé ; « Accueil & information » (doublon) et « Historique » (vide) retirés. Mêmes routes et mêmes gardes serveur. Poste de l'agent : réception en liste, retours et historique dans la présentation commune.
 **Preuve :** tests unitaires et navigateur ; staging avec un vrai compte : NOT_PROVEN.
 **« Ma recette » commence par une commande en boutique** : la personne la passe, indique sa référence, puis la suit jusqu'à la remise ; chaque étape affiche ce que le serveur constate, les étapes sans objet (stock local / import) s'écartent seules. 24 missions, 5 chapitres.
-**Suite :** film d'une commande complète.
+**Film d'une commande complète** (9 min, 14 étapes, données fictives) : bouton « Voir une commande complète » dans « Ma recette », et « Voir ce geste en film » sur chaque mission concernée. Poste du relais : la commande locale à recevoir et le contrôle ouvert passent en tête.
+**Suite :** retirer le code des anciens guides V43.
 
 ## Un seul habillage pour tous les écrans du personnel — 30/12/2026 (Claude)
 
