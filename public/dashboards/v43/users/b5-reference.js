@@ -3,7 +3,7 @@
 root.V43B5Reference=function(E){
 const esc=E.esc;let tab=E.tab;
 function panel(title,body){return `<section class="panel"><h2>${title}</h2>${body}</section>`}
-function link(title,sub,to){return `<div class="line"><div class="grow"><div class="title">${title}</div><div class="muted">${sub}</div></div>${E.allowed(to)?`<button data-km-nav="${to}">Ouvrir →</button>`:'<span class="pill">Lecture seule</span>'}</div>`}
+function link(title,sub,to){return `<div class="line"><div class="grow"><div class="title">${title}</div><div class="muted">${sub}</div></div>${E.allowed(to)?`<button data-km-nav="${to}">Ouvrir</button>`:'<span class="pill">Lecture seule</span>'}</div>`}
 function tabs(items){if(!tab||!items.includes(tab))tab=items[0];return `<div class="tabs">${items.map(t=>`<button class="${tab===t?'on':''}" data-b5-tab="${t}">${t}</button>`).join('')}</div>`}
 function simpleTable(cols,rows){return `<div class="sheet"><table class="table"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
 function l5Button(label,a,u){return `<button class="link" disabled title="Action non raccordée">${label}</button>`;}

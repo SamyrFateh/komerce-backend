@@ -86,9 +86,9 @@
 
   function suppressProfilePreview() {
     const header = document.querySelector('body > header');
-    header.querySelector('.tag').textContent = 'BACK-OFFICE · V44';
+    header.querySelector('.tag').hidden = true;
     const brand = header.querySelector('.brand'); if (brand && brand.tagName !== 'IMG') { brand.setAttribute('role', 'img'); brand.setAttribute('aria-label', 'Komerce'); }
-    header.querySelector('.profile').textContent = 'Profil connecté';
+    header.querySelector('.profile').hidden = true;
     const selector = document.getElementById('role');
     selector.disabled = true;
     selector.onchange = null;

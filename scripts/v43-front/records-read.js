@@ -193,12 +193,13 @@
     if(!orders&&allowedClientId(record?.communications?.client_id))return {clientId:record.communications.client_id};
     return null;
   }
+  const PO_STATUS=Object.freeze({draft:'Brouillon',pending:'En attente',notified:'Envoyé',confirmed:'Confirmé',shipped:'Expédié',hub_received:'Reçu au Hub',cancelled:'Annulé'});
   function purchasingPanel(view){
     const projections=record?.purchasing;
     if(!orders||!Array.isArray(projections?.purchase_orders)||!projections.purchase_orders.length)return '';
     const canOpenPurchase=central&&caps.contextual?.includes('purchase')&&projections.read_only===false&&window.parent!==window;
     return view.panel('Achats administratifs',projections.purchase_orders.map(po=>'<div class="line"><span>'
-      +esc(po.supplier_name)+' · '+esc(po.status)+'</span>'
+      +esc(po.supplier_name)+' · '+esc(PO_STATUS[po.status]||'État à vérifier')+'</span>'
       +(canOpenPurchase&&allowedClientId(po.id)?'<button class="link" data-record-po="'+esc(po.id)+'">Ouvrir le dossier fournisseur</button>':'')
       +'</div>').join(''));
   }

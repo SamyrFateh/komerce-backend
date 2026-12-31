@@ -61,7 +61,7 @@ describe('Pilotage V43 : le module rend les lecteurs E ; rentabilité = résulta
     kpis: { paid: { value: '2436000', unit: 'KMF' }, alerts: { value: '2' }, delays: null, result: { value: '300', unit: 'KMF', status: 'PROVISIONAL', month: '2026-11-01', reasons: ['SHIPMENT_CHARGES_PENDING_RECONCILIATION'] } }, cash: null };
   test('valeurs serveur, résultat ECO tel quel, lien vers ECO selon la session, fraîcheur du serveur ; absence = Non disponible / Non certifié', () => {
     const out = globalThis.V43PilotReference(reader.make(S, h, 'Comores')).body().replace(/[\u202f\u00a0]/g, ' ');
-    for (const t of ['2 436 000 KMF', '300 KMF', 'Novembre 2026 · provisoire', 'Novembre : provisoire', 'SHIPMENT_CHARGES_PENDING_RECONCILIATION', '27/11 ', 'data-km-nav="eco"']) expect(out).toContain(t);
+    for (const t of ['2 436 000 KMF', '300 KMF', 'Novembre 2026 · provisoire', 'Novembre : provisoire', 'Il manque : des charges d’expédition à rapprocher', '27/11 ', 'data-km-nav="eco"']) expect(out).toContain(t);
     expect(out).toContain('Non certifié'); expect(out).toContain('Non disponible'); expect(out).not.toMatch(/<div class="value[^"]*">0<\/div>|Comparatif|fictive|exemple/);
     expect(globalThis.V43PilotReference(reader.make({ ...S, caps: { destinations: ['pilot'] } }, h, 'Comores')).body()).toContain('Lecture seule');
   });

@@ -120,7 +120,7 @@
       if (current === id) return true;
       if (current && isDirty(slot) && !confirmLeave(slot)) return false;
       const content = build();
-      const closeBtn = actionButton('Fermer l’atelier', close, { secondary: true });
+      const closeBtn = actionButton('Annuler', close, { secondary: true });
       slot.replaceChildren(content, closeBtn);
       if (h) heading.textContent = h;
       current = id;

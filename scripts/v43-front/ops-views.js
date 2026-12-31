@@ -37,11 +37,13 @@
       button.textContent=reference;button.setAttribute('aria-label','Ouvrir la commande '+reference);
       cell.replaceChildren(button);
     }
-    if(s.drill?.total===0){
+    const cells=s.chain?.census?.cells;
+    const empty=s.drill?.total===0||!!s.chain&&!Object.values(cells||{}).some(c=>Object.values(c||{}).some(n=>n>0));
+    if(empty){
       const note=el.ownerDocument.createElement('p');note.setAttribute('role','status');note.textContent='Aucune commande à cette étape.';
       detail.append(note);const table=detail.querySelector('.sheet');if(table)table.hidden=true;
     }
-    if(s.drill?.total==null){
+    else if(s.drill?.total==null){
       const note=el.ownerDocument.createElement('p');note.setAttribute('role','status');
       note.textContent='Détail non disponible. Actualisez le périmètre avant de conclure à une file vide.';
       detail.append(note);

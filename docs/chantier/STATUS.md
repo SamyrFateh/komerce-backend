@@ -5,6 +5,27 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Alertes : « En retard » branché, « Déléguées » retiré — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/alertes-retard`.** Délais fixés par le propriétaire le 31/12/2026 : critique 4 h, urgente 24 h, à surveiller 3 jours ; une information n'a pas d'échéance ; un report suspend le retard. Calcul serveur (`due_at`, `overdue`), visible par la direction et par le responsable de marché.
+**Retiré :** « Déléguées », jamais branché et presque identique à « En cours », où chaque responsable est affiché.
+**Non prouvé :** affichage avec une vraie alerte en retard, le banc n'en a aucune.
+
+## Poste de l'agent relais au canon — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/poste-relais`.** Accord du propriétaire le 31/12/2026 (« Vas y modernise »). Le comptoir prend les onglets du suivi des relais (Commandes, À encaisser, À remettre) ; scanner sur une ligne ; listes et boutons communs. Prise en charge, scan, code et preuves inchangés.
+**Retiré du poste :** boutons et bandeau en double, lectures financières de la direction dans « Caisse & dépôts ».
+**Boutique :** le bloc « Mes retraits » (QR et code du client) n'avait aucun habillage ; il en a un.
+**Fusionnée :** #6016, servie sur le site de recette.
+**Joué, Chromium, banc :** deux commandes mixtes Cameroun complètes, 17 étapes sur 17, 9 formats sur 9. Images de la visite guidée refaites.
+
+## Revue complète des écrans, boutique et back-office — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/revue-complete`.** Demande du propriétaire : parcourir tous les écrans, formulaires et gestes. Parcours Chromium de neuf profils, ordinateur et téléphone, écritures bloquées : environ 740 états photographiés, aucune erreur de page.
+**Pannes corrigées :** onglet « Prestataires » de la gestion du réseau vide ; noms de l'équipe illisibles au téléphone ; dossier de douane ouvert sous la liste au téléphone ; suivi d'une commande par sa référence complète ; panier posé sur « Mon Komerce » ; « 0 XAF » affiché au visiteur.
+**Présentation :** interrupteur unique à la place des cases, flèches décoratives retirées, codes techniques traduits, en-tête des postes allégé.
+**Fusionnée :** #6015, servie sur le site de recette.
+
 ## L'administrateur tient les postes sur le site de recette — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/admin-gestes`.** Décision du propriétaire : l'administrateur doit pouvoir tout faire pour assurer les tests. Avec `KOMERCE_ENV` `staging` ou `test`, il encaisse, réceptionne et remet au relais, et passe les gardes d'exécution du Hub, sous son nom, sur un marché ACTIVE, avec trace `central_admin`. Production ou variable absente : rien ne change. Le code du client reste exigé.
