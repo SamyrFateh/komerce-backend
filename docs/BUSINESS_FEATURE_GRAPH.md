@@ -2999,7 +2999,7 @@ Meta Graph monté : oui.
 | logistics | local-stock | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | loyalty | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
-| logistics | market-delegation | static-code | 14 | **DECLARED_AND_OBSERVED** |
+| logistics | market-delegation | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | logistics | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | logistics | orders | static-code, data-read | 64 | **DECLARED_AND_OBSERVED** |
 | logistics | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -3155,7 +3155,7 @@ Meta Graph monté : oui.
 | purchasing | infrastructure | static-code | 79 | **DECLARED_AND_OBSERVED** |
 | purchasing | logistics | static-code, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | purchasing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| purchasing | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
+| purchasing | market-delegation | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | purchasing | notifications | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | purchasing | orders | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | purchasing | refunds | static-code | 1 | **OBSERVED_UNDECLARED** |

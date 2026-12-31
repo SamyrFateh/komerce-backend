@@ -52704,6 +52704,10 @@
                 "targetFile": "services/market-delegation-service.js"
               },
               {
+                "sourceFileId": "services/hub-procurement-dossier.js",
+                "targetFile": "middleware/require-market-execution-capability.js"
+              },
+              {
                 "sourceFileId": "routes/transitaire-api.js",
                 "targetFile": "middleware/require-market-delegated-capability.js"
               },
@@ -52718,6 +52722,10 @@
               {
                 "sourceFileId": "routes/pickup-secret.js",
                 "targetFile": "middleware/market-operator-object-scope.js"
+              },
+              {
+                "sourceFileId": "routes/hub.js",
+                "targetFile": "middleware/require-market-execution-capability.js"
               },
               {
                 "sourceFileId": "routes/hub.js",
@@ -60337,6 +60345,10 @@
               {
                 "sourceFileId": "services/market-supplier-service.js",
                 "targetFile": "services/market-delegation-team-service.js"
+              },
+              {
+                "sourceFileId": "services/hub-authorization-service.js",
+                "targetFile": "middleware/require-market-execution-capability.js"
               }
             ]
           }
