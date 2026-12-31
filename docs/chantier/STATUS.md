@@ -5,6 +5,11 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Checkout : accents mangue — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/checkout-accents`.** Demandé par le propriétaire. La mangue désigne ce qui attend le client : relais à choisir, moyen de paiement retenu, bouton final. Bouton final identique sur mobile et ordinateur, à texte sombre (il pouvait s'afficher en blanc sur jaune). « Choisissez votre relais » ne reste plus affiché après le choix ; intitulé court « Choisir un relais », plus de texte coupé.
+**Preuve :** tests boutique, captures 390 et 1440 avant et après choix du relais ; téléphone réel : NOT_PROVEN.
+
 ## Anciens guides V43 retirés — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/retrait-anciens-guides`.** Validé par le propriétaire : « Ma recette » et la visite guidée les remplacent, plus aucun écran n'y menait. Retirés : parcours, apprentissage, observations et bilans de `records-read.js` (1 407 → 331 lignes), entrées ciblées `recette=G06…G12` des postes, lecteur et route `checkout-observation`, feuille de style, contrôle staging `guided_recipe`. Les listes Commandes et Clients, et tous les postes, sont inchangés.

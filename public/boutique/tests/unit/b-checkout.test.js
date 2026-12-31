@@ -1645,7 +1645,7 @@ describe('b-checkout', () => {
       await flush();
 
       const summary = dom.orderBody.querySelector('#ck-relais-summary');
-      expect(summary.textContent).toContain('Choisissez votre point de retrait');
+      expect(summary.textContent).toContain('Choisir un relais');
       expect(summary.textContent).toContain('2 points possibles');
       expect(state.orderData.selectedRelaisId).toBeNull();
       expect(dom.orderBody.querySelector('.ck-relais-map-link')).toBeNull();
