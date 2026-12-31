@@ -1895,4 +1895,4 @@ body.v44-post-shell iframe.integrated-frame{border:0;border-radius:0;background:
 [data-mission] h2[tabindex]:focus{outline:none}
 
 /* Trois choix dans l'en-tête sur un écran étroit : ils se resserrent, le menu reste lisible. */
-body.v44-post-shell > header:has([data-v44-domains]) select{max-width:clamp(96px,calc(100vw - 1184px),260px);text-overflow:ellipsis}
+body.v44-post-shell:not(.km-mobile-m1) > header:has([data-v44-domains]) select{max-width:clamp(96px,calc(100vw - 1184px),260px);text-overflow:ellipsis}

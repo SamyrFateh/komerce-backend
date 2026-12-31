@@ -2178,3 +2178,17 @@ body:has(.kmc-economic-cockpit[data-v44-grammar] .kmc-v13-nav) #market-autonomy-
 [data-eco-mock="V12d"] #invoices-live details > :not(summary) {margin-top:10px}
 [data-eco-mock="V12d"] #invoices-live details > summary {list-style:none;pointer-events:none;border:0;padding:0;background:transparent;font-weight:650}
 [data-eco-mock="V12d"] #invoices-live details > summary::after {display:none}
+
+/* Téléphone : titre et choix alignés à gauche, un seul style d'onglet. */
+@media(max-width:760px){
+ body[data-v44-atelier-embedded="1"] .kmc-market-context .kmc-market-context-copy {display:none}
+ body[data-v44-atelier-embedded="1"] .kmc-market-context {justify-content:flex-start;padding:0;border:0;box-shadow:none;background:transparent}
+ body[data-v44-atelier-embedded="1"] [data-eco-mock="V12d"] .kmc-cockpit-page-header {align-items:stretch;gap:10px}
+ body[data-v44-atelier-embedded="1"] [data-eco-mock="V12d"] .kmc-cockpit-page-header-right {flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start}
+ [data-eco-mock="V12d"] #eco-v12d-nav-shell {display:flex;flex-wrap:wrap;gap:6px;padding:0;border:0;background:transparent;overflow:visible}
+ [data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-secondary-buttons {display:contents}
+ [data-eco-mock="V12d"] #eco-v12d-nav-shell .kmc-eco-nav-secondary {display:contents}
+ [data-eco-mock="V12d"] :is(#eco-v12d-nav-shell,#eco-v12d-nav-shell #eco-v12d-nav) button.kmc-v13-nav-button,
+ [data-eco-mock="V12d"] #eco-v12d-nav-shell #eco-v12d-nav button {width:auto;min-height:44px;margin:0;padding:8px 13px;border:1px solid #d9cfc0;border-radius:8px;background:#fff;box-shadow:none;font-weight:600}
+ [data-eco-mock="V12d"] #eco-v12d-nav-shell #eco-v12d-nav button:is([aria-pressed=true],[aria-current],.active) {border-color:#c85c2d;background:#fdeee5;color:#a5461c}
+}

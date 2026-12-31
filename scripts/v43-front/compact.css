@@ -278,6 +278,9 @@ body.km-compact-module:has(> header) .cg-detail-head{top:0;padding:6px 0 8px}
  .km-business-table tr{display:grid;gap:2px;padding:8px;border-bottom:1px solid var(--km-color-line)}
  .km-business-table td[data-label]{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;padding:6px}
  .km-business-table td[data-label]::before{content:attr(data-label);font-weight:400;color:var(--km-color-muted)}
+ .km-business-table td[data-label]:not(:first-child):has(> .km-flag){display:flex;align-items:center}
+ .km-business-table td[data-label]:not(:first-child):has(> .km-flag)::before{flex:0 0 calc(40% - 5px)}
+ .km-business-table td[data-label]:not(:first-child) > span{justify-self:start}
  body.km-compact-module .cg-detail-head{position:static}
 }
 

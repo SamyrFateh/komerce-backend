@@ -5,6 +5,11 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Back-office sur téléphone — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/telephone-net`.** Revue des 21 menus du responsable en 390 × 844 sur le banc d'essai : aucune erreur, aucun débordement. Corrigé : « Ma recette » et « Commande 360° » manquaient au menu du téléphone ; liste des commandes collée au bord et sur fond sable ; en-tête sur deux lignes (la déconnexion passe en bas du menu) ; pays coupé de son drapeau dans les fiches ; onglets de l'Atelier économique.
+**NON PROUVÉ :** téléphone réel.
+
 ## Revue de tous les écrans — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/atelier-net`.** Parcours automatique en Chromium sur le banc d'essai, écritures bloquées : responsables Cameroun et Comores (21 menus, leurs onglets), agent relais, agent et directeur Hub, transitaire, pages de connexion. Aucune erreur JavaScript, aucun refus serveur.
