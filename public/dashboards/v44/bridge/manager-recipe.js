@@ -95,9 +95,22 @@
   for(const [key,label] of Object.entries(CHAPTERS)){const rest=MISSIONS.filter(m=>m.chapter===key&&!bad.includes(m));if(rest.length){lines.push('',label.toUpperCase());rest.forEach(add);}}
   return lines.concat('','Constats de la personne, sans valeur de certification.').join('\n');
  }
+ /** Film d'une commande fictive, de la boutique à la remise : [seconde, mission, titre]. */
+ const FILM=[[4,'acheter','Le client commande'],[31,'encaisser','Le relais encaisse'],[56,'preparation','Le relais prépare l’article déjà en stock'],[74,'hub','Le Hub prépare les achats'],[97,null,'L’achat est approuvé'],[121,null,'Le fournisseur reçoit la commande'],[153,null,'Le règlement est autorisé'],[177,null,'Le Hub reçoit et contrôle'],[204,null,'Le Hub emballe dans une KomBox'],[227,null,'La KomBox part avec le transitaire'],[254,'transport','Le transitaire transporte'],[350,'douane','L’expédition est dédouanée'],[430,'arrivee','Le relais reçoit la KomBox'],[482,'remise','Le client repart avec sa commande']];
  const tools=doc=>{const el=(tag,text,parent,cls)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;parent?.append(n);return n;};
   return {el,button:(text,parent,cls,fn)=>{const b=el('button',text,parent,cls);b.type='button';b.addEventListener('click',fn);return b;}};};
  const record=(state,id,verdict,note,seen)=>{state.answers[id]={verdict,note:String(note||'').trim(),at:new Date().toISOString(),seen:seen||''};if(state.active===id)state.active=null;if(state.start?.id===id)state.start=null;};
+
+ /** Le film s'ouvre au moment voulu ; chaque étape se rejoint d'un clic. */
+ function showFilm(from,doc=root.document){
+  const {el,button}=tools(doc),box=el('dialog',null,doc.body,'film');box.setAttribute('aria-labelledby','film-title');
+  const head=el('header',null,box);el('h2','Une commande complète',head).id='film-title';button('Fermer',head,'',()=>box.close());
+  const video=el('video',null,box);video.controls=true;video.playsInline=true;video.muted=true;video.preload='metadata';video.width=1200;video.height=750;video.src=SHOTS+'commande-complete.mp4';
+  const go=at=>{video.currentTime=at;void video.play().catch(()=>{/* La lecture reste possible avec le bouton du film. */});};
+  const list=el('ol',null,box);for(const [at,,title] of FILM){const b=button(title,el('li',null,list),'link',()=>go(at));b.dataset.at=at;}
+  video.addEventListener('timeupdate',()=>{const now=FILM.filter(f=>f[0]<=video.currentTime+.2).at(-1);for(const b of list.querySelectorAll('button'))if(now&&Number(b.dataset.at)===now[0])b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
+  box.addEventListener('close',()=>{video.pause();box.remove();});box.showModal();go(FILM.find(f=>f[1]===from)?.[0]||0);return box;
+ }
 
  /** Page de la recette : la liste toujours visible, la mission ouverte à côté. */
  function mountPage({caps,market,place,owner,json,host,quit,win=root,doc=root.document}){
@@ -135,7 +148,7 @@
    const box=el('div',null,card,'now');el('p','Vous devez voir : '+m.expect,box);
    const seen=el('p','',card,'muted');seen.dataset.seen='';seen.hidden=true;
    if(m.writes)el('p','Ce geste modifie réellement votre marché.',card,'real');
-   const actions=el('div',null,card,'actions'),open=el('a','Ouvrir l’écran',actions,'button primary');open.href=urlOf(m,market);if(m.page==='boutique'){open.target='_blank';open.rel='noopener';}
+   const actions=el('div',null,card,'actions'),open=el('a','Ouvrir l’écran',actions,'button primary');if(FILM.some(f=>f[1]===m.id))button('Voir ce geste en film',actions,'',()=>showFilm(m.id));open.href=urlOf(m,market);if(m.page==='boutique'){open.target='_blank';open.rel='noopener';}
    open.addEventListener('click',()=>{state.active=m.page==='boutique'?null:m.id;state.small=false;state.start=now?{id:m.id,facts:now}:null;save();});
    if(m.order)bind(card,m);judge(card,m);
    if(m.order||m.page!=='boutique'){const a=el('a',null,card,'shot'),img=el('img',null,a);a.href=img.src=SHOTS+(m.order?'boutique-2':'marche-'+m.id+'-1')+'.webp';a.target='_blank';a.rel='noopener';img.alt='Écran « '+m.menu+' »';img.width=1440;img.height=900;img.loading='lazy';img.addEventListener('error',()=>a.remove());}
@@ -151,7 +164,7 @@
    button('Tout recommencer',actions,'',()=>{if(win.confirm('Effacer vos réponses et recommencer ?')){Object.assign(state,clean(null));save();select(usable[0]?.id||null);}});
   }
   function draw(){
-   host.replaceChildren();const answered=usable.filter(m=>state.answers[m.id]).length,top=el('div',null,host,'top');el('span',place+' · '+answered+' sur '+usable.length+' missions',top,'muted');const right=el('div',null,top,'actions tight');button('Mon bilan',right,'',()=>select(null,true));button('Quitter',right,'',()=>{state.active=null;save();quit();});
+   host.replaceChildren();const answered=usable.filter(m=>state.answers[m.id]).length,top=el('div',null,host,'top');el('span',place+' · '+answered+' sur '+usable.length+' missions',top,'muted');const right=el('div',null,top,'actions tight');button('Voir une commande complète',right,'',()=>showFilm(null));button('Mon bilan',right,'',()=>select(null,true));button('Quitter',right,'',()=>{state.active=null;save();quit();});
    const bar=el('div',null,host,'bar'),fill=el('i',null,bar);bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','Progression');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax',usable.length);bar.setAttribute('aria-valuenow',answered);fill.style.width=(usable.length?100*answered/usable.length:0)+'%';
    if(!kept)el('p','Ce navigateur ne garde pas vos réponses : envoyez ou téléchargez le bilan avant de fermer.',host,'real');
    const trip=el('div',null,host,'trip'),nav=el('nav',null,trip,'card steps'),card=el('div',null,trip,'card');nav.setAttribute('aria-label','Missions');let chapter='';
@@ -191,6 +204,6 @@
   let at=page();doc.addEventListener('click',()=>win.setTimeout(()=>{if(bar.isConnected&&!asking&&page()!==at){at=page();draw();}},400));draw();return {close};
  }
  const HOME='/dashboards/v44/bridge/commande-360.html';
- const api={CHAPTERS,MISSIONS,READ,VERDICTS,KEY,HOME,scope,allowed,urlOf,clean,canSave,tell,store,measure,next,howOf,concerned,follow,stateOf,refOf,report,mountPage,mountBar};
+ const api={CHAPTERS,MISSIONS,FILM,showFilm,READ,VERDICTS,KEY,HOME,scope,allowed,urlOf,clean,canSave,tell,store,measure,next,howOf,concerned,follow,stateOf,refOf,report,mountPage,mountBar};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44ManagerRecipe=api;
 })(typeof window!=='undefined'?window:globalThis);
