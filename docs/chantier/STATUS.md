@@ -5,6 +5,11 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## L'administrateur mène l'achat fournisseur en recette — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/admin-achats`.** Le propriétaire était bloqué en administrateur sur « Préparer l'achat » : fenêtre sans bouton ni explication. Suite de sa décision du 31/12/2026 (« l'admin doit pouvoir tout et tout faire »), limitée à `KOMERCE_ENV` staging et test : il tient l'autorisation d'achat et de règlement, sous son nom. En production, seule la délégation nominative compte.
+**Écran :** sans le droit, la fenêtre dit à qui revient l'achat ; au téléphone, chaque valeur porte son nom et l'en-tête ne déborde plus.
+
 ## Lettre de zone visible à la remise — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/lettre-zone`.** Accord du propriétaire le 31/12/2026. La lettre du tri s'affiche en grand dans « Commandes prêtes » (agent, responsable, administrateur), pendant la remise du responsable et de l'administrateur, et à la réception du stock local dans le suivi des relais. Une ancienne référence n'a pas de lettre : rien n'est inventé.

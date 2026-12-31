@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2618,
-    "edges": 12723,
+    "edges": 12724,
     "dbTables": 296,
     "doctrines": 940,
     "impactAreas": 221,
@@ -23516,6 +23516,7 @@
       ],
       "depends": [
         "db",
+        "middleware/require-market-execution-capability.js",
         "services/documents/pdf-renderer.js",
         "services/purchasing-grouped-service.js"
       ],
@@ -93402,6 +93403,12 @@
     },
     {
       "from": "services/hub-authorization-service.js",
+      "to": "middleware/require-market-execution-capability.js",
+      "type": "depends",
+      "label": "middleware/require-market-execution-capability.js"
+    },
+    {
+      "from": "services/hub-authorization-service.js",
       "to": "services/documents/pdf-renderer.js",
       "type": "depends",
       "label": "services/documents/pdf-renderer.js"
@@ -132929,6 +132936,7 @@
         "impact:market-delegation",
         "impact:operations",
         "routes/admin-operations-workspace.js",
+        "services/hub-authorization-service.js",
         "services/market-delegation-service.js"
       ]
     },
@@ -156238,6 +156246,7 @@
       "purpose": null,
       "directDependsOn": [
         "db.js",
+        "middleware/require-market-execution-capability.js",
         "services/documents/pdf-renderer.js",
         "services/purchasing-grouped-service.js"
       ],
@@ -156295,6 +156304,7 @@
         "doctrine:two_distinct_directrice_authorizations",
         "impact:finance",
         "impact:purchasing",
+        "middleware/require-market-execution-capability.js",
         "routes/purchasing.js",
         "services/documents/pdf-renderer.js",
         "services/purchasing-cj-grouped-execution.js",

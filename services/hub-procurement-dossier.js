@@ -19,6 +19,7 @@
 'use strict';
 
 const db = require('../db');
+const { adminHoldsEveryPost } = require('../middleware/require-market-execution-capability');
 const { waveDisplayCode, orderProjection } = require('./order-reference-v2');
 const { hasEligibleSourceSql } = require('./supplier-source-resolution');
 const providerAuthority = require('./suppliers/provider-authority');
@@ -375,6 +376,7 @@ async function loadCockpit({
     const { rows } = await q.query(
       'SELECT authorization_type FROM hub_authorization_grants WHERE user_id = $1 AND revoked_at IS NULL', [viewer.id]);
     (rows || []).forEach((r) => grants.add(r.authorization_type));
+    if (viewer.role === 'admin' && adminHoldsEveryPost()) ['purchase_commitment', 'supplier_payment'].forEach((type) => grants.add(type));
   }
   const rights = viewerRights(viewer, grants);
 

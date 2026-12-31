@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        user_id, authorization_type, purchase_order_id, proof_ref
  * @outputs       hub_authorization_grants, purchase_order_authorizations
- * @depends       db, services/documents/pdf-renderer.js, services/purchasing-grouped-service.js
+ * @depends       db, middleware/require-market-execution-capability.js, services/documents/pdf-renderer.js, services/purchasing-grouped-service.js
  * @used-by       routes/purchasing.js, services/purchasing-engagement-service.js, services/supplier-payment-orchestrator.js
  * @db-read       hub_authorization_grants, purchase_lines, purchase_orders, purchase_order_authorizations, supplier_execution_payments, manual_purchase_executions, purchase_variance_decisions, users, suppliers, order_items, orders, products
  * @db-write      hub_authorization_grants, purchase_order_authorizations, purchase_variance_decisions
@@ -20,6 +20,8 @@
 const db = require('../db');
 const { renderPdf } = require('./documents/pdf-renderer');
 const { shared: { assertCommercialPurchaseItem, commercialRead } } = require('./purchasing-grouped-service');
+
+const { adminHoldsEveryPost } = require('../middleware/require-market-execution-capability');
 
 const TYPES = Object.freeze(['purchase_commitment', 'supplier_payment']);
 
@@ -95,6 +97,15 @@ async function hasGrant(client, userId, type) {
   return rows.length > 0;
 }
 
+/**
+ * Droit effectif du décideur. Décision propriétaire du 31/12/2026 : sur le site de recette et le banc d'essai seulement,
+ * l'administrateur tient aussi ce poste, sous son nom. Ailleurs, seule la délégation nominative compte.
+ */
+async function holdsAuthorization(client, actor, type) {
+  if (actor?.role === 'admin' && adminHoldsEveryPost()) return true;
+  return !!actor?.id && hasGrant(client, actor.id, type);
+}
+
 async function poAmount(client, po, body) {
   const { rows } = await commercialRead(client,
     `SELECT pl.quantity, pl.supplier_unit_price, pl.supplier_currency, pl.supplier_sku,
@@ -133,7 +144,7 @@ async function decide({ purchaseOrderId, authorizationType, actor, body = {}, ta
   return database.withTransaction(async (client) => {
     const { rows: [po] } = await client.query('SELECT id, status, now() AS decided_at FROM purchase_orders WHERE id = $1 FOR UPDATE', [purchaseOrderId]);
     if (!po) fail(404, 'PURCHASE_ORDER_NOT_FOUND', 'PO introuvable');
-    if (!(await hasGrant(client, actor.id, authorizationType))) {
+    if (!(await holdsAuthorization(client, actor, authorizationType))) {
       fail(403, 'AUTHORIZATION_GRANT_REQUIRED', 'Vous ne détenez pas cette autorisation (attribuée par l\'Admin central)');
     }
     await require('./hub-task-leases').assertPoLeases(client,{kind:'purchase',keys:[po.id],actorId:actor.id,token:taskSession});
@@ -207,7 +218,7 @@ async function decideVariance({ purchaseOrderId, actor, body = {}, taskSession }
   return database.withTransaction(async (client) => {
     const { rows: [po] } = await client.query('SELECT id FROM purchase_orders WHERE id=$1 FOR UPDATE', [purchaseOrderId]);
     if (!po) fail(404, 'PURCHASE_ORDER_NOT_FOUND', 'PO introuvable');
-    if (!(await hasGrant(client, actor.id, 'supplier_payment')))
+    if (!(await holdsAuthorization(client, actor, 'supplier_payment')))
       fail(403, 'AUTHORIZATION_GRANT_REQUIRED', 'Délégation paiement fournisseur requise');
     await require('./hub-task-leases').assertPoLeases(client,{kind:'purchase',keys:[po.id],actorId:actor.id,token:taskSession});
     const { rows: [authorization] } = await client.query(
@@ -303,4 +314,4 @@ async function assertPaymentAuthorized(client, purchaseOrderId, expectedAmount, 
   }
 }
 
-module.exports = { TYPES, HubAuthorizationError, grant, revoke, listGrants, hasGrant, decide, decideVariance, getCommitmentPdf, assertCommitmentAuthorized, assertPaymentAuthorized };
+module.exports = { TYPES, HubAuthorizationError, grant, revoke, listGrants, hasGrant, holdsAuthorization, decide, decideVariance, getCommitmentPdf, assertCommitmentAuthorized, assertPaymentAuthorized };
