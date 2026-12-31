@@ -5,6 +5,13 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Audit « encaisser le premier vrai client » — 31/12/2026 (Opus)
+
+- **Question :** qu'est-ce qui empêche d'encaisser le premier vrai client, dans quel pays, et qui le prouve ? Cadre et inventaire (28 processus) publiés sur #5427. Lecture seule, aucune production.
+- **Constat :** mécanique interne largement prouvée ; aucun processus prouvé avec un prestataire réel ou une personne réelle dans les preuves lues.
+- **Défauts à confirmer :** facture sans vendeur légal par pays ; QR des étiquettes vers `komerce.km` ; aucune sauvegarde planifiée ; Sentry prévu mais non installé ; certification de nuit rouge le 31/12.
+- **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire choisit pays, moyens de paiement et vendeur légal.
+
 ## « Ma recette » jouée en gestes réels — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/recette-jouee`.** Banc d'essai, Chromium, version servie `1b7579d9`.
