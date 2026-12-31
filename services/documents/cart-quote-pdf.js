@@ -18,10 +18,10 @@
 const PDFDocument = require('pdfkit');
 const { LOGO_KOMERCE_BASE64 } = require('../../utils/documents/logo-base64');
 
-const money = (value) => {
+const money = (value, currency = 'KMF') => {
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) throw new Error('Montant du devis invalide');
-  return Math.round(n).toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0') + ' KMF';
+  return (currency === 'KMF' ? Math.round(n) : n).toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0') + ' ' + currency;
 };
 
 function variantLabel(combo) {
@@ -54,6 +54,15 @@ function renderCartQuotePdf(preview, issuedAt = new Date()) {
       Math.round(Number(preview.items_total_kmf) - discount) !== Math.round(Number(preview.total_kmf))) {
     throw new Error('Total estimatif du devis incohérent');
   }
+
+  // Monnaie du marché si toutes les lignes et le total la portent ; sinon grand livre KMF.
+  const native = Boolean(preview.market_currency) && discount === 0 && preview.total_market_amount != null
+    && preview.items.every(item => item.unit_price_market != null && item.line_total_market != null);
+  if (native && Math.abs(preview.items.reduce((acc, item) => acc + Number(item.line_total_market), 0)
+      - Number(preview.total_market_amount)) > 0.001) {
+    throw new Error('Total du devis incohérent dans la monnaie du marché');
+  }
+  const currency = native ? preview.market_currency : 'KMF';
 
   return new Promise((resolve, reject) => {
     const pdf = new PDFDocument({ size: 'A4', margin: 46, info: {
@@ -133,9 +142,9 @@ function renderCartQuotePdf(preview, issuedAt = new Date()) {
       }
       pdf.fillColor('#334e40').font('Helvetica').fontSize(9)
         .text(String(qty), left + 261, y + 14, { width: 35, align: 'center' })
-        .text(money(unit), left + 303, y + 14, { width: 87, align: 'right' });
+        .text(money(native ? item.unit_price_market : unit, currency), left + 303, y + 14, { width: 87, align: 'right' });
       pdf.fillColor('#153f2d').font('Helvetica-Bold').fontSize(9)
-        .text(money(total), left + 395, y + 14, { width: width - 407, align: 'right' });
+        .text(money(native ? item.line_total_market : total, currency), left + 395, y + 14, { width: width - 407, align: 'right' });
       y += rowHeight;
       pdf.strokeColor('#e3eae3').lineWidth(0.7)
         .moveTo(left, y).lineTo(left + width, y).stroke();
@@ -149,7 +158,7 @@ function renderCartQuotePdf(preview, issuedAt = new Date()) {
     if (discount > 0) {
       pdf.fillColor('#526458').font('Helvetica').fontSize(9)
         .text('Remise', left + 240, y, { width: 120 })
-        .text('-' + money(discount), left + 365, y, { width: width - 365, align: 'right' });
+        .text('-' + money(discount, currency), left + 365, y, { width: width - 365, align: 'right' });
       y += 25;
     }
 
@@ -158,7 +167,7 @@ function renderCartQuotePdf(preview, issuedAt = new Date()) {
       .text('TOTAL ESTIMATIF', left + 17, y + 24, { width: 210 });
     pdf.roundedRect(left + 260, y + 9, width - 269, 47, 8).fill('#0b4a36');
     pdf.fillColor('#ffffff').font('Helvetica-Bold').fontSize(17)
-      .text(money(preview.total_kmf), left + 273, y + 22,
+      .text(money(native ? preview.total_market_amount : preview.total_kmf, currency), left + 273, y + 22,
         { width: width - 295, align: 'right' });
     y += 82;
 

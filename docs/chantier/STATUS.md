@@ -51,7 +51,9 @@
 - **Défauts à confirmer :** facture sans vendeur légal par pays ; QR des étiquettes vers `komerce.km` ; aucune sauvegarde planifiée ; Sentry prévu mais non installé ; certification de nuit rouge le 31/12.
 - **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire a choisi : ouverture KM, CG et CM ensemble ; vendeurs « Komerce Congo » (CG) et « Komerce Cameroun » (CM), immatriculation à fournir. Reste à choisir : moyens de paiement.
 - **Textes par pays (#6011) :** fusionné ; certification de nuit rejouée, 37/37.
-- **Facture par pays (Opus, PR en cours) :** vendeur du marché figé à l'émission, mentions manquantes signalées ; total des espèces en XAF hors Comores ; articles de nouveau listés dans le PDF. Prix des lignes en XAF gardés par la commande, wallet facturé à son montant exact (il affichait 0). Reste : identités légales à fournir.
+- **Facture par pays (Opus, PR en cours) :** vendeur du marché figé à l'émission, mentions manquantes signalées ; total des espèces en XAF hors Comores ; articles de nouveau listés dans le PDF. Prix des lignes en XAF gardés par la commande, wallet facturé à son montant exact (il affichait 0). Fusionné (#6013), en ligne. Reste : identités légales à fournir.
+- **Devis par pays (Opus, PR en cours) :** le PDF affichait des KMF au Cameroun et au Congo ; il reprend le prix exact du marché, comme l'écran.
+- **Sauvegarde :** refusée par Railway, l'espace n'est pas sur l'offre Pro. Décision du propriétaire attendue.
 
 ## Lien d'activation : messages justes — 31/12/2026 (Claude)
 
