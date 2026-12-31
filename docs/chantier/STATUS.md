@@ -119,7 +119,8 @@ Responsable : Claude. Périmètre : styles de la boutique uniquement.
 - **Défauts corrigés :** toucher un résultat de recherche n'ouvrait rien ; le retour depuis une photo agrandie fermait aussi la fiche ; le retour depuis le panier, la commande, l'aide ou un rayon pouvait quitter la boutique.
 - **Règle de retour (propriétaire) :** un appui = l'écran d'avant ; on ne sort que depuis l'accueil. Autorité unique : `js/b-back.js`.
 - **Favoris (propriétaire) :** pas de quantité ; « + », ou « ✓ » si le produit est déjà au panier (ouvre le panier).
-- **Périmètre :** `public/boutique`. Responsable : Opus. Prochaine action : visa du propriétaire, fusion, essai sur son téléphone.
+- **Périmètre :** `public/boutique`. Responsable : Opus. Fusionné (#5996), en ligne sur staging. Prochaine action : essai sur son téléphone.
+- **Rayon en double (propriétaire) :** sur mobile, l'icône et le nom du rayon ne sont plus répétés sous le rail, et les quatre premières cartes tiennent entières à l'écran ; le bureau ne change pas.
 
 ## Boutique mobile : onglets bloqués au défilement — 31/12/2026 (Opus)
 

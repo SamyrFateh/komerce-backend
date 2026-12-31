@@ -2487,9 +2487,23 @@ html.k-mobile-premium-v1 .k-chip-label {
   }
 }
 
-/* Téléphone couché : le rail indique déjà le rayon, la hauteur revient aux produits. */
-@media (max-width: 899px) and (orientation: landscape) and (max-height: 500px) {
+/* Mobile : le rail indique déjà le rayon (icône et nom), ne pas le répéter au-dessus des produits. */
+@media (max-width: 899px) {
   .k-grid-cat-pager > .k-cat-section > .k-sec-header { display: none; }
+}
+
+/* Téléphone debout : les quatre premières cartes entières à l'écran, prix et « + » compris.
+   377px = en-tête, rail, menu et textes de deux rangées ; la photo ne cède que ce qui manque. */
+@media (max-width: 899px) and (orientation: portrait) {
+  #k-grid.k-grid-cat-pager:not(.k-grid-flat-subcat) > .k-cat-section > .k-sec-grid {
+    padding-top: 4px;
+    row-gap: 4px;
+  }
+  .k-grid-cat-pager > .k-cat-section .k-card-img-wrap {
+    width: 100%; /* reste centrée quand la hauteur cède */
+    max-height: max(92px, calc((100svh - 377px - env(safe-area-inset-bottom, 0px)) / 2));
+  }
+  .k-grid-cat-pager > .k-cat-section .k-card-info { padding-bottom: 4px; }
 }
 
 
