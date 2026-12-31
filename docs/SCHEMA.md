@@ -1268,3 +1268,12 @@ Colonnes ajoutées au glossaire Catalogue (migration 517, intended_migration_sch
 <!-- /schema-pending -->
 
 Migrations 518 a 521 : verification PostgreSQL en CI puis staging. Appliquer avant activation du code dependant. Rollback applicatif sans suppression automatique des donnees.
+
+<!-- schema-pending: markets.legal_seller, invoices.seller_snapshot (migration 522, intended_migration_schema; not yet live) -->
+### Vendeur légal par marché (intended_migration_schema)
+
+`markets.legal_seller` (JSONB, nullable) porte l'identité légale du vendeur du marché : `name`, `legal_form`, `registration_number`, `tax_number`, `address`, `phone`, `email`. NULL = non décidé ; aucune valeur n'est inventée.
+
+`invoices.seller_snapshot` (JSONB, nullable) fige à l'émission ce vendeur et le nom du marché. NULL pour les factures antérieures : aucun rattrapage, une facture émise reste immuable.
+
+<!-- /schema-pending -->
