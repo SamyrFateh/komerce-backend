@@ -7,7 +7,13 @@
 
 ## Lien d'activation sans expiration sur le site de recette — 31/12/2026 (Claude)
 
-**Responsable : Claude. Branche `claude/lien-sans-expiration`. Fusion soumise à la confirmation du propriétaire.** Avec `KOMERCE_ENV=staging`, un lien d'activation reste bon jusqu'à son utilisation, y compris ceux déjà envoyés et non remplacés. Usage unique, annulation par un nouveau lien ou un accès retiré : inchangés. Production (24 h) et mot de passe oublié (30 min) : inchangés. Vérifié sur la base d'essai, transactions annulées.
+**Responsable : Claude. Branche `claude/lien-sans-expiration`. Confirmé par le propriétaire le 31/12/2026.** Avec `KOMERCE_ENV=staging`, un lien d'activation reste bon jusqu'à son utilisation, y compris ceux déjà envoyés et non remplacés. Usage unique, annulation par un nouveau lien ou un accès retiré : inchangés. Production (24 h) et mot de passe oublié (30 min) : inchangés. Vérifié sur la base d'essai, transactions annulées.
+## Audit « encaisser le premier vrai client » — 31/12/2026 (Opus)
+
+- **Question :** qu'est-ce qui empêche d'encaisser le premier vrai client, dans quel pays, et qui le prouve ? Cadre et inventaire (28 processus) publiés sur #5427. Lecture seule, aucune production.
+- **Constat :** mécanique interne largement prouvée ; aucun processus prouvé avec un prestataire réel ou une personne réelle dans les preuves lues.
+- **Défauts à confirmer :** facture sans vendeur légal par pays ; QR des étiquettes vers `komerce.km` ; aucune sauvegarde planifiée ; Sentry prévu mais non installé ; certification de nuit rouge le 31/12.
+- **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire a choisi : ouverture KM, CG et CM ensemble ; vendeurs « Komerce Congo » (CG) et « Komerce Cameroun » (CM), immatriculation à fournir. Reste à choisir : moyens de paiement.
 
 ## Lien d'activation : messages justes — 31/12/2026 (Claude)
 
