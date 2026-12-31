@@ -15,7 +15,7 @@
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
 | `boutique-desktop.css` | 1319 | desktop.css |
-| `cart.css` | 2442 | components.css |
+| `cart.css` | 2450 | components.css |
 | `categories.css` | 989 | components.css |
 | `category-cutout-navigation.css` | 406 | components.css |
 | `category-cutout-navigation-desktop.css` | 583 | desktop.css |
@@ -52,7 +52,7 @@
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 102 | components.css |
 | `products.css` | 1077 | components.css |
-| `reset.css` | 85 | base.css |
+| `reset.css` | 104 | base.css |
 | `responsive-desktop-matrix.css` | 80 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
 | `shared-list-library-remove.css` | 42 | components.css |
@@ -69,10 +69,10 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=306
+ 1. /boutique/css/dist/base.css?v=308
  2. /boutique/css/dist/critical-home.css?v=17
- 3. /boutique/css/dist/components.css?v=745
- 4. /boutique/css/dist/components.css?v=745
+ 3. /boutique/css/dist/components.css?v=747
+ 4. /boutique/css/dist/components.css?v=747
  5. /boutique/css/dist/desktop.css?v=170
 ```
 

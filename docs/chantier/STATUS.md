@@ -112,13 +112,21 @@ Responsable : Claude. Périmètre : styles de la boutique uniquement.
 - **Jeux de données :** le robot canonique est `g13-catalogue-seed` (workflow « G13 catalogue seed »). Ne pas en créer un second.
 - **Prochaine action :** produits de recette en vente, puis commande complète sur le staging.
 
+## Boutique mobile : onglets bloqués au défilement — 31/12/2026 (Opus)
+
+- **Signalé par le propriétaire sur son téléphone, reproduit sur staging :** Favoris, Commandes, Partages et Komerce ne défilaient pas.
+- **Causes :** `overflow-x: hidden` sur html et body faisait de body une zone de défilement vide, où `overscroll-behavior: none` arrêtait le geste (Chrome et Samsung récents ; règles de mai 2026). Sur Komerce, le rendu différé du catalogue remettait en plus la cage du pager.
+- **Révélés par la correction, corrigés aussi :** en-tête transparent hors Boutique ; page qui glissait derrière la fiche et le panier.
+- **Affichage :** Favoris et Commandes sans cadre dans un cadre, vide du bas retiré.
+- **Périmètre :** `public/boutique`. Responsable : Opus. Prochaine action : visa du propriétaire, fusion, puis essai sur son téléphone.
+
 ## Boutique blanche, achat en mangue lumineuse — 31/12/2026 (Opus)
 
 - **Décision propriétaire (30/12, essais sur la vraie boutique) :** minimaliste, les produits sont la vedette. Règle publiée : #5427, 8237163584. Remplace le fond crème de #5944.
 - **Règle :** fond blanc, texte `#17231C`, gris neutres, mangue `#FFC91F` pour acheter ou avancer dans la commande (un seul jeton, `--commerce-yellow`), produits sans cadre ni ombre, logo vert.
 - **Hero :** mêmes dessins, fond vert clair passé au blanc dans les deux images.
 - **Périmètre :** `public/boutique` et ses deux images de hero ; les tableaux de bord ont leurs propres jetons. Responsable : Opus. Fusionné (#5991), contrôlé sur staging, vu par le propriétaire sur son téléphone.
-- **Finitions (31/12) :** haut du navigateur blanc, filet fin sous le hero, cœur aimé sans rond, « + » de 32 px plus près du prix (zone de toucher de 44 px conservée). Prochaine action : visa du propriétaire, puis fusion.
+- **Finitions (31/12) :** haut du navigateur blanc, filet fin sous le hero, cœur aimé sans rond, « + » de 32 px plus près du prix (zone de toucher de 44 px conservée). Fusionnées (#5992).
 - **Médias CJ :** mesure faite (#5427, 8103264275) ; reprise des photos en attente d'accord.
 
 ## Multimédia, étape 4 : lien de démonstration — 26/12/2026 (Opus)
