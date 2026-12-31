@@ -42175,6 +42175,14 @@
         "status": "resolved-on-disk"
       },
       {
+        "boutiqueManifest": "platform-ops",
+        "category": "tests",
+        "declared": "../tests/unit/mobile-shelf-header.test.js",
+        "resolvedPath": "public/boutique/tests/unit/mobile-shelf-header.test.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
         "boutiqueManifest": "providers-services",
         "category": "js",
         "declared": "../js/discovery-inquiry.js",
@@ -63382,7 +63390,7 @@
         "filesObserved": 2902
       },
       "boutique": {
-        "filesObserved": 233,
+        "filesObserved": 234,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
