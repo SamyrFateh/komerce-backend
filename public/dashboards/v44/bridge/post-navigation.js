@@ -255,16 +255,13 @@
           }
           else controls.push(go(key));
           // Même condition d'accès serveur que les lecteurs de découverte.
-          if(key==='orders'&&recipe){const market=new URLSearchParams(recipe.split('?')[1]).get('market');controls.push(order360('/dashboards/v44/bridge/commande-360.html'+(market?'?market='+encodeURIComponent(market):'')));}
+          if(key==='orders'&&recipe)controls.push(order360(recipe));
         }
         if(controls.length)rows.push({...group,controls});
       }
-      if(recipe&&rows.length){
-        // Lecture seule, ouverte à part : le poste de travail reste en place.
-        const guides=rows.at(-1).controls;
-        if(role==='market_operator'&&contract.openAssistant){const play=button('Jouer ma recette',false,()=>contract.openAssistant());play.dataset.v44PlayRecipe='';guides.push(play);}
-        for(const [id,text] of partnerJourneys){const link=make('a',text+' ↗');link.dataset.v44GuidedRecipe=id;link.href=recipe.replace('parcours=postes','parcours='+id);link.target='_blank';link.rel='noopener';guides.push(link);}
-      }
+      // Une seule entrée : la recette du responsable, dans la page de la visite guidée.
+      const own=recipe||(role==='market_operator'&&contract.caps?.managerRecipe===true?guidedRecipeUrl(role,destinations,{...contract.caps,guidedRecipe:true},contract.market?.()):null);
+      if(own&&rows.length){const link=make('a',role==='admin'?'Recette des responsables':'Ma recette');link.dataset.v44PlayRecipe='';link.href=own+(own.includes('?')?'&':'?')+'recette=1';rows.at(-1).controls.push(link);}
     }else{
       const place=node=>entries.findIndex(entry=>entry.id===node.dataset.v44MockEntry),controls=[...primary.values()].flat().sort((a,b)=>place(a)-place(b));
       if(role==='agent_hub')controls.push(...hubControls(doc));
@@ -315,7 +312,6 @@
   }
   // Same authority as the recipe reader itself (records-read observationAllowed):
   // central admin, or a market manager holding operations.read on that market.
-  const partnerJourneys=[['postes','Postes et métiers'],['commande','Dérouler une commande'],['argent','Dérouler l’argent'],['invendus','Dérouler un invendu']];
   function guidedRecipeUrl(role, destinations, caps, market) {
     if (caps?.guidedRecipe===false) return null;
     if(!destinations.includes('orders'))return null;
@@ -323,7 +319,7 @@
       (role==='admin'&&caps.central===true||role==='market_operator'&&row.capabilities?.includes('operations.read'))).map(row=>row.market_code);
     if(!readable.length)return null;
     const selected=readable.includes(market)?market:readable.length===1?readable[0]:null;
-    return '/dashboards/v43/orders/index.html?parcours=postes'+(selected?'&market='+selected:'');
+    return '/dashboards/v44/bridge/commande-360.html'+(selected?'?market='+selected:'');
   }
   // Two presentation entry points, one existing server-authorized destination.
   function shippingStations(role,destinations){
@@ -337,7 +333,7 @@
     if(role==='finance')return ['post','operations','exceptions','history'].includes(financeGroup)?financeGroup:null;
     return null;
   }
-  const api = { hubScreens, screenNames, compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, partnerJourneys, shippingStations, contextualEntry };
+  const api = { hubScreens, screenNames, compose, mockMenu, chainFor, mountChain, mountShell, postContext, sourcingContext, marketAtelierUrl, guidedRecipeUrl, shippingStations, contextualEntry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KomerceV44PostNavigation = Object.freeze(api);
 })(typeof window !== 'undefined' ? window : globalThis);

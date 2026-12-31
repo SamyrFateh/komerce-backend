@@ -39,7 +39,7 @@ html body, html body :is(button, input, select, textarea, h1, h2, h3) { font-fam
 .flag > .km-flag { width: 24px; height: 16px; margin: 0; }
 /* Accents : titres gras, trait corail devant le titre de l'écran, chiffres marqués, ombre douce sous les cadres. */
 html body :is(.heading, .cg-root, .mk43, .kmc-cockpit-page-header, .hd-head, .tv-bar) h1, html body .kmc-cockpit-page-title { font-weight: 800; }
-html body :is(main, #app) h1:not(.k-hidden) { padding-inline-start: 12px; box-shadow: inset 4px 0 0 #c85c2d; border-radius: 2px; }
+html body :is(main, #app) h1:not(.k-hidden) { padding-inline-start: 12px; box-shadow: inset 4px 0 0 #c85c2d; border-radius: 0; }
 html body :is(main, #app, #other-actions) :is(h2, h3) { font-weight: 800; }
 html body :is(main, #app) th { font-weight: 800; }
 html body :is(main, #app) :is(.panel, .card, .cg-panel, .hd-card, .km-accesses, .sheet-card, .tv-compact, .kmc-cockpit-card) { box-shadow: 0 1px 2px #1f29240f, 0 8px 20px -8px #1f29241f; }

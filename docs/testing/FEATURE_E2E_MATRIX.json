@@ -1472,8 +1472,8 @@
         ]
       },
       "tests": {
-        "declared": 312,
-        "proofs": 312,
+        "declared": 313,
+        "proofs": 313,
         "byCategory": {
           "unit": [
             "tests/unit/golden-recipe-staging-tools.test.js",
@@ -1538,6 +1538,7 @@
             "tests/unit/v44-rm-case-structure-screens.test.js",
             "tests/unit/v44-rm-partners-cash-screens.test.js",
             "tests/unit/relay-boot.test.js",
+            "tests/unit/v43-relay-supervision.test.js",
             "tests/unit/v44-relay-amount-label.test.js",
             "tests/unit/hub-adapter.test.js",
             "tests/unit/hub-boot.test.js",

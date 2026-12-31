@@ -5,13 +5,27 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Suivi des relais refait — 31/12/2026 (Claude)
+
+**Responsable : Claude. PR #5993.** Demandé par le propriétaire (défilement confus, onglets inutiles). Côté responsable et administration : trois onglets, À encaisser, À réceptionner, À remettre ; le geste délégué se fait sur la ligne, plus de case à cocher ni de panneau séparé ; « Accueil & information » (doublon) et « Historique » (vide) retirés. Mêmes routes et mêmes gardes serveur. Poste de l'agent : réception en liste, retours et historique dans la présentation commune.
+**Preuve :** tests unitaires et navigateur ; staging avec un vrai compte : NOT_PROVEN.
+**« Ma recette » commence par une commande en boutique** : la personne la passe, indique sa référence, puis la suit jusqu'à la remise ; chaque étape affiche ce que le serveur constate, les étapes sans objet (stock local / import) s'écartent seules. 24 missions, 5 chapitres.
+**Film d'une commande complète** (9 min, 14 étapes, données fictives) : bouton « Voir une commande complète » dans « Ma recette », et « Voir ce geste en film » sur chaque mission concernée. Poste du relais : la commande locale à recevoir et le contrôle ouvert passent en tête.
+**Suite :** retirer le code des anciens guides V43.
+
 ## Un seul habillage pour tous les écrans du personnel — 30/12/2026 (Claude)
 
 **Responsable : Claude.** Signalé par le propriétaire sur l'Entrepôt (bandeau noir, hors menu). Poste de scan, Entrepôt et écran mural : même menu que le back-office (`mountShell` partagé), mêmes couleurs, titres et onglets ; un simple agent n'y voit que ses écrans.
 Alignés aussi : connexion, mot de passe oublié / nouveau / activation (protection stricte des pages à jeton conservée), scanner, relais mobile, remboursements, SAV, « Marché indisponible ».
 Ateliers et anciennes pages ouverts seuls à leur adresse nue (prix, catalogue, comptabilité, finance, documentation, invendus) : ils rejoignent `/admin`. Expéditions, Hub Live et Relais Live gardent leur ancienne page isolée : les recettes de certification s'en servent.
 Boutique : menu des rubriques resserré sur téléphone (56 → 46 px).
-**Prochaine action :** recette guidée des responsables de marché, puis retrait des anciens guides (accord propriétaire du 30/12), puis photos détourées KPR-000258, 259, 265.
+**Suite :** voir « Ma recette » ci-dessous.
+
+## Ma recette : la recette guidée des responsables de marché — 30/12/2026 (Claude)
+
+**Responsable : Claude.** Remplace le panneau « Jouer ma recette » et les quatre liens « Postes et métiers / Dérouler… » du menu (accord propriétaire du 30/12). 19 missions en 5 chapitres, dans la page de la visite guidée (`commande-360.html?recette=1`, `bridge/manager-recipe.js`) : photo de l'écran, relevé serveur avant / après, constat depuis l'écran natif, bilan à envoyer. Aucune écriture serveur.
+**Visibilité :** ouverte à tous les responsables de marché (décision propriétaire du 30/12) ; la commande de recette et les commandes simulées restent réservées à la direction et aux comptes de recette.
+**Prochaine action :** retirer le code des anciens guides V43 (`records-read.js`, entrées G01, G11, G12), puis photos détourées KPR-000258, 259, 265.
 
 ## Prix d'un produit en vente dans la fiche ; preuves des 44 scénarios — 30/12/2026 (Claude)
 
@@ -98,6 +112,23 @@ Responsable : Claude. Périmètre : styles de la boutique uniquement.
 - **Ménage GitHub :** 90 PR et 148 tickets de lancement fermés, aucune branche supprimée, scanner métier intact. **En pause sur décision du propriétaire.**
 - **Jeux de données :** le robot canonique est `g13-catalogue-seed` (workflow « G13 catalogue seed »). Ne pas en créer un second.
 - **Prochaine action :** produits de recette en vente, puis commande complète sur le staging.
+
+## Boutique mobile : onglets bloqués au défilement — 31/12/2026 (Opus)
+
+- **Signalé par le propriétaire sur son téléphone, reproduit sur staging :** Favoris, Commandes, Partages et Komerce ne défilaient pas.
+- **Causes :** `overflow-x: hidden` sur html et body faisait de body une zone de défilement vide, où `overscroll-behavior: none` arrêtait le geste (Chrome et Samsung récents ; règles de mai 2026). Sur Komerce, le rendu différé du catalogue remettait en plus la cage du pager.
+- **Révélés par la correction, corrigés aussi :** en-tête transparent hors Boutique ; page qui glissait derrière la fiche et le panier.
+- **Affichage :** Favoris et Commandes sans cadre dans un cadre, vide du bas retiré.
+- **Périmètre :** `public/boutique`. Responsable : Opus. Prochaine action : visa du propriétaire, fusion, puis essai sur son téléphone.
+
+## Boutique blanche, achat en mangue lumineuse — 31/12/2026 (Opus)
+
+- **Décision propriétaire (30/12, essais sur la vraie boutique) :** minimaliste, les produits sont la vedette. Règle publiée : #5427, 8237163584. Remplace le fond crème de #5944.
+- **Règle :** fond blanc, texte `#17231C`, gris neutres, mangue `#FFC91F` pour acheter ou avancer dans la commande (un seul jeton, `--commerce-yellow`), produits sans cadre ni ombre, logo vert.
+- **Hero :** mêmes dessins, fond vert clair passé au blanc dans les deux images.
+- **Périmètre :** `public/boutique` et ses deux images de hero ; les tableaux de bord ont leurs propres jetons. Responsable : Opus. Fusionné (#5991), contrôlé sur staging, vu par le propriétaire sur son téléphone.
+- **Finitions (31/12) :** haut du navigateur blanc, filet fin sous le hero, cœur aimé sans rond, « + » de 32 px plus près du prix (zone de toucher de 44 px conservée). Fusionnées (#5992).
+- **Médias CJ :** mesure faite (#5427, 8103264275) ; reprise des photos en attente d'accord.
 
 ## Multimédia, étape 4 : lien de démonstration — 26/12/2026 (Opus)
 

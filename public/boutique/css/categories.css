@@ -370,7 +370,7 @@
 /* ── MOBILE POLISH — entrée catalogue sous rail catégories ───── */
 .k-sec-header {
   padding: 10px 0 6px;
-  border-bottom: 1.5px solid rgba(200, 92, 45, .72);
+  border-bottom: 0;
 }
 
 .k-sec-header-emoji {
@@ -727,7 +727,7 @@
     color: var(--white);
     font-weight: 900;
     text-shadow:
-      0 1px 6px rgba(200,92,45,.65),
+      0 1px 6px rgba(23,35,28,.65),
       0 1px 3px rgba(0,0,0,.55);
   }
 
@@ -772,7 +772,7 @@
 /* Chip en surbrillance pendant la transition (scale + ring) */
 @keyframes k-chip-pulse {
   0%   { transform: scale(1); }
-  40%  { transform: scale(1.12); box-shadow: 0 0 0 3px rgba(200,92,45,.35); }
+  40%  { transform: scale(1.12); box-shadow: 0 0 0 3px rgba(23,35,28,.35); }
   100% { transform: scale(1); box-shadow: none; }
 }
 .k-chip.transitioning .k-chip-photo {

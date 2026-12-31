@@ -96,8 +96,8 @@
     text-shadow: none;
   }
 
-  html .k-hero-media .k-hero-mini-slogan--premium .k-line-1 { font-weight: 600; color: var(--green-dark-text); }
-  html .k-hero-media .k-hero-mini-slogan--premium .k-line-2 { font-weight: 800; color: rgb(194 71 10); }
+  html .k-hero-media .k-hero-mini-slogan--premium .k-line-1 { font-weight: 600; color: var(--text); }
+  html .k-hero-media .k-hero-mini-slogan--premium .k-line-2 { font-weight: 800; color: var(--text); }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) #k-hero-fixed-wrap { top: 0; }
 }

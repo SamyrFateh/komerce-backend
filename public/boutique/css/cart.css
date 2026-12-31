@@ -405,6 +405,14 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-fav-empty strong { color: var(--text); font-size: 16px; }
 .k-fav-browse { min-height: 44px; margin-top: 6px; padding: 0 20px; border-radius: 999px; background: var(--action-commerce); color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer; }
 /* Retour discret : lien texte, zone tactile 44 px. */
+/* Téléphone : même page blanche que la boutique, sans cadre dans un cadre. */
+@media (max-width: 899px) {
+  .k-fav-view, .k-track-view { padding-bottom: 12px; } /* body réserve déjà la place du menu */
+  .k-secondary-page-head { padding: 4px 6px 10px; margin-bottom: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .k-secondary-page-visual,
+  .k-secondary-page-eyebrow { display: none; }
+  .k-secondary-page-panel { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+}
 .k-secondary-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 10px 0 2px; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; }
 .k-secondary-back span { font-size: 22px; line-height: 1; margin-top: -3px; }
 .k-secondary-back:hover { color: var(--text); }
@@ -525,7 +533,7 @@ body.cart-open .k-hero { pointer-events: none; }
   z-index: 2000; min-width: 220px; max-width: 340px; width: calc(100% - 32px); overflow: hidden;
 }
 .k-toast.show { top: calc(var(--header-h) + 10px); }
-.k-toast.error .k-toast-simple   { background: var(--coral); color: var(--white); }
+.k-toast.error .k-toast-simple   { background: var(--red-danger); color: var(--white); }
 .k-toast.success .k-toast-simple { background: var(--cta-green); color: var(--white); }
 .k-toast-simple { padding: 10px 18px; display: flex; align-items: center; justify-content: center; }
 .k-toast-rich   { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
@@ -545,13 +553,13 @@ body.cart-open .k-hero { pointer-events: none; }
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--whatsapp);
-  color: var(--white);
+  background: var(--white);
+  color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 88;
-  box-shadow: 0 4px 14px rgba(37,211,102,.28);
+  box-shadow: var(--elev-3);
   transition: transform .2s var(--ease), opacity .2s var(--ease), box-shadow .2s var(--ease);
   animation: waPulse 3.5s ease-in-out infinite;
   text-decoration: none;
@@ -709,8 +717,8 @@ body.cart-open .k-wa-fab {
    Les deux coexistent l�gitimement � propri�t�s disjointes. */
 @media (min-width: 900px) {
   body { padding-bottom: 0; }
-  .k-card-add        { width: 34px; height: 34px; bottom: 10px; right: 10px; }
-  .k-card-add.in-cart{ width: 80px; min-width: 80px; max-width: 80px; height: 34px; }
+  .k-card-add        { width: 32px; height: 32px; bottom: 14px; right: 12px; }
+  .k-card-add.in-cart{ bottom: 10px; right: 10px; width: 80px; min-width: 80px; max-width: 80px; height: 34px; }
   .k-card-fav        { width: 32px; height: 32px; top: 10px; right: 10px; font-size: 15px; }
 }
 
@@ -1066,10 +1074,10 @@ body.cart-open .k-wa-fab {
 
 /* Tracking form � d�plac� depuis interactions.css */
 .k-track-input        { width:100%; padding:12px 14px; border:1.5px solid var(--sand-dark); border-radius:8px; outline:none; font-size:15px; font-weight:700; letter-spacing:4px; background:var(--white); transition:border-color .2s; }
-.k-track-input:focus  { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(200,92,45,.1); }
+.k-track-input:focus  { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(23,35,28,.1); }
 .k-track-input--phone { letter-spacing:normal; font-weight:400; font-size:14px; }
 .k-track-phone-wrap   { display:flex; gap:0; width:100%; border:1.5px solid var(--sand-dark); border-radius:8px; overflow:hidden; background:var(--white); transition:border-color .2s; }
-.k-track-phone-wrap:focus-within { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(200,92,45,.08); }
+.k-track-phone-wrap:focus-within { border-color:var(--coral); box-shadow: 0 0 0 3px rgba(23,35,28,.08); }
 .k-track-country      { flex:0 0 100px; border:none; border-right:1.5px solid var(--sand-dark); background:var(--sand); padding:0 10px; font-size:14px; font-weight:600; color:var(--text); outline:none; }
 .k-track-btn--ghost   { background:transparent; border:1.5px solid var(--border); color:var(--text-muted); border-radius:50px; padding:10px 20px; font-size:14px; font-weight:600; cursor:pointer; transition:all .2s var(--ease); }
 .k-track-btn--ghost { position:relative; }
@@ -1526,7 +1534,7 @@ body.cart-open .k-wa-fab {
 }
 .ck-relais-summary-sub { font-size: 12px; font-weight: 600; color: var(--sage-dark); line-height: 1.2; }
 .ck-relais-summary-change { margin-left: auto; flex: 0 0 auto; font-size: .8rem; font-weight: 700; color: var(--sage-dark); }
-.ck-relais-section.is-error .ck-relais-summary { border-color: var(--coral); background: var(--terracotta-bg-pale); }
+.ck-relais-section.is-error .ck-relais-summary { border-color: var(--red-danger-border); background: var(--red-danger-bg); }
 
 /* Feuille (bottom sheet) pays → île. */
 .ck-relais-overlay {

@@ -357,7 +357,7 @@ html {
   border-radius: 50px;
   transition: background .2s;
 }
-.k-see-all:active { background: rgba(200,92,45,.1); }
+.k-see-all:active { background: rgba(23,35,28,.1); }
 
 /* ── BOTTOM NAV ──────────────────────────────────────────────── */
 .k-bnav {
@@ -390,7 +390,7 @@ html {
   transition: color .15s;
   position: relative;
 }
-.k-bnav-btn.active, .k-bnav-item.active { color: var(--ocean-dark); }
+.k-bnav-btn.active, .k-bnav-item.active { color: var(--text); }
 
 /* NAV5-MOBILE */
 /* Cart stays in the DOM for JS compatibility, but the header avatar

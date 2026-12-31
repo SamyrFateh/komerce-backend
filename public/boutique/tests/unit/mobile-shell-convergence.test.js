@@ -15,7 +15,7 @@ describe('mobile shell convergence', () => {
   test('reste strictement mobile et ouvre header + bottom-nav', () => {
     expect(css).toContain('@media (max-width: 899px)');
     expect(css).not.toContain('@media (min-width: 900px)');
-    expect(css).toMatch(/\.k-header\s*\{[^}]*background:\s*transparent[^}]*border-bottom:\s*0[^}]*box-shadow:\s*none/s);
+    expect(css).toMatch(/\.k-header\s*\{[^}]*background:\s*var\(--page-bg\)[^}]*border-bottom:\s*0[^}]*box-shadow:\s*none/s);
     expect(css).toMatch(/\.k-bnav\s*\{[^}]*background:\s*var\(--surface-sand-97\)[^}]*border-top:\s*0/s);
     expect(css).toMatch(/\.k-header\s*\{[^}]*backdrop-filter:\s*none[^}]*-webkit-backdrop-filter:\s*none/s);
   });

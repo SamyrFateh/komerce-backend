@@ -27,28 +27,28 @@
    * Réservée aux actions sans engagement : annuler, fermer, changer, revenir.
    * Les actions de commerce et de confirmation utilisent les rôles sémantiques
    * déclarés plus bas ; les marques tierces conservent leur couleur propre.     */
-  --stone:            #f1eee8;
-  --stone-border:     #cfc7bc;
-  --stone-hover:      #e9e4dc;
+  --stone:            #F3F4F2;
+  --stone-border:     #D5D8D3;
+  --stone-hover:      #E9EBE7;
   --stone-text:       #1f2924;
   --stone-shadow:     0 5px 13px rgba(42,33,23,.08);
 
   /* Teintes douces surface — fond onglet actif */
-  --coral-soft:       #fff2ec;
+  --coral-soft:       #F5F6F4;
   --green-soft:       #edf7ef;
 
   /* ── Drawer items (mockup 2026-08) ─────────────────────────────────────────
    * Valeurs extraites du mockup HTML de référence. Toutes doivent passer via
    * un token ici — aucun hex nu dans cart.css / shared-list-side-cart.css.    */
-  --item-card-border:       #e6ded3;  /* bordure carte article drawer           */
-  --item-img-bg-start:      #fffaf3;  /* dégradé image — couleur de départ      */
-  --item-img-bg-end:        #f2e9dd;  /* dégradé image — couleur de fin         */
-  --item-img-border:        #eadfd3;  /* bordure image miniature                */
+  --item-card-border:       #E6E8E4;  /* bordure carte article drawer           */
+  --item-img-bg-start:      #FFFFFF;  /* dégradé image — couleur de départ      */
+  --item-img-bg-end:        #FFFFFF;  /* dégradé image — couleur de fin         */
+  --item-img-border:        #E6E8E4;  /* bordure image miniature                */
   --item-old-price:         #98a098;  /* prix barré                             */
-  --stepper-border:         #e4ddd4;  /* contour du pill stepper                */
+  --stepper-border:         #DFE2DD;  /* contour du pill stepper                */
   --remove-btn-color:       #8b958d;  /* couleur icône retrait                  */
-  --footer-separator:       #eee8df;  /* séparateur footer / items              */
-  --action-btn-border:      #e3dcd2;  /* contour boutons actions secondaires    */
+  --footer-separator:       #E6E8E4;  /* séparateur footer / items              */
+  --action-btn-border:      #DFE2DD;  /* contour boutons actions secondaires    */
   --action-btn-text:        #66736a;  /* texte boutons actions secondaires      */
   --tab-inactive-text:      #788178;  /* texte onglet inactif                   */
   --tab-progress-bg:        #e9eee9;  /* fond barre de progression liste        */
@@ -99,28 +99,28 @@
   --checkout-avatar-text:   var(--sage-dark);          /* texte initiales                   */
 
   /* Palette interne checkout — hex sablés/dorés (jamais réutilisés hors checkout) */
-  --checkout-cream:         #FFFBF5;                   /* fond modal + body                 */
-  --checkout-id-bg:         #FFF8EE;                   /* fond carte identité               */
-  --checkout-id-border:     #E8D5B0;                   /* bordure carte identité            */
-  --checkout-seg-border:    #DDD0B8;                   /* bordure segments + chips          */
-  --checkout-seg-text:      #A07040;                   /* texte inactif segments            */
-  --checkout-sel-bg:        #FFF0E8;                   /* fond état sélectionné (coral pâle)*/
-  --checkout-chip-active-bg:#FFF4EE;                   /* fond chip paiement actif          */
-  --checkout-chip-active-text: #5A3010;                /* texte chip paiement actif         */
+  --checkout-cream:         #FFFFFF;                   /* fond modal + body                 */
+  --checkout-id-bg:         #F7F8F6;                   /* fond carte identité               */
+  --checkout-id-border:     #E6E8E4;                   /* bordure carte identité            */
+  --checkout-seg-border:    #DFE2DD;                   /* bordure segments + chips          */
+  --checkout-seg-text:      #617064;                   /* texte inactif segments            */
+  --checkout-sel-bg:        #F5F6F4;                   /* fond état sélectionné (coral pâle)*/
+  --checkout-chip-active-bg:#F5F6F4;                   /* fond chip paiement actif          */
+  --checkout-chip-active-text: #17231C;                /* texte chip paiement actif         */
 
   /* Checkout final simplifié — neutres du mock canonique 2026-08 */
   --checkout-neutral:      #555650;  /* header final checkout */
   --checkout-neutral-deep: #343531;  /* total + CTA sombre */
   --checkout-neutral-mid:  #5b5c56;  /* second stop CTA */
-  --checkout-control-soft: #f8f7f4;  /* action secondaire "Changer" */
-  --checkout-recent-card-bg:  #fffdfa;  /* carte produit récemment vu */
-  --checkout-recent-media-bg: #f4f0e8;  /* fond média produit récemment vu */
-  --checkout-recent-card-bg:  #fffdfa;  /* carte produit récemment vu */
-  --checkout-recent-media-bg: #f4f0e8;  /* fond média produit récemment vu */
-  --checkout-recent-card-bg:  #fffdfa;  /* carte produit récemment vu */
-  --checkout-recent-media-bg: #f4f0e8;  /* fond média produit récemment vu */
-  --checkout-recent-card-bg:  #fffdfa;  /* carte produit récemment vu */
-  --checkout-recent-media-bg: #f4f0e8;  /* fond média produit récemment vu */
+  --checkout-control-soft: #F7F8F6;  /* action secondaire "Changer" */
+  --checkout-recent-card-bg:  #FFFFFF;  /* carte produit récemment vu */
+  --checkout-recent-media-bg: #FFFFFF;  /* fond média produit récemment vu */
+  --checkout-recent-card-bg:  #FFFFFF;  /* carte produit récemment vu */
+  --checkout-recent-media-bg: #FFFFFF;  /* fond média produit récemment vu */
+  --checkout-recent-card-bg:  #FFFFFF;  /* carte produit récemment vu */
+  --checkout-recent-media-bg: #FFFFFF;  /* fond média produit récemment vu */
+  --checkout-recent-card-bg:  #FFFFFF;  /* carte produit récemment vu */
+  --checkout-recent-media-bg: #FFFFFF;  /* fond média produit récemment vu */
 
 
 
@@ -132,17 +132,17 @@
   --border-terra-14:   rgba(196,122,90,.14);
   --border-terra-22:   rgba(196,122,90,.22);
 
-  --sand:         #FDFAF5;
-  --sand-warm:    #f6f0e3;
-  --sand-dark:    #F0EBE0;
-  --sand-hover:   #f7f4ee;  /* hover row — kpill popover liste */
-  --sand-footer:  #faf6ed;  /* fond footer — kpill popover total */
+  --sand:         #FFFFFF;
+  --sand-warm:    #F5F6F4;
+  --sand-dark:    #ECEEEB;
+  --sand-hover:   #F7F8F6;  /* hover row — kpill popover liste */
+  --sand-footer:  #F7F8F6;  /* fond footer — kpill popover total */
   /* POLISH — sable quasi-blanc pour hero + shell chips (sans casser --sand-warm) */
-  --sand-bright:  #FDFAF3;
+  --sand-bright:  #FFFFFF;
 
   /* ── Surfaces sémantiques ─────────────────────────────────── */
+  /* Boutique blanche : les photos fournisseur sont sur blanc, les produits sont la vedette. */
   --page-bg:      var(--sand);
-  /* POLISH — hero lumineux (plus clair que --page-bg #FDFAF5) */
   --hero-bg:      var(--sand-bright);
   --hero-border:  transparent;
   --hero-shadow:  none;
@@ -155,14 +155,15 @@
   --hero-text-soft:   #7a8a78;
   --hero-text-faint:  #b8cbb5;
 
-  --coral:        #C85C2D;
-  --coral-dark:   #A84820;
+  --coral:        #2F3A33;
+  --coral-dark:   #17231C;
 
   /* Accent commerce — acheter / opportunité / promo */
-  --commerce-yellow:           #FFD400;
-  --commerce-yellow-hover:     #F2C800;
-  --commerce-yellow-shadow:    0 3px 9px rgba(171,137,0,.20);
-  --commerce-yellow-shadow-sm: 0 2px 8px rgba(171,137,0,.18);
+  /* Couleur d'achat unique (mangue lumineuse) : la changer ici change tous les boutons. */
+  --commerce-yellow:           #FFC91F;
+  --commerce-yellow-hover:     #F2B90B;
+  --commerce-yellow-shadow:    0 3px 9px rgba(23,35,28,.12);
+  --commerce-yellow-shadow-sm: 0 2px 6px rgba(23,35,28,.10);
   --cart-badge-text:           #111;  /* compteur panier — contraste maximal sur jaune commerce */
 
   /* ── Rôles chromatiques UI — doctrine Boutique 2026-08 ────────────────
@@ -197,7 +198,7 @@
   --red:          #e53e3e;
 
   /* ── Texte ────────────────────────────────────────────────── */
-  --text:         #1F3024;
+  --text:         #17231C;
   --text-muted:   #6B7B63;
   /* Navigation catalogue : neutres francs pour ne pas confondre état actif
    * et identité de marque. Le vert reste réservé au soulignement actif. */
@@ -205,7 +206,7 @@
   --catalog-nav-strong: #2F312E;
   --catalog-nav-sage:   #557253;
   --text-light:   #9EAC95;
-  --border:       #E3D9C9;
+  --border:       #E6E8E4;
 
   /* ── Ombres (basées sur --text pour cohérence) ─────────────── */
   --shadow-sm: 0 1px 3px rgba(31,48,36,.07);
@@ -257,10 +258,10 @@
   --surface-white-88:  rgba(255,255,255,.88);
   --surface-white-64:  rgba(255,255,255,.64);
 
-  --surface-sand-97:   rgba(253,250,245,.97);
-  --surface-sand-96:   rgba(253,250,245,.96);
-  --surface-sand-94:   rgba(253,250,245,.94);
-  --surface-sand-91:   rgba(253,250,245,.91);  /* carte verre hero desktop */
+  --surface-sand-97:   rgba(255,255,255,.97);
+  --surface-sand-96:   rgba(255,255,255,.96);
+  --surface-sand-94:   rgba(255,255,255,.94);
+  --surface-sand-91:   rgba(255,255,255,.91);  /* carte verre hero desktop */
   /* ── Ocean alpha (side cart, cards) ─────────────────────── */
   --border-ocean-14:   rgba(100,175,90,.14);
   --border-ocean-10:   rgba(100,175,90,.10);
@@ -268,12 +269,12 @@
   --ocean-label:       rgba(100,175,90,.80);  /* label sous-total side cart */
   --ocean-bg-08:       rgba(100,175,90,.08);  /* fond livraison gratuite */
   --shadow-ocean-10:   0 12px 30px rgba(100,175,90,.10);
-  --shadow-coral-22:   rgba(200,92,45,.22);   /* ombre bouton checkout */
+  --shadow-coral-22:   rgba(23,35,28,.22);   /* ombre bouton checkout */
 
   /* ── Bordures coral alpha ───────────────────────────────── */
-  --border-coral-09:   rgba(200,92,45,.09);
-  --border-coral-13:   rgba(200,92,45,.13);
-  --border-coral-22:   rgba(200,92,45,.22);
+  --border-coral-09:   rgba(23,35,28,.09);
+  --border-coral-13:   rgba(23,35,28,.13);
+  --border-coral-22:   rgba(23,35,28,.22);
 
   /* ── Bordures & ombres text-alpha ───────────────────────── */
   --border-text-04:  rgba(31,48,36,.04);
@@ -314,10 +315,10 @@
      Ces hex étaient encodés en dur avant qu'une migration find-replace
      ne les transforme en `var(--white)8e7` etc., invalide côté navigateur.
      Tokens sémantiques par usage, pas par teinte. */
-  --cream-warm:       #fff8e7;  /* gradient haut — état actif rail desktop */
-  --cream-pearl:      #fffdf7;  /* gradient bas — état actif rail desktop */
-  --cream-amber-bg:   #fffbeb;  /* fond bannière cash, badge référence */
-  --cream-peach:      #fff4ed;  /* fond pay helper coral */
+  --cream-warm:       #F7F8F6;  /* gradient haut — état actif rail desktop */
+  --cream-pearl:      #FFFFFF;  /* gradient bas — état actif rail desktop */
+  --cream-amber-bg:   #F7F8F6;  /* fond bannière cash, badge référence */
+  --cream-peach:      #F7F8F6;  /* fond pay helper coral */
   --cream-blush:      #fff8f8;  /* fond hover partage WhatsApp */
 
   --green-dark-text:  #1d5b2a;
@@ -376,8 +377,8 @@
 /* ── Tokens de précision (alpha non standards) ──────────────
    Ajoutés lors du Sprint 2 pour les derniers cas non couverts */
 :root {
-  --surface-sand-90:   rgba(255,252,244,.90);
-  --surface-sand-92:   rgba(253,250,245,.92);
+  --surface-sand-90:   rgba(255,255,255,.90);
+  --surface-sand-92:   rgba(255,255,255,.92);
   --overlay-white-50:  rgba(255,255,255,.50);
   --overlay-white-78:  rgba(255,255,255,.78);
   --overlay-white-80:  rgba(255,255,255,.80);
@@ -444,8 +445,8 @@
   --blue-ocean-dark:        #0d4f74   ;  /* Bleu océan foncé (modal) */
   --blue-stripe-text:       #315caa   ;  /* Bleu texte stripe badge */
   --blue-stripe-bg:         #eef4ff   ;  /* Bleu fond stripe badge */
-  --coral-text:             #9a4e2d   ;  /* Coral texte foncé sur fond clair */
-  --coral-text-deep:        #a0461e   ;  /* Coral texte très foncé */
+  --coral-text:             #2F3A33;  /* Coral texte foncé sur fond clair */
+  --coral-text-deep:        #17231C;  /* Coral texte très foncé */
   --violet-mid-bright:      #8b5cf6   ;  /* Violet mid bright */
   --red-bg-soft:            #fef2f2   ;  /* Fond rouge très pâle (bannière erreur) */
   --red-deep-text:          #991b1b   ;  /* Rouge deep text */
@@ -462,10 +463,10 @@
   --green-alpha-28:   rgba(31,122,84,.28);  /* funded-callout border */
   --green-text-sett:  #1f7a54;              /* badge phase ouverte text */
   --coral-light:      #FAECE7;             /* fond badge coral, phase settlement   */
-  --coral-bg-09:      rgba(239,125,95,.09); /* identity-note fond */
-  --coral-bg-12:      rgba(239,125,95,.12); /* cart-tab is-active fond */
-  --coral-bg-18:      rgba(239,125,95,.18); /* cart-tab is-active shadow */
-  --coral-bg-38:      rgba(239,125,95,.38); /* cart-tab is-active border */
+  --coral-bg-09:      rgba(23,35,28,.09); /* identity-note fond */
+  --coral-bg-12:      rgba(23,35,28,.12); /* cart-tab is-active fond */
+  --coral-bg-18:      rgba(23,35,28,.18); /* cart-tab is-active shadow */
+  --coral-bg-38:      rgba(23,35,28,.38); /* cart-tab is-active border */
   --amber-bg-08:      rgba(230,130,0,.08);  /* funded-callout gap fond */
   --amber-bg-12:      rgba(230,130,0,.12);  /* badge settlement fond */
   --amber-border-28:  rgba(230,130,0,.28);  /* funded-callout gap border */
@@ -503,11 +504,11 @@
   --shadow-wa-28:          rgba(37,211,102,.28);
   --shadow-wa-38:          rgba(37,211,102,.38);
 
-  /* Coral (200,92,45) — focus rings et ombres */
-  --coral-focus-08:        rgba(200,92,45,.08);
-  --coral-focus-10:        rgba(200,92,45,.1);
-  --coral-focus-12:        rgba(200,92,45,.12);
-  --coral-shadow-25:       rgba(200,92,45,.25);
+  /* Accent neutre foncé — focus rings et ombres */
+  --coral-focus-08:        rgba(23,35,28,.08);
+  --coral-focus-10:        rgba(23,35,28,.1);
+  --coral-focus-12:        rgba(23,35,28,.12);
+  --coral-shadow-25:       rgba(23,35,28,.25);
 
   /* Coral orange (255,107,53) — pay chips */
   --coral-chip-07:         rgba(255,107,53,.07);
@@ -523,7 +524,7 @@
   --border-ocean-18:       rgba(100,175,90,.18);
 
   /* Sand border (103,77,45) — dashed empty state */
-  --sand-border-25:        rgba(103,77,45,.25);
+  --sand-border-25:        rgba(23,35,28,.14);
 
   /* Forest shadows (49,81,30) */
   --shadow-forest-07:      rgba(49,81,30,.07);
@@ -543,7 +544,7 @@
   --violet-shadow-30:      rgba(108,63,197,.3);
 
   /* Coral settlement (239,125,95) */
-  --coral-sett-22:         rgba(239,125,95,.22);
+  --coral-sett-22:         rgba(23,35,28,.22);
 
   /* Green alpha 08 (groupe mini-guide fond) */
   --green-alpha-08:        rgba(31,122,84,.08);
@@ -567,12 +568,12 @@
   --gold-border-74:        rgba(198,168,93,.74);
 
   /* Coral focus/shadow complémentaires */
-  --coral-focus-40:        rgba(200,92,45,.4);
-  --coral-focus-45:        rgba(200,92,45,.45);
-  --coral-shadow-18:       rgba(200,92,45,.18);
+  --coral-focus-40:        rgba(23,35,28,.4);
+  --coral-focus-45:        rgba(23,35,28,.45);
+  --coral-shadow-18:       rgba(23,35,28,.18);
 
   /* Surface sable desktop (248,246,241) */
-  --surface-sand-desktop:  rgba(248,246,241,0.82);
+  --surface-sand-desktop:  rgba(255,255,255,0.88);
 
   /* Surface blanche complémentaires */
   --surface-white-18:      rgba(255,255,255,.18);
@@ -599,14 +600,14 @@
   --overlay-black-18:      rgba(0,0,0,.18);
 
   /* Gradient transparent sable (244,241,236) */
-  --sand-gradient-0:       rgba(244,241,236,0);
+  --sand-gradient-0:       rgba(255,255,255,0);
 }
 
 /* Charte unique du Hero, tous marchés : aucune variante par pays. */
 :root {
-  --hero-band: rgb(243 247 230);
+  --hero-band: var(--page-bg);
   --hero-accent: #176247;
-  --hero-stripe: linear-gradient(90deg, #15945b 0 66.67%, var(--orange) 66.67%);
+  --hero-stripe: var(--border);
 }
 
 
@@ -696,6 +697,25 @@ body:has(#k-page-scroll.k-pager-active) {
   overflow-x: hidden;
   max-width: 100vw;
 }
+
+/* Onglets hors catalogue (Favoris, Commandes, Partages, Komerce) : c'est la fenêtre qui défile.
+   Avec `hidden` sur html ET body, body devient lui-même une zone de défilement sans rien à
+   défiler, et `overscroll-behavior: none` y arrêtait le geste (Chrome et Samsung récents).
+   `clip` coupe la largeur sans créer cette zone. Le catalogue garde sa cage (:has ci-dessus). */
+@media (max-width: 899px) {
+  body {
+    overflow-x: clip;
+    overscroll-behavior-y: auto;
+  }
+
+  /* La page reste immobile derrière la fiche, le panier et le devis, sans perdre sa position. */
+  html:has(body.modal-open),
+  html:has(body.cart-open),
+  html:has(body.k-quote-open) {
+    overflow-y: hidden;
+  }
+}
+
 
 /* ── layout.css ──────────────────────────────────────────── */
 /* ═══════════════════════════════════════════════════════════════
@@ -1057,7 +1077,7 @@ html {
   border-radius: 50px;
   transition: background .2s;
 }
-.k-see-all:active { background: rgba(200,92,45,.1); }
+.k-see-all:active { background: rgba(23,35,28,.1); }
 
 /* ── BOTTOM NAV ──────────────────────────────────────────────── */
 .k-bnav {
@@ -1090,7 +1110,7 @@ html {
   transition: color .15s;
   position: relative;
 }
-.k-bnav-btn.active, .k-bnav-item.active { color: var(--ocean-dark); }
+.k-bnav-btn.active, .k-bnav-item.active { color: var(--text); }
 
 /* NAV5-MOBILE */
 /* Cart stays in the DOM for JS compatibility, but the header avatar
@@ -1999,7 +2019,7 @@ body:has(#k-page-scroll.k-pager-active) {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: 4px;
+  height: 1px;
   background: var(--hero-stripe);
   pointer-events: none;
 }
@@ -2444,12 +2464,12 @@ body:has(#k-page-scroll.k-pager-active) {
     animation: klmHeartBeat var(--klm-bpm) ease-in-out infinite;
   }
   @keyframes klmHeartBeat {
-    0%   { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(200,92,45,.4)); }
+    0%   { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(23,35,28,.4)); }
     6%   { transform: scale(1.3);  filter: drop-shadow(0 0 var(--klm-glow) rgba(255,150,80,1)); }
-    13%  { transform: scale(1.02); filter: drop-shadow(0 0 1px rgba(200,92,45,.4)); }
+    13%  { transform: scale(1.02); filter: drop-shadow(0 0 1px rgba(23,35,28,.4)); }
     20%  { transform: scale(1.2);  filter: drop-shadow(0 0 calc(var(--klm-glow)*.8) rgba(255,150,80,.9)); }
-    30%  { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(200,92,45,.4)); }
-    100% { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(200,92,45,.4)); }
+    30%  { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(23,35,28,.4)); }
+    100% { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(23,35,28,.4)); }
   }
 
   /* signal électrique qui file le long des liaisons et du O */
@@ -2495,12 +2515,12 @@ body:has(#k-page-scroll.k-pager-active) {
 }
 
 @keyframes kldHeartBeat {
-  0%   { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(200,92,45,.4)); }
+  0%   { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(23,35,28,.4)); }
   6%   { transform: scale(1.3);  filter: drop-shadow(0 0 6px rgba(255,150,80,1)); }
-  13%  { transform: scale(1.02); filter: drop-shadow(0 0 1px rgba(200,92,45,.4)); }
+  13%  { transform: scale(1.02); filter: drop-shadow(0 0 1px rgba(23,35,28,.4)); }
   20%  { transform: scale(1.2);  filter: drop-shadow(0 0 4.8px rgba(255,150,80,.9)); }
-  30%  { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(200,92,45,.4)); }
-  100% { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(200,92,45,.4)); }
+  30%  { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(23,35,28,.4)); }
+  100% { transform: scale(1);    filter: drop-shadow(0 0 1px rgba(23,35,28,.4)); }
 }
 
 @keyframes kldSignal {
@@ -2992,8 +3012,8 @@ body:has(#k-page-scroll.k-pager-active) {
     text-shadow: none;
   }
 
-  html .k-hero-media .k-hero-mini-slogan--premium .k-line-1 { font-weight: 600; color: var(--green-dark-text); }
-  html .k-hero-media .k-hero-mini-slogan--premium .k-line-2 { font-weight: 800; color: rgb(194 71 10); }
+  html .k-hero-media .k-hero-mini-slogan--premium .k-line-1 { font-weight: 600; color: var(--text); }
+  html .k-hero-media .k-hero-mini-slogan--premium .k-line-2 { font-weight: 800; color: var(--text); }
 
   body:not(.k-view-track):not(.k-view-shares):not(.k-view-fav):not(.k-view-komerce):not(.k-view-group) #k-hero-fixed-wrap { top: 0; }
 }
@@ -3031,7 +3051,7 @@ body:has(#k-page-scroll.k-pager-active) {
 
 @media (max-width: 899px) {
   .k-header {
-    background: transparent;
+    background: var(--page-bg); /* les onglets défilent dessous ; la Boutique le rend transparent plus bas */
     border-bottom: 0;
     box-shadow: none;
     backdrop-filter: none;
@@ -3162,7 +3182,7 @@ body:has(#k-page-scroll.k-pager-active) {
 
   .k-bnav-btn.active,
   .k-bnav-item.active {
-    color: var(--ocean-dark-deep);
+    color: var(--text);
     font-weight: 800;
   }
 

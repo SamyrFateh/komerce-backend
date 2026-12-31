@@ -152,9 +152,9 @@
  const DELEGATED={douane:'customs.clear',encaisser:'execution.cash.confirm',preparation:'execution.parcel.receive',remise:'execution.parcel.collect'};
  // Le responsable fait ces gestes sur son propre écran « Suivi des relais ».
  const LEAD_HOW={
-  encaisser:['Ouvrez « Encaissements ».','« Gestes délégués » : choisissez la commande.','Cochez « Espèces reçues et comptées ».','« Confirmer l’encaissement ».'],
-  preparation:['Ouvrez « Réception & tri ».','« Gestes délégués » : choisissez la commande.','Cochez « Articles présents au relais et contrôlés », puis indiquez une référence.','« Attester la réception ».'],
-  remise:['Le client ouvre « Mes Commandes », puis « Afficher mon QR et mon code ».','Ouvrez « Remise client », choisissez le relais et saisissez le code du client.','« Ouvrir la session », puis attestez ou scannez chaque article.','« Confirmer la remise ».']};
+  encaisser:['Ouvrez « À encaisser ».','Retrouvez la commande, puis « Encaisser ».','Comptez les espèces, puis « J’ai reçu et compté ».'],
+  preparation:['Ouvrez « À réceptionner ».','Retrouvez la commande, puis « Réceptionner ».','Indiquez une référence, puis « Articles présents et contrôlés ».'],
+  remise:['Le client ouvre « Mes Commandes », puis « Afficher mon QR et mon code ».','Ouvrez « À remettre », choisissez le relais et saisissez le code du client.','« Vérifier le code », puis « Article remis » pour chaque article.','« Confirmer la remise ».']};
  const howOf=(step,caps)=>caps?.role==='market_operator'&&LEAD_HOW[step.id]||step.how;
  const delegated=(step,caps,market,facts)=>caps?.role==='market_operator'&&!(step.page==='relay'&&facts?.counter===false)&&(caps.markets||[]).some(m=>m.market_code===market&&(m.capabilities||[]).includes(DELEGATED[step.id]));
  const mine=(step,caps,market,facts)=>caps?.role==='admin'||step.roles.includes(caps?.role)||delegated(step,caps,market,facts);

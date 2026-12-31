@@ -467,14 +467,35 @@ dialog.km-central-users-dialog[data-mode=detail]{width:min(780px,calc(100% - 24p
 .km-central-user-content fieldset input{margin:0}
 .km-central-user-content [hidden]{display:none!important}
 .km-central-user-content button,.km-central-users-dialog>button{justify-self:start;max-width:100%;min-height:40px;padding:9px 14px;border:1px solid var(--km-color-line);border-radius:6px;color:var(--km-color-ink);background:var(--km-color-canvas);font:inherit;white-space:normal}
-.km-central-user-content button.primary{background:var(--km-color-nav);border-color:var(--km-color-nav);color:#fff}
+.km-central-user-content button.primary{background:var(--km-color-accent);border-color:var(--km-color-accent);color:#fff}
+.km-central-users-dialog[data-mode=invite] .km-central-user-content{padding:0;border:0;background:transparent;box-shadow:none}
+.km-invite{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start;max-width:1120px}
+.km-invite :is(.km-invite-card,.km-invite-steps){padding:26px;border:1px solid var(--km-color-line);border-radius:12px;background:#fdfaf5}
+.km-invite h2{margin:0 0 4px;font-size:22px}.km-invite p{margin:0}.km-invite-lead{color:var(--km-color-muted)}
+.km-invite .km-invite-form{display:grid;gap:24px;margin-top:22px}.km-invite-who{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.km-invite .km-invite-who input{font-size:16px}
+.km-central-user-content .km-invite .km-invite-countries{padding:0;border:0}.km-invite legend{padding:0;margin-bottom:10px;font-size:14px;font-weight:700}
+.km-invite-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.km-central-user-content .km-invite .km-invite-grid label{position:relative;display:block;min-height:0;padding:20px 12px 16px;border:2px solid var(--km-color-line);border-radius:12px;background:#fff;text-align:center;cursor:pointer}
+.km-central-user-content .km-invite .km-invite-grid label:hover{border-color:#9cc7a6}.km-central-user-content .km-invite .km-invite-grid label:has(:checked){border-color:var(--km-color-accent);background:#edf7ef}.km-invite-grid label:has(:focus-visible){outline:3px solid var(--km-color-accent);outline-offset:2px}
+.km-invite-grid strong{display:grid;justify-items:center;gap:10px;font-size:15px}.km-invite-grid strong .km-flag{width:66px;height:44px;margin:0;border-radius:5px}
+.km-invite .km-invite-grid input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.km-invite-grid label:has(:checked)::after{content:'✓';position:absolute;top:-10px;right:-10px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--km-color-accent);color:#fff;font-weight:700}
+/* Porté par la grille des actions (dont un identifiant) : la hauteur du formulaire d'invitation se règle sur sa variable. */
+.km-invite{--km-action-control-height:48px}
+html body .km-central-users-dialog .km-central-user-content .km-invite .km-invite-who input{background:#fff}
+.km-central-user-content .km-invite button{min-height:48px;padding:0 22px;border-radius:9px;font-weight:700}.km-central-user-content .km-invite button.primary{border-color:var(--km-color-accent);background:var(--km-color-accent);color:#fff}
+.km-central-user-content .km-invite .km-invite-form .km-invite-hint:not(:empty){border-color:#f1c9c4;background:#fdeeea;color:#a73527;font-weight:600}
+.km-invite-steps h3{margin:0 0 10px;font-size:16px}.km-invite-steps ol{display:grid;gap:12px;margin:0;padding-left:20px;line-height:1.45}
+.km-invite-done{display:flex;gap:16px;align-items:center}.km-invite-done>span{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--km-color-accent);color:#fff;font-size:24px;font-weight:700}
+.km-invite-actions{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 14px}.km-central-user-content .km-invite textarea{box-sizing:border-box;width:100%;height:auto;margin-top:12px;padding:14px;border:1px solid var(--km-color-line);border-radius:9px;background:#fff;font:inherit;line-height:1.5}
+@media(max-width:899px){.km-invite,.km-invite-who{grid-template-columns:minmax(0,1fr)}.km-invite :is(.km-invite-card,.km-invite-steps){padding:16px}}
 .km-central-user-content button:disabled{opacity:.5;cursor:not-allowed}
 .km-central-user-detail{min-width:0}
 .km-central-user-section{border-top:1px solid var(--km-color-line);padding:16px 0;margin-top:12px}
 .km-central-user-danger{border:1px solid var(--km-color-danger);border-radius:8px;padding:12px;margin-top:8px}
 .km-central-user-danger button{border-color:var(--km-color-danger);color:var(--km-color-danger);background:#fff}
 .km-central-users-dialog :focus-visible{outline:2px solid var(--km-color-accent);outline-offset:2px}
-@media(min-width:701px){.km-central-users-dialog[data-mode=invite] .v4-form>label{grid-template-columns:110px minmax(0,1fr);align-items:center}}
 @media(max-width:767px){dialog.km-central-users-dialog,dialog.km-central-users-dialog[data-mode=detail]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding:16px}.km-central-user-content button,.km-central-users-dialog .km-central-users-header button{min-height:44px}}
 
 /* Communications only retains a domain-specific column width. */
@@ -788,8 +809,60 @@ body.km-compact-module #other-actions [data-wform][hidden] { display: none; }
 
 /* Consultation du relais : aucun scan possible, donc aucun scanner à montrer. */
 html body[data-relay-reading] :is(#scanDock, #app .scannerbar) { display: none; }
-/* La caisse du marché se lit et se gère dans Finance, dans sa monnaie : pas de seconde caisse en lecture ici. */
-html body[data-relay-reading="shell"] .v43-nav .tab:has([data-id="funds"]) { display: none; }
+/* Suivi des relais : trois listes de travail, un seul défilement, onglets opaques. */
+html body[data-relay-reading="shell"] { background: #fff; }
+body[data-relay-reading="shell"] #other-actions { display: none; }
+#app.km-relais { max-width: none; margin: 0; padding: 0 20px 24px; background: #fff; }
+.km-relais-tabs { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 0; background: #fff; border-bottom: 1px solid #e6ded3; }
+.km-relais-tabs [role="tablist"] { display: flex; gap: 6px; }
+.km-relais-tabs [role="tab"] { min-height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #1f2924; font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; }
+.km-relais-tabs [aria-selected="true"] { background: #e8f3ea; border-color: #bcd9c1; color: #1d5b2a; }
+.km-relais-tabs [role="tab"] span, .km-relais-card h2 span { display: inline-block; min-width: 22px; margin-left: 6px; padding: 3px 6px; border-radius: 11px; background: #1d5b2a; color: #fff; font-size: 12px; line-height: 16px; text-align: center; box-sizing: border-box; }
+.km-relais-card h2 span { background: #efe7da; color: #1f2924; }
+.km-relais :is(input:not([type="hidden"]), select) { box-sizing: border-box; min-height: 40px; padding: 8px 12px; border: 1px solid #cfc7bc; border-radius: 10px; background: #fff; color: #1f2924; font: inherit; }
+.km-relais-tabs input { width: 240px; }
+.km-relais-notice { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: #e8f3ea; color: #1d5b2a; font-weight: 600; }
+.km-relais-notice.warn { background: #fdeee4; color: #8a3b12; }
+.km-relais-notice[hidden] { display: none; }
+.km-relais-card { margin: 16px 0 0; padding: 14px 16px; border: 1px solid #e6ded3; border-radius: 14px; background: #fdfaf5; }
+.km-relais-card h2 { margin: 0 0 8px; font-size: 16px; }
+.km-relais-card :is(.none, .hint) { margin: 0 0 6px; color: #5b665f; }
+.km-relais-table table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; }
+.km-relais-table th { padding: 6px 8px; text-align: left; font-size: 12px; font-weight: 600; color: #5b665f; }
+.km-relais-table td { height: 48px; padding: 4px 8px; border-top: 1px solid #ece4d8; overflow-wrap: anywhere; }
+.km-relais-table tr.form td { height: auto; padding: 4px 8px 14px; border-top: 0; background: transparent; font-size: 14px; }
+.km-relais button:is(.primary, .quiet, .more) { min-height: 40px; padding: 0 16px; border: 1px solid #1d5b2a; border-radius: 10px; background: #1d5b2a; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.km-relais button:is(.quiet, .more) { background: #fff; color: #1d5b2a; border-color: #cfc7bc; }
+.km-relais button.more { margin-top: 10px; }
+.km-relais button.ref { min-height: 40px; padding: 0; border: 0; background: none; color: #1d5b2a; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.km-relais button.ref:hover { text-decoration: underline; }
+.km-relais :is(button, input, select):focus-visible { outline: 2px solid #2a7a3e; outline-offset: 2px; }
+.km-relais .state { color: #5b665f; }
+.km-relais .state.on { color: #1d5b2a; font-weight: 600; }
+.km-relais .step { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.km-relais .step p { flex-basis: 100%; margin: 0; text-align: left; font-size: 14px; }
+.km-relais .step label { display: grid; gap: 4px; flex: 1 1 220px; max-width: 360px; margin: 0; font-size: 13px; font-weight: 600; }
+.km-relais .step.end { display: inline-flex; margin: 14px 8px 0 0; }
+.km-relais output { text-align: left; font-size: 14px; color: #8a3b12; font-weight: 600; }
+.km-relais output:empty { display: none; }
+.km-relais .units { margin: 0 0 14px; padding: 0; list-style: none; }
+.km-relais .units li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-top: 1px solid #ece4d8; }
+@media (max-width: 767px) {
+  #app.km-relais { padding-inline: 12px; }
+  .km-relais-tabs [role="tablist"] { flex: 1 1 100%; }
+  .km-relais-tabs [role="tab"] { flex: 1 1 auto; min-height: 44px; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+  .km-relais-tabs [role="tab"] span { min-width: 18px; margin-left: 3px; padding: 1px 5px; }
+  .km-relais-tabs input { width: 100%; }
+  .km-relais :is(input:not([type="hidden"]), select) { min-height: 44px; font-size: 16px; }
+  .km-relais-table thead { display: none; }
+  .km-relais-table :is(table, tbody) { display: block; min-width: 0; width: 100%; }
+  .km-relais-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 8px 0; border-top: 1px solid #ece4d8; }
+  .km-relais-table tr.form { display: block; padding-top: 0; border-top: 0; }
+  .km-relais-table td, .km-relais-table tr.form td { display: block; height: auto; padding: 2px 0; border: 0; }
+  .km-relais-table td:nth-child(even) { text-align: right; }
+  .km-relais-table td:empty { display: none; }
+  .km-relais button:is(.primary, .quiet, .more, .ref) { min-height: 44px; }
+}
 
 /* « Autres actions » s'aligne sur le contenu de la page. */
 body.km-compact-module[data-destination="finance"] #other-actions { padding-inline: 24px; box-sizing: border-box; }

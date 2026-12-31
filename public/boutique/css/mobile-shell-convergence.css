@@ -11,7 +11,7 @@
 
 @media (max-width: 899px) {
   .k-header {
-    background: transparent;
+    background: var(--page-bg); /* les onglets défilent dessous ; la Boutique le rend transparent plus bas */
     border-bottom: 0;
     box-shadow: none;
     backdrop-filter: none;
@@ -142,7 +142,7 @@
 
   .k-bnav-btn.active,
   .k-bnav-item.active {
-    color: var(--ocean-dark-deep);
+    color: var(--text);
     font-weight: 800;
   }
 

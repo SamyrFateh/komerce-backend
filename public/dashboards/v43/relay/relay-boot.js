@@ -159,7 +159,7 @@
       const r = await W.run(fetch, req);
       if (sessionKind) form.querySelectorAll('[name="credential"],[name="code"]').forEach(i => { i.value = ''; });
       if (uncertain(r)) { invalidate(true); return; }
-      if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
+      if (!r.ok) { out.textContent = native?.notice ? pickupText(r) || r.message : (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
       if (kind === 'sessionOpen') {
         if (!r.data || !r.data.sessionId) { invalidate(true); return; }
         opSession = { id: r.data.sessionId, market: mk, units: SES.localUnitsOf(r.data.orders) };
@@ -170,7 +170,8 @@
       catch (e) { invalidate(); return; }
       await new Promise(r => setTimeout(r, 0)); // laisse le MutationObserver resynchroniser « Autres actions » avant d'y poser le message
       const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]');
-      if (again && again.nextElementSibling) again.nextElementSibling.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
+      if (native?.notice) native.notice(kind === 'sessionOpen' ? 'Code vérifié : remettez les articles.' : kind === 'sessionCancel' ? 'Remise quittée.' : 'C’est enregistré.');
+      else if (again && again.nextElementSibling) again.nextElementSibling.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
       } finally { busy = false; if (b.isConnected) b.disabled = false; }
     });
     // Gestes par les BOUTONS DE LA MAQUETTE (point d'appel unique : T24 de v43-hub-prune.js) : un bouton = un writer = une réponse serveur = une relecture ; un envoi à la fois ; refus tel quel, saisie conservée.
@@ -495,6 +496,7 @@
     // Consultation : l'écran le dit une fois, sans montrer un scanner inutilisable.
     if (state._relay && state._relay.canScan !== true && document.body?.dataset) document.body.dataset.relayReading = /[?&]v44_shell=1/.test(location.search) ? 'shell' : '';
     if (nativeMount) native = nativeMount(state, trackingAccess);
+    else if (document.body?.dataset?.relayReading === 'shell' && window.V43RelaySupervision) native = window.V43RelaySupervision.mount(app, state);
     else window.V43HubRender(state);
     if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();
     sync();

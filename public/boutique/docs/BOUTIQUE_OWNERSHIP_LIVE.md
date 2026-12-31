@@ -122,6 +122,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | notifications.css | 899px | 🔴 899px |
 | on-demand.css | 899px | 🔴 899px |
 | products.css | 900px, 1200px, 899px | 🔴 899px |
+| reset.css | 900px, 899px | 🔴 899px |
 | service-detail.css | 899px, 900px | 🔴 899px |
 | shared-list-lists-tab.css | 899px | 🔴 899px |
 | shared-list-side-cart.css | 900px, 899px | 🔴 899px |
@@ -135,7 +136,6 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | komerce.css | 900px | ✅ |
 | modal-desktop-density.css | 1200px | ✅ |
 | modal-product-lot4-hybrid.css | 900px, 1200px | ✅ |
-| reset.css | 900px | ✅ |
 | responsive-desktop-matrix.css | 900px, 1200px | ✅ |
 | side-cart-desktop-polish.css | 900px, 1200px | ✅ |
 | tokens.css | 900px, 1200px | ✅ |
@@ -173,7 +173,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | Composants en multipropriété CSS | 8 | 0 |
 | Modules JS écrivant le DOM | 53 | ≤ 5 |
 | Breakpoints distincts | 5 | ≤ 2 |
-| Violations breakpoint | 26 | 0 |
+| Violations breakpoint | 27 | 0 |
 | `!important` | 17 | < 5 |
 
 *Quand toutes les cibles sont vertes, la boutique est sous contrôle : chaque composant a un owner unique et un seul système de breakpoints.*
