@@ -19,7 +19,7 @@
 | Intégration | `npm run test:integration` | `DATABASE_URL` (voir `.github/workflows/ci.yml`) |
 | E2E navigateur | `npm run test:e2e:business (depuis public/boutique)` | BASE_URL vers un environnement de staging + compte de test |
 
-E2E navigateur : 63 specs Playwright, dont 22 sous `authenticated/`.
+E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 
 ## Lot 1
 

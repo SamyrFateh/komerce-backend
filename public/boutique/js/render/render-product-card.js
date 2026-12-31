@@ -78,6 +78,15 @@ export function renderAddControl(productId, cartState, safeName, variant) {
   const plusIcClass = isSuggestion ? 'k-sug-step k-sug-plus' : 'k-add-plus-ic';
   const qtyClass = isSuggestion ? 'k-sug-qty' : 'k-add-qty';
 
+  // Favoris : on compare des envies, la quantité se règle dans le panier.
+  if (qty > 0 && variant === 'favorite') {
+    return (
+      `<button type="button" class="${addClass}" data-action="review" aria-label="${label} est dans le panier. Voir le panier">` +
+        `<span class="k-card-add-check" aria-hidden="true">✓</span>` +
+      `</button>`
+    );
+  }
+
   if (qty > 0 && summary.canQuickAdjust) {
     return (
       `<button type="button" class="${minusClass}" data-action="decrement" data-pid="${productId}" aria-label="Retirer une unité de ${label}">−</button>` +
@@ -104,14 +113,16 @@ export function renderAddControl(productId, cartState, safeName, variant) {
   );
 }
 
-function renderGridCard(product, cartSummary) {
+function renderGridCard(product, cartSummary, controlVariant = 'grid') {
   const vm = buildProductCardViewModel(product, {
     variant: 'grid',
     imageSize: 400,
     category: getCategoryByKey(product.category) || null,
   });
   const hasQty = cartSummary.totalQty > 0;
-  const canAdjust = hasQty && cartSummary.canQuickAdjust;
+  const isFavoriteCard = controlVariant === 'favorite';
+  const canAdjust = hasQty && !isFavoriteCard && cartSummary.canQuickAdjust;
+  const cartClass = !hasQty ? '' : isFavoriteCard ? ' is-in-cart' : canAdjust ? ' in-cart' : ' has-multiple-lines';
   const favorite = isFav(vm.id);
 
   return `
@@ -134,8 +145,8 @@ function renderGridCard(product, cartSummary) {
             ${vm.oldPriceLabel ? `<span class="k-card-old-price">${vm.oldPriceLabel}</span>` : ''}
           </div>
           ${vm.purchasable !== false
-            ? `<div class="k-card-add${canAdjust ? ' in-cart' : ''}${hasQty && !canAdjust ? ' has-multiple-lines' : ''}" data-add="${vm.id}" data-has-variants="${vm.hasVariants ? '1' : '0'}" data-cart-lines="${cartSummary.lineCount}" role="group" aria-label="Quantité de ${vm.safeName}">
-            ${renderAddControl(vm.id, cartSummary, vm.safeName, 'grid')}
+            ? `<div class="k-card-add${cartClass}" data-add="${vm.id}" data-has-variants="${vm.hasVariants ? '1' : '0'}" data-cart-lines="${cartSummary.lineCount}" role="group" aria-label="${isFavoriteCard ? 'Panier' : 'Quantité de'} ${vm.safeName}">
+            ${renderAddControl(vm.id, cartSummary, vm.safeName, controlVariant)}
           </div>`
             : `<div class="k-card-unavailable" data-unavailable="${vm.id}" role="note" aria-disabled="true" style="font-size:12px;opacity:.7;align-self:center">Indisponible ici</div>`}
         </div>
@@ -182,5 +193,5 @@ export function renderProductCard(product, options = {}) {
   if (variant === 'suggestion') {
     return renderSuggestionCard(product, cartSummary, options.actionVariant || 'catalog');
   }
-  return renderGridCard(product, cartSummary);
+  return renderGridCard(product, cartSummary, variant);
 }

@@ -37,6 +37,7 @@
  * §15 PAGER TEMU   → b-pager.js      ✅
  */
 
+import { setupBack } from './b-back.js';
 import { bus }                from './b-bus.js';
 import {
   state, dom, initDom, updateMobileScrollTop,
@@ -427,6 +428,7 @@ function init() {
   setupCats();
   setupCatSwipeNav();
   setupSearch();
+  setupBack(); // avant setupModal : il doit voir l'écran quitté encore ouvert
   setupModal();
   setupDrawer();
   setupBnav();

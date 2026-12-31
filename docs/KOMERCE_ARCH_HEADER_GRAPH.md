@@ -6,18 +6,18 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 927
+- Scanned code files: 928
 - Files with full headers: 835
-- Files with lite headers: 92
-- Files with any headers: 927
+- Files with lite headers: 93
+- Files with any headers: 928
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2615
-- Edges: 12718
+- Graph nodes: 2618
+- Edges: 12722
 - DB tables: 296
 - Doctrines: 941
-- Impact areas: 219
+- Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
 - Avertissements db-write / db-write-via en chevauchement: 13
@@ -31,7 +31,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - auth-passkey: 7
 - authorization: 1
 - bootstrap: 2
-- boutique: 25
+- boutique: 26
 - business-rules: 1
 - catalog: 158
 - checkout: 4
@@ -110,7 +110,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-controller: 3
 - ui-enhancer: 4
 - ui-helper: 1
-- ui-infrastructure: 1
+- ui-infrastructure: 2
 - ui-page: 5
 - ui-renderer: 12
 - ui-runtime: 2
@@ -786,6 +786,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - middleware/product-sheet-upload.js -> owner catalog (product-sheet-upload)
 - middleware/product-video-upload.js -> owner catalog (product-video-upload)
 - public/boutique/js/anti-fouc.js -> owner public/boutique/js/b-home-premium-v1.js (boutique-anti-fouc)
+- public/boutique/js/b-back.js -> owner public/boutique/js/b-back.js (boutique-back-owner)
 - public/boutique/js/b-boutique-wow-style.js -> owner public/boutique/js/boutique.js (boutique-product-image-fallback-polish)
 - public/boutique/js/b-cart-product-open-style.js -> owner public/boutique/js/b-modal-core.js (catalog-b-cart-product-open-style)
 - public/boutique/js/b-desktop-global-cart-access.js -> owner public/boutique/js/b-catalog.js (boutique-b-desktop-global-cart-access)

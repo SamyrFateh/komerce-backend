@@ -51,7 +51,7 @@
 | `on-demand.css` | 67 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 102 | components.css |
-| `products.css` | 1077 | components.css |
+| `products.css` | 1090 | components.css |
 | `reset.css` | 104 | base.css |
 | `responsive-desktop-matrix.css` | 80 | desktop.css |
 | `service-detail.css` | 392 | service-detail.css |
@@ -71,8 +71,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=308
  2. /boutique/css/dist/critical-home.css?v=17
- 3. /boutique/css/dist/components.css?v=747
- 4. /boutique/css/dist/components.css?v=747
+ 3. /boutique/css/dist/components.css?v=748
+ 4. /boutique/css/dist/components.css?v=748
  5. /boutique/css/dist/desktop.css?v=170
 ```
 
@@ -88,7 +88,7 @@ Cascade réelle des bundles livrés :
 | `.k-grid` ⚠️ | `cart.css` (2/0)<br>`layout.css` (0/1)<br>`products.css` (11/6)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-sec-grid` ⚠️ | `categories.css` (1/0)<br>`products.css` (3/3)<br>`responsive-desktop-matrix.css` (0/2) |
 | `.k-card` ⚠️ | `boutique-desktop.css` (0/1)<br>`categories.css` (9/0)<br>`products.css` (9/16) |
-| `.k-card-add` ⚠️ | `cart.css` (0/2)<br>`products.css` (14/3) |
+| `.k-card-add` ⚠️ | `cart.css` (0/2)<br>`products.css` (15/3) |
 | `.k-card-fav` ⚠️ | `cart.css` (0/1)<br>`products.css` (6/3) |
 | `.k-side-cart` ⚠️ | `boutique-desktop.css` (0/6)<br>`layout.css` (2/0)<br>`responsive-desktop-matrix.css` (0/2) |
 | `#k-desktop-catalog-wrap` | `layout.css` (1/6) |

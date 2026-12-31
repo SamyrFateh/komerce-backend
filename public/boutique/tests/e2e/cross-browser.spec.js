@@ -21,6 +21,7 @@ const {
   BASE_URL, IS_REMOTE, waitForGrid, openFirstCard, addToCartFromModal,
   closeModal, openCartDrawer, openCheckout, navigateToTab,
 } = require('./helpers/boutique.helpers');
+const { scrollBlockers } = require('./helpers/touch.helpers');
 
 test.describe('E-XBROWSER — Compatibilité cross-browser', () => {
 
@@ -171,11 +172,9 @@ test.describe('E-XBROWSER — Compatibilité cross-browser', () => {
       await navigateToTab(page, tab);
       await page.waitForTimeout(600);
 
-      // Vérifier que la page n'est pas figée (on peut évaluer du JS)
-      const alive = await page.evaluate(() => {
-        return typeof document.body.textContent === 'string';
-      });
-      expect(alive).toBe(true);
+      // Rien ne doit arrêter un doigt parti du milieu de l'écran (gestes complets : mobile-gestures.spec.js).
+      const { width, height } = page.viewportSize();
+      expect(await scrollBlockers(page, width / 2, height / 2), `${tab} : zone qui arrête le geste`).toEqual([]);
     }
 
     // Retour boutique → grille visible

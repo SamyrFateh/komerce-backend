@@ -23427,6 +23427,13 @@
       {
         "feature": "platform-ops",
         "category": "boutique",
+        "declared": "js/b-back.js",
+        "resolvedPath": "public/boutique/js/b-back.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "platform-ops",
+        "category": "boutique",
         "declared": "index.html",
         "resolvedPath": "public/boutique/index.html",
         "status": "resolved-on-disk-no-header"
@@ -41978,6 +41985,14 @@
       {
         "boutiqueManifest": "platform-ops",
         "category": "boutique",
+        "declared": "../js/b-back.js",
+        "resolvedPath": "public/boutique/js/b-back.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "platform-ops",
+        "category": "boutique",
         "declared": "../js/b-boutique-wow-style.js",
         "resolvedPath": "public/boutique/js/b-boutique-wow-style.js",
         "exists": true,
@@ -58797,6 +58812,10 @@
                 "targetFile": "public/boutique/js/b-pager.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-back.js",
+                "targetFile": "public/boutique/js/b-catalog.js"
+              },
+              {
                 "sourceFileId": "tests/integration/isweep-services.test.js",
                 "targetFile": "services/product-publication-guard.js"
               },
@@ -63363,7 +63382,7 @@
         "filesObserved": 2902
       },
       "boutique": {
-        "filesObserved": 232,
+        "filesObserved": 233,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -68200,8 +68219,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 117,
-        "technicalNodesOwned": 117,
+        "technicalNodesTotal": 118,
+        "technicalNodesOwned": 118,
         "technicalOrphans": 0
       }
     },

@@ -33,7 +33,7 @@ describe('neutral card stepper — architecture regression', () => {
 
   it('les favoris ne réinstallent pas de listeners panier par carte', () => {
     const source = read('b-favs.js');
-    expect(source).toContain('renderProductCard(product)');
+    expect(source).toContain("renderProductCard(product, { variant: 'favorite' })");
     expect(source).not.toMatch(/querySelectorAll\(['"]\.k-card-add['"]\)[\s\S]*addEventListener/);
   });
 
