@@ -68,6 +68,7 @@ module.exports = {
       'services/documents/wallet-receipt.js',
       'services/documents/pdf-renderer.js',
       'services/documents/legal-seller.js',
+      'services/documents/invoice-payments.js',
       'services/documents/cart-quote-pdf.js',
       'services/invoice-service.js',
     ],
@@ -85,6 +86,7 @@ module.exports = {
       'migrations/131_private_client_documents.sql',
       'migrations/144_invoices_total_eur.sql',
       'migrations/522_invoice_legal_seller.sql',
+      'migrations/523_invoice_native_amounts.sql',
     ],
     utils: [
       'utils/documents/refund-receipt-html.js',
@@ -100,6 +102,7 @@ module.exports = {
       'tests/unit/communications-registry.test.js',
       'tests/unit/communications-registry-route.test.js',
       'tests/integration/communications-registry-postgres.test.js',
+      'tests/integration/invoice-native-amounts-postgres.test.js',
       'tests/unit/documents.test.js',
       'tests/unit/logo-base64.test.js',
       'tests/unit/pickup-proof-html.test.js',

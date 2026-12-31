@@ -127,6 +127,16 @@ describe('insertOrderRow — estimation de coût inconnue', () => {
   });
 });
 
+test('la ligne garde le prix accepté dans la monnaie du marché, NULL sans prix local', async () => {
+  jest.doMock('../../services/customs-classification', () => ({ resolveFrozenClassification: jest.fn().mockResolvedValue({}) }));
+  const client = { query: jest.fn().mockResolvedValue({ rows: [{ id: 'oi' }] }) };
+  const item = { product_id: 'p', quantity: 1, _fulfillment_source: 'IMPORT', _effective_unit_price_kmf: 14990 };
+  await insertOrderItemsWithStock(client, { productMap: { p: {} }, order: { id: 'o', reference: 'K7A78R6' }, relais: {},
+    items: [{ ...item, _market_price_snapshot: { local_effective_amount: 19987, local_currency: 'XAF' } }, item] });
+  const inserts = client.query.mock.calls.filter(([sql]) => /INSERT INTO order_items/.test(sql)).map(([, values]) => values.slice(-2));
+  expect(inserts).toEqual([[19987, 'XAF'], [null, null]]);
+});
+
 test('expose la garde commune d’allocation locale pour les commandes de remplacement', () => {
   expect(require('../../services/order-checkout-persistence').requireOrderLocalStockAllocation).toEqual(expect.any(Function));
 });

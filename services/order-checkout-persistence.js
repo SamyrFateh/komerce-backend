@@ -217,8 +217,9 @@ async function insertOrderItemsWithStock(client, { items, productMap, order, rel
          classification_defaulted,
          requested_transport_rail,
          shared_cart_item_id,
-         fulfillment_source, procure_on_order
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING id`,
+         fulfillment_source, procure_on_order,
+         market_unit_price, market_currency
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) RETURNING id`,
       [
         order.id,
         item.product_id,
@@ -245,6 +246,8 @@ async function insertOrderItemsWithStock(client, { items, productMap, order, rel
         item.shared_cart_item_id || null,
         fulfillmentSource,
         item._procure_on_order === true,
+        item._market_price_snapshot?.local_effective_amount ?? null,
+        item._market_price_snapshot?.local_currency ?? null,
       ]
     );
 

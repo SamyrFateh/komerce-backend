@@ -6,10 +6,10 @@
  * @criticality   medium
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       immutable invoice snapshot, private PDF
- * @depends       db, services/documents/legal-seller.js, services/documents/pdf-renderer.js, utils/documents/logo-base64.js
+ * @depends       db, services/documents/invoice-payments.js, services/documents/legal-seller.js, services/documents/pdf-renderer.js, utils/documents/logo-base64.js
  * @used-by       routes/invoices.js, routes/documents.js, routes/cash.js, services/documents/document-reconciliation.js, services/order-payment-confirmation.js, services/payment-cash-confirm.js, services/payment-mobile-money.js, services/payment-paypal.js, services/payment-stripe.js
  * @used-by-note  payment confirmation flows
- * @db-read       invoices, markets, mobile_money_transactions, order_items, orders, parcels, products, recipients, relais
+ * @db-read       invoices, markets, mobile_money_transactions, order_items, orders, parcels, products, recipients, relais, wallet_transactions, wallets
  * @db-write      invoices
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change, invoice_displays_actual_payment_currency
@@ -35,6 +35,7 @@
 const pool = require('../db');
 const log = require('../utils/logger').child({ module: 'invoice-service' });
 const { snapshotSeller, describeSeller } = require('./documents/legal-seller');
+const { resolvePayments, sumPayments } = require('./documents/invoice-payments');
 const { renderPdf } = require('./documents/pdf-renderer');
 const { LOGO_KOMERCE_DATA_URI } = require('../utils/documents/logo-base64');
 
@@ -65,7 +66,7 @@ class InvoiceService {
         o.id, o.reference, o.total_kmf, o.total_eur, o.cost_transport_kmf,
         o.payment_mode, o.payment_status,
         o.relais_id, o.recipient_id, o.user_id,
-        o.display_total_amount, o.display_currency,
+        o.display_total_amount, o.display_currency, o.wallet_applied_kmf,
         m.name AS market_name, m.legal_seller, m.minor_unit AS market_minor_unit,
         r.full_name AS client_name, r.phone AS client_phone,
         rel.name AS relay_name
@@ -118,21 +119,31 @@ class InvoiceService {
         currency: String(mm.currency || '').toUpperCase(),
         minorUnit,
       };
-    } else if (order.payment_mode === 'cash_relais' && order.display_total_amount != null
-      && order.display_currency && order.display_currency !== 'KMF') {
-      // Espèces d'un marché hors KMF : le client a remis exactement le montant présenté
-      // (même fait que la garde de caisse, services/cash-native-amounts.js). Aucune conversion.
-      paymentSnapshot = {
-        amount: Number(order.display_total_amount),
-        currency: String(order.display_currency).toUpperCase(),
-        minorUnit: Number(order.market_minor_unit) || 0,
-      };
     }
+
+    // Wallet : montant lu sur l'écriture de débit, dans la monnaie du wallet.
+    let wallet = null;
+    if (Number(order.wallet_applied_kmf) > 0) {
+      const { rows: [debit] } = await db.query(
+        `SELECT t.amount_kmf AS amount, w.currency
+           FROM wallet_transactions t
+           JOIN wallets w ON w.id = t.wallet_id
+          WHERE t.reference_id = $1 AND t.type = 'debit' AND t.reason = 'checkout'
+          ORDER BY t.created_at DESC LIMIT 1`,
+        [orderId]
+      );
+      if (!debit) throw new Error(`Commande ${order.reference} : débit wallet introuvable`);
+      wallet = debit;
+    }
+    const payments = resolvePayments(order, { wallet, mobileMoney: paymentSnapshot });
+    // Un paiement unique en KMF ou en EUR reste lu sur total_kmf / total_eur, comme avant.
+    const paid = sumPayments(payments);
+    if (paid && (wallet || !['KMF', 'EUR'].includes(paid.currency))) paymentSnapshot = paid;
 
     // Load items with product names
     const itemsRes = await db.query(`
       SELECT
-        oi.quantity, oi.price_kmf,
+        oi.quantity, oi.price_kmf, oi.market_unit_price, oi.market_currency,
         p.name AS product_name
       FROM order_items oi
       LEFT JOIN products p ON p.id = oi.product_id
@@ -147,7 +158,13 @@ class InvoiceService {
       // la migration 219 (chantier currency debt). Arrondir ici falsifiait
       // les lignes d'une FACTURE CLIENT — séquelle de l'époque integer.
       unit_price: Number(i.price_kmf),
-      total: Number(i.price_kmf) * i.quantity
+      total: Number(i.price_kmf) * i.quantity,
+      // Prix accepté dans la monnaie du marché ; absent des commandes antérieures.
+      ...(i.market_unit_price != null && i.market_currency ? {
+        unit_price_native: Number(i.market_unit_price),
+        total_native: Math.round(Number(i.market_unit_price) * i.quantity * 1000) / 1000,
+        currency: String(i.market_currency).toUpperCase(),
+      } : {}),
     }));
 
     // Get parcel reference if exists
@@ -174,8 +191,8 @@ class InvoiceService {
         client_name, client_phone, relay_name,
         items_snapshot, subtotal_kmf, shipping_kmf, total_kmf,
         payment_mode, payment_status, owner_user_id, total_eur,
-        payment_total_amount, payment_currency, payment_minor_unit, seller_snapshot
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+        payment_total_amount, payment_currency, payment_minor_unit, seller_snapshot, payment_breakdown
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
       ON CONFLICT (order_id) DO UPDATE SET order_id = EXCLUDED.order_id
       RETURNING *
     `, [
@@ -197,6 +214,7 @@ class InvoiceService {
       paymentSnapshot?.currency ?? null,
       paymentSnapshot?.minorUnit ?? null,
       JSON.stringify(snapshotSeller(order.legal_seller, order.market_name)),
+      JSON.stringify(payments),
     ]);
 
     const invoice = insertRes.rows[0];
@@ -281,13 +299,15 @@ class InvoiceService {
     const orderRef = opts.orderRef || invoice.order_reference || invoice._order_reference || '—';
     const parcelRef = opts.parcelRef || invoice.parcel_reference || invoice._parcel_reference || '—';
 
+    const breakdown = typeof invoice.payment_breakdown === 'string'
+      ? JSON.parse(invoice.payment_breakdown) : (invoice.payment_breakdown || []);
     const isMobileMoney = invoice.payment_mode === 'mobile_money';
-    const payIcon = invoice.payment_mode === 'cash_relais'
+    // Ce qui a réellement payé : le wallet seul n'est pas un paiement en espèces.
+    const methods = breakdown.length ? breakdown.map(p => p.method) : [invoice.payment_mode];
+    const payIcon = methods.includes('cash_relais')
       ? '&#x1F4B5;'
-      : isMobileMoney ? '&#x1F4F1;' : '&#x1F4B3;';
-    const payLabel = invoice.payment_mode === 'cash_relais'
-      ? 'Paiement Cash'
-      : isMobileMoney ? 'Paiement Mobile Money' : 'Paiement en ligne';
+      : methods.includes('mobile_money') ? '&#x1F4F1;' : '&#x1F4B3;';
+    const payLabel = methods.map(method => METHOD_LABELS[method] || 'Paiement en ligne').join(' + ');
     const statusLabel = invoice.payment_status === 'paid'
       ? 'PAYÉ'
       : String(invoice.payment_status || 'INCONNU').toUpperCase();
@@ -299,8 +319,8 @@ class InvoiceService {
     // - mobile_money : snapshot immuable invoices.payment_* alimenté depuis
     //   mobile_money_transactions. Jamais display_total_amount.
     const isEurPayment = invoice.payment_mode === 'stripe_eur' || invoice.payment_mode === 'paypal_eur';
-    const hasNativePayment = isMobileMoney || (invoice.payment_mode === 'cash_relais'
-      && invoice.payment_total_amount != null && Boolean(invoice.payment_currency));
+    const hasNativePayment = isMobileMoney
+      || (invoice.payment_total_amount != null && Boolean(invoice.payment_currency));
     const paymentMinorUnit = hasNativePayment
       ? Math.max(0, Number(invoice.payment_minor_unit) || 0)
       : isEurPayment ? 2 : 0;
@@ -310,7 +330,7 @@ class InvoiceService {
     const paymentCurrency = hasNativePayment
       ? String(invoice.payment_currency || '').toUpperCase()
       : isEurPayment ? 'EUR' : 'KMF';
-    const totalCurrencyLabel = paymentCurrency === 'EUR' ? '€' : paymentCurrency;
+    const totalCurrencyLabel = currencyLabel(paymentCurrency);
     const totalFormatted = new Intl.NumberFormat('fr-FR', {
       minimumFractionDigits: paymentMinorUnit,
       maximumFractionDigits: paymentMinorUnit,
@@ -322,7 +342,26 @@ class InvoiceService {
 
     const seller = describeSeller(invoice.seller_snapshot);
     const fmt = (n) => Number(n).toLocaleString('fr-FR');
-    const itemCurrencySuffix = paymentCurrency !== 'KMF' ? ' (KMF)' : '';
+    // Lignes dans la monnaie du marché si TOUTES l'ont ; sinon grand livre KMF, annoncé comme tel.
+    const nativeCurrency = items.length && items.every(i => i.currency && i.currency === items[0].currency)
+      ? items[0].currency : null;
+    const itemCurrency = nativeCurrency || 'KMF';
+    const printedItems = items.map(i => (nativeCurrency
+      ? { name: i.name, qty: i.qty, unit_price: i.unit_price_native, total: i.total_native }
+      : { name: i.name, qty: i.qty, unit_price: i.unit_price, total: i.total }));
+    const itemCurrencySuffix = itemCurrency !== 'KMF' || paymentCurrency !== 'KMF' ? ` (${currencyLabel(itemCurrency)})` : '';
+
+    // Paiements détaillés dès qu'il y en a plusieurs ; deux monnaies ne s'additionnent jamais.
+    const printedPayments = breakdown.map(p => ({
+      label: METHOD_LABELS[p.method] || 'Paiement en ligne',
+      amount: new Intl.NumberFormat('fr-FR', { minimumFractionDigits: p.minor_unit, maximumFractionDigits: p.minor_unit }).format(p.amount)
+        + ` ${currencyLabel(p.currency)}`,
+    }));
+    const mixedCurrencies = new Set(breakdown.map(p => p.currency)).size > 1;
+    const totalText = mixedCurrencies ? printedPayments.map(p => p.amount).join(' + ') : `${totalFormatted} ${totalCurrencyLabel}`;
+    const gross = printedItems.reduce((sum, i) => sum + Number(i.total), 0);
+    const discount = breakdown.length && !mixedCurrencies && itemCurrency === paymentCurrency && Number(gross.toFixed(3)) > totalAmount
+      ? `${fmt(Number((gross - totalAmount).toFixed(3)))} ${totalCurrencyLabel}` : null;
 
     // Snapshot machine-readable contenu DANS le HTML canonique. Le PDFKit
     // renderer le consomme sans navigateur/Chromium et reste ainsi déployable
@@ -341,10 +380,15 @@ class InvoiceService {
       total_currency_label: totalCurrencyLabel,
       created_at: invoice.created_at || null,
       seller,
-      items,
+      items: printedItems,
+      item_currency_label: currencyLabel(itemCurrency),
+      payment_label: payLabel,
+      payments: printedPayments,
+      total_text: totalText,
+      discount_text: discount,
     }), 'utf8').toString('base64');
 
-    const itemRows = items.map(i => `
+    const itemRows = printedItems.map(i => `
       <tr>
         <td>${escapeHtml(i.name)}</td>
         <td>${i.qty}</td>
@@ -424,7 +468,9 @@ body{font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.4;
     <tbody>${itemRows}</tbody>
   </table>
   <div class="totals">
-    <div class="total-row grand"><span>TOTAL PAYÉ</span><span>${totalFormatted} ${totalCurrencyLabel}</span></div>
+    ${discount ? `<div class="total-row"><span>Remise</span><span>− ${discount}</span></div>` : ''}
+    ${printedPayments.length > 1 ? printedPayments.map(p => `<div class="total-row"><span>${p.label}</span><span>${p.amount}</span></div>`).join('') : ''}
+    <div class="total-row grand"><span>TOTAL PAYÉ</span><span>${totalText}</span></div>
   </div>
   <div class="totals-note" style="font-size:9px;text-align:center;margin-bottom:8px;color:#555">
     <em>Livraison incluse — pas de frais supplémentaires</em>
@@ -447,6 +493,16 @@ body{font-family:'Courier New',Courier,monospace;font-size:12px;line-height:1.4;
 </body>
 </html>`;
   }
+}
+
+const METHOD_LABELS = {
+  cash_relais: 'Paiement Cash',
+  mobile_money: 'Paiement Mobile Money',
+  wallet: 'Wallet Komerce',
+};
+
+function currencyLabel(currency) {
+  return currency === 'EUR' ? '€' : currency;
 }
 
 function escapeHtml(str) {

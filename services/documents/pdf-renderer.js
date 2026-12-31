@@ -39,8 +39,10 @@ function safeFilename(reference) {
 }
 
 /** Les polices PDF standard ignorent l'espace fine (U+202F) et l'impriment « / » : espace insécable à la place. */
+const plainSpaces = value => String(value).replace(/\u202f/g, '\u00a0');
+
 function formatNumber(value) {
-  return Number(value).toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
+  return plainSpaces(Number(value).toLocaleString('fr-FR'));
 }
 
 const PAYMENT_LABELS = {
@@ -98,14 +100,15 @@ function renderLines(pdf, documentType, document) {
     rows.push(['Commande', document.order_reference || document._order_reference || '—']);
     rows.push(['Client', document.client_name || '—']);
     rows.push(['Relais', document.relay_name || '—']);
-    rows.push(['Paiement', PAYMENT_LABELS[document.payment_mode] || document.payment_mode || '—']);
+    rows.push(['Paiement', document.payment_label ? document.payment_label.replace('Paiement Cash', PAYMENT_LABELS.cash_relais)
+      : PAYMENT_LABELS[document.payment_mode] || document.payment_mode || '—']);
     // Le HTML canonique transmet `items` ; une facture lue en base porte `items_snapshot`.
     const lines = document.items_snapshot ?? document.items ?? [];
     const items = typeof lines === 'string' ? JSON.parse(lines || '[]') : lines;
     pdf.moveDown(0.5).font('Helvetica-Bold').text('Articles');
     items.forEach((item) => {
       pdf.font('Helvetica').fontSize(10)
-        .text(`${item.qty} × ${item.name} — ${formatAmount(item.total)}`);
+        .text(`${item.qty} × ${item.name} — ${formatNumber(item.total)} ${document.item_currency_label || 'KMF'}`);
     });
     // P4 (freeze 22-08-2026) : total_amount/total_currency_label sont déjà
     // résolus par invoice-service.js#generateHTML() selon payment_mode
@@ -113,7 +116,9 @@ function renderLines(pdf, documentType, document) {
     // fait QUE les afficher, jamais un second calcul. Ne touche pas
     // formatAmount() (partagée avec refund_receipt/wallet_receipt, hors
     // périmètre de ce correctif).
-    const totalLabel = document.total_amount != null && document.total_currency_label
+    if (document.discount_text) rows.push(['Remise', plainSpaces(document.discount_text)]);
+    if (document.payments?.length > 1) document.payments.forEach(p => rows.push([p.label, plainSpaces(p.amount)]));
+    const totalLabel = document.total_text ? plainSpaces(document.total_text) : document.total_amount != null && document.total_currency_label
       ? `${formatNumber(document.total_amount)} ${document.total_currency_label}`
       : formatAmount(document.total_kmf); // repli si le payload est ancien (facture pré-P4)
     rows.push(['Total payé', totalLabel]);
