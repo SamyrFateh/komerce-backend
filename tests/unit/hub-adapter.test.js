@@ -59,7 +59,8 @@ describe('adaptateur Hub V43', () => {
     const walk = n => { if (!n || typeof n.type !== 'string') return; if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && /^\$(caps|m)$/.test(n.object.name)) reads.add(n.property.name);
       for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); } };
     walk(ast.program);
-    expect([...reads].sort()).toEqual(['capabilities', 'destinations', 'market_code', 'markets', 'role']);
+    expect([...reads].sort()).toEqual(['capabilities', 'destinations', 'every_post', 'market_code', 'markets', 'role']);
+    reads.delete('every_post'); expect(fs.readFileSync(path.join(ROOT, 'routes', 'market-delegation-session.js'), 'utf8')).toMatch(/every_post: true/);
     for (const k of reads) expect(svc).toContain(k);
     expect(fs.readFileSync(path.join(ROOT, 'routes', 'market-delegation-session.js'), 'utf8')).toMatch(/destinations: projection\.destinations/);
   });

@@ -5,6 +5,12 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## L'administrateur tient les postes sur le site de recette — 31/12/2026 (Claude)
+
+**Responsable : Claude. Branche `claude/admin-gestes`.** Décision du propriétaire : l'administrateur doit pouvoir tout faire pour assurer les tests. Avec `KOMERCE_ENV` `staging` ou `test`, il encaisse, réceptionne et remet au relais, et passe les gardes d'exécution du Hub, sous son nom, sur un marché ACTIVE, avec trace `central_admin`. Production ou variable absente : rien ne change. Le code du client reste exigé.
+**Joué en administrateur, Chromium, banc :** `CM-CM01-CE7Y300`, encaissement, réception locale, remise.
+**Reste réservé à l'agent du relais :** contrôle d'une KomBox à l'arrivée et retours client.
+
 ## Relais vu par l'administrateur : paiements attendus — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/relais-admin`.** Constat du propriétaire : une commande neuve à payer au relais n'apparaissait pas dans Relais pour l'administrateur (liste limitée aux commandes expédiées ; relecture des paiements réservée au responsable de marché). L'administrateur la voit maintenant dans « À encaisser », en lecture : l'encaissement reste au relais ou au responsable. Vérifié en Chromium sur le banc.

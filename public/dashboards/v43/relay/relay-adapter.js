@@ -16,7 +16,13 @@
   const CONSULT = Object.freeze({ agent_relais: false, admin: true, market_operator: true });
   // Responsable de marché : gestes d'exécution relais déduits des capabilities effectives par marché (session/capabilities), jamais du rôle.
   const EXEC = Object.freeze({ receive: 'execution.parcel.receive', cash: 'execution.cash.confirm', collect: 'execution.parcel.collect' });
-  function execution($caps) {
+  function execution($caps, only = null) {
+    const held = everyMarket($caps);
+    return held && only ? Object.fromEntries(Object.entries(held).map(([key, codes]) => [key, codes.filter(code => code === only)])) : held;
+  }
+  function everyMarket($caps) {
+    // Décision propriétaire du 31/12/2026 : l'administrateur fait tous les gestes, sous son nom, là où le serveur l'annonce (every_post).
+    if ($caps.role === 'admin' && $caps.every_post === true) { const codes = marketCodes($caps).sort(); return Object.fromEntries(Object.keys(EXEC).map(key => [key, [...codes]])); }
     if ($caps.role !== 'market_operator') return null;
     const held = {};
     for (const [key, capability] of Object.entries(EXEC)) {
@@ -35,7 +41,7 @@
   }
 
   /** Fonction pure : (capacités, commandes, détails par id, incidents, tableau de bord, encaissements, dépôts, garde) -> état. */
-  function build({ caps: $caps, orders: $orders, details = {}, incidents: $inc, dashboard: $dash, collections: $col, deposits: $dep, custody, workspaces, shipments, relays = {} }) {
+  function build({ caps: $caps, orders: $orders, details = {}, incidents: $inc, dashboard: $dash, collections: $col, deposits: $dep, custody, workspaces, shipments, relays = {}, only = null }) {
     if (!$caps || !ROLES.includes($caps.role) || !Array.isArray($caps.destinations) || !$caps.destinations.includes('relay')) return { denied: true, role: $caps ? $caps.role : null };
     if ($caps.role === 'agent_relais' && !$caps.relay) return { denied: true, role: $caps.role, reason: 'relay_unassigned' };
     const product = {}, names = {}, rows = [];
@@ -95,7 +101,7 @@
       _product: product, _upstream: { orders: [], details: {} }, _session: { label: null }, _markets: [],
       _context: { consultation: CONSULT[$caps.role] !== false, market: 'KM' },
       _relay: { orders: rows, names, label, currency: currencies.size === 1 ? [...currencies][0] : null, cashLabel, cashCount: kpi ? kpi.cash_a_encaisser : null,
-        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, ...(execution($caps) ? { exec: execution($caps) } : {}), marketCodes: marketCodes($caps), relays, canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
+        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, ...(execution($caps) ? { exec: execution($caps, only) } : {}), marketCodes: marketCodes($caps), relays, canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
   }
 
   /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non disponible ». */
@@ -134,7 +140,7 @@
       orders = { orders: all, total: all.length };
     } else orders = await fetchJson('/api/relay/orders?limit=50' + scopeQuery);
     // La liste par défaut commence à l'expédition et tait les paiements attendus : on les relit pour le responsable
-    // habilité à encaisser et pour l'administrateur, qui les suit sans pouvoir encaisser à la place du relais.
+    // habilité à encaisser et pour l'administrateur.
     if (!context && (caps.role === 'admin' || execution(caps)?.cash.length)) {
       const due = await optional('/api/relay/orders?limit=100&status=pending' + scopeQuery);
       const seen = new Set((orders.orders || []).map($o => $o.id)), more = (due?.orders || []).filter($o => !seen.has($o.id));
@@ -179,7 +185,7 @@
     // Liste des relais du marché pour la session de retrait du responsable de marché : lecture existante network.read (null = non délégué, saisie conservée ; error = lecture en échec).
     const relays = {};
     for (const code of (execution(caps)?.collect || []).filter(code=>!context||code===context.market)) {
-      if (!(caps.markets || []).some(entry => entry.market_code === code && entry.capabilities?.includes('network.read'))) { relays[code] = null; continue; }
+      if (caps.role !== 'admin' && !(caps.markets || []).some(entry => entry.market_code === code && entry.capabilities?.includes('network.read'))) { relays[code] = null; continue; }
       try {
         const net = await fetchJson('/api/market-delegation/markets/' + encodeURIComponent(code) + '/network/relais');
         relays[code] = net?.market?.code === code && Array.isArray(net.relais) ? { rows: net.relais.filter(r => r && r.id && r.is_active !== false).map(r => ({ id: String(r.id), name: String(r.name || '') })) } : { error: true };
@@ -187,7 +193,7 @@
     }
     // Le serveur borne aux marchés autorisés ; quand un pays est choisi à l'écran, seules ses pertes comptent.
     const ofCountry = scoped && incidents ? { ...incidents, incidents: (incidents.incidents || []).filter($i => $i.market_code === scoped) } : incidents;
-    return build({ caps, orders, details, incidents: ofCountry, dashboard, collections, deposits, custody, workspaces, shipments, relays });
+    return build({ caps, orders, details, incidents: ofCountry, dashboard, collections, deposits, custody, workspaces, shipments, relays, only: scoped });
   }
 
   /** Marchés à lire : l'agent relais n'a que le marché de son relais affecté (caps.relay.market_code, lu serveur) ; admin / market_operator : leurs marchés autorisés. */

@@ -46,6 +46,10 @@ function safeResourceParams(params = {}) {
 // Doctrine « Hub central multi-marchés sans attribution manuelle des marchés » : le Hub central (agent_hub, dont la
 // directrice) agit sur tout marché ACTIVE sans membership marché. Aucun autre rôle n'est concerné ; le bypass est
 // annoncé par la route (centralRoles), borné au marché ACTIVE de la route et audité (source central_hub).
+// Décision propriétaire du 31/12/2026 : sur le site de recette et le banc d'essai seulement, l'administrateur tient tous les postes pour jouer les recettes,
+// sous son nom, sur un marché ACTIVE et avec trace (source central_admin). Partout ailleurs, il prouve la capability.
+const adminHoldsEveryPost = (env = process.env) => ['staging', 'test'].includes(env.KOMERCE_ENV);
+
 function attachMarketExecutionRoleFor({ capability, compatibilityRole, nativeRoles = [], forceCapability = false, centralRoles = [] }) {
   if (!String(capability || '').startsWith('execution.')) {
     throw new TypeError('execution capability requise');
@@ -63,7 +67,9 @@ function attachMarketExecutionRoleFor({ capability, compatibilityRole, nativeRol
     // admin/agent_hub/agent_relais.
     if (!forceCapability && (native.has(req.user.role) || NATIVE_OPERATIONAL_ROLES.has(req.user.role))) return next();
 
-    if (central.has(req.user.role) && isActiveWorkspaceMarket(req)) {
+    const asAdmin = req.user.role === 'admin' && adminHoldsEveryPost();
+    if ((asAdmin || central.has(req.user.role)) && isActiveWorkspaceMarket(req)) {
+      const source = asAdmin ? 'central_admin' : 'central_hub';
       try {
         await audit(db, {
           actorUserId: req.user.id,
@@ -71,7 +77,7 @@ function attachMarketExecutionRoleFor({ capability, compatibilityRole, nativeRol
           capability: null,
           action: 'EXECUTION_AUTHORIZED',
           after: {
-            source: 'central_hub',
+            source,
             market_code: req.workspaceMarket.code,
             required_capability: capability,
             method: req.method,
@@ -84,7 +90,7 @@ function attachMarketExecutionRoleFor({ capability, compatibilityRole, nativeRol
       }
       req.marketExecution = {
         capability,
-        source: 'central_hub',
+        source,
         market_id: req.workspaceMarket.id,
         market_code: req.workspaceMarket.code,
         persisted_role: req.user.role,
@@ -144,6 +150,7 @@ function attachMarketExecutionRoleFor({ capability, compatibilityRole, nativeRol
 }
 
 module.exports = {
+  adminHoldsEveryPost,
   NATIVE_OPERATIONAL_ROLES,
   attachMarketExecutionRoleFor,
   safeResourceParams,
