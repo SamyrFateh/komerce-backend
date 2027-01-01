@@ -10,7 +10,8 @@ const {
 
 describe('Security 360 route dispositions', () => {
   test('historical signal inventory is explicit and structurally valid', () => {
-    expect(Object.keys(DISPOSITIONS)).toHaveLength(50);
+    expect(Object.keys(DISPOSITIONS)).toHaveLength(51);
+    expect(DISPOSITIONS['GET /api/product-kits/public']).toMatchObject({ kind: 'EXPECTED_PUBLIC' });
     expect(DISPOSITIONS['POST /api/orders/quote-pdf']).toMatchObject({
       kind: 'EXPECTED_PUBLIC',
     });
