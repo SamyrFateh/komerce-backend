@@ -42,7 +42,7 @@
       deposits: ($w.deposits || []).map($d => ({ ref: nz($d.deposit_ref), amount: cash($d, 'amount_kmf'), method: nz($d.deposit_method), status: nz($d.status), at: nz($d.deposited_at), relay: nz($d.relais_name), agent: nz($d.agent_name) })),
       collections: ($w.collections || []).map($c => ({ order: nz($c.order_ref), amount: cash($c, 'amount_kmf'), at: nz($c.confirmed_at), relay: nz($c.relais_name) })),
       uncollected: ($w.uncollected || []).map($u => ({ order: nz($u.order_ref), amount: cash($u, 'total_kmf'), status: nz($u.status), at: nz($u.created_at), relay: nz($u.relais_name) })),
-      invoices: ($w.invoices || []).map($i => ({ number: nz($i.invoice_number), order: nz($i.order_ref), kmf: money($i.total_kmf, 'KMF'), eur: money($i.total_eur, 'EUR'), mode: nz($i.payment_mode), status: nz($i.payment_status), at: nz($i.created_at) })),
+      invoices: ($w.invoices || []).map($i => ({ number: nz($i.invoice_number), order: nz($i.order_ref), kmf: cash($i, 'total_kmf'), eur: money($i.total_eur, 'EUR'), mode: nz($i.payment_mode), status: nz($i.payment_status), at: nz($i.created_at) })),
     };
   }
   const native = $l => ($l.native || []).map($n => ({ currency: nz($n.currency), total: nz($n.total) }));

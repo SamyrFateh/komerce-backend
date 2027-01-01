@@ -113,3 +113,9 @@ describe('finance / comptabilité decision-first', () => {
     expect(source).toContain('dashboard_no_business_recompute');
   });
 });
+
+test('factures : le tableau affiche la monnaie du marché fournie par le serveur', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/finance-accounting-workspace.js'), 'utf8');
+  expect(src).toContain(": cash(row, 'total_kmf');");
+  expect(src).toContain('invoices: (payload.invoices || []).map(tag)');
+});

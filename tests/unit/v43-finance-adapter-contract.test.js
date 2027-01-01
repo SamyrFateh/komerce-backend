@@ -194,3 +194,11 @@ describe('Finance V43 : périmètre, refus, Non disponible', () => {
     }
   });
 });
+
+test('factures hors Comores : montant en monnaie locale, projeté côté serveur', () => {
+  const service = src('services/finance-accounting-workspace.js');
+  expect(service).toContain("local(row, 'total_local', same(row.native_currency, row.native_amount), row.total_kmf)");
+  expect(service).toContain('invoices, custody:');
+  expect(src('scripts/v43-front/finance-adapter.js')).toContain("kmf: cash($i, 'total_kmf')");
+  expect(src('public/dashboards/canonical/js/finance-accounting-workspace.js')).toContain(": cash(row, 'total_kmf');");
+});
