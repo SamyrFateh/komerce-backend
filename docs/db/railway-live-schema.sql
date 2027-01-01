@@ -1028,6 +1028,22 @@ $$;
 
 
 --
+-- Name: client_request_consultation_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.client_request_consultation_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.outcome IS NOT NULL OR NEW.request_id <> OLD.request_id OR NEW.supplier_id IS DISTINCT FROM OLD.supplier_id
+     OR NEW.channel <> OLD.channel OR NEW.sent_by <> OLD.sent_by OR NEW.sent_at <> OLD.sent_at THEN
+    RAISE EXCEPTION 'CLIENT_REQUEST_CONSULTATION_IMMUTABLE' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: collective_set_updated_at(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6794,6 +6810,41 @@ COMMENT ON TABLE public.client_notifications IS 'Notifications in-app essentiell
 
 
 --
+-- Name: client_request_consultations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_request_consultations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    request_id uuid NOT NULL,
+    supplier_id uuid,
+    channel text NOT NULL,
+    sent_by uuid NOT NULL,
+    sent_at timestamp with time zone DEFAULT now() NOT NULL,
+    outcome text,
+    item_label text,
+    cost_amount numeric(14,2),
+    cost_currency text,
+    weight_kg numeric(8,3),
+    delay_days integer,
+    valid_until timestamp with time zone,
+    safety_critical boolean,
+    reply_message_id uuid,
+    replied_by uuid,
+    replied_at timestamp with time zone,
+    CONSTRAINT client_request_consultations_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text, 'other'::text, 'manual'::text]))),
+    CONSTRAINT client_request_consultations_check CHECK (((supplier_id IS NULL) = (channel = 'manual'::text))),
+    CONSTRAINT client_request_consultations_check1 CHECK ((((outcome IS NULL) = (replied_at IS NULL)) AND ((outcome IS NULL) = (replied_by IS NULL)) AND ((outcome IS NULL) = (reply_message_id IS NULL)))),
+    CONSTRAINT client_request_consultations_check2 CHECK (((outcome IS DISTINCT FROM 'confirmed'::text) OR ((item_label IS NOT NULL) AND (cost_amount IS NOT NULL) AND (cost_currency IS NOT NULL) AND (weight_kg IS NOT NULL) AND (delay_days IS NOT NULL) AND (valid_until IS NOT NULL) AND (safety_critical IS NOT NULL)))),
+    CONSTRAINT client_request_consultations_cost_amount_check CHECK ((cost_amount > (0)::numeric)),
+    CONSTRAINT client_request_consultations_cost_currency_check CHECK ((cost_currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT client_request_consultations_delay_days_check CHECK (((delay_days >= 1) AND (delay_days <= 365))),
+    CONSTRAINT client_request_consultations_item_label_check CHECK (((char_length(item_label) >= 1) AND (char_length(item_label) <= 300))),
+    CONSTRAINT client_request_consultations_outcome_check CHECK ((outcome = ANY (ARRAY['confirmed'::text, 'more'::text, 'unavailable'::text]))),
+    CONSTRAINT client_request_consultations_weight_kg_check CHECK ((weight_kg > (0)::numeric))
+);
+
+
+--
 -- Name: client_requests; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6812,11 +6863,15 @@ CREATE TABLE public.client_requests (
     closed_at timestamp with time zone,
     closed_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    qualification text DEFAULT 'pending'::text NOT NULL,
+    handling text,
     CONSTRAINT client_requests_check CHECK (((motif = 'express'::text) OR ((product_id IS NULL) AND (sku_id IS NULL)))),
     CONSTRAINT client_requests_check1 CHECK (((sku_id IS NULL) OR (product_id IS NOT NULL))),
     CONSTRAINT client_requests_check2 CHECK (((status = 'closed'::text) = ((closed_at IS NOT NULL) AND (closed_by IS NOT NULL)))),
     CONSTRAINT client_requests_check3 CHECK (((status = 'closed'::text) OR ((closed_at IS NULL) AND (closed_by IS NULL)))),
+    CONSTRAINT client_requests_handling_check CHECK ((handling = ANY (ARRAY['manual'::text, 'supplier'::text]))),
     CONSTRAINT client_requests_motif_check CHECK ((motif = ANY (ARRAY['auto_parts'::text, 'express'::text, 'other'::text]))),
+    CONSTRAINT client_requests_qualification_check CHECK ((qualification = ANY (ARRAY['pending'::text, 'more'::text, 'sufficient'::text]))),
     CONSTRAINT client_requests_status_check CHECK ((status = ANY (ARRAY['new'::text, 'in_progress'::text, 'closed'::text]))),
     CONSTRAINT client_requests_verified_callback_phone_check CHECK ((verified_callback_phone ~ '^\+[0-9]{8,15}$'::text))
 );
@@ -6895,7 +6950,7 @@ CREATE TABLE public.conversation_messages (
     CONSTRAINT conversation_messages_check CHECK (((author_side <> 'client'::text) OR ((visibility = 'client'::text) AND (event_type = 'message'::text)))),
     CONSTRAINT conversation_messages_check1 CHECK (((event_type = 'message'::text) OR ((visibility = 'internal'::text) AND (author_side = 'staff'::text)))),
     CONSTRAINT conversation_messages_check2 CHECK (((visibility = 'client'::text) OR (read_by_client_at IS NULL))),
-    CONSTRAINT conversation_messages_event_type_check CHECK ((event_type = ANY (ARRAY['message'::text, 'hub_shared'::text, 'hub_revoked'::text, 'started'::text, 'closed'::text, 'reopened'::text, 'callback'::text]))),
+    CONSTRAINT conversation_messages_event_type_check CHECK ((event_type = ANY (ARRAY['message'::text, 'hub_shared'::text, 'hub_revoked'::text, 'started'::text, 'closed'::text, 'reopened'::text, 'callback'::text, 'qualified'::text, 'forwarded'::text, 'supplier_reply'::text]))),
     CONSTRAINT conversation_messages_subject_type_check CHECK ((subject_type = 'client_request'::text)),
     CONSTRAINT conversation_messages_visibility_check CHECK ((visibility = ANY (ARRAY['client'::text, 'internal'::text])))
 );
@@ -17288,6 +17343,14 @@ ALTER TABLE ONLY public.client_notifications
 
 
 --
+-- Name: client_request_consultations client_request_consultations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: client_requests client_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -20305,6 +20368,13 @@ CREATE INDEX catalog_sheet_revisions_history ON public.catalog_sheet_revisions U
 --
 
 CREATE UNIQUE INDEX catalog_sheet_revisions_one_draft ON public.catalog_sheet_revisions USING btree (product_id) WHERE (applied_at IS NULL);
+
+
+--
+-- Name: client_request_consultations_request_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX client_request_consultations_request_idx ON public.client_request_consultations USING btree (request_id, sent_at DESC, id);
 
 
 --
@@ -25348,6 +25418,13 @@ CREATE TRIGGER trg_check_parcel_item_qty BEFORE INSERT OR UPDATE ON public.parce
 
 
 --
+-- Name: client_request_consultations trg_client_request_consultation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_client_request_consultation_guard BEFORE UPDATE ON public.client_request_consultations FOR EACH ROW EXECUTE FUNCTION public.client_request_consultation_guard();
+
+
+--
 -- Name: refunds trg_completed_cash_refund_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -26988,6 +27065,46 @@ ALTER TABLE ONLY public.charges
 
 ALTER TABLE ONLY public.client_notifications
     ADD CONSTRAINT client_notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_replied_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_replied_by_fkey FOREIGN KEY (replied_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_reply_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_reply_message_id_fkey FOREIGN KEY (reply_message_id) REFERENCES public.conversation_messages(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_request_id_fkey FOREIGN KEY (request_id) REFERENCES public.client_requests(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_sent_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_sent_by_fkey FOREIGN KEY (sent_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id) ON DELETE RESTRICT;
 
 
 --
