@@ -83,6 +83,10 @@ const DISPOSITIONS = Object.freeze({
   },
 
   // ── Catalogue / découverte publique ───────────────────────────────────────
+  'GET /api/product-kits/public': {
+    kind: 'EXPECTED_PUBLIC', evidence: 'routes/product-kits.js; tests/unit/product-kits.test.js',
+    rationale: 'Assemblages autour d’un article public : seuls des produits déjà visibles en boutique, au prix local, sans auteur, client ni nombre de commandes.',
+  },
   'GET /api/boutique/suggestions': {
     kind: 'EXPECTED_PUBLIC', evidence: 'routes/boutique-suggestions.js',
     rationale: 'Suggestions de découverte de la boutique, nécessaires avant authentification.',

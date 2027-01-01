@@ -43,14 +43,17 @@ module.exports = {
     js: [
       '../js/b-modal-suggestions.js',
       '../js/b-pdp-curation-suggestions.js',
+      '../js/b-pdp-kit.js',
     ],
     css: [
       '../css/modal-product-polish.css',
+      '../css/pdp-kit.css',
       '../css/modal-suggestion-card-polish.css',
       '../css/modal-suggestion-filter.css',
     ],
     tests: [
       '../tests/unit/b-modal-suggestions.test.js',
+      '../tests/unit/b-pdp-kit.test.js',
     ],
   },
 
@@ -63,9 +66,11 @@ module.exports = {
     internalApi: [
       'b-modal-suggestions.js (partagé avec modal-product)',
       'b-pdp-curation-suggestions.js',
+      'b-pdp-kit.js / setupPdpKit',
       'modal-product-polish.css (géométrie stable + / stepper et rythme du rail modal)',
     ],
     consumes: [
+      'catalog — GET /api/product-kits/public : assemblages autour d un article, prix et visibilité décidés par le serveur',
       'platform-ops — b-modal-suggestions.js et b-pdp-curation-suggestions.js consomment bus, store, scroll-owner et utilitaires UI',
       'orders — b-modal-suggestions.js consomme uniquement cart-public-api.js pour ajout/retrait, résumé et ouverture du panier',
     ],

@@ -85,6 +85,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-desktop-global-cart-access.js` | 0 | 1 | 0/0 | Modal produit, Side-cart desktop, Panier |
 | `b-desktop-sidebar.js` | 1 | 0 | 0/1 | Chips catégories |
 | `b-help.js` | 1 | 0 | 0/0 | — |
+| `b-pdp-kit.js` | 1 | 0 | 2/0 | Modal produit |
 | `b-store.js` | 0 | 1 | 1/2 | Modal produit, Panier, Grille produits, Hero |
 | `b-withdrawals.js` | 1 | 0 | 0/0 | — |
 | `local-stock-badge-mount.js` | 1 | 0 | 2/0 | Modal produit |
@@ -122,6 +123,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | modal-shell.css | 900px, 899px, 1200px | 🔴 899px |
 | notifications.css | 899px | 🔴 899px |
 | on-demand.css | 899px | 🔴 899px |
+| pdp-kit.css | 899px | 🔴 899px |
 | products.css | 900px, 1200px, 899px | 🔴 899px |
 | reset.css | 900px, 899px | 🔴 899px |
 | service-detail.css | 899px, 900px | 🔴 899px |
@@ -171,9 +173,9 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | Indicateur | Valeur | Cible |
 |------------|:------:|:-----:|
 | Composants en multipropriété CSS | 8 | 0 |
-| Modules JS écrivant le DOM | 53 | ≤ 5 |
+| Modules JS écrivant le DOM | 54 | ≤ 5 |
 | Breakpoints distincts | 5 | ≤ 2 |
-| Violations breakpoint | 28 | 0 |
+| Violations breakpoint | 29 | 0 |
 | `!important` | 17 | < 5 |
 
 *Quand toutes les cibles sont vertes, la boutique est sous contrôle : chaque composant a un owner unique et un seul système de breakpoints.*

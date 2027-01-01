@@ -242,13 +242,13 @@ const formulaire = { currencies: ['EUR'], shelves: [{ category: 'maison', catego
 const vente = (...refs) => ({ ready_to_sell: { pagination: { page: 1, total: refs.length, has_more: false }, items: refs.map((ref, i) => ({ product_id: 'p' + i, product_ref: ref, product_name: 'Produit ' + ref, image_url: null, can_approve: true, decision_state: { key: 'REVIEW' }, proposed_price: { amount: 6653.3, currency: 'XAF' } })) } });
 const brouillon = { id: 'd1', name: 'Kasaka', updated_at: '2027-01-01T10:00:00Z', mine: true, destination: 'HUB', photos: 2 };
 
-test('Tableau de la Direction : Hub et pays réunis, chaque carte mène à sa fiche puis revient au tableau', async ({ page }) => {
+test('Tableau de la Direction : Hub et pays réunis, chaque carte mène à sa fiche puis revient à la même étape', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const sortie = (key, name) => ({ key, label: 'Local · ' + name, can_finish: true, currencies: ['XAF'], base: '/api/market-delegation/markets/' + key + '/local-products', review_base: '/api/market-delegation/markets/' + key + '/local-products/review' });
   await open(page, {
     '/product-sheet/form': formulaire, '/local-products/form': formulaire,
     '/product-sheet-drafts': { drafts: [brouillon] },
-    '/product-sheet-drafts/destinations': { destinations: [{ key: 'HUB', label: 'Hub', can_finish: true, currencies: ['EUR'], base: '/h', review_base: '/h' }, sortie('CM', 'Cameroun'), sortie('CG', 'Congo')] },
+    '/product-sheet-drafts/destinations': { destinations: [{ key: 'HUB', label: 'Hub', can_finish: true, currencies: ['EUR'], base: '/h', review_base: '/h' }, sortie('CM', 'Cameroun'), sortie('CG', 'Congo'), sortie('QZ', 'E2E-CASH Market 37fe6d')] },
     'workspaces/catalog/to-validate?view': { counts: { todo: 1 }, items: [{ product_ref: 'KPR-H', name: 'Lampe Hub' }] },
     'to-validate/KPR-H': { ...aVerifier, product_ref: 'KPR-H', name: 'Lampe Hub' },
     'CM/local-products/review?view': { counts: { todo: 0 }, items: [] },
@@ -256,49 +256,92 @@ test('Tableau de la Direction : Hub et pays réunis, chaque carte mène à sa fi
     'CG/local-products/review/KPR-L': { ...aVerifier, product_ref: 'KPR-L', name: 'Panier local' },
     'CM/catalog/exposure': vente('KPR-V'), 'CG/catalog/exposure': vente('KPR-V', 'KPR-W'),
   }, 'mount', 'board');
-  const col = name => page.getByRole('region', { name, exact: true }), atelier = page.getByRole('button', { name: 'Atelier', exact: true });
-  await expect(atelier).toHaveAttribute('aria-pressed', 'true');
-  await expect(col('En cours').locator('article')).toContainText(['KasakaHub']);
-  await expect(col('À valider').getByRole('heading')).toHaveText('À valider 2');
-  await expect(col('Mise en vente').locator('article')).toHaveCount(2);
-  await expect(col('Mise en vente').locator('article').first().getByRole('button')).toHaveText(['Cameroun', 'Congo']);
+  const etape = name => page.getByRole('group', { name: 'Étapes' }).getByRole('button', { name }), cartes = page.locator('.tv-tile');
+  await expect(page.getByRole('button', { name: 'Fiches', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // On arrive sur la première étape qui attend un geste ; aucun onglet ne la répète.
+  await expect(etape('En cours')).toHaveAttribute('aria-pressed', 'true');
+  await expect(cartes).toContainText(['Kasaka']);
+  await expect(page.getByRole('button', { name: /^À valider/ })).toHaveCount(1);
   await expect(page.locator('.tv-started')).toBeHidden();
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
-  // Une fiche du Hub, puis une fiche locale, puis un prix : la fermeture ramène toujours au tableau.
+  await etape('À valider').click();
+  await expect(etape('À valider')).toHaveText('À valider2');
+  await expect(cartes).toHaveCount(2);
+  // Toute la carte ouvre la fiche ; la fermeture ramène à la même étape. Hub, pays, puis prix.
   await page.getByRole('button', { name: 'Vérifier : Lampe Hub' }).click();
   await expect(page.locator('.tv-sheet-dialog')).toContainText('KPR-H');
   await page.locator('.tv-sheet-header .tv-back').click();
-  await expect(col('À valider').locator('article')).toHaveCount(2);
+  await expect(etape('À valider')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Vérifier : Panier local' }).click();
   await expect(page.locator('.tv-sheet-dialog')).toContainText('KPR-L');
   await page.locator('.tv-sheet-header .tv-back').click();
-  await expect(col('À valider').locator('article')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Congo : Produit KPR-W' }).click();
+  await expect(cartes).toHaveCount(2);
+  await etape('Prix à fixer').click();
+  await expect(cartes.first().locator('.tv-tile-more button')).toHaveText(['Cameroun', 'Congo']);
+  await expect(page.getByText('E2E-CASH')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fixer le prix · Congo : Produit KPR-W' }).click();
   await expect(page.locator('.tv-sheet-dialog')).toContainText('KPR-W');
   await page.locator('.tv-sheet-header .tv-back').click();
-  await expect(col('Mise en vente').locator('article')).toHaveCount(2);
+  await expect(etape('Prix à fixer')).toHaveAttribute('aria-pressed', 'true');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-m.png') });
-  await page.getByRole('button', { name: /^À valider · / }).click();
-  await expect(page.locator('.tv-board')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Validés/ }).click();
+  await expect(page.locator('.tv-tiles')).toHaveCount(0);
   expect(await page.evaluate(() => window.writes)).toEqual([]);
 });
 
-test('Tableau du responsable : ses fiches, ses validations, ses prix ; une colonne en panne n’arrête pas les autres', async ({ page }) => {
+test('Tableau du responsable : ses fiches, ses validations, ses prix ; une étape en panne n’arrête pas les autres', async ({ page }) => {
   await open(page, {
     '/local-products/form': formulaire, '/product-sheet-drafts': { drafts: [] },
     '/product-sheet-drafts/destinations': { destinations: [{ key: 'CM', label: 'Local · Cameroun', can_finish: true, currencies: ['XAF'], base: '/l', review_base: '/l' }] },
     'CM/local-products/review?view': { counts: { todo: 1 } },
     'CM/catalog/exposure': vente('KPR-V'),
   }, 'mountMarket', 'board');
-  const col = name => page.getByRole('region', { name, exact: true });
-  await expect(col('En cours')).toContainText('Aucune fiche commencée.');
-  await expect(col('À valider').getByRole('alert')).toBeVisible();
+  const etape = name => page.getByRole('group', { name: 'Étapes' }).getByRole('button', { name });
+  await expect(etape('Prix à fixer')).toHaveAttribute('aria-pressed', 'true');
+  await expect(etape('À valider')).toHaveText('À valider!');
   await page.getByRole('button', { name: 'Fixer le prix : Produit KPR-V' }).click();
   await expect(page.locator('.tv-sheet-dialog')).toContainText('KPR-V');
   await page.locator('.tv-sheet-header .tv-back').click();
-  await expect(col('Mise en vente').locator('article')).toHaveCount(1);
+  await expect(page.locator('.tv-tile')).toHaveCount(1);
+  await etape('En cours').click();
+  await expect(page.getByText('Aucune fiche commencée.')).toBeVisible();
+});
+
+test('Kits : on part d’un article, on ajoute ce qui va avec, on choisit les pays', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const prix = (CM, CG) => ({ ...(CM ? { CM: { amount: CM, currency: 'XAF' } } : {}), ...(CG ? { CG: { amount: CG, currency: 'XAF' } } : {}) });
+  const marches = [{ code: 'CM', name: 'Cameroun', currency: 'XAF' }, { code: 'CG', name: 'Congo', currency: 'XAF' }];
+  const robe = { product_id: 'r', product_ref: 'KPR-R', name: 'Robe brodée', image_url: null, prices: prix(31000, 30000) }, voile = { product_id: 'v', product_ref: 'KPR-V', name: 'Voile', image_url: null, prices: prix(0, 10000) };
+  await open(page, {
+    '/product-sheet/form': formulaire, '/to-validate?view': { counts: { todo: 0 }, items: [] },
+    '/api/product-kits': { kits: [{ id: 'k0', kit_ref: 'KIT-A', name: 'Dot', items: 3, markets: ['CG'], mine: true }], markets: marches },
+    '/api/product-kits/products': { products: [robe] }, '/api/product-kits/together': { products: [{ ...voile, orders: 4 }] },
+    'POST /api/product-kits': { published: ['CG'] },
+  }, 'mount');
+  await page.addScriptTag({ path: join(base, 'kits.js') });
+  await page.evaluate(() => { crypto.randomUUID ||= () => 'nouveau'; });
+  await page.getByRole('button', { name: 'Kits', exact: true }).click();
+  await expect(page.locator('.tv-tile')).toContainText('En vente : CG');
+  await page.locator('[data-geste="kit.creer"]').click();
+  await page.getByRole('searchbox', { name: 'Partir d’un article' }).fill('robe');
+  await page.getByRole('button', { name: 'Ajouter Robe brodée' }).click();
+  // Ce que les clients prennent déjà avec cet article.
+  await expect(page.getByText('4 commandes')).toBeVisible();
+  await page.getByRole('button', { name: 'Ajouter Voile' }).click();
+  await page.getByRole('button', { name: 'Une unité de plus : Voile' }).click();
+  await expect(page.getByLabel(/Cameroun/)).toBeDisabled();
+  await expect(page.locator('.tv-kit fieldset')).toContainText(/Congo · 50\s000 XAF/);
+  await page.getByLabel('Nom du kit').fill('Mariage');
+  await page.getByLabel(/Congo/).check();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-kit.png') });
+  await page.getByRole('button', { name: 'Enregistrer et mettre en vente' }).click();
+  await expect(page.getByText('Kit en vente : CG.')).toBeVisible();
+  const [[, url, body]] = await page.evaluate(() => window.writes);
+  expect(url).toMatch(/^product-kits\//);
+  expect(body).toEqual({ revision: 0, name: 'Mariage', description: '', published: ['CG'], items: [{ product_id: 'r', quantity: 1, included: true }, { product_id: 'v', quantity: 2, included: true }] });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[data-geste="kit.creer"]').click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('Atelier partagé : brouillon repris sur un autre appareil, sortie Hub ou Local choisie à la fin, rien d’écrasé', async ({ page }) => {

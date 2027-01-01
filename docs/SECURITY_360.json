@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2027-01-01T16:46:29.968Z",
+  "generatedAt": "2027-01-01T20:17:58.068Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1133,
-    "protected": 1076,
-    "public": 57,
+    "total": 1140,
+    "protected": 1082,
+    "public": 58,
     "unprotected": 0,
     "admin_no_guard": 0,
     "unknown": 0
@@ -196,6 +196,12 @@
       "kind": "EXPECTED_PUBLIC",
       "evidence": "routes/payments-paypal.js; tests/unit/payments-paypal.test.js; features/payments.feature.js",
       "rationale": "Étape PayPal du checkout navigateur ; l’autorité montant/commande est résolue côté serveur, pas depuis le client."
+    },
+    {
+      "key": "GET /api/product-kits/public",
+      "kind": "EXPECTED_PUBLIC",
+      "evidence": "routes/product-kits.js; tests/unit/product-kits.test.js",
+      "rationale": "Assemblages autour d’un article public : seuls des produits déjà visibles en boutique, au prix local, sans auteur, client ni nombre de commandes."
     },
     {
       "key": "GET /api/products/{id}/detail",
@@ -6749,6 +6755,41 @@
       "roles": [
         "admin"
       ]
+    },
+    {
+      "key": "DELETE /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/products",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/public",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/together",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "DELETE /api/product-sheet-drafts/{id}/files/{key}",

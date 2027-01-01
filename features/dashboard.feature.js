@@ -733,6 +733,7 @@ module.exports = {
       'dashboards/v44/bridge/hub-desk.js',
       'dashboards/v44/bridge/shipment-steps.js',
       'dashboards/v44/bridge/to-validate.js',
+      'dashboards/v44/bridge/kits.js',
       'dashboards/v44/bridge/offer-continuity.js',
       'dashboards/v43/v43-boot.js',
       'dashboards/v43/purchase/index.html',

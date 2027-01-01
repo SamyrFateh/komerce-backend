@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2027-01-01T18:42:15.878Z",
+  "generatedAt": "2027-01-01T20:18:00.568Z",
   "sources": {
     "backend": {
-      "nodes": 2646
+      "nodes": 2656
     },
     "boutique": {
-      "modules": 117,
-      "endpoints": 72
+      "modules": 118,
+      "endpoints": 73
     },
     "dashboards": {
       "modules": 35,
@@ -14,11 +14,11 @@
       "canonicalEdges": 399
     },
     "contract": {
-      "endpoints": 1034
+      "endpoints": 1039
     }
   },
   "summary": {
-    "endpointsConsumed": 216,
+    "endpointsConsumed": 217,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -502,6 +502,19 @@
       "tables": [
         "orders"
       ]
+    },
+    "/api/product-kits/public": {
+      "boutique": [
+        "b-pdp-kit"
+      ],
+      "dashboards": [],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/product-kits.js",
+      "services": [
+        "services/product-kit-service.js"
+      ],
+      "tables": []
     },
     "/api/shared-carts/from-cart-items": {
       "boutique": [
