@@ -210,7 +210,7 @@ test('Rien ne se perd : brouillon toujours proposé, ce qui manque est dit, la f
   await create.click();
   await expect(page.locator('.tv-sheet-footer .tv-status')).toHaveText('Il manque : le prix d’achat, la facture ou le reçu. Votre saisie est gardée.');
   await expect(page.getByLabel(/Prix d’achat, une pièce/)).toBeFocused();
-  expect(await page.evaluate(() => window.sent)).toBeUndefined();
+  expect(await page.evaluate(() => window.sent?.name)).toBeUndefined();
   await draft.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.tv-started')).toContainText('Kasaka');
@@ -688,4 +688,44 @@ test('Fournisseur : mêmes blocs à la création Hub et locale, préremplis avec
  await rubrique(page,'Produit');await page.locator('select[name=shelf]').selectOption('maison|deco');await rubrique(page,'Logistique');
  // Le poids moyen est une indication : le champ reste vide.
  await expect(page.getByText('Laissé vide, le poids sera estimé à 400 g · Douane proposée : Décoration')).toBeVisible();await expect(page.locator('[name=weight_g]')).toHaveValue('');
+});
+
+test('Mettre en vente : valeurs obligatoires signalées, puis fiche, validation et prix en un seul geste', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const country = (key, label) => ({ key, label: 'Local · ' + label, can_finish: true, currencies: ['XAF'], base: '/api/l/' + key, review_base: '/api/l/' + key + '/review' });
+  await open(page, {
+    '/product-sheet/form': { currencies: ['EUR'], shelves: [{ category: 'mode', category_label: 'Mode', subcategory: 'robe', label: 'Robes', customs_label: null, estimated_weight_kg: null }], customs: [{ key: 'textile', label: 'Textile' }], suppliers: [{ id: 's1', name: 'Atelier', used: true, currency: 'EUR' }] },
+    '/product-sheet-drafts': { drafts: [] },
+    '/product-sheet-drafts/destinations': { destinations: [{ key: 'HUB', label: 'Hub', can_finish: true, currencies: ['EUR'], base: '/h', review_base: '/h' }, country('CM', 'Cameroun'), country('CG', 'Congo'), country('ZZ', 'E2E Zone')] },
+    '/to-validate?view': { counts: { todo: 0 }, items: [] }, '/to-validate/KPR-9': { product_ref: 'KPR-9', facts: [pic], customs: { options: [], value: '' }, description: 'Kazaka.' },
+    'POST /product-sheet': { ok: true },
+  }, 'mount');
+  await page.evaluate(() => { const next = window.fetch; window.fetch = async (url, o = {}) => (o.body instanceof FormData && url.endsWith('/product-sheet') ? (await next(url, o), { ok: true, status: 201, json: async () => ({ result: { status: 'TO_APPROVE', product_ref: 'KPR-9', product_id: 'p9' } }) }) : next(url, o)); });
+  await page.addScriptTag({ path: join(base, 'sell-now.js') });
+  await page.locator('[data-geste="fiche.creer"]').first().click();
+  const needs = page.locator('.tv-needs button'), sell = page.getByRole('button', { name: 'Mettre en vente', exact: true });
+  await expect(needs).toHaveText(['Nom commercial', 'Rayon', 'Photo', 'Prix d’achat', 'Nombre de pièces', 'Facture ou reçu', 'Prix de vente', 'Vérification des photos']);
+  await page.getByLabel('Nom commercial').fill('Kazaka');
+  await page.locator('select[name=shelf]').selectOption('mode|robe');
+  await expect(needs.filter({ hasText: 'Poids' })).toHaveCount(1);
+  await page.locator('[data-files=photos]').setInputFiles([image('kazaka.png')]);
+  // Cliquer sur ce qui manque mène au champ.
+  await needs.filter({ hasText: 'Prix d’achat' }).click();
+  await expect(page.getByLabel(/Prix d’achat, une pièce/)).toBeFocused();
+  await page.getByLabel(/Prix d’achat, une pièce/).fill('20'); await page.getByLabel('Nombre de pièces achetées').fill('3'); await page.getByLabel('N° de facture ou de reçu').fill('F-1');
+  await sell.click();
+  expect(await page.evaluate(() => window.sent?.name)).toBeUndefined();
+  await rubrique(page, 'Prix');
+  await expect(page.getByLabel(/E2E/)).toHaveCount(0);
+  await page.getByLabel('Cameroun (XAF)').fill('25 000'); await page.getByLabel('Congo (XAF)').fill('3000');
+  await rubrique(page, 'Logistique');
+  await page.getByLabel(/Poids d’une pièce/).fill('400'); await page.locator('select[name=customs_category]').selectOption('textile');
+  await page.getByLabel(/J’ai vérifié les photos/).check();
+  await expect(page.getByText('Tout est rempli : la fiche peut être mise en vente.')).toBeVisible();
+  await sell.click();
+  await expect(page.getByText(/Kazaka est en vente : Cameroun \(25.000 XAF\)\. Reste à fixer le prix\. Congo : À perte/).first()).toBeVisible();
+  const writes = (await page.evaluate(() => window.writes)).filter(([, url]) => !url.startsWith('product-sheet-drafts'));
+  expect(writes.map(([, url]) => url.replace(/^.*workspaces\//, ''))).toEqual(['catalog/to-validate/KPR-9/validate', 'pricing/market/CM/products/KPR-9/local-price', 'pricing/market/CM/products/KPR-9/local-price/activate']);
+  expect(writes[0][2]).toMatchObject({ name: 'Kazaka', customs_category: 'textile', photos_without_text: true, facts: ['sun'] });
+  expect(writes[1][2].amount).toBe(25000);
 });

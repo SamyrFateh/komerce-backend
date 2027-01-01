@@ -52,7 +52,10 @@ async function readForm(actor) {
          FROM sourcing_candidates WHERE supplier_id = ANY($1::uuid[]) GROUP BY supplier_id`, [owned.map(s => s.supplier_id)]) : { rows: [] };
     const past = new Map(used.map(r => [r.supplier_id, r])), age = s => Number(past.get(s.supplier_id)?.last_at || 0);
     const currencies = market ? [market.currency] : CENTRAL_CURRENCIES;
-    return { currencies, shelves, suppliers: [...owned].sort((a, b) => age(b) - age(a)).map(s => {
+    // Pour mettre en vente depuis la fiche : le relais où sont les pièces (local), la douane quand le rayon n'en propose pas (Hub).
+    const extra = market ? { relais: (await client.query('SELECT r.id, r.name FROM relais r JOIN markets m ON m.id = r.market_id WHERE m.code = $1 AND r.is_active = TRUE ORDER BY r.name', [String(actor.marketCode).toUpperCase()])).rows }
+      : { customs: (await client.query('SELECT key, label FROM customs_categories WHERE is_active = TRUE ORDER BY display_order, label')).rows };
+    return { ...extra, currencies, shelves, suppliers: [...owned].sort((a, b) => age(b) - age(a)).map(s => {
       const last = past.get(s.supplier_id);
       return { id: s.supplier_id, name: s.name, phone: s.contact_phone || null, used: Boolean(last), currency: currencies.includes(last?.currency) ? last.currency : null };
     }) };

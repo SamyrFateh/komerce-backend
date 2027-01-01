@@ -6984,6 +6984,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/sell-now.js",
+        "resolvedPath": "public/dashboards/v44/bridge/sell-now.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/offer-continuity.js",
         "resolvedPath": "public/dashboards/v44/bridge/offer-continuity.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -63867,7 +63874,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2919
+        "filesObserved": 2920
       },
       "boutique": {
         "filesObserved": 236,
