@@ -416,6 +416,17 @@ body.cart-open .k-hero { pointer-events: none; }
 .k-secondary-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 10px 0 2px; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; }
 .k-secondary-back span { font-size: 22px; line-height: 1; margin-top: -3px; }
 .k-secondary-back:hover { color: var(--text); }
+.k-secondary-back b { font-weight: inherit; }
+.k-secondary-title { display: none; }
+@media (max-width: 899px) {
+  #k-secondary-home:not([hidden]) { display: flex; align-items: center; gap: 2px; padding-block: 0; }
+  .k-secondary-back { width: 44px; margin: 0; padding: 0; justify-content: center; }
+  .k-secondary-back b { display: none; }
+  .k-secondary-back span { font-size: 28px; }
+  .k-secondary-title { display: block; margin: 0; font-size: 19px; font-weight: 700; color: var(--text); }
+  .k-fav-view, .k-track-view { padding-top: 4px; }
+  .k-secondary-page-head h2, .k-secondary-page-eyebrow, .k-kmc-header { display: none; }
+}
 .k-track-orders-panel h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
 
 .k-order-card { background: var(--white); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 6px var(--overlay-black-sm); }

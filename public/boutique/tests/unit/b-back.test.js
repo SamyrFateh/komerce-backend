@@ -77,3 +77,16 @@ test('fiche qui cède sa place au panier : pas d’étape morte', async () => {
   await phoneBack();
   expect(window.history.state).toEqual({ base: true });
 });
+
+test('Mon Komerce sur téléphone : « Mon compte » ramène à « Mes demandes », puis à l’écran d’avant', async () => {
+  const base = window.history.state;
+  document.body.insertAdjacentHTML('beforeend', '<div class="k-komerce-view show" data-space="account"><button data-kmc-space="requests"></button></div>');
+  const view = document.querySelector('.k-komerce-view');
+  view.querySelector('button').onclick = () => { view.dataset.space = 'requests'; document.body.classList.remove('k-kmc-account'); };
+  document.body.classList.add('k-kmc-account'); await wait();
+  expect(layer()).toBe('account-space');
+  await phoneBack();
+  expect(view.dataset.space).toBe('requests');
+  expect(window.history.state).toEqual(base);
+  view.remove();
+});

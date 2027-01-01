@@ -32,6 +32,8 @@ const LAYERS = [
     dom.searchInput.blur();
   } },
   { id: 'tab', external: true, isOpen: () => /\bk-view-(?!shop\b)/.test(document.body.className) },
+  // Mon Komerce sur téléphone : « Mon compte » ramène d'abord à « Mes demandes ».
+  { id: 'account-space', isOpen: () => Boolean($('.k-komerce-view.show[data-space="account"]')) && document.body.classList.contains('k-kmc-account'), close: () => press('[data-kmc-space="requests"]') },
   { id: 'product', external: true, isOpen: () => Boolean(dom.modalOverlay?.classList.contains('open')) },
   { id: 'size-guide', isOpen: () => Boolean($('.k-sg-overlay.is-open')), close: () => press('.k-sg-close') },
   { id: 'cart', isOpen: () => Boolean(dom.cartDrawer?.classList.contains('open')), close: () => press('#k-cart-close') },

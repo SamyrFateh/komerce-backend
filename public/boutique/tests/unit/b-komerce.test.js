@@ -266,6 +266,8 @@ describe('openMonKomerce — documents privés', () => {
     view.querySelector('[data-kmc-space="requests"]').click();
     await openMonKomerce({ focus: 'wallet' });
     expect(view.dataset.space).toBe('account');
+    await openMonKomerce();
+    expect(view.dataset.space).toBe('requests');
   });
 
   it('sans session, l’invitation à s’identifier n’est jamais repliée', async () => {
