@@ -15,6 +15,13 @@ describe('conversation channel policy',()=>{
     expect(()=>svc.prepare({scope:'client',visibility:'client',body:'a'.repeat(2001)})).toThrow('CONVERSATION_TEXT_INVALID');
     expect(()=>svc.prepare({scope:'client',visibility:'client',files:Array(7).fill({})})).toThrow('CONVERSATION_TOO_MANY_PHOTOS');
   });
+  test('only a supplier answer may carry photos among internal events, and only from the market',()=>{
+    const files=[{}],event=(scope,visibility,eventType)=>()=>svc.prepare({scope,visibility,eventType,files,body:'x'});
+    expect(event('market','internal','forwarded')).toThrow('CONVERSATION_EVENT_FORBIDDEN');
+    expect(event('market','client','supplier_reply')).toThrow('CONVERSATION_EVENT_FORBIDDEN');
+    expect(event('hub','internal','supplier_reply')).toThrow('CONVERSATION_EVENT_FORBIDDEN');
+    expect(event('market','internal','supplier_reply')).not.toThrow('CONVERSATION_EVENT_FORBIDDEN');
+  });
   test('closed dossier fails before any write',async()=>{
     const q={query:jest.fn()};
     await expect(svc.append(q,{request:{...request,status:'closed'},actorId,scope:'client',visibility:'client',body:'test'})).rejects.toMatchObject({status:409});
