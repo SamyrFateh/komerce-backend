@@ -22648,7 +22648,7 @@
       ],
       "depends": [
         "services/financial-journal.js",
-        "services/cash-native-amounts.js"
+        "services/fx-authority.js"
       ],
       "usedBy": [
         "routes/admin-finance-accounting-workspace.js",
@@ -92125,9 +92125,9 @@
     },
     {
       "from": "services/financial-journal-reporting.js",
-      "to": "services/cash-native-amounts.js",
+      "to": "services/fx-authority.js",
       "type": "depends",
-      "label": "services/cash-native-amounts.js"
+      "label": "services/fx-authority.js"
     },
     {
       "from": "routes/admin-finance-accounting-workspace.js",
@@ -148987,7 +148987,6 @@
         "impact:payment",
         "services/cash-deposit-service.js",
         "services/finance-accounting-workspace.js",
-        "services/financial-journal-reporting.js",
         "services/fx-authority.js"
       ]
     },
@@ -156402,7 +156401,7 @@
       "purpose": null,
       "directDependsOn": [
         "services/financial-journal.js",
-        "services/cash-native-amounts.js"
+        "services/fx-authority.js"
       ],
       "directUsedBy": [
         "routes/admin-finance-accounting-workspace.js",
@@ -156453,10 +156452,10 @@
         "impact:dashboards",
         "impact:finance",
         "routes/admin-finance-accounting-workspace.js",
-        "services/cash-native-amounts.js",
         "services/dashboard-commerce.js",
         "services/dashboard-finance-canonical.js",
         "services/financial-journal.js",
+        "services/fx-authority.js",
         "services/signal-service.js"
       ]
     },
@@ -156576,6 +156575,7 @@
         "services/economic-cost-center-read-model.js",
         "services/economic-cost-commitment-service.js",
         "services/economic-cost-post-actual-service.js",
+        "services/financial-journal-reporting.js",
         "services/financial-journal.js",
         "services/fx-chain-service.js",
         "services/fx-engine-rates.js",
