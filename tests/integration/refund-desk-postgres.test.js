@@ -57,7 +57,7 @@ describePg('Poste de remboursement (PostgreSQL réel)', () => {
   });
   test('espèces, « En équipe » : la direction désigne, l’agent rend, la caisse sort une seule fois', async () => {
     const x = await order('cash_relais'), key = uid(), { id } = await begin(x, 1, key); expect((await begin(x, 1, key)).id).toBe(id);
-    const choose = await run('detail', 'un', { id }); expect(choose.state).toBe('cash_choose'); expect(choose.holders.some(h => h.me)).toBe(false); expect(choose.holders[0]).toMatchObject({ name: '0 Personne agent', enough: true }); expect(choose.holders.find(h => h.name === 'Personne voisin').enough).toBe(false);
+    const choose = await run('detail', 'un', { id }); expect(choose.state).toBe('cash_choose'); expect(choose.holders.some(h => h.me)).toBe(false); expect(choose.holders[0]).toMatchObject({ name: '0 Personne agent', enough: true }); expect(choose.holders.find(h => h.name === '0 Personne voisin').enough).toBe(false);
     await refused(() => run('assign', 'un', { id, holderId: people.voisin }), /CASH_SHORT/); await refused(() => run('assign', 'un', { id, holderId: people.un }), /CASH_SHORT|DUAL_ACTOR/);
     expect(await run('assign', 'un', { id, holderId: people.agent })).toMatchObject({ state: 'wait', who: '0 Personne agent' });
     await refused(() => run('give', 'voisin', { id, piece: 'id_card', receipt: '118' }), /NOT_FOUND/); await refused(() => run('give', 'un', { id, piece: 'id_card', receipt: '118' }), /NOT_HOLDER/); await refused(() => run('give', 'agent', { id, receipt: '118' }), /PIECE_REQUIRED/); await refused(() => run('give', 'agent', { id, piece: 'id_card', receipt: '' }), /FIELD_REQUIRED/);
