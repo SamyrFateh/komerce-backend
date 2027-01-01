@@ -850,6 +850,7 @@ module.exports = {
       'dashboards/v43/providers/index.html',
       'dashboards/v43/providers/b5-reference.js',
       'dashboards/v43/providers/partners-actions.js',
+      'dashboards/v43/markets/market-team-mode.js',
       'dashboards/v43/providers/provenance.json',
       'dashboards/v43/users/index.html',
       'dashboards/v43/users/b5-reference.js',

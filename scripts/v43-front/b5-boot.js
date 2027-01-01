@@ -47,9 +47,9 @@ if(id==='communications'&&Array.isArray(state.communicationRows))mountCommunicat
 }
 // Réglage « Seul / En équipe » et gestes à relire, sous le registre des marchés.
 async function mountTeamMode(){
- if(!Array.isArray(state.marketRows)||main.querySelector('[data-team-mode-host]'))return;
+ if(!window.KomerceMarketTeamMode||!Array.isArray(state.marketRows)||main.querySelector('[data-team-mode-host]'))return;
  const host=document.createElement('div');host.dataset.teamModeHost='';main.append(host);
- try{await v44MarketAsset('market-team-mode');if(host.isConnected)await window.KomerceMarketTeamMode.mount(host,{names:Object.fromEntries(state.marketRows.map(m=>[m.code,m.name||m.code]))});}
+ try{await window.KomerceMarketTeamMode.mount(host,{names:Object.fromEntries(state.marketRows.map(m=>[m.code,m.name||m.code]))});}
  catch{host.remove();}
 }
 function communicationOrderTarget(row){
@@ -441,7 +441,7 @@ async function centralWrite(actor,action,target,run){
 // V44 market post: reuse canonical components in the visible document, not a nested frame.
 const v44MarketAssets=new Map();
 function v44MarketAsset(name){
- if(!['admin-context','v44-interaction','markets-management','market-team','market-network','market-autonomy','market-team-mode'].includes(name))return Promise.reject(Error('MARKET_ASSET_NOT_ALLOWED'));
+ if(!['admin-context','v44-interaction','markets-management','market-team','market-network','market-autonomy'].includes(name))return Promise.reject(Error('MARKET_ASSET_NOT_ALLOWED'));
  if(v44MarketAssets.has(name))return v44MarketAssets.get(name);
  const promise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/dashboards/canonical/js/'+name+'.js';let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);if(ok)resolve();else{script.remove();reject(Error('MARKET_ASSET_UNAVAILABLE_'+name));}};const timer=setTimeout(()=>finish(false),12000);script.onload=()=>finish(true);script.onerror=()=>finish(false);document.head.append(script);});
  v44MarketAssets.set(name,promise);promise.catch(()=>v44MarketAssets.delete(name));return promise;

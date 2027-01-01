@@ -3,7 +3,7 @@
  * @test-requires none
  */
 'use strict';
-const { mount } = require('../../public/dashboards/canonical/js/market-team-mode.js');
+const { mount } = require('../../scripts/v43-front/market-team-mode.js');
 const node = doc => ({ ownerDocument: doc, dataset: {}, attrs: {}, children: [], on: {}, textContent: '', append(...n) { this.children.push(...n); }, replaceChildren(...n) { this.children = n; }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(k, f) { this.on[k] = f; } });
 const walk = n => [n, ...n.children.flatMap(walk)];
 
