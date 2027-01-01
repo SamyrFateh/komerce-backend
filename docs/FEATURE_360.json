@@ -21808,7 +21808,7 @@
             ]
           },
           "ci": {
-            "count": 37,
+            "count": 34,
             "files": [
               {
                 "declared": ".github/workflows/g3-isolated-local-chromium-relay.yml",
@@ -21818,21 +21818,6 @@
               {
                 "declared": ".github/workflows/g6-cleanup-hub-offline.yml",
                 "resolvedPath": ".github/workflows/g6-cleanup-hub-offline.yml",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": ".github/workflows/g8-isolated-positive.yml",
-                "resolvedPath": ".github/workflows/g8-isolated-positive.yml",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": ".github/workflows/g8-staging-positive.yml",
-                "resolvedPath": ".github/workflows/g8-staging-positive.yml",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": ".github/workflows/g8-staging-readonly-browser.yml",
-                "resolvedPath": ".github/workflows/g8-staging-readonly-browser.yml",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -23388,7 +23373,7 @@
             ]
           }
         },
-        "totalFiles": 309,
+        "totalFiles": 306,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -38103,7 +38088,7 @@
             ]
           },
           "tests": {
-            "count": 33,
+            "count": 32,
             "files": [
               {
                 "declared": "tests/e2e-api/refunds.credits-cash-numeric.e2e.test.js",
@@ -38168,11 +38153,6 @@
               {
                 "declared": "tests/integration/refund-desk-postgres.test.js",
                 "resolvedPath": "tests/integration/refund-desk-postgres.test.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "tests/staging-canonical/g8-refunds-readonly.spec.js",
-                "resolvedPath": "tests/staging-canonical/g8-refunds-readonly.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -38308,7 +38288,7 @@
             ]
           }
         },
-        "totalFiles": 58,
+        "totalFiles": 57,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

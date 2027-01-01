@@ -17015,27 +17015,6 @@
       {
         "feature": "logistics",
         "category": "ci",
-        "declared": ".github/workflows/g8-isolated-positive.yml",
-        "resolvedPath": ".github/workflows/g8-isolated-positive.yml",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "logistics",
-        "category": "ci",
-        "declared": ".github/workflows/g8-staging-positive.yml",
-        "resolvedPath": ".github/workflows/g8-staging-positive.yml",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "logistics",
-        "category": "ci",
-        "declared": ".github/workflows/g8-staging-readonly-browser.yml",
-        "resolvedPath": ".github/workflows/g8-staging-readonly-browser.yml",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "logistics",
-        "category": "ci",
         "declared": ".github/workflows/hub-domain-chromium.yml",
         "resolvedPath": ".github/workflows/hub-domain-chromium.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -25725,13 +25704,6 @@
         "category": "tests",
         "declared": "tests/unit/g6-n26b-compensation-screen.test.js",
         "resolvedPath": "tests/unit/g6-n26b-compensation-screen.test.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "refunds",
-        "category": "tests",
-        "declared": "tests/staging-canonical/g8-refunds-readonly.spec.js",
-        "resolvedPath": "tests/staging-canonical/g8-refunds-readonly.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -63755,7 +63727,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2917
+        "filesObserved": 2916
       },
       "boutique": {
         "filesObserved": 234,
