@@ -34,7 +34,7 @@ const WRITE = /\b(INSERT\s+INTO|UPDATE\s+[\w."]+\s+SET|DELETE\s+FROM|TRUNCATE)\b
 const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: null, markets: [{ market_code: 'CM', capabilities: [] }, { market_code: 'KM', capabilities: [] }], destinations: ['pilot'], ...over });
 const noWrite = (file, from, to) => { const t = src(file); const i = t.indexOf(from); expect(i).toBeGreaterThan(-1); expect(t.slice(i, to ? t.indexOf(to, i) : undefined)).not.toMatch(WRITE); };
 const SRV = idents('services/dashboard-pilotage-market.js', 'services/dashboard-pilotage-alert-aggregation.js', 'services/dashboard-metrics/_helpers.js', 'services/dashboard-commerce.js', 'services/financial-journal-reporting.js');
-const VARS = { $caps: serverKeys('services/session-capabilities-service.js', ['getSessionCapabilities']), $mk: new Set(['market_code', 'capabilities']), $u: SRV, $b: SRV, $k: SRV, $res: SRV, $dq: SRV, $c: SRV, $col: SRV, $native: SRV, $n: SRV };
+const VARS = { $caps: serverKeys('services/session-capabilities-service.js', ['getSessionCapabilities']), $mk: new Set(['market_code', 'capabilities']), $u: SRV, $b: SRV, $k: SRV, $res: SRV, $dq: SRV, $o: new Set(['scope', 'pagination']), $c: SRV, $col: SRV, $native: SRV, $n: SRV };
 const model = { name: 'Comores', currency: 'KMF', paid: '1 000 KMF', cash: '500 KMF', result: '300 KMF', alerts: '2', delays: '1' };
 
 describe('contrat de l\'adaptateur Pilotage V43', () => {
@@ -83,7 +83,7 @@ describe('Pilotage V43 : périmètre, refus, Non disponible, lecture seule', () 
     const s = await adapter.load(route(calls), { market: 'KM', period: '90 jours' });
     expect(s.kpis.paid).toEqual({ value: '1000', unit: 'KMF' }); expect(s.kpis.result).toMatchObject({ value: '300', unit: 'KMF', status: 'PROVISIONAL', month: '2026-11-01' });
     expect(s.kpis.alerts.value).toBe('2'); expect(s.kpis.delays.value).toBe('1'); expect(s.cash).toMatchObject({ value: '500', unit: 'KMF' }); expect(s.period).toBe('90 jours');
-    expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=90', '/api/admin/dashboard/commerce/market/KM?period=90']);
+    expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=90', '/api/admin/dashboard/commerce/market/KM?period=90', '/api/admin/dashboard/orders/market/KM?view=records&queue=blocked']);
     expect(src('scripts/v43-front/pilot-adapter.js').replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/method:|POST|PUT|PATCH|DELETE|localStorage/);
   });
   test('valeur absente ou conversion indisponible : null (jamais zéro) ; sous-total du journal indisponible : pas de flux', () => {
@@ -120,7 +120,7 @@ test('comparatif : seules les lectures unifiées autorisées, refus et réponse 
     if (url.includes('/CM?')) { const e = new Error('403'); e.status = 403; throw e; }
     return fx.unified('KM', model);
   }, { market: 'ALL', period: '30 jours' });
-  expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/unified/market/CM?period=30']);
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/orders/market/KM?view=records&queue=blocked', '/api/admin/dashboard/unified/market/CM?period=30', '/api/admin/dashboard/orders/market/CM?view=records&queue=blocked']);
   expect(state.kpis).toBeNull();
   expect(state.comparison).toMatchObject([
     { code: 'KM', name: 'Comores', currency: 'KMF', alerts: { value: '2', unit: 'count' },paid:{value:'1000',unit:'KMF'},delays:{value:'1',unit:'count'} },
@@ -141,7 +141,7 @@ test('ALL du shell avec un seul marché pilot autorisé : lecture de ce seul mar
     return url.includes('/unified/') ? fx.unified('KM', model) : fx.commerce('KM', model);
   }, { market: 'ALL', period: '30 jours' });
   expect(state.market).toBe('KM');
-  expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/commerce/market/KM?period=30']);
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/commerce/market/KM?period=30', '/api/admin/dashboard/orders/market/KM?view=records&queue=blocked']);
 });
 
 test('le périmètre délégué pilot exige la capacité sur le marché choisi', async () => {
@@ -168,4 +168,11 @@ test('B4 : sous-total journal natif absent ou vide non disponible ; zéro réel 
     collected:{available:true,native_net:[{currency:'KMF',total}],eur_partial:false}}}});
   for(const missing of [null,undefined,''])expect(build(missing).cash).toBeNull();
   expect(build(0).cash).toEqual({value:'0',unit:'KMF',partial:false});
+});
+
+test('commandes payées bloquées : total par marché du registre, jamais zéro quand la lecture manque', () => {
+  const session = caps('market_operator', { markets: [{ market_code: 'KM', capabilities: ['dashboard.market.read'] }, { market_code: 'CM', capabilities: ['dashboard.market.read'] }] });
+  const list = { scope: { mode: 'market', market: { code: 'KM' } }, pagination: { total: 3 } };
+  const all = adapter.build({ caps: session, market: 'ALL', period: '30 jours', data: { comparison: {}, blocked: { KM: list, CM: list } } });
+  expect(all.comparison.map(row => [row.code, row.blocked])).toEqual(expect.arrayContaining([['KM', 3], ['CM', null]]));
 });
