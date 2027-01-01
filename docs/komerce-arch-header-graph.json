@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 929,
-    "filesWithFullHeaders": 836,
+    "scannedCodeFiles": 930,
+    "filesWithFullHeaders": 837,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 929,
+    "filesWithAnyHeaders": 930,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2618,
-    "edges": 12725,
-    "dbTables": 296,
-    "doctrines": 940,
+    "graphNodes": 2627,
+    "edges": 12752,
+    "dbTables": 299,
+    "doctrines": 944,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -58,7 +58,7 @@
     "customs": 8,
     "dashboard": 34,
     "loyalty": 3,
-    "market-control-plane": 6,
+    "market-control-plane": 7,
     "settlement": 3,
     "purchasing": 64,
     "business-rules": 1,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 147,
     "entrypoint": 1,
-    "service": 577,
+    "service": 578,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 135,
     "medium": 167,
-    "high": 521,
+    "high": 522,
     "low": 104,
     "unknown": 2
   },
@@ -7599,7 +7599,8 @@
         "middleware/auth.js",
         "services/market-control-plane.js",
         "services/market-delivery-proof-service.js",
-        "services/central-authority.js"
+        "services/central-authority.js",
+        "services/market-team-mode-service.js"
       ],
       "usedBy": [
         "bootstrap/api-routes.js"
@@ -7638,6 +7639,14 @@
           "via": "market-lifecycle-service",
           "tables": [
             "markets"
+          ]
+        },
+        {
+          "via": "market-team-mode-service",
+          "tables": [
+            "market_team_modes",
+            "solo_operation_reviews",
+            "market_delegation_audit"
           ]
         },
         {
@@ -28914,6 +28923,68 @@
       "version": "2026-12"
     },
     {
+      "id": "services/market-team-mode-service.js",
+      "file": "services/market-team-mode-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "market-team-mode-authority",
+      "domain": "market-control-plane",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "market id or code",
+        "central admin actor",
+        "SOLO or TEAM"
+      ],
+      "outputs": [
+        "current mode per market",
+        "operations one person carried alone",
+        "review marks"
+      ],
+      "depends": [
+        "db.js",
+        "services/market-delegation-service.js",
+        "migrations/524_market_team_mode.sql"
+      ],
+      "usedBy": [
+        "routes/admin-market-control-plane.js",
+        "services/cash-custody-service.js",
+        "services/hub-box-custody-scans.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js"
+      ],
+      "dbRead": [
+        "markets",
+        "market_team_modes",
+        "solo_operation_reviews",
+        "v_solo_operations",
+        "users"
+      ],
+      "dbWrite": [
+        "market_team_modes",
+        "solo_operation_reviews"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller-owned transaction for setMode"
+      ],
+      "doctrine": [
+        "team_by_default",
+        "one_person_can_finish",
+        "facts_not_declarations",
+        "reviewed_not_erased"
+      ],
+      "impactAreas": [
+        "refunds",
+        "cash",
+        "logistics",
+        "market-control-plane"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "services/market-transport-sale-rate-command.js",
       "file": "services/market-transport-sale-rate-command.js",
       "type": "file",
@@ -46239,6 +46310,16 @@
       "table": "market_payment_providers"
     },
     {
+      "id": "db:market_team_modes",
+      "type": "db-table",
+      "table": "market_team_modes"
+    },
+    {
+      "id": "db:solo_operation_reviews",
+      "type": "db-table",
+      "table": "solo_operation_reviews"
+    },
+    {
       "id": "db:market_payment_accounts",
       "type": "db-table",
       "table": "market_payment_accounts"
@@ -47277,6 +47358,11 @@
       "id": "db:supplier_market_scopes",
       "type": "db-table",
       "table": "supplier_market_scopes"
+    },
+    {
+      "id": "db:v_solo_operations",
+      "type": "db-table",
+      "table": "v_solo_operations"
     },
     {
       "id": "db:order_checkout_idempotency",
@@ -50874,6 +50960,26 @@
       "doctrine": "local_circuit_never_creates_a_purchase_order"
     },
     {
+      "id": "doctrine:team_by_default",
+      "type": "doctrine",
+      "doctrine": "team_by_default"
+    },
+    {
+      "id": "doctrine:one_person_can_finish",
+      "type": "doctrine",
+      "doctrine": "one_person_can_finish"
+    },
+    {
+      "id": "doctrine:facts_not_declarations",
+      "type": "doctrine",
+      "doctrine": "facts_not_declarations"
+    },
+    {
+      "id": "doctrine:reviewed_not_erased",
+      "type": "doctrine",
+      "doctrine": "reviewed_not_erased"
+    },
+    {
       "id": "doctrine:transport_sale_price_not_freight_cost",
       "type": "doctrine",
       "doctrine": "transport_sale_price_not_freight_cost"
@@ -53947,6 +54053,11 @@
       "id": "scripts/provision-market-operator.js",
       "type": "repo-file",
       "file": "scripts/provision-market-operator.js"
+    },
+    {
+      "id": "migrations/524_market_team_mode.sql",
+      "type": "repo-file",
+      "file": "migrations/524_market_team_mode.sql"
     },
     {
       "id": "tests/unit/pipeline-certification-gate-c.test.js",
@@ -66515,6 +66626,12 @@
       "label": "services/central-authority.js"
     },
     {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "depends",
+      "label": "services/market-team-mode-service.js"
+    },
+    {
       "from": "bootstrap/api-routes.js",
       "to": "routes/admin-market-control-plane.js",
       "type": "uses",
@@ -66610,6 +66727,27 @@
       "type": "db-write-via",
       "label": "markets",
       "via": "market-lifecycle-service"
+    },
+    {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "db:market_team_modes",
+      "type": "db-write-via",
+      "label": "market_team_modes",
+      "via": "market-team-mode-service"
+    },
+    {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "db:solo_operation_reviews",
+      "type": "db-write-via",
+      "label": "solo_operation_reviews",
+      "via": "market-team-mode-service"
+    },
+    {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "db:market_delegation_audit",
+      "type": "db-write-via",
+      "label": "market_delegation_audit",
+      "via": "market-team-mode-service"
     },
     {
       "from": "routes/admin-market-control-plane.js",
@@ -103635,6 +103773,144 @@
       "label": "local-stock"
     },
     {
+      "from": "services/market-team-mode-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "services/market-delegation-service.js",
+      "type": "depends",
+      "label": "services/market-delegation-service.js"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "migrations/524_market_team_mode.sql",
+      "type": "depends",
+      "label": "migrations/524_market_team_mode.sql"
+    },
+    {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "routes/admin-market-control-plane.js"
+    },
+    {
+      "from": "services/cash-custody-service.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "services/cash-custody-service.js"
+    },
+    {
+      "from": "services/hub-box-custody-scans.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "services/hub-box-custody-scans.js"
+    },
+    {
+      "from": "services/local-cash-refund-handoff.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "services/local-cash-refund-handoff.js"
+    },
+    {
+      "from": "services/local-mobile-refund-handoff.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "services/local-mobile-refund-handoff.js"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:market_team_modes",
+      "type": "db-read",
+      "label": "market_team_modes"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:solo_operation_reviews",
+      "type": "db-read",
+      "label": "solo_operation_reviews"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:v_solo_operations",
+      "type": "db-read",
+      "label": "v_solo_operations"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:market_team_modes",
+      "type": "db-write",
+      "label": "market_team_modes"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:solo_operation_reviews",
+      "type": "db-write",
+      "label": "solo_operation_reviews"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "doctrine:team_by_default",
+      "type": "doctrine",
+      "label": "team_by_default"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "doctrine:one_person_can_finish",
+      "type": "doctrine",
+      "label": "one_person_can_finish"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "doctrine:facts_not_declarations",
+      "type": "doctrine",
+      "label": "facts_not_declarations"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "doctrine:reviewed_not_erased",
+      "type": "doctrine",
+      "label": "reviewed_not_erased"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "impact:refunds",
+      "type": "impact",
+      "label": "refunds"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "impact:cash",
+      "type": "impact",
+      "label": "cash"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "impact:logistics",
+      "type": "impact",
+      "label": "logistics"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "impact:market-control-plane",
+      "type": "impact",
+      "label": "market-control-plane"
+    },
+    {
       "from": "services/market-transport-sale-rate-command.js",
       "to": "services/market-delegation-service.js",
       "type": "depends",
@@ -139426,7 +139702,8 @@
         "middleware/auth.js",
         "services/market-control-plane.js",
         "services/market-delivery-proof-service.js",
-        "services/central-authority.js"
+        "services/central-authority.js",
+        "services/market-team-mode-service.js"
       ],
       "directUsedBy": [
         "bootstrap/api-routes.js"
@@ -139469,6 +139746,14 @@
           ]
         },
         {
+          "via": "market-team-mode-service",
+          "tables": [
+            "market_team_modes",
+            "solo_operation_reviews",
+            "market_delegation_audit"
+          ]
+        },
+        {
           "via": "market-delegation-service",
           "tables": [
             "market_delegation_audit",
@@ -139503,11 +139788,13 @@
         "db:market_delivery_attestations",
         "db:market_operating_assignments",
         "db:market_payment_providers",
+        "db:market_team_modes",
         "db:market_transport_sale_rates",
         "db:markets",
         "db:membership_capabilities",
         "db:operator_market_scopes",
         "db:relais",
+        "db:solo_operation_reviews",
         "doctrine:central_by_role_declared",
         "doctrine:control_plane_orchestrates_owned_writers",
         "doctrine:no_second_authorization_engine",
@@ -139524,6 +139811,7 @@
         "services/market-delivery-proof-service.js",
         "services/market-payment-provider-config-service.js",
         "services/market-provisioning-service.js",
+        "services/market-team-mode-service.js",
         "services/market-transport-sale-rate-command.js"
       ]
     },
@@ -147638,6 +147926,7 @@
         "services/finance-accounting-workspace.js",
         "services/market-cash-control-policy-service.js",
         "services/market-delegation-service.js",
+        "services/market-team-mode-service.js",
         "services/radar-alerts/cash-reconciliation-signals.js",
         "utils/currency.js",
         "utils/rules.js"
@@ -156466,7 +156755,8 @@
         "routes/scan-terminal.js",
         "services/hub-dispatch-station.js",
         "services/hub-opaque-labels.js",
-        "services/international-shipment-journey.js"
+        "services/international-shipment-journey.js",
+        "services/market-team-mode-service.js"
       ]
     },
     "services/hub-box-shipment-service.js": {
@@ -159001,7 +159291,8 @@
         "migrations/417_fable_cash_refund_custody_handoff.sql",
         "routes/admin/orders.js",
         "routes/relay-dashboard.js",
-        "services/documents/refund-receipt.js"
+        "services/documents/refund-receipt.js",
+        "services/market-team-mode-service.js"
       ]
     },
     "services/local-item-refund-reservation.js": {
@@ -159137,7 +159428,8 @@
         "impact:refunds",
         "migrations/418_fable_manual_mobile_money_refund.sql",
         "routes/admin/orders.js",
-        "services/documents/refund-receipt.js"
+        "services/documents/refund-receipt.js",
+        "services/market-team-mode-service.js"
       ]
     },
     "services/local-relay-receipt-service.js": {
@@ -160805,6 +161097,7 @@
         "services/market-payment-account-service.js",
         "services/market-provisioning-service.js",
         "services/market-supplier-service.js",
+        "services/market-team-mode-service.js",
         "services/market-transport-sale-rate-command.js",
         "services/order-read-authorization.js",
         "services/relay-dashboard-queries.js",
@@ -162081,6 +162374,74 @@
         "services/market-delegation-team-service.js",
         "services/product-sheet-service.js",
         "services/supplier-registry-service.js"
+      ]
+    },
+    "services/market-team-mode-service.js": {
+      "role": "market-team-mode-authority",
+      "domain": "market-control-plane",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/market-delegation-service.js",
+        "migrations/524_market_team_mode.sql"
+      ],
+      "directUsedBy": [
+        "routes/admin-market-control-plane.js",
+        "services/cash-custody-service.js",
+        "services/hub-box-custody-scans.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "markets",
+        "market_team_modes",
+        "solo_operation_reviews",
+        "v_solo_operations",
+        "users"
+      ],
+      "dbWrite": [
+        "market_team_modes",
+        "solo_operation_reviews"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "team_by_default",
+        "one_person_can_finish",
+        "facts_not_declarations",
+        "reviewed_not_erased"
+      ],
+      "impactAreas": [
+        "refunds",
+        "cash",
+        "logistics",
+        "market-control-plane"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:market_team_modes",
+        "db:markets",
+        "db:solo_operation_reviews",
+        "db:users",
+        "db:v_solo_operations",
+        "doctrine:facts_not_declarations",
+        "doctrine:one_person_can_finish",
+        "doctrine:reviewed_not_erased",
+        "doctrine:team_by_default",
+        "impact:cash",
+        "impact:logistics",
+        "impact:market-control-plane",
+        "impact:refunds",
+        "migrations/524_market_team_mode.sql",
+        "routes/admin-market-control-plane.js",
+        "services/cash-custody-service.js",
+        "services/hub-box-custody-scans.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/market-delegation-service.js"
       ]
     },
     "services/market-transport-sale-rate-command.js": {

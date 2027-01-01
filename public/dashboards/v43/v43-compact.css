@@ -894,3 +894,9 @@ table.rm-case-table{width:100%;border-collapse:collapse}
 #app.km-relais .step::before,#app.km-relais .step::after{content:none}
 #app.km-relais .step label{justify-items:start;text-align:left}
 #app.km-relais .step label > :is(input,select){width:100%}
+/* Seul ou en équipe : un réglage par marché, puis la liste à relire. */
+.km-team{margin-top:16px;padding:16px 18px;border:1px solid var(--km-color-line);border-radius:12px;background:var(--km-color-surface)}
+.km-team :is(h2,h3,p){margin:0}.km-team h2{font-size:18px}.km-team h3{margin-top:18px;font-size:16px}.km-team p{margin-top:4px;color:var(--km-color-muted)}.km-team .km-team-note{color:var(--km-color-success);font-weight:600}.km-team .km-team-note.is-bad{color:var(--km-color-danger,#a3261c)}.km-team-note:empty{display:none}
+.km-team :is(.km-team-markets,.km-team-solo){display:grid;margin-top:8px}.km-team :is(.km-team-markets,.km-team-solo)>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 0;border-top:1px solid var(--km-color-line)}
+.km-team small{display:block;color:var(--km-color-muted);font-size:13px}.km-team button{min-height:40px;padding:0 16px;border:1px solid var(--km-color-line);border-radius:8px;background:#fff;color:var(--km-color-ink);font:inherit;font-weight:600;cursor:pointer}
+.km-team .km-team-choice{display:flex}.km-team .km-team-choice button:first-child{border-radius:999px 0 0 999px}.km-team .km-team-choice button:last-child{margin-left:-1px;border-radius:0 999px 999px 0}.km-team .km-team-choice [aria-pressed=true]{border-color:var(--km-color-success);background:#e3f4ea;color:#14693a}

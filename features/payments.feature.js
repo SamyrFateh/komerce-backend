@@ -272,6 +272,7 @@ module.exports = {
     ],
     internalApi: [],
     consumes: [
+      'market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)',
       'auth-identity (dépendance data cross-feature observée et gouvernée par O5)',
       'incident-management (incident persistence via incident-write-service)',
       'infrastructure (DB, logger, Currency Boundary et bootstrap)',

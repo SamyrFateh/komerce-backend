@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 929
-- Files with full headers: 836
+- Scanned code files: 930
+- Files with full headers: 837
 - Files with lite headers: 93
-- Files with any headers: 929
+- Files with any headers: 930
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2618
-- Edges: 12725
-- DB tables: 296
-- Doctrines: 940
+- Graph nodes: 2627
+- Edges: 12752
+- DB tables: 299
+- Doctrines: 944
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
@@ -51,7 +51,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - loyalty: 3
 - market: 10
 - market-autonomy: 4
-- market-control-plane: 6
+- market-control-plane: 7
 - market-delegation: 50
 - markets: 1
 - notification: 22
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 147
 - route-manifest: 1
 - schema: 1
-- service: 577
+- service: 578
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -581,6 +581,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/market-scope-projector.js — market-delegation-scope-projector (market-delegation, high, full)
 - services/market-settlement-service.js — market-settlement-lifecycle-owner (settlement, high, full)
 - services/market-supplier-service.js — market-supplier-service (purchasing, high, full)
+- services/market-team-mode-service.js — market-team-mode-authority (market-control-plane, high, full)
 - services/mobile-money-reconciliation.js — mobile-money-reconciliation (payment, high, full)
 - services/mobile-money/registry.js — mobile-money-provider-registry (payment, high, full)
 - services/notification-service.js — customer-notification-orchestrator (notification, high, full)
@@ -1114,6 +1115,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/admin-action-center.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-delivery-proof-service)
 - WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-transport-sale-rate-command)
+- WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-team-mode-service)
 - WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/admin-pricing-workspace.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-cash-control.js -> market_delegation_audit (via market-cash-control-policy-service)
@@ -1122,7 +1124,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-client.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-local-offer.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-management-recovery.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-network.js -> market_delegation_audit (via market-delegation-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 
