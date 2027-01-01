@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2653,
-    "edges": 12881,
+    "edges": 12883,
     "dbTables": 304,
     "doctrines": 957,
     "impactAreas": 221,
@@ -22864,7 +22864,9 @@
         "currency_parities",
         "fx_pegs",
         "fx_rate_observations",
-        "fx_public_reference_quotes"
+        "fx_public_reference_quotes",
+        "markets",
+        "orders"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -92709,6 +92711,18 @@
     },
     {
       "from": "services/fx-authority.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/fx-authority.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/fx-authority.js",
       "to": "doctrine:eur_is_the_pivot",
       "type": "doctrine",
       "label": "eur_is_the_pivot"
@@ -157096,7 +157110,9 @@
         "currency_parities",
         "fx_pegs",
         "fx_rate_observations",
-        "fx_public_reference_quotes"
+        "fx_public_reference_quotes",
+        "markets",
+        "orders"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -157120,6 +157136,8 @@
         "db:fx_pegs",
         "db:fx_public_reference_quotes",
         "db:fx_rate_observations",
+        "db:markets",
+        "db:orders",
         "doctrine:eur_is_the_pivot",
         "doctrine:fail_closed",
         "doctrine:no_float_arithmetic",
