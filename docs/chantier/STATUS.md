@@ -5,12 +5,21 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## L'achat fournisseur en trois étapes — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/achat-3-etapes`.** Le propriétaire a vécu l'enchaînement comme non naturel ; accord donné le 01/01/2027 sur maquette (« oui absolument, on rend simple »).
+**Avant :** préparer, autoriser, lancer, noter l'envoi, confirmer, autoriser le règlement. **Maintenant :** « Commander » (articles, moyen, devis, un bouton), « Le fournisseur a répondu » (prérempli), « Autoriser le règlement » (montant et facture repris).
+**Inchangé au serveur :** accord d'achat, lancement, envoi et règlement restent des écritures distinctes, avec auteur, date, plafond et réservation du dossier. Si « Commander » s'arrête en route, le dossier reprend où il en est.
+**Joué, Chromium, banc :** deux commandes import Cameroun complètes, 15 étapes sur 15 ; refus N11 et N12 ; reprise après coupure jouée ; téléphone et ordinateur relus.
+**Non prouvé :** vraie réponse fournisseur et règlement autorisés par l'administrateur sur le site de recette.
+**Suite :** liste des autres parcours à alléger remise au propriétaire, rien n'est engagé avant sa décision.
+
 ## L'administrateur mène l'achat fournisseur en recette — 31/12/2026 (Claude)
 
 **Responsable : Claude. Branche `claude/admin-achats`.** Le propriétaire était bloqué en administrateur sur « Préparer l'achat » : fenêtre sans bouton ni explication. Suite de sa décision du 31/12/2026 (« l'admin doit pouvoir tout et tout faire »), limitée à `KOMERCE_ENV` staging et test : il tient l'autorisation d'achat et de règlement, sous son nom. En production, seule la délégation nominative compte.
 **Écran :** sans le droit, la fenêtre dit à qui revient l'achat ; au téléphone, chaque valeur porte son nom et l'en-tête ne déborde plus.
 **Fusionnée :** #6021. Suite `claude/achat-telephone` : contenu entier de la fenêtre d'achat lisible au téléphone (#6022, fusionnée).
-**Réponse du fournisseur** (`claude/confirmation-achat`) : bouton toujours visible en bas de la fenêtre, un nom au-dessus de chaque champ, « Allocation » devient « Vendeur ». Règles et envoi inchangés (#6023, fusionnée). Suite `claude/champ-manquant` : un oubli ramène au champ à remplir.
+**Réponse du fournisseur** (`claude/confirmation-achat`) : bouton toujours visible en bas de la fenêtre, un nom au-dessus de chaque champ, « Allocation » devient « Vendeur ». Règles et envoi inchangés (#6023, fusionnée). Suite `claude/champ-manquant` : un oubli ramène au champ à remplir (#6024, fusionnée).
 
 ## Lettre de zone visible à la remise — 31/12/2026 (Claude)
 

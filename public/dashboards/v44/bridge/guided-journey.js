@@ -20,10 +20,9 @@
   step('encaisser','pre','Encaisser','Agent relais',RELAIS,'relay','Recevez les espèces et confirmez l’encaissement.',['« Comptoir client » : recherchez la référence, puis « Encaisser ».',TAKE,'Cochez « Espèces reçues et comptées ».','« Confirmer l’encaissement ».'],'La commande est payée une seule fois.',f=>f.paid,f=>'Commande '+(PAY[f.payment]||'au paiement « '+(f.payment||'non fourni')+' »')+'.'),
  ];
  const HUB=[
-  step('achats','import','Préparer les achats','Hub · Achats',HUBS,'hub','Préparez un bon de commande par fournisseur.',['Bureau du Hub, onglet « Achats » : « Commandes payées à acheter ».','« Préparer l’achat », vérifiez les articles, puis validez.','Recommencez pour chaque fournisseur.'],'Les bons fournisseurs existent.',f=>f.pos>0,f=>count(f.pos,'bon fournisseur','bons fournisseurs')+'.'),
-  step('visa','import','Autoriser l’achat','Direction Hub',HUBS,'hub','Relisez chaque bon et donnez votre accord.',['Bureau du Hub, onglet « À faire » : ouvrez l’achat à autoriser.','Indiquez le justificatif.','« Autoriser l’achat ».'],'Chaque achat est autorisé.',f=>all(f.committed,f.pos),f=>of(f.committed,f.pos,'Accords')),
-  step('fournisseur','import','Confirmer le fournisseur','Direction Hub',HUBS,'hub','Lancez l’achat et confirmez le fournisseur. En recette, l’achat reste simulé.',['Ouvrez l’achat, puis « Lancer l’achat ».','Notez l’envoi au fournisseur.','Confirmez sa réponse. En recette, elle est simulée.'],'Chaque bon est confirmé.',f=>all(f.confirmed,f.pos),f=>of(f.confirmed,f.pos,'Bons confirmés')),
-  step('reglement','import','Autoriser le règlement','Direction Hub',HUBS,'hub','Autorisez le règlement du fournisseur.',['Bureau du Hub, onglet « À faire » : ouvrez l’achat dont le règlement attend.','Indiquez le montant et le justificatif.','« Autoriser le règlement ».'],'Chaque règlement est autorisé.',f=>all(f.settled,f.pos),f=>of(f.settled,f.pos,'Règlements autorisés')),
+  step('achats','import','Commander au fournisseur','Direction Hub',HUBS,'hub','Passez une commande par fournisseur.',['Bureau du Hub, onglet « Achats » : « Commandes payées à acheter ».','« Commander » : vérifiez les articles, choisissez le moyen, indiquez le devis.','Validez. Recommencez pour chaque fournisseur.'],'Chaque achat est commandé et autorisé.',f=>f.pos>0&&all(f.committed,f.pos),f=>f.pos?of(f.committed,f.pos,'Commandes passées'):'Aucune commande fournisseur.'),
+  step('fournisseur','import','Noter la réponse du fournisseur','Direction Hub',HUBS,'hub','Notez ce que le fournisseur a confirmé. En recette, sa réponse est simulée.',['Bureau du Hub, onglet « À faire » : ouvrez l’achat qui attend une réponse.','Vérifiez les pièces et le prix, puis indiquez la facture.','« C’est confirmé ».'],'Chaque bon est confirmé.',f=>all(f.confirmed,f.pos),f=>of(f.confirmed,f.pos,'Bons confirmés')),
+  step('reglement','import','Autoriser le règlement','Direction Hub',HUBS,'hub','Autorisez le règlement du fournisseur.',['Bureau du Hub, onglet « À faire » : ouvrez l’achat dont le règlement attend.','Vérifiez le montant et la facture.','« Autoriser le règlement ».'],'Chaque règlement est autorisé.',f=>all(f.settled,f.pos),f=>of(f.settled,f.pos,'Règlements autorisés')),
   step('reception','import','Réceptionner au Hub','Hub · Réception',HUBS,'hub','Contrôlez les articles reçus et leur quantité.',['Entrepôt, onglet Réception : ouvrez un poste.','Au poste de scan : scannez l’étiquette de l’achat, puis chaque article.','Isolez un article non conforme.'],'Tous les bons sont reçus au Hub.',f=>all(f.received,f.pos),f=>of(f.received,f.pos,'Bons reçus')),
   step('kombox','import','Constituer la KOMBOX','Hub · KOMBOX',HUBS,'hub','Étiquetez, scannez, pesez, puis fermez la KOMBOX.',['Scannez l’étiquette d’une KomBox vide : elle s’ouvre.','Scannez chaque article, puis la KomBox où le ranger.','Pesez, puis fermez la KomBox.'],'Tous les articles importés sont dans une KOMBOX fermée.',f=>all(f.packed,f.imports),f=>of(f.packed,f.imports,'Articles emballés')),
   step('depart','import','Remettre au transitaire','Hub · Expédition',HUBS,'hub','Créez l’expédition, rattachez la KOMBOX et confirmez la remise.',['Au poste Départ, scannez la première KomBox : l’expédition s’ouvre.','Scannez les autres KomBox.','Scannez le badge du transitaire pour constater la remise.'],'Le transitaire a la marchandise.',f=>f.at('handed_over'),f=>f.at('hub_ready')?'Expédition créée, remise non confirmée.':'Aucune expédition.'),
@@ -38,10 +37,9 @@
  // Ce qui vient d'être constaté, et ce que cela débloque. Le circuit décide de la suite quand elle diffère.
  const STORY={
   boutique:['La commande est enregistrée.','Le relais peut encaisser.'],
-  encaisser:['Le relais a reçu les espèces.',{local:'Les articles locaux peuvent être préparés pour le retrait.',hub:'Le Hub peut préparer les achats.',mixte:'Le Hub prépare les achats, le relais prépare les articles locaux.'}],
+  encaisser:['Le relais a reçu les espèces.',{local:'Les articles locaux peuvent être préparés pour le retrait.',hub:'Le Hub peut commander au fournisseur.',mixte:'Le Hub commande au fournisseur, le relais prépare les articles locaux.'}],
   preparation:['Les articles du stock local sont au relais.',{local:'Le client peut venir les retirer.',mixte:'Ils attendent les articles importés : la remise se fait en une fois.'}],
-  achats:['Le Hub a préparé les bons fournisseurs.','La direction Hub doit les autoriser. Rien n’est engagé avant.'],
-  visa:['La direction Hub a donné son accord sur l’achat.','L’achat peut partir chez le fournisseur.'],
+  achats:['La commande est passée au fournisseur.','Le Hub attend sa réponse.'],
   fournisseur:['Le fournisseur a confirmé.','Son règlement peut être autorisé.'],
   reglement:['Le règlement du fournisseur est autorisé.','Le Hub attend la marchandise.'],
   reception:['Le Hub a contrôlé et accepté les articles.','Ils peuvent être étiquetés et emballés.'],
@@ -62,9 +60,8 @@
   'boutique':[["boutique-1", "Le client ouvre le produit et l’ajoute au panier"], ["boutique-2", "Il vérifie son panier, puis commande"]],
   'encaisser':[["encaisser-1", "L’agent retrouve la commande à encaisser"], ["encaisser-2", "Il compte les espèces, puis confirme"]],
   'preparation':[["preparation-1", "L’agent contrôle les articles locaux, puis atteste leur présence"]],
-  'achats':[["achats-1", "Le bureau montre ce qui est payé et reste à acheter"], ["achats-2", "Les articles sont vérifiés, puis l’achat est préparé"]],
-  'visa':[["visa-1", "Le responsable indique son justificatif, puis autorise l’achat"]],
-  'fournisseur':[["fournisseur-1", "L’achat est lancé"], ["fournisseur-2", "La réponse du fournisseur est confirmée (simulée en recette)"]],
+  'achats':[["achats-1", "Le bureau montre ce qui est payé et reste à acheter"], ["achats-2", "Articles, moyen et devis sur un seul écran : la commande part"]],
+  'fournisseur':[["fournisseur-2", "La réponse du fournisseur est confirmée (simulée en recette)"]],
   'reglement':[["reglement-1", "Le montant est vérifié, puis le règlement autorisé"]],
   'reception':[["reception-1", "Le colis est ouvert : l’agent scanne chaque pièce"], ["reception-2", "L’écran dit où ranger la pièce"], ["reception-3", "Le colis est terminé"]],
   'kombox':[["kombox-1", "La KomBox est pesée, l’étiquette collée puis scannée"], ["kombox-2", "Elle est fermée et part au quai"]],

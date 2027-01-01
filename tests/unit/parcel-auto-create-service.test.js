@@ -143,10 +143,10 @@ describe('autoCreateParcel', () => {
   test('colis déjà existant → success: false, reason: parcel_exists', async () => {
     const client = makeClient([
       { rows: [ORDER_PAID] },
-      { rows: [{ id: 'parcel-old', reference: 'PCL-2026-0001' }] }, // parcels existants
+      { rows: [{ id: 'parcel-old', reference: `PCL-${new Date().getFullYear()}-0001` }] }, // parcels existants
     ]);
     const result = await autoCreateParcel(client, ORDER_PAID.id, ACTOR);
-    expect(result).toEqual({ success: false, reason: 'parcel_exists', parcel_ref: 'PCL-2026-0001' });
+    expect(result).toEqual({ success: false, reason: 'parcel_exists', parcel_ref: `PCL-${new Date().getFullYear()}-0001` });
   });
 
   test('aucun item → success: false, reason: no_items', async () => {
@@ -177,7 +177,7 @@ describe('autoCreateParcel', () => {
 
     expect(result.success).toBe(true);
     expect(result.parcel).toMatchObject({
-      reference: 'PCL-2026-0004',
+      reference: `PCL-${new Date().getFullYear()}-0004`,
       status: 'preparation',
       nb_items: 1,
       total_qty: 2,
@@ -352,7 +352,7 @@ describe('confirmCashAndCreateParcel — délégation à l\'autorité unique pay
 
   test('rejeu avec colis déjà existant → parcel_exists, rien de dupliqué', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [{ ...PENDING, payment_status: 'paid' }] });
-    mockGetClient.mockResolvedValue(makeClient([{ rows: [ORDER_PAID] }, { rows: [{ id: 'old', reference: 'PCL-2026-0001' }] }]));
+    mockGetClient.mockResolvedValue(makeClient([{ rows: [ORDER_PAID] }, { rows: [{ id: 'old', reference: `PCL-${new Date().getFullYear()}-0001` }] }]));
     const out = await confirmCashAndCreateParcel('KOM-001', ACTOR, deps());
     expect(out.parcelResult).toMatchObject({ success: false, reason: 'parcel_exists' });
   });
@@ -435,7 +435,7 @@ describe('createParcelManually', () => {
     const { order, parcel } = await createParcelManually('KOM-001', ACTOR);
 
     expect(order.reference).toBe('KOM-001');
-    expect(parcel.reference).toBe('PCL-2026-0011');
+    expect(parcel.reference).toBe(`PCL-${new Date().getFullYear()}-0011`);
     expect(parcel.status).toBe('preparation');
 
     const commit = client.calls.find(c => /^COMMIT$/i.test(c.sql));
@@ -465,7 +465,7 @@ describe('createParcelManually', () => {
     const client = makeClient([
       { rows: [ORDER_PAID] },        // SELECT order (createParcelManually)
       { rows: [ORDER_PAID] },        // SELECT order (autoCreateParcel)
-      { rows: [{ id: 'x', reference: 'PCL-2026-0001' }] }, // colis déjà existant
+      { rows: [{ id: 'x', reference: `PCL-${new Date().getFullYear()}-0001` }] }, // colis déjà existant
     ]);
     mockGetClient.mockResolvedValue(client);
 

@@ -67,7 +67,7 @@ describe('moteur du parcours guidé',()=>{
   const facts={},path=[];const next=(patch,over)=>{Object.assign(facts,patch);const v=at('hub',order(facts,over));path.push(v.current?.id||'fin');expect(v.steps.some(s=>s.state==='PASSED')).toBe(false);};
   next({},{payment_status:'pending'});next({});next({purchase_orders:2});next({committed:2});next({confirmed:2});next({settled:2});next({received:1});next({received:2});next({packed_units:2});next({stage:'hub_ready'});
   next({stage:'handed_over'});next({stage:'customs_released'});next({stage:'local_delivery'});next({stage:'relay_received',import_received:2});next({},{status:'collected'});
-  expect(path).toEqual(['encaisser','achats','visa','fournisseur','reglement','reception','reception','kombox','depart','depart','transport','douane','relais-reception','remise','fin']);
+  expect(path).toEqual(['encaisser','achats','achats','fournisseur','reglement','reception','reception','kombox','depart','depart','transport','douane','relais-reception','remise','fin']);
  });
  test('mixte : deux branches ouvertes sans ordre imposé, la remise attend les deux',()=>{
   const base={local_units:1,import_units:1},open=at('mixte',order(base));expect([open.current.id,open.parallel.id]).toEqual(['preparation','achats']);
@@ -75,10 +75,10 @@ describe('moteur du parcours guidé',()=>{
   const imported=at('mixte',order({...base,purchase_orders:1,committed:1,confirmed:1,settled:1,received:1,packed_units:1,stage:'relay_received',import_received:1}));expect(imported.current.id).toBe('preparation');
  });
  test('le fil raconte seulement ce qui est constaté, du plus récent au plus ancien',()=>{
-  const v=at('hub',order({purchase_orders:1},{moments:{boutique:'2026-12-23T08:00:00Z',encaisser:'2026-12-23T09:00:00Z',achats:'2026-12-23T10:00:00Z',visa:'2026-12-23T11:00:00Z'}}));
+  const v=at('hub',order({purchase_orders:1,committed:1},{moments:{boutique:'2026-12-23T08:00:00Z',encaisser:'2026-12-23T09:00:00Z',achats:'2026-12-23T10:00:00Z',visa:'2026-12-23T11:00:00Z'}}));
   v.facts=J.factsOf({relays:1,products:1,journey:order({},{moments:{boutique:'2026-12-23T08:00:00Z',encaisser:'2026-12-23T09:00:00Z',achats:'2026-12-23T10:00:00Z',visa:'2026-12-23T11:00:00Z'}})});
   expect(J.story(v,'hub').map(x=>x.id)).toEqual(['achats','encaisser','boutique']);
-  expect(J.story(v,'hub')[1].next).toBe('Le Hub peut préparer les achats.');
+  expect(J.story(v,'hub')[1].next).toBe('Le Hub peut commander au fournisseur.');
  });
  test('chaque étape faite par un agent a ses images, toutes présentes et servies',()=>{
   const {internalStaticGuard}=require('../../middleware/internal-static-guard');const known=J.steps('mixte');

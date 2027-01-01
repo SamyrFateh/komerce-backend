@@ -402,11 +402,13 @@
     form.noValidate = true;
 
     const manual = po.trigger_mode !== 'auto';
+    // Version courte (bureau du Hub) : tout ce que KOMERCE sait déjà est prérempli.
+    const compact = context.compact === true;
     const qualifiedManual = manual && ['local','whatsapp'].includes(po.supplier_platform) && po.supplier_system_key !== 'central_hub';
     const legacyCentral = manual && po.supplier_system_key === 'central_hub';
     if (qualifiedManual) {
       form.setAttribute('data-qualified-manual-purchase', '');
-      form.appendChild(text(doc, 'p', 'kmc-workspace-subtitle', 'Fournisseur référencé : ' + (po.supplier_name || 'Non renseigné') + ' · PO ' + (po.reference || shortId(po.id))));
+      if (!compact) form.appendChild(text(doc, 'p', 'kmc-workspace-subtitle', 'Fournisseur référencé : ' + (po.supplier_name || 'Non renseigné') + ' · PO ' + (po.reference || shortId(po.id))));
     }
     if (legacyCentral) form.appendChild(text(doc, 'p', 'kmc-workspace-subtitle', 'Ancienne offre Hub central : fournisseur réel à qualifier avant tout nouvel achat.'));
     // Server-derived scope on every PO line: a G6 purchase MUST declare simulation.
@@ -419,7 +421,7 @@
       ? 'Notez ce que vous avez vraiment acheté. S’il manque des pièces, elles restent à acheter.'
       : 'Notez ce que le fournisseur a confirmé. S’il manque des pièces, elles restent à acheter.');
     intro.setAttribute('data-purchasing-execution-hint', manual ? 'manual' : 'api');
-    form.appendChild(intro);
+    if (!compact) form.appendChild(intro);
 
     // Chaque champ porte son nom au-dessus : un texte grisé disparaît dès la première lettre.
     const named = (label, input) => { const wrap = text(doc, 'label', 'kmc-purchase-allocation-field', label); wrap.appendChild(input); return wrap; };
@@ -475,10 +477,21 @@
         priceCell.appendChild(currency);
       }
       tr.appendChild(priceCell);
-      ['', 'Marché', 'Réf. fournisseur', 'Demandée', 'Confirmée', 'Prix confirmé'].forEach((label, i) => { if (label) tr.children[i].setAttribute('data-label', label); });
+      if (compact) {
+        if (line.expected_unit_price != null) price.value = String(line.expected_unit_price);
+        priceCell.querySelector('span')?.remove();
+        const item = doc.createElement('td');
+        item.appendChild(text(doc, 'strong', '', line.product_name || 'Article'));
+        item.appendChild(text(doc, 'small', '', `${line.order_reference || ''} · ${formatNumber(line.quantity)} demandée${Number(line.quantity) > 1 ? 's' : ''}`));
+        qtyCell.setAttribute('data-label', 'Pièces obtenues'); priceCell.setAttribute('data-label', 'Prix unitaire payé' + (!currency ? ` (${line.supplier_currency})` : ''));
+        tr.replaceChildren(item, qtyCell, priceCell);
+      } else ['', 'Marché', 'Réf. fournisseur', 'Demandée', 'Confirmée', 'Prix confirmé'].forEach((label, i) => { if (label) tr.children[i].setAttribute('data-label', label); });
       tbody.appendChild(tr);
       inputs.push({ line, qty, price, currency });
     });
+    const currencies = new Set(inputs.map(({ line, currency }) => currency ? '' : line.supplier_currency));
+    const oneCurrency = currencies.size === 1 && /^[A-Z]{3}$/.test([...currencies][0]) ? [...currencies][0] : '';
+    if (compact) table.tHead.innerHTML = '<tr><th>Article</th><th>Pièces obtenues</th><th>Prix unitaire payé' + (oneCurrency ? ` (${oneCurrency})` : '') + '</th></tr>';
     table.appendChild(tbody);
     form.appendChild(wrapTable(doc, table));
 
@@ -508,6 +521,7 @@
       seller.placeholder = 'Nom du magasin ou du vendeur';
       seller.setAttribute('aria-label', 'Vendeur réel de l’achat manuel (obligatoire)');
       seller.setAttribute('data-purchase-seller-label', '');
+      if (compact && !legacyCentral) seller.value = po.supplier_name || '';
       if (qualifiedManual) {
         seller.value = po.supplier_name || '';
         seller.readOnly = true;
@@ -527,12 +541,12 @@
       }
       const sellerField = qualifiedManual ? null : named('Vendeur', seller);
       if (sellerField) form.appendChild(sellerField);
-      form.appendChild(named('Justificatif', proof));
+      form.appendChild(named(compact ? 'Facture ou reçu' : 'Justificatif', proof));
       form.appendChild(refField);
-      const allocationPanel = text(doc, 'section', 'kmc-purchase-allocations', 'Acheté chez plusieurs vendeurs ? Ajoutez-les un par un.');
+      const allocationPanel = text(doc, 'section', 'kmc-purchase-allocations', compact ? '' : 'Acheté chez plusieurs vendeurs ? Ajoutez-les un par un.');
       let varianceField = null;
       // Plusieurs vendeurs : chacun a sa fiche, le vendeur unique n'a plus de sens et un écart de total devient possible.
-      const syncVendors = () => { if (sellerField) sellerField.hidden = executions.length > 0; if (varianceField) varianceField.hidden = executions.length === 0; };
+      const syncVendors = () => { if (compact) addAllocation.textContent = executions.length ? 'Ajouter un vendeur' : 'Acheté chez plusieurs vendeurs'; if (sellerField) sellerField.hidden = executions.length > 0; if (varianceField) varianceField.hidden = executions.length === 0; };
       const allocationField = (label, input) => {
         const wrap = text(doc, 'label', 'kmc-purchase-allocation-field', label);
         wrap.appendChild(input);
@@ -540,7 +554,7 @@
       };
       const allocationRows = doc.createElement('div');
       allocationRows.setAttribute('data-purchase-allocation-rows', '');
-      const addAllocation = makeButton(doc, 'Ajouter un vendeur', 'add-purchase-allocation', true);
+      const addAllocation = makeButton(doc, compact ? 'Acheté chez plusieurs vendeurs' : 'Ajouter un vendeur', 'add-purchase-allocation', true);
       addAllocation.setAttribute('data-purchase-add-allocation', '');
       addAllocation.addEventListener('click', () => {
         const row = doc.createElement('fieldset');
@@ -614,7 +628,7 @@
 
     const bar = doc.createElement('div');
     bar.className = 'kmc-workspace-section-actions';
-    const submit = makeButton(doc, 'Enregistrer la confirmation', 'confirm-po');
+    const submit = makeButton(doc, compact ? 'C’est confirmé' : 'Enregistrer la confirmation', 'confirm-po');
     // V44 embeds this workspace in a sandbox without allow-forms. Keep native
     // submit in the standalone workspace and use the same validated handler on
     // explicit button activation in the embedded workspace (mouse or keyboard).
@@ -666,7 +680,7 @@
         return;
       }
       if (manual && payloadLines.some((l) => l.confirmed_quantity > 0) && proof.value.trim().length < 4) {
-        missing(proof, 'Remplissez le champ « Justificatif » : facture, reçu ou lien (4 caractères au moins).');
+        missing(proof, `Remplissez le champ « ${compact ? 'Facture ou reçu' : 'Justificatif'} » : facture, reçu ou lien (4 caractères au moins).`);
         return;
       }
       let manualExecutions;
