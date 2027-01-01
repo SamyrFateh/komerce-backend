@@ -5,10 +5,17 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## N26a : remboursement partiel par carte sur le nouvel écran — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/n26a-nouvel-ecran`.** Accord du propriétaire le 01/01/2027.
+**Constat :** le graphe G6 de N26a partait d'une commande en espèces, sans manque : il ne pouvait jamais réussir. N26a se joue maintenant dans `v44-commande-complete-staging.yml`, scénario « N26a » : le propriétaire paie la commande par carte de test, le robot mène l'import, déclare une pièce manquante au relais et lit la somme. Rien ne part sans la somme approuvée en entrée.
+**Oracle inchangé sur le fond :** capture d'origine, un seul remboursement, quantité et reçu. **Corrigé au passage :** la fenêtre ne se fermait pas après un remboursement par carte.
+**Prochaine action :** commande de 2 articles payée par carte sur le site de recette, puis lancement. **État : NOT_PROVEN.**
+
 ## Retrait des anciennes recettes de remboursement — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/retrait-recettes-remboursement`.** Accord du propriétaire le 01/01/2027. Retirés : recettes G8 et G6d, leurs préparations, configurations et trois workflows manuels ; elles pilotaient l'ancien écran ou exigeaient des remboursements désactivés. Ils restent dans l'historique Git.
-**Gardés :** N26a et N27, qui font partie des 46 scénarios de certification. **À faire :** réaligner N26a (`scripts/recette/g6-negative-n26a-psp-refund-chromium.js`) sur le nouvel écran ; c'est aussi la preuve manquante du remboursement partiel par carte.
+**Gardés :** N26a et N27, qui font partie des 46 scénarios de certification.
 **Site de recette :** les trois interrupteurs `FABLE_LOCAL_*` sont activés depuis le 01/01/2027 (accord du propriétaire).
 
 ## Demandes clientes : le poste agent (lot 2) — 01/01/2027 (Claude)
@@ -161,7 +168,8 @@
 - **Textes par pays (#6011) :** fusionné ; certification de nuit rejouée, 37/37.
 - **Facture par pays (Opus, PR en cours) :** vendeur du marché figé à l'émission, mentions manquantes signalées ; total des espèces en XAF hors Comores ; articles de nouveau listés dans le PDF. Prix des lignes en XAF gardés par la commande, wallet facturé à son montant exact (il affichait 0). Fusionné (#6013), en ligne. Reste : identités légales à fournir.
 - **Devis par pays (Opus, #6020 fusionnée, en ligne) :** le PDF affichait des KMF au Cameroun et au Congo ; il reprend le prix exact du marché, comme l'écran.
-- **Atelier produits, lot 1 (Opus, PR en cours, branche `opus/atelier-produits`, #6036) :** décision du propriétaire du 01/01/2027 : la fiche actuelle est gardée ; un seul module pour tous ceux qui peuvent créer ; Hub ou Local se choisit à la publication. Livré : brouillon incomplet sur le serveur, partagé selon la sortie ; « Publier par » ; transmission à l'équipe habilitée. Décision du propriétaire du 01/01/2027 : la Direction peut finir seule un produit local (fournisseurs du pays, réception du stock local), rôle relu en base et auteur tracé ; les droits des responsables ne changent pas. Après mise en ligne : classer `product_sheet_drafts` et `product_sheet_draft_files` dans `golden-staging-clean-policy.json` avec le rafraîchissement du schéma. Lot 2 : entrée de menu et tableau En cours, À valider, Mise en vente.
+- **Atelier produits, lot 2 (Opus, PR #6043, branche `opus/atelier-tableau`) :** demandé par le propriétaire le 01/01/2027. L'entrée « Catalogue » du menu devient « Atelier produits » et s'ouvre sur un tableau En cours → À valider → Mise en vente, pour la Direction (Hub et pays réunis) et le responsable de marché ; un geste par carte, retour au tableau ; fiche inchangée, aucun nouveau droit. Les deux tables des brouillons sont classées dans le nettoyage du staging. Hors lot : poste Hub inchangé. **Suite demandée par le propriétaire : offres et packs créés dans l'Atelier sur le même modèle** ; proposition à publier en revue sur #5427 avant tout code.
+- **Atelier produits, lot 1 (Opus, fusionné, #6036) :** décision du propriétaire du 01/01/2027 : la fiche actuelle est gardée ; un seul module pour tous ceux qui peuvent créer ; Hub ou Local se choisit à la publication. Livré : brouillon incomplet sur le serveur, partagé selon la sortie ; « Publier par » ; transmission à l'équipe habilitée. Décision du propriétaire du 01/01/2027 : la Direction peut finir seule un produit local (fournisseurs du pays, réception du stock local), rôle relu en base et auteur tracé ; les droits des responsables ne changent pas. Après mise en ligne : classer `product_sheet_drafts` et `product_sheet_draft_files` dans `golden-staging-clean-policy.json` avec le rafraîchissement du schéma. Lot 2 : entrée de menu et tableau En cours, À valider, Mise en vente.
 - **Variantes et brouillons de la fiche produit (Opus, #6027 fusionnée, en ligne, branche `opus/variantes-simples`) :** saisie gardée en continu dans le navigateur et reprise en entier ; brouillon toujours proposé ; un refus s'affiche près du bouton (il était caché dans l'onglet Photos) ; couleurs ou modèles, et tailles disponibles pour chacun ; liste tapée ou collée ; photos rattachées ou communes ; 30 photos et 60 variantes au plus ; fichier vidéo déposé dès la création, à regarder avant validation. Pas de personnalisation client dans ce lot.
 - **Sauvegarde :** refusée par Railway, l'espace n'est pas sur l'offre Pro. Décision du propriétaire attendue.
 

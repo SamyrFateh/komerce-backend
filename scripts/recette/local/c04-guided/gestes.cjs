@@ -144,6 +144,9 @@ module.exports=function gestures({open,fresh,db,gate}){
     await card.locator('button.primary').click();await done();}
    await btn(p,/À acheminer/,2500);await btn(p,RegExp('^'+x.box.shipment),2500);await card.waitFor({timeout:20000});await card.locator('button.primary').click();await done();},
   RELAY_RECEIPT:async c=>{const p=await go(c.market,'relais'),x=await codes(c);await unfold(p,p.getByRole('button',{name:'Réception & tri',includeHidden:true}).first());await scan(p,x.box.code);for(const a of x.articles)await scan(p,a.code);await btn(p,'C’est reçu',4000);},
+  // Une pièce absente de la KomBox : tout est scanné sauf elle, puis le manque est déclaré.
+  RELAY_SHORTAGE:async c=>{const p=await go(c.market,'relais'),x=await codes(c);need(x.articles.length,'AUCUN_ARTICLE');await unfold(p,p.getByRole('button',{name:'Réception & tri',includeHidden:true}).first());await scan(p,x.box.code);for(const a of x.articles.slice(1))await scan(p,a.code);
+   await(await find(p,'#v43ReceiptGap')).check();await(await find(p,'#v43ReceiptProof')).fill('RECETTE : une pièce absente de la KomBox');await btn(p,'Terminer avec un manque',4500);},
   CLIENT_PICKUP:async c=>{const b=await go(c.market,'client','/boutique/?market='+c.market),x=await codes(c);await click(b,'.k-header-nav-btn[data-tab="track"],[data-tab="track"]',4000);
    // Le client peut avoir des retraits dans plusieurs relais : seul le bloc du relais de la commande est lu.
    const w=b.locator('#k-track-view [data-withdrawal-relay="'+c.relayId+'"]').first();await w.waitFor({timeout:15000});await w.locator('button.k-withdrawal-action').first().click();const e=w.locator('[data-withdrawal-code]').first();await e.waitFor({timeout:15000});const code=await e.getAttribute('data-withdrawal-code');need(/^[A-Z0-9]{8}$/.test(code||''),'CODE_DE_RETRAIT_NON_AFFICHE');

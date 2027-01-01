@@ -590,7 +590,7 @@ async function oracleN26a(db,{orderId,gesture}){
   'G6_N26A_PRODUCT_GAP_CHROMIUM_GESTURE_NOT_PROVEN');
  const req=gesture.request||{},candidate=gesture.candidate||{};
  ok(req.operation_key&&req.incident_id===candidate.incident_id&&req.quantity===1&&
-  req.reason==='Manquant attesté — N26a', 'G6_N26A_PRODUCT_GAP_REQUEST_NOT_BOUND_TO_PROOF');
+  req.order_id===orderId&&req.order_item_id===candidate.order_item_id, 'G6_N26A_PRODUCT_GAP_REQUEST_NOT_BOUND_TO_PROOF');
  const {rows:[r]}=await db.query(`SELECT x.id,x.order_id,x.order_item_id,x.source_incident_id,x.operation_key,
    x.quantity,x.amount_kmf::text AS amount_kmf,x.amount_eur::text AS amount_eur,x.status,
    i.provider,i.capture_ref,i.provider_ref,i.status AS intent_status,
@@ -601,7 +601,7 @@ async function oracleN26a(db,{orderId,gesture}){
   FROM order_item_refund_reservations x JOIN refund_execution_intents i ON i.id=x.refund_intent_id
   JOIN orders o ON o.id=x.order_id JOIN order_items oi ON oi.id=x.order_item_id
   WHERE x.order_id=$1 AND x.operation_key=$2`,[orderId,req.operation_key]);
-  ok(!!r&&r.id===gesture.reservation_response?.reservationId&&r.order_item_id===candidate.order_item_id&&
+  ok(!!r&&gesture.execution_response?.state==='done'&&r.id===gesture.execution_response.id&&r.order_item_id===candidate.order_item_id&&
   r.source_incident_id===candidate.incident_id&&r.status==='confirmed'&&r.intent_status==='confirmed'&&
   r.quantity===1&&typeof r.provider_ref==='string'&&r.provider_ref.length>2&&
   Number(r.amount_kmf)>0&&Number(r.amount_eur)>0,'G6_N26A_PRODUCT_GAP_RESERVATION_OR_INTENT_NOT_CONFIRMED');

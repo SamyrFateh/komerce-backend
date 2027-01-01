@@ -49,6 +49,7 @@
       shipping:market ? 'Douane' : 'Expéditions internationales',
       relay:market ? 'Suivi des relais' : 'Relais',
       markets:market ? 'Organisation du marché' : 'Marchés',
+      catalog:'Atelier produits',
       providers:'Prestataires', eco:'Atelier économique',
       ...(market?{eco:'Atelier économique',hub:'Suivi Hub',cash:'Finance & caisse',ops:'Chaîne opérationnelle'}:{}),
     };
