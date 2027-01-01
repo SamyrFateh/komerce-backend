@@ -456,11 +456,12 @@ async function createSupplierProduct(supplierId, body, photoUrls, actor, { marke
     return { supplier_id: supplier.id, status: 'TO_REFINE', candidate_ref: candidate.candidate_ref, reason: error.message };
   }
   // Une catégorie de douane reconnue crée le produit dès l'import, sans le rayon choisi par la personne : il fait foi.
-  await db.withTransaction(async client => {
+  const productId = await db.withTransaction(async client => {
     const { rows: [product] } = await client.query('SELECT id, boutique_category_key, boutique_subcategory_key FROM products WHERE product_ref = $1 FOR UPDATE', [candidate.product_ref]);
     if (product.boutique_category_key !== category || product.boutique_subcategory_key !== subcategory) await productMutation.assignBoutiqueTaxonomy(client, product.id, category, subcategory);
+    return product.id;
   });
-  return { supplier_id: supplier.id, status: 'TO_APPROVE', candidate_ref: candidate.candidate_ref, product_ref: candidate.product_ref };
+  return { supplier_id: supplier.id, status: 'TO_APPROVE', candidate_ref: candidate.candidate_ref, product_ref: candidate.product_ref, product_id: productId };
 }
 
 async function replayImport(body, actor) {
