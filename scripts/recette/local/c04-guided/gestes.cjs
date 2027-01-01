@@ -110,7 +110,10 @@ module.exports=function gestures({open,fresh,db,gate}){
   // Un seul geste : articles, moyen, devis. COMMITMENT ne fait que reprendre une commande interrompue.
   PO_PREPARE:async c=>{for(const k of imports(c)){if((await doing(c,k)).po)continue;const p=await bureau(c,k);if(c.cut)await p.route('**/authorize-commitment',r=>r.abort());await commander(p);if(c.cut)await p.unroute('**/authorize-commitment');}},
   COMMITMENT:async c=>{for(const k of imports(c)){if((await doing(c,k)).c)continue;await commander(await bureau(c,k));}},
-  CJ_NATIVE_PAYMENT_SIMULATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).x)continue;const p=await bureau(c,k);await btn(p,'Confirmer l’achat fournisseur simulé',4000);}},
+  CJ_NATIVE_PAYMENT_SIMULATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).x)continue;let p=await bureau(c,k);
+   // Achat autorisé mais pas encore envoyé (reprise) : l'envoi simulé d'abord.
+   if(await p.locator('.hd-dialog').getByRole('button',{name:'Attester l’envoi fournisseur simulé'}).count()){await btn(p,'Attester l’envoi fournisseur simulé',4000);p=await bureau(c,k);}
+   await btn(p,'Confirmer l’achat fournisseur simulé',4000);}},
   SUPPLIER_PAYMENT_AUTHORIZATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).p)continue;const p=await bureau(c,k);await(await find(p,'.hd-dialog [name="amount"]')).fill(String(k.cost));await(await find(p,'.hd-dialog [name="proof"]')).fill('RECETTE');await click(p,'[data-geste="hub.regler"]',4000);}},
   // Hub à la douchette : poste Tri (réception et rangement), poste Fermeture, poste Départ. Le responsable Hub ouvre postes, KomBox et expédition.
   RECEIVING:async c=>{const code=await station(c,'SORT'),p=await post(c,code);
