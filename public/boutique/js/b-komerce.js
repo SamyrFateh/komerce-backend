@@ -39,6 +39,7 @@ import { getCurrentIdentity, requireIdentity, restoreIdentity } from './b-identi
 import { bus } from './b-bus.js';
 import { loadPasskeySecurity } from './b-passkey-security.js';
 import { withStepUpRetry } from './b-passkey-step-up.js';
+import { renderRecentRequests } from './b-on-demand.js';
 
 // ── État interne ───────────────────────────────────────────────────────────────
 
@@ -96,6 +97,10 @@ function ensureShell() {
       <h2 class="k-kmc-title">Mon Komerce</h2>
       <p class="k-kmc-subtitle">Compte personnel protégé</p>
     </header>
+    <div class="k-kmc-spaces" role="group" aria-label="Espaces de Mon Komerce">
+      <button type="button" data-kmc-space="requests" aria-pressed="true">Mes demandes</button>
+      <button type="button" data-kmc-space="account" aria-pressed="false">Mon compte</button>
+    </div>
     <div class="k-kmc-page-grid">
       <div class="k-kmc-col-primary">
         <section id="k-kmc-requests-block" class="k-kmc-block k-kmc-requests" aria-label="Mes demandes">
@@ -103,6 +108,7 @@ function ensureShell() {
           <div><strong>Mes demandes</strong><p>Montrez-nous en photo ce que vous cherchez.</p></div>
           <button type="button" class="k-kmc-action-btn" data-on-demand="new">Déposer une demande</button>
           <button type="button" class="k-kmc-action-btn k-kmc-action-btn--secondary" data-on-demand>Voir mes demandes</button>
+          <div id="k-kmc-requests-list" class="k-kmc-requests-list"></div>
         </section>
         <section id="k-kmc-wallet-block" class="k-kmc-block k-kmc-block--compact" aria-label="Mon crédit"></section>
         <details class="k-kmc-fold"><summary>Mes documents</summary><section id="k-kmc-documents-block" class="k-kmc-block" aria-label="Mes documents"></section></details>
@@ -115,6 +121,9 @@ function ensureShell() {
     </div>
   `;
 
+  el.querySelectorAll('[data-kmc-space]').forEach((button) => button.addEventListener('click', () => showSpace(button.dataset.kmcSpace)));
+  showSpace('requests', el);
+
   const anchor = document.getElementById('k-track-view')
     || document.getElementById('k-fav-view')
     || document.getElementById('k-catalog-section');
@@ -122,6 +131,13 @@ function ensureShell() {
   else document.body.appendChild(el);
 
   return el;
+}
+
+/** Téléphone : un espace à la fois. Ordinateur : les deux restent côte à côte (CSS). */
+function showSpace(space, view = document.getElementById('k-komerce-view')) {
+  if (!view) return;
+  view.dataset.space = space;
+  view.querySelectorAll('[data-kmc-space]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.kmcSpace === space)));
 }
 
 // Sans session, seule l'invitation à s'identifier reste visible : les rubriques n'ont rien à montrer.
@@ -159,6 +175,7 @@ function renderBlockError(block, err, onRetry) {
 
 function renderSessionExpired() {
   setGate(true);
+  document.getElementById('k-kmc-requests-list')?.replaceChildren();
   const walletBlock  = document.getElementById('k-kmc-wallet-block');
   const documentsBlock = document.getElementById('k-kmc-documents-block');
   const profileBlock = document.getElementById('k-kmc-profile-block');
@@ -186,6 +203,7 @@ function renderSessionExpired() {
 
 function focusRequestedBlock(focus) {
   if (focus !== 'wallet') return;
+  showSpace('account');
   requestAnimationFrame(() => {
     document.getElementById('k-kmc-wallet-block')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -193,6 +211,7 @@ function focusRequestedBlock(focus) {
 
 function renderIdentityRequired({ focus = null } = {}) {
   setGate(true);
+  document.getElementById('k-kmc-requests-list')?.replaceChildren();
   const documentsBlock = document.getElementById('k-kmc-documents-block');
   const walletBlock  = document.getElementById('k-kmc-wallet-block');
   const profileBlock = document.getElementById('k-kmc-profile-block');
@@ -635,6 +654,7 @@ async function _loadAndRender(seq) {
   const secBlock     = document.getElementById('k-kmc-security-block');
   if (!walletBlock || !documentsBlock || !profileBlock || !secBlock) return;
   setGate(false);
+  renderRecentRequests(document.getElementById('k-kmc-requests-list'));
 
   [walletBlock, documentsBlock, profileBlock, secBlock].forEach((block) => { block.hidden = false; });
 

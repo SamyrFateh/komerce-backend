@@ -108,6 +108,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | critical-home.css | 900px, 899px, 1200px | 🔴 899px |
 | hero-ultra-mobile.css | 899px | 🔴 899px |
 | interactions.css | 899px | 🔴 899px |
+| komerce.css | 899px, 900px | 🔴 899px |
 | layout.css | 899px, 900px, 1200px | 🔴 899px |
 | mobile-cart-convergence.css | 899px | 🔴 899px |
 | mobile-catalog-convergence.css | 899px | 🔴 899px |
@@ -133,7 +134,6 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | discovery-rail.css | 900px | ✅ |
 | hero-cart-proxy.css | 900px | ✅ |
 | identity.css | 900px | ✅ |
-| komerce.css | 900px | ✅ |
 | modal-desktop-density.css | 1200px | ✅ |
 | modal-product-lot4-hybrid.css | 900px, 1200px | ✅ |
 | responsive-desktop-matrix.css | 900px, 1200px | ✅ |
@@ -173,7 +173,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | Composants en multipropriété CSS | 8 | 0 |
 | Modules JS écrivant le DOM | 53 | ≤ 5 |
 | Breakpoints distincts | 5 | ≤ 2 |
-| Violations breakpoint | 27 | 0 |
+| Violations breakpoint | 28 | 0 |
 | `!important` | 17 | < 5 |
 
 *Quand toutes les cibles sont vertes, la boutique est sous contrôle : chaque composant a un owner unique et un seul système de breakpoints.*

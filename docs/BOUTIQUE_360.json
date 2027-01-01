@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T08:05:48.471Z",
+  "generatedAt": "2027-01-01T16:18:18.765Z",
   "summary": {
     "modules": 117,
     "withHeader": 117,
@@ -882,7 +882,8 @@
         "b-identity",
         "b-bus",
         "b-passkey-security",
-        "b-passkey-step-up"
+        "b-passkey-step-up",
+        "b-on-demand"
       ],
       "bodyClasses": [],
       "emitCalls": [
