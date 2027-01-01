@@ -20,6 +20,8 @@ jest.mock('../../middleware/upload',()=>({validateMagicBytes:(_req,_res,next)=>n
 jest.mock('../../services/market-delegation-client-request-service',()=>({list:mockList,read:mockRead,post:mockPost,attachment:mockAttachment}));
 jest.mock('../../services/signal-service',()=>({upsertSignal:jest.fn(),resolveSignalForEntity:jest.fn()}));
 jest.mock('../../services/client-notification-service',()=>({emitClientRequestReply:jest.fn()}));
+const mockDesk={suppliers:jest.fn(),qualify:jest.fn(),take:jest.fn(),forward:jest.fn(),reply:jest.fn(),read:jest.fn()};
+jest.mock('../../services/client-request-treatment-service',()=>mockDesk);
 const router=require('../../routes/client-requests');
 function app(){const a=express();a.use(express.json());a.use('/api',router);a.use((_err,_req,res,_next)=>res.sendStatus(500));return a}
 beforeEach(()=>jest.clearAllMocks());
@@ -62,4 +64,20 @@ test('six photos travel in one send with the optional comment, a seventh is refu
   const refused=await send(7).expect(400);
   expect(refused.body.code).toBe('CONVERSATION_UPLOAD_LIMIT');
   expect(mockPost).toHaveBeenCalledTimes(1);
+});
+test('agent desk routes pass only the expected fields and return the refreshed file',async()=>{
+  mockDesk.suppliers.mockResolvedValue([{id:'s1'}]);mockDesk.read.mockResolvedValue({request:{reference:'D-1'}});
+  const post=(path,body)=>request(app()).post('/api/markets/CM/client-requests/D-1/'+path).set('Authorization','market_operator').send(body);
+  const list=await request(app()).get('/api/markets/CM/client-request-suppliers').set('Authorization','market_operator').expect(200);
+  expect(JSON.stringify(list.body)).toContain('s1');
+  await post('qualification',{value:'sufficient'}).expect(200);
+  await post('take',{}).expect(200);
+  await post('forward',{supplier_id:'s1',channel:'whatsapp',text:'x'}).expect(200);
+  await post('supplier-reply',{outcome:'more',note:'x'}).expect(200);
+  expect(mockDesk.qualify).toHaveBeenCalledWith(mockTx,expect.objectContaining({market:'CM',ref:'D-1',value:'sufficient'}));
+  expect(mockDesk.take).toHaveBeenCalledTimes(1);
+  expect(mockDesk.forward).toHaveBeenCalledWith(mockTx,expect.objectContaining({supplierId:'s1',channel:'whatsapp',text:'x'}));
+  expect(mockDesk.reply).toHaveBeenCalledWith(mockTx,expect.objectContaining({body:expect.objectContaining({outcome:'more'})}));
+  await request(app()).post('/api/markets/CM/client-requests/D-1/take').send({}).expect(401);
+  expect(mockDesk.read).toHaveBeenCalledTimes(4);
 });
