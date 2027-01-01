@@ -140,9 +140,6 @@ module.exports = {
       "GET /api/admin/markets/:marketCode/exit-readiness",
       "GET /api/admin/markets/:marketCode/transport-sale-rates",
       "PUT /api/admin/markets/:marketCode/transport-sale-rates/:rateKey",
-      "GET /api/admin/markets/team-modes",
-      "PUT /api/admin/markets/:marketCode/team-mode",
-      "POST /api/admin/markets/solo-operations/review",
       'POST /api/admin/markets', // admin central — provisionne, n’active pas
       'POST /api/admin/markets/:marketCode/lifecycle', // admin central — ACTIVE gated par readiness
       'PUT /api/admin/markets/:marketCode/storefront', // admin central — éditorial, writer canonique
