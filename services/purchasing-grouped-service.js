@@ -8,7 +8,7 @@
  * @outputs       open-line groups, draft grouped purchase order, detach/discard/cancel results
  * @depends       db, services/purchase-line-snapshot.js, utils/logger.js
  * @used-by       routes/purchasing.js, services/purchasing-admin-service.js
- * @db-read       purchase_lines, purchase_orders, order_items, orders, markets, products, suppliers, v_purchase_line_market, v_purchase_line_progress, purchase_order_authorizations, relay_return_compensations, disputes, relay_product_return_receipts
+ * @db-read       purchase_lines, purchase_orders, order_items, orders, markets, products, suppliers, v_purchase_line_market, v_purchase_line_progress, purchase_order_authorizations, relay_return_compensations, disputes, relay_product_return_receipts, manual_purchase_executions
  * @db-write      purchase_lines, purchase_orders
  * @db-txn        owned
  * @doctrine      docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md
@@ -337,7 +337,8 @@ async function loadPurchaseOrderLines(q, poId) {
 async function getGroupedPurchaseOrder(poId, q = db) {
   requireUuid(poId, 'po_id');
   const { rows: [po] } = await q.query(`
-    SELECT po.*, s.name AS supplier_name, s.platform AS supplier_platform, s.system_key AS supplier_system_key
+    SELECT po.*, s.name AS supplier_name, s.platform AS supplier_platform, s.system_key AS supplier_system_key,
+           (SELECT e.proof_ref FROM manual_purchase_executions e WHERE e.purchase_order_id = po.id ORDER BY e.recorded_at, e.id LIMIT 1) AS purchase_proof_ref
       FROM purchase_orders po JOIN suppliers s ON s.id = po.supplier_id
      WHERE po.id = $1
   `, [poId]);

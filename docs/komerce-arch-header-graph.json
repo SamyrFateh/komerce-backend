@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2618,
-    "edges": 12724,
+    "edges": 12725,
     "dbTables": 296,
     "doctrines": 940,
     "impactAreas": 221,
@@ -35709,7 +35709,8 @@
         "purchase_order_authorizations",
         "relay_return_compensations",
         "disputes",
-        "relay_product_return_receipts"
+        "relay_product_return_receipts",
+        "manual_purchase_executions"
       ],
       "dbWrite": [
         "purchase_lines",
@@ -114998,6 +114999,12 @@
     },
     {
       "from": "services/purchasing-grouped-service.js",
+      "to": "db:manual_purchase_executions",
+      "type": "db-read",
+      "label": "manual_purchase_executions"
+    },
+    {
+      "from": "services/purchasing-grouped-service.js",
       "to": "db:purchase_lines",
       "type": "db-write",
       "label": "purchase_lines"
@@ -169129,7 +169136,8 @@
         "purchase_order_authorizations",
         "relay_return_compensations",
         "disputes",
-        "relay_product_return_receipts"
+        "relay_product_return_receipts",
+        "manual_purchase_executions"
       ],
       "dbWrite": [
         "purchase_lines",
@@ -169146,6 +169154,7 @@
       "mustCheck": [
         "db.js",
         "db:disputes",
+        "db:manual_purchase_executions",
         "db:markets",
         "db:order_items",
         "db:orders",

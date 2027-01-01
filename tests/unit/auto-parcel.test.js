@@ -76,7 +76,7 @@ describe('auto-parcel', () => {
         destination: 'ANJOUAN',
       });
       expect(db.query.mock.calls[5][0]).toContain('INSERT INTO parcels');
-      expect(db.query.mock.calls[5][1]).toEqual(['KOM-P-2026-000042', 'order-001', 'relais-001', 'Auto-ANJOUAN']);
+      expect(db.query.mock.calls[5][1]).toEqual([`KOM-P-${new Date().getFullYear()}-000042`, 'order-001', 'relais-001', 'Auto-ANJOUAN']);
       expect(db.query.mock.calls[6][0]).toContain('INSERT INTO parcel_items');
     });
 

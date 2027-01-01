@@ -12,6 +12,7 @@
  const TABS=[['faire','À faire'],['achats','Achats'],['suivi','Suivi des commandes'],['histo','Historique'],['produits','Fiches produits']];
  const MARKET={KM:'Comores',CM:'Cameroun',CG:'Congo'};
  const DAY=864e5;
+ const channelName=k=>k==='api'?'Automatique':(CHANNELS.find(([x])=>x===k)||[])[1]||'';
  const poRef=id=>'PO-'+String(id||'').slice(0,4).toUpperCase();
  const place=code=>MARKET[code]||code||'';
  const money=(n,c)=>n==null?'Non renseigné':Number(n).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:2})+' '+(c||'');
@@ -23,8 +24,8 @@
  /** La prochaine chose à faire sur un achat, d'après ce que le serveur a enregistré. */
  function nextStep(p){
   const left=Math.max(0,Number(p.expected||0)-Number(p.received||0));
-  if(p.status==='draft')return p.commitment_decision?{key:'lancer',text:'Prêt, à lancer',label:'Lancer l’achat',tone:'attente',from:p.created_at}:{key:'autoriser',text:'Achat à autoriser',label:'Autoriser',tone:'attente',from:p.created_at};
-  if(p.status==='notified')return p.sent_at?{key:'confirmer',text:'Attend la réponse du fournisseur',label:'Confirmer',tone:'cours',from:p.sent_at}:{key:'envoyer',text:'À envoyer au fournisseur',label:'Noter l’envoi',tone:'attente',from:p.created_at};
+  if(p.status==='draft')return {key:'commander',text:'Commande à terminer',label:'Commander',tone:'attente',from:p.created_at};
+  if(p.status==='notified')return p.sent_at?{key:'confirmer',text:'Attend la réponse du fournisseur',label:'Noter la réponse',tone:'cours',from:p.sent_at}:{key:'envoyer',text:'À envoyer au fournisseur',label:'Noter l’envoi',tone:'attente',from:p.created_at};
   if(p.status==='confirmed')return p.payment_decision?{key:'attendre',text:left?'Attend '+count(left,'pièce','pièces'):'Reçu',label:'Ouvrir',tone:'cours',from:p.sent_at}:{key:'regler',text:'Règlement à autoriser',label:'Autoriser le règlement',tone:'attente',from:p.sent_at};
   return {key:'fini',text:p.status==='cancelled'?'Annulé':'Reçu au Hub',label:'Consulter',tone:p.status==='cancelled'?'clos':'ok',from:p.created_at};
  }
@@ -35,7 +36,7 @@
  /** Tout ce qui attend une décision, le plus ancien d'abord. L'entrepôt n'apparaît que s'il est vraiment bloqué. */
  function todo({purchases=[],groups=[],orders=[],warehouse=null},now=Date.now()){
   const rows=[];
-  for(const g of groups){const from=g.lines.map(l=>l.created_at).sort()[0];rows.push({kind:'group',id:g.supplier_id+g.market_code,ref:[...new Set(g.lines.map(l=>l.order_reference))].slice(0,3).join(', '),sub:place(g.market_code)+' · '+g.supplier_name,text:count(g.lines.reduce((n,l)=>n+Number(l.effective_quantity||0),0),'pièce payée à acheter','pièces payées à acheter'),tone:'attente',from,label:'Préparer l’achat',group:g});}
+  for(const g of groups){const from=g.lines.map(l=>l.created_at).sort()[0];rows.push({kind:'group',id:g.supplier_id+g.market_code,ref:[...new Set(g.lines.map(l=>l.order_reference))].slice(0,3).join(', '),sub:place(g.market_code)+' · '+g.supplier_name,text:count(g.lines.reduce((n,l)=>n+Number(l.effective_quantity||0),0),'pièce payée à acheter','pièces payées à acheter'),tone:'attente',from,label:'Commander',group:g});}
   for(const o of orders)if(/^Bloqué/.test(o.current_status||''))rows.push({kind:'order',id:o.id,ref:o.reference,sub:place(o.market)+' · '+(o.relay_name||''),text:'Aucun fournisseur pour un article payé',tone:'alerte',from:null,label:'Voir la commande',order:o});
   for(const p of purchases){
    const s=nextStep(p);if(s.key==='fini')continue;
@@ -118,15 +119,15 @@
   function faire(active){
    const flow=el('div',null,body,'km-accesses');
    const n=key=>active.filter(p=>key.includes(nextStep(p).key)).length,left=active.filter(p=>['regler','attendre'].includes(nextStep(p).key)).reduce((s,p)=>s+Math.max(0,Number(p.expected||0)-Number(p.received||0)),0);
-   for(const [label,sub,value,go] of [['À acheter','commandes payées, sans achat',data.groups.length,'achats'],['À autoriser ou lancer','achats préparés',n(['autoriser','lancer','envoyer']),'achats'],['Réponse fournisseur','achats envoyés',n(['confirmer']),'achats'],['Pièces à recevoir','achats confirmés',left,'suivi']]){const b=btn(null,flow,()=>{tab=go;draw();},'km-access'),t=el('span',label,b);el('small',sub,t);el('strong',String(value),b);}
+   for(const [label,sub,value,go] of [['À acheter','commandes payées, sans achat',data.groups.length,'achats'],['À terminer','commandes commencées',n(['commander','envoyer']),'achats'],['Réponse fournisseur','achats envoyés',n(['confirmer']),'achats'],['Pièces à recevoir','achats confirmés',left,'suivi']]){const b=btn(null,flow,()=>{tab=go;draw();},'km-access'),t=el('span',label,b);el('small',sub,t);el('strong',String(value),b);}
    const rows=todo(data),{s}=card('À faire maintenant');
    table(s,['Dossier','Ce qui attend','Depuis','Action'],rows.map(r=>tr=>{cell(tr,r.ref,r.sub);chip(r.text,r.tone,el('td',null,tr));el('td',since(r.age),tr);btn([officer||r.kind!=='po'?r.label:'Consulter','hub.a-faire'],el('td',null,tr),()=>open(r),'hd-btn');}),'Rien n’attend. Les achats sont à jour.');
   }
   function achats(active){
    const buy=card('Commandes payées à acheter');
-   table(buy.s,['Fournisseur','Commandes','Pièces','Payées depuis','Action'],data.groups.map(g=>tr=>{cell(tr,g.supplier_name,place(g.market_code));el('td',[...new Set(g.lines.map(l=>l.order_reference))].join(', '),tr);el('td',String(g.lines.reduce((n,l)=>n+Number(l.effective_quantity||0),0)),tr);el('td',since(days(g.lines.map(l=>l.created_at).sort()[0])),tr);btn([can('purchase_commitment')?'Préparer l’achat':'Consulter','hub.preparer'],el('td',null,tr),()=>prepare(g),'hd-btn');}),'Toutes les commandes payées ont leur achat.');
+   table(buy.s,['Fournisseur','Commandes','Pièces','Payées depuis','Action'],data.groups.map(g=>tr=>{cell(tr,g.supplier_name,place(g.market_code));el('td',[...new Set(g.lines.map(l=>l.order_reference))].join(', '),tr);el('td',String(g.lines.reduce((n,l)=>n+Number(l.effective_quantity||0),0)),tr);el('td',since(days(g.lines.map(l=>l.created_at).sort()[0])),tr);btn([can('purchase_commitment')?'Commander':'Consulter','hub.preparer'],el('td',null,tr),()=>prepare(g),'hd-btn');}),'Toutes les commandes payées ont leur achat.');
    const run=card('Achats en cours'),list=el('div',null,run.s);
-   const redraw=()=>{list.replaceChildren();table(list,['Achat','Fournisseur','Pièces','Montant','État','Action'],active.map(p=>({p,s:nextStep(p)})).filter(({p,s})=>(!view.achats.f||s.text===view.achats.f)&&match(view.achats.q,poRef(p.id),p.supplier,place(p.market))).map(({p,s})=>tr=>{cell(tr,poRef(p.id),place(p.market));el('td',p.supplier,tr);el('td',Number(p.received)?p.received+' reçue(s) sur '+p.expected:String(p.expected??''),tr);el('td',p.commitment_decision?money(p.commitment_decision.amount,p.commitment_decision.currency):'À autoriser',tr);chip(s.text,s.tone,el('td',null,tr));btn([officer?s.label:'Consulter','hub.achat-ouvrir'],el('td',null,tr),()=>void dossier(p),'hd-btn');}),'Aucun achat ne correspond.');};
+   const redraw=()=>{list.replaceChildren();table(list,['Achat','Fournisseur','Pièces','Montant','État','Action'],active.map(p=>({p,s:nextStep(p)})).filter(({p,s})=>(!view.achats.f||s.text===view.achats.f)&&match(view.achats.q,poRef(p.id),p.supplier,place(p.market))).map(({p,s})=>tr=>{cell(tr,poRef(p.id),place(p.market));el('td',p.supplier,tr);el('td',Number(p.received)?p.received+' reçue(s) sur '+p.expected:String(p.expected??''),tr);el('td',p.commitment_decision?money(p.commitment_decision.amount,p.commitment_decision.currency):'À commander',tr);chip(s.text,s.tone,el('td',null,tr));btn([officer?s.label:'Consulter','hub.achat-ouvrir'],el('td',null,tr),()=>void dossier(p),'hd-btn');}),'Aucun achat ne correspond.');};
    search(run.top,view.achats,'Achat, fournisseur, pays…',redraw,{label:'État',all:'Tous les états',values:[...new Set(active.map(p=>nextStep(p).text))]});redraw();
   }
   function suivi(){
@@ -149,87 +150,126 @@
    doc.querySelectorAll('.hd-dialog').forEach(n=>n.remove());
    const d=el('dialog',null,host,'hd-dialog'),top=el('header',null,d),t=el('div',null,top);el('h2',heading,t);if(sub)el('p',sub,t);
    btn('×',top,()=>d.close(),'hd-close').setAttribute('aria-label','Fermer');const content=el('div',null,d,'hd-content'),foot=el('footer',null,d),note=el('p','',foot,'hd-status');note.setAttribute('role','status');const actions=el('div',null,foot,'hd-actions');
-   d.addEventListener('close',()=>d.remove(),{once:true});d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});d.showModal();return {d,content,actions};
+   d.addEventListener('close',()=>d.remove(),{once:true});content.addEventListener('input',()=>{if(!busy&&note.classList.contains('is-bad'))say('');});d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});d.showModal();return {d,content,actions};
   }
   /** Un seul envoi à la fois. Le dossier est réservé le temps du geste : deux responsables ne se croisent jamais. */
   async function act(work,{lease=null,done='Enregistré.',reopen=null,button=null}={}){
-   if(busy)return;busy=true;if(button)button.disabled=true;say('Enregistrement…');let sent=false;const headers={};
-   const reserve=operation=>call('/api/hub/task-leases',{market:lease.market,kind:'purchase',resource:lease.id,operation},{'X-Hub-Task-Session':token});
+   if(busy)return;busy=true;if(button)button.disabled=true;say('Enregistrement…');let sent=false,held=null;const headers={};
+   const reserve=(l,operation)=>call('/api/hub/task-leases',{market:l.market,kind:'purchase',resource:l.id,operation},{'X-Hub-Task-Session':token});
+   const hold=async l=>{await reserve(l,'claim');held=l;headers['X-Hub-Task-Session']=token;};
+   const show=async(id,text,bad)=>{const p=id&&data.purchases.find(x=>x.id===id);if(p)await dossier(p);else doc.querySelector('.hd-dialog[open]')?.close();say(text,bad);};
    try{
-    if(lease){await reserve('claim');headers['X-Hub-Task-Session']=token;}
-    sent=true;const out=await work((url,payload)=>call(url,payload,headers));await read();draw();
-    const text=typeof done==='function'?done(out):done;const target=reopen?reopen(out):null,p=target&&data.purchases.find(x=>x.id===target);if(p)await dossier(p);else doc.querySelector('.hd-dialog[open]')?.close();say(text);
-   }catch(e){say(!e.status&&sent?'Réponse perdue : rouvrez le dossier avant de recommencer.':e.message,true);if(button)button.disabled=!e.status&&sent;}
-   finally{if(lease)await reserve('release').catch(()=>{});busy=false;}
+    if(lease)await hold(lease);
+    sent=true;const out=await work((url,payload)=>call(url,payload,headers),hold);await read();draw();
+    await show(reopen?reopen(out):null,typeof done==='function'?done(out):done);
+   }catch(e){
+    // Le dossier relu au serveur dit ce qui est déjà enregistré : on reprend là, sans rien refaire.
+    const started=e.purchase&&await read().then(()=>true,()=>false);
+    if(started){draw();await show(e.purchase,'La commande s’est arrêtée en route : '+e.message+' Reprenez ici.',true);}
+    else{say(!e.status&&sent?'Réponse perdue : rouvrez le dossier avant de recommencer.':e.message,true);if(button)button.disabled=!e.status&&sent;}
+   }
+   finally{if(held)await reserve(held,'release').catch(()=>{});busy=false;}
   }
   const field=(parent,label,name,more={})=>{const l=el('label',label,parent),i=el(more.options?'select':'input',null,l);i.name=name;if(more.options)for(const [v,t] of more.options)el('option',t,i).value=v;if(more.value!=null)i.value=more.value;if(more.number)i.inputMode='decimal';if(more.max)i.maxLength=more.max;if(more.hint)i.placeholder=more.hint;if(more.readOnly)i.readOnly=true;return i;};
   const amountOf=i=>{const n=Number(i.value.replace(/[\s\u202f\u00a0]/g,'').replace(',','.'));if(!(n>0))throw Error('Indiquez un montant.');return n;};
   const need=(i,text)=>{const v=i.value.trim();if(!v){i.focus();throw Error(text);}return v;};
   const guarded=fn=>()=>{try{fn();}catch(e){say(e.message,true);}};
 
+  /** Étape 1 : articles, total, moyen et devis sur un seul écran ; un seul bouton. */
+  function orderForm(work,lines,{committed=false,channel='',auto=false}={}){
+   const total=el('p',null,work,'hd-total'),name=el('span','',total),sum=el('strong','',total),grid=el('div',null,work,'hd-fields'),amount=field(grid,'Budget à ne pas dépasser','amount',{number:true}),currency=field(grid,'Monnaie','currency',{max:3});let current={};
+   const group=auto?null:el('fieldset',null,work,'hd-choice');
+   if(group){el('legend','Comment commandez-vous ?',group);for(const [value,text] of CHANNELS){const l=el('label',null,group),i=el('input',null,l);i.type='radio';i.name='channel';i.value=value;i.checked=value===channel;el('span',text,l);}}
+   const proof=committed?null:field(el('div',null,work,'hd-fields'),'Devis ou message du fournisseur','proof',{max:240,hint:'Référence, lien…'});
+   const refresh=picked=>{
+    const currencies=[...new Set(picked.map(l=>l.supplier_currency).filter(Boolean))],known=picked.length>0&&currencies.length===1&&picked.every(l=>l.expected_unit_price!=null);
+    current={known,total:picked.reduce((n,l)=>n+Number(l.expected_unit_price||0)*Number(l.effective_quantity??l.quantity),0),currency:currencies[0]||''};
+    grid.hidden=known||committed;total.hidden=!known;name.textContent='Total de l’achat';sum.textContent=known?money(current.total,current.currency):'';if(!known&&!currency.value)currency.value=current.currency;return known?'Commander pour '+money(current.total,current.currency):'Commander';
+   };
+   const values=()=>{
+    const out={};
+    if(!committed){out.amount=current.known?current.total:amountOf(amount);out.currency=current.known?current.currency:need(currency,'Indiquez la monnaie.').toUpperCase();}
+    if(group){const on=group.querySelector('input:checked');if(!on){group.querySelector('input').focus();throw Error('Choisissez comment vous commandez.');}out.channel=on.value;}
+    if(proof)out.proof_ref=need(proof,'Indiquez le devis ou le message du fournisseur.');return out;
+   };
+   refresh(lines);return {refresh,values};
+  }
+  /** Un geste, trois écritures distinctes au serveur : accord d'achat, lancement, envoi. Chacune garde son auteur et sa date. */
+  async function order(send,id,v,{committed=false,submitted=false}={}){
+   const url=PUR+'/po/'+id;
+   try{
+    if(!committed)await send(url+'/authorize-commitment',{proof_ref:v.proof_ref,amount:v.amount,currency:v.currency});
+    if(!submitted)await send(url+'/submit',{});
+    const d=await call(url),sim=simulation(d);if(d.purchase_order.sent_at||d.purchase_order.trigger_mode==='auto')return id;
+    if(sim){await loadScript('/dashboards/v43/hub/hub-writer.js');const q=root.V43HubWriter.simulateVendor(id,null,sim.scope,null);await send(q.url,q.body);}
+    else await send(url+'/sent',{channel:v.channel});
+    return id;
+   }catch(e){throw Object.assign(e,{purchase:id});}
+  }
+  const ORDERED='Commande passée. Revenez ici quand le fournisseur a répondu.';
   function prepare(g){
-   const {content,actions}=dialog('Préparer l’achat',g.supplier_name+' · '+place(g.market_code)),checks=[];
-   el('p','Un seul achat peut réunir plusieurs commandes du même fournisseur.',content,'hd-help');
-   table(content,['','Commande','Article','Pièces','Prix prévu'],g.lines.map(l=>tr=>{const i=el('input',null,el('td',null,tr));i.type='checkbox';i.checked=true;i.disabled=!can('purchase_commitment');i.setAttribute('aria-label','Acheter '+l.product_name+' pour '+l.order_reference);checks.push([i,l]);cell(tr,l.order_reference);el('td',l.product_name||'Article',tr);el('td',String(l.effective_quantity),tr);el('td',l.expected_unit_price==null?'À saisir':money(l.expected_unit_price,l.supplier_currency),tr);}),'');
-   if(!can('purchase_commitment')){el('p','Cet achat revient au responsable Hub : l’autorisation d’achat vous manque.',content,'hd-help');return;}
-   const b=btn(['Préparer l’achat','hub.preparer-valider'],actions,guarded(()=>{
-    const ids=checks.filter(([i])=>i.checked).map(([,l])=>l.line_id).sort();if(!ids.length)throw Error('Gardez au moins un article.');
-    void act(send=>send(PUR+'/po/prepare',{supplier_id:g.supplier_id,procurement_hub_ref:g.procurement_hub_ref,line_ids:ids}),{button:b,done:'Achat préparé. Autorisez-le pour continuer.',reopen:out=>out?.purchase_order?.id});
+   const allowed=can('purchase_commitment'),{content,actions}=dialog('Acheter chez '+g.supplier_name,place(g.market_code)),checks=[];
+   const picked=()=>checks.filter(([i])=>i.checked).map(([,l])=>l);
+   table(content,['Article','Pièces','Prix prévu',''],g.lines.map(l=>tr=>{cell(tr,l.product_name||'Article',l.order_reference);el('td',String(l.effective_quantity),tr);el('td',l.expected_unit_price==null?'À saisir':money(l.expected_unit_price,l.supplier_currency),tr);const i=el('input',null,el('td',null,tr));i.type='checkbox';i.checked=true;i.disabled=!allowed;i.setAttribute('aria-label','Acheter '+l.product_name+' pour '+l.order_reference);checks.push([i,l]);}),'');
+   if(g.lines.length===1)content.classList.add('is-single');
+   if(!allowed){el('p','Cet achat revient au responsable Hub : l’autorisation d’achat vous manque.',content,'hd-help');return;}
+   const form=orderForm(el('section',null,content,'hd-work'),g.lines,{channel:g.supplier_platform==='whatsapp'?'whatsapp':''});
+   const b=btn([form.refresh(g.lines),'hub.commander'],actions,guarded(()=>{
+    const ids=picked().map(l=>l.line_id).sort();if(!ids.length)throw Error('Gardez au moins un article.');const v=form.values();
+    void act(async(send,hold)=>{
+     const id=(await send(PUR+'/po/prepare',{supplier_id:g.supplier_id,procurement_hub_ref:g.procurement_hub_ref,line_ids:ids})).purchase_order.id;
+     try{await hold({market:g.market_code,id});}catch(e){throw Object.assign(e,{purchase:id});}
+     return order(send,id,v);
+    },{button:b,done:ORDERED,reopen:id=>id});
    }),'hd-btn is-primary');
+   for(const [i] of checks)i.addEventListener('change',()=>{b.textContent=form.refresh(picked());});
   }
 
   async function dossier(p){
    let d,anomalies,notes;say('Ouverture…');
    try{[d,anomalies,notes]=await Promise.all([call(PUR+'/po/'+p.id),soft(PUR+'/po/'+p.id+'/anomalies'),soft(PUR+'/po/'+p.id+'/stage-notes/summary').catch(()=>null)]);}catch(e){say(e.message,true);return;}
    say('');const po=d.purchase_order,lines=d.lines,step=nextStep(p),url=PUR+'/po/'+p.id,lease={market:p.market,id:p.id},{content,actions}=dialog(poRef(p.id),[p.supplier,place(p.market),step.text].join(' · '));
-   const at={autoriser:1,lancer:1,envoyer:2,confirmer:2,regler:3,attendre:4,fini:5}[step.key],steps=el('ol',null,content,'hd-steps');
-   ['Préparé','Autorisé','Fournisseur','Règlement','Réception'].forEach((label,i)=>{const n=el('li',label,steps);n.dataset.etat=i<at?'fait':i===at?'ici':'apres';});
-   const tiles=el('dl',null,content,'hd-tiles'),tile=(label,value,sub,miss)=>{const t=el('div',null,tiles,miss?'is-missing':'');el('dt',label,t);const v=el('dd',value,t);if(sub)el('small',sub,v);};
    const c=p.commitment_decision,pay=p.payment_decision,expected=lines.reduce((s,l)=>s+(Number(l.expected_unit_price)||0)*Number(l.quantity),0),currencies=[...new Set(lines.map(l=>l.supplier_currency).filter(Boolean))];
-   tile('Achat autorisé',c?money(c.amount,c.currency):'À faire',c?[c.decided_by_name,day(c.decided_at),c.proof_ref].filter(Boolean).join(' · '):'',!c);
-   tile('Envoyé au fournisseur',po.sent_at?day(po.sent_at):'Pas encore',po.sent_at?(CHANNELS.find(([k])=>k===po.sent_channel)||[])[1]||'':'',!po.sent_at&&step.key==='envoyer');
-   tile('Règlement autorisé',pay?money(pay.amount,pay.currency):'À faire',pay?[pay.decided_by_name,day(pay.decided_at),pay.proof_ref].filter(Boolean).join(' · '):'',!pay);
-   tile('Pièces reçues',(p.received??0)+' sur '+(p.expected??0),'Comptées par l’entrepôt');
    const work=el('section',null,content,'hd-work');
    if(officer)action(step.key,{p,d,url,lease,work,actions,expected,currencies});
    else if(step.key!=='fini')el('p','Prochaine étape : '+step.text.toLowerCase()+'. Elle revient au responsable Hub.',work,'hd-help');
    if(!work.childElementCount)work.remove();
    // Le formulaire de confirmation liste déjà ces lignes : une seule fois à l'écran.
    if(!content.querySelector('.hd-confirm'))table(content,['Commande','Article','Demandé','Confirmé','Reçu','Prix'],lines.map(l=>tr=>{cell(tr,l.order_reference,l.cancelled?'Annulée':'');el('td',l.product_name||'Article',tr);el('td',String(l.quantity),tr);el('td',l.confirmed_quantity==null?'':String(l.confirmed_quantity),tr);el('td',String(l.received_quantity??0),tr);el('td',l.confirmed_unit_price!=null?money(l.confirmed_unit_price,l.confirmed_currency||l.supplier_currency):l.expected_unit_price!=null?money(l.expected_unit_price,l.supplier_currency)+' prévu':'À saisir',tr);}),'Aucune ligne.');
+   // Ce qui est déjà décidé, avec son auteur : seulement les faits enregistrés.
+   const facts=[c&&['Achat autorisé',money(c.amount,c.currency),[c.decided_by_name,day(c.decided_at),c.proof_ref]],po.sent_at&&['Commandé au fournisseur',day(po.sent_at),[channelName(po.sent_channel)]],pay&&['Règlement autorisé',money(pay.amount,pay.currency),[pay.decided_by_name,day(pay.decided_at),pay.proof_ref]],['confirmed','hub_received'].includes(p.status)&&['Pièces reçues',(p.received??0)+' sur '+(p.expected??0),['Comptées par l’entrepôt']]].filter(Boolean);
+   if(facts.length){const tiles=el('dl',null,content,'hd-tiles');for(const [label,value,sub] of facts){const t=el('div',null,tiles);el('dt',label,t);const v=el('dd',value,t);if(sub.some(Boolean))el('small',sub.filter(Boolean).join(' · '),v);}}
    troubles(content,{p,lines,anomalies,url});journal(content,{notes,url,p});
-   const papers=el('div',null,actions,'hd-secondary');if(c){const a=el('a','Bon de commande',papers,'hd-btn');a.href=url+'/commitment-pdf';a.setAttribute('download','');}
+   const papers=el('div',null,actions,'hd-secondary');const wa=/^wa_url:(https:\/\/wa\.me\/\S+)$/.exec(po.notes||'');if(wa&&step.key==='confirmer'){const a=el('a','Ouvrir WhatsApp',papers,'hd-btn');a.href=wa[1];a.target='_blank';a.rel='noopener noreferrer';}
+   if(c){const a=el('a','Bon de commande',papers,'hd-btn');a.href=url+'/commitment-pdf';a.setAttribute('download','');}
    if(can('purchase_commitment')&&po.status==='draft'){const b=btn(['Abandonner','hub.abandonner'],papers,()=>{if(win.confirm('Abandonner ce brouillon ? Les articles reviennent dans « Commandes payées à acheter ».'))void act(send=>send(url+'/discard',{}),{button:b,done:'Brouillon abandonné. Les articles sont de nouveau à acheter.'});},'hd-btn');}
   }
   function action(key,{p,d,url,lease,work,actions,expected,currencies}){
    const po=d.purchase_order,again={lease,reopen:()=>p.id},primary=(label,geste,fn)=>{const b=btn([label,geste],actions,guarded(()=>fn(b)),'hd-btn is-primary');return b;};
    const refuse=text=>el('p',text,work,'hd-help');
-   if(['autoriser','lancer','envoyer','confirmer'].includes(key)&&!can('purchase_commitment'))return refuse('L’autorisation d’achat vous manque : la Direction l’attribue.');
+   if(['commander','envoyer','confirmer'].includes(key)&&!can('purchase_commitment'))return refuse('L’autorisation d’achat vous manque : la Direction l’attribue.');
    if(key==='regler'&&!can('supplier_payment'))return refuse('L’autorisation de règlement vous manque : la Direction l’attribue.');
-   if(key==='autoriser'){
-    el('h3','Autoriser l’achat',work);const grid=el('div',null,work,'hd-fields'),known=expected>0&&currencies.length===1&&d.lines.every(l=>l.expected_unit_price!=null);
-    const amount=field(grid,known?'Montant de l’achat':'Budget à ne pas dépasser','amount',{number:true,value:known?String(expected).replace('.',','):'',readOnly:known}),currency=field(grid,'Monnaie','currency',{max:3,value:currencies[0]||'',readOnly:known}),proof=field(grid,'Justificatif','proof',{max:240,hint:'Devis, message, référence…'});
-    primary('Autoriser l’achat','hub.autoriser',b=>{const body={proof_ref:need(proof,'Indiquez le justificatif.'),amount:amountOf(amount),currency:need(currency,'Indiquez la monnaie.').toUpperCase()};void act(send=>send(url+'/authorize-commitment',body),{...again,button:b,done:'Achat autorisé. Vous pouvez le lancer.'});});
-   }else if(key==='lancer'){
-    el('h3','Lancer l’achat',work);el('p',po.trigger_mode==='auto'?'La commande part directement chez le fournisseur.':'Le bon est figé. Vous l’envoyez ensuite au fournisseur.',work,'hd-help');
-    primary('Lancer l’achat','hub.lancer',b=>void act(send=>send(url+'/submit',{}),{...again,button:b,done:'Achat lancé.'}));
+   if(key==='commander'||key==='envoyer'&&!simulation(d)&&po.trigger_mode!=='auto'){
+    const state={committed:!!p.commitment_decision,submitted:key==='envoyer'},live=d.lines.filter(l=>!l.cancelled),form=orderForm(work,live,{...state,channel:po.trigger_mode==='whatsapp'?'whatsapp':'',auto:po.trigger_mode==='auto'});
+    primary(state.submitted?'Noter l’envoi':form.refresh(live),state.submitted?'hub.envoyer':'hub.commander',b=>{const v=form.values();void act(send=>order(send,p.id,v,state),{...again,button:b,done:ORDERED});});
    }else if(key==='envoyer'||key==='confirmer'){
     const sim=simulation(d);if(sim)return simulate(sim,{p,d,url,lease,work,primary,again,confirm:key==='confirmer'});
-    if(key==='envoyer'&&po.trigger_mode!=='auto'){
-     el('h3','Envoyé au fournisseur ?',work);const grid=el('div',null,work,'hd-fields'),channel=field(grid,'Par quel moyen','channel',{options:[['','Choisir…'],...CHANNELS],value:po.trigger_mode==='whatsapp'?'whatsapp':''}),ref=field(grid,'Référence chez lui (facultatif)','supplier_order_id',{max:160}),note=field(grid,'Note (facultatif)','note',{max:240});
-     primary('Noter l’envoi','hub.envoyer',b=>{const body={channel:need(channel,'Choisissez le moyen d’envoi.')};if(ref.value.trim())body.supplier_order_id=ref.value.trim();if(note.value.trim())body.note=note.value.trim();void act(send=>send(url+'/sent',body),{...again,button:b,done:'Envoi noté. Confirmez dès que le fournisseur répond.'});});
-    }else{
-     el('h3','Réponse du fournisseur',work);const slot=el('div',null,work,'hd-confirm'),feedback=el('p','',null,'hd-status is-bad');actions.before(feedback);feedback.dataset.workspaceFeedback='';say('');feedback.setAttribute('role','status');
+    {
+     el('h3','Le fournisseur a répondu',work);const slot=el('div',null,work,'hd-confirm'),feedback=el('p','',null,'hd-status is-bad');actions.before(feedback);feedback.dataset.workspaceFeedback='';say('');feedback.setAttribute('role','status');
      loadScript('/dashboards/canonical/js/purchasing-workspace.js').then(()=>{if(!slot.isConnected)return;const locks=new Set();
       // Formulaire d'achat existant : plusieurs vendeurs, reliquat et écart y sont déjà contrôlés.
-      root.KomerceCanonicalPurchasingWorkspace.renderConfirmForm(doc,slot,{...po,reference:poRef(po.id)},d.lines,{root:actions.closest('.hd-dialog'),busy:locks,embedded:true,act:async(button,lock,spec)=>{feedback.textContent='';await act(send=>send(spec.url,spec.body),{...again,button,done:out=>typeof spec.successMessage==='function'?spec.successMessage(out).replace('Lignes à acheter','Commandes payées à acheter'):'Confirmation enregistrée.'});locks.delete(lock);}});
+      root.KomerceCanonicalPurchasingWorkspace.renderConfirmForm(doc,slot,{...po,reference:poRef(po.id)},d.lines,{root:actions.closest('.hd-dialog'),busy:locks,embedded:true,compact:true,act:async(button,lock,spec)=>{feedback.textContent='';await act(send=>send(spec.url,spec.body),{...again,button,done:out=>typeof spec.successMessage==='function'?spec.successMessage(out).replace('Lignes à acheter','Commandes payées à acheter'):'Confirmation enregistrée.'});locks.delete(lock);}});
       // L'action attendue reste en bas de la fenêtre, comme aux autres étapes.
       const send=slot.querySelector('[data-workspace-action="confirm-po"]');if(send){send.classList.add('hd-btn','is-primary');send.addEventListener('click',()=>{if(!busy)say('');});actions.prepend(send);}
      }).catch(()=>{slot.textContent='Formulaire de confirmation indisponible.';});
     }
    }else if(key==='regler'){
-    el('h3','Autoriser le règlement',work);const c=p.commitment_decision,grid=el('div',null,work,'hd-fields');if(!c)return refuse('L’achat doit d’abord être autorisé.');
-    const amount=field(grid,'Montant à régler ('+c.currency+')','amount',{number:true,value:String(Number(c.amount)).replace('.',',')}),proof=field(grid,'Justificatif','proof',{max:240,hint:'Facture, reçu…'});el('p','Au plus '+money(c.amount,c.currency)+', le montant autorisé. La Finance effectue ensuite le règlement.',work,'hd-help');
-    primary('Autoriser le règlement','hub.regler',b=>{const body={proof_ref:need(proof,'Indiquez le justificatif.'),amount:amountOf(amount),currency:c.currency};void act(send=>send(url+'/authorize-payment',body),{...again,button:b,done:'Règlement autorisé. L’entrepôt attend les pièces.'});});
+    const c=p.commitment_decision;if(!c)return refuse('L’achat doit d’abord être autorisé.');
+    const live=d.lines.filter(l=>!l.cancelled),same=live.every(l=>l.confirmed_unit_price!=null&&(l.confirmed_currency||l.supplier_currency)===c.currency),agreed=Number(c.amount),confirmed=same?live.reduce((n,l)=>n+Number(l.confirmed_unit_price)*Number(l.confirmed_quantity||0),0):null,gap=confirmed==null?0:Math.round((confirmed-agreed)*100)/100;
+    const sum=el('dl',null,work,'hd-sum'),row=(label,value,cls)=>{el('dt',label,sum);el('dd',value,sum,cls);};row('Accord d’achat',money(agreed,c.currency));if(confirmed!=null){row('Prix confirmé',money(confirmed,c.currency));row('Écart',gap?(gap>0?'+ ':'− ')+money(Math.abs(gap),c.currency):'Aucun',gap>0?'is-bad':'is-ok');}
+    const due=confirmed>0?Math.min(confirmed,agreed):agreed,grid=el('div',null,work,'hd-fields'),amount=field(grid,'Montant à régler ('+c.currency+')','amount',{number:true,value:String(Math.round(due*100)/100).replace('.',',')}),proof=field(grid,'Facture ou reçu','proof',{max:240,hint:'Référence, lien…',value:po.purchase_proof_ref||''});
+    el('p',gap>0?'Le prix confirmé dépasse l’accord : vous ne pouvez régler que '+money(agreed,c.currency)+'.':'La Finance effectue ensuite le règlement.',work,'hd-help');
+    primary('Autoriser le règlement','hub.regler',b=>{const body={proof_ref:need(proof,'Indiquez la facture ou le reçu.'),amount:amountOf(amount),currency:c.currency};void act(send=>send(url+'/authorize-payment',body),{lease,button:b,done:'Règlement autorisé. L’entrepôt attend les pièces.'});});
    }else if(key==='attendre')refuse('Rien à faire ici : les agents réceptionnent les pièces au poste de scan.');
   }
   function simulate(sim,{p,d,url,work,primary,again,confirm}){
