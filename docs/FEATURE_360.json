@@ -7665,7 +7665,7 @@
             ]
           },
           "dash": {
-            "count": 378,
+            "count": 379,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9473,6 +9473,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v44/bridge/shipment-steps.js",
+                "resolvedPath": "public/dashboards/v44/bridge/shipment-steps.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v44/bridge/sourcing-sources.js",
                 "resolvedPath": "public/dashboards/v44/bridge/sourcing-sources.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9985,7 +9990,7 @@
             ]
           },
           "tests": {
-            "count": 312,
+            "count": 313,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -10145,6 +10150,11 @@
               {
                 "declared": "tests/e2e/relais-live-cockpit.spec.js",
                 "resolvedPath": "tests/e2e/relais-live-cockpit.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/shipment-steps.spec.js",
+                "resolvedPath": "tests/e2e/shipment-steps.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11550,7 +11560,7 @@
             ]
           }
         },
-        "totalFiles": 785,
+        "totalFiles": 787,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
