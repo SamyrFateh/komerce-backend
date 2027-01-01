@@ -26,7 +26,7 @@ const enabled=!!process.env.DATABASE_URL;
   conn=await db.getClient();await q('CREATE SCHEMA '+schema);created=true;await q('SET search_path TO '+schema);
   for(const sql of [
    'CREATE TABLE users(id uuid PRIMARY KEY)',
-   'CREATE TABLE markets(id uuid PRIMARY KEY,currency text)',
+   'CREATE TABLE markets(id uuid PRIMARY KEY,currency text,minor_unit int DEFAULT 0)',
    'CREATE TABLE orders(id uuid PRIMARY KEY,reference text,user_id uuid,market_id uuid,relais_id uuid,status text,payment_mode text,payment_status text,total_kmf numeric(14,2),fx_snapshot jsonb,stripe_payment_id text,paypal_capture_id text)',
    'CREATE TABLE products(id uuid PRIMARY KEY,name text)',
    'CREATE TABLE order_items(id uuid PRIMARY KEY,order_id uuid,product_id uuid,quantity int,qty_collected int DEFAULT 0,qty_refunded int DEFAULT 0,price_kmf numeric(14,2),created_at timestamptz DEFAULT now())',

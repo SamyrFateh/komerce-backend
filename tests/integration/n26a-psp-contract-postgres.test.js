@@ -28,7 +28,7 @@ describeE2E('N26a isolated contract',({db})=>{
   c=await db.getClient();await q('CREATE SCHEMA '+schema);created=true;await q('SET search_path TO '+schema);
   for(const sql of [
    'CREATE TABLE users(id uuid PRIMARY KEY)',
-   'CREATE TABLE markets(id uuid PRIMARY KEY,currency text)',
+   'CREATE TABLE markets(id uuid PRIMARY KEY,currency text,minor_unit int DEFAULT 0)',
    'CREATE TABLE orders(id uuid PRIMARY KEY,reference text,user_id uuid,market_id uuid,payment_status text,payment_mode text,total_kmf numeric(14,2),total_eur numeric(12,2),stripe_payment_id text,paypal_capture_id text)',
    'CREATE TABLE order_items(id uuid PRIMARY KEY,order_id uuid,product_id uuid,sku_id uuid,variant_combo jsonb,quantity int,price_kmf numeric(12,2),qty_collected int DEFAULT 0,qty_refunded int DEFAULT 0)',
    'CREATE TABLE product_skus(id uuid PRIMARY KEY,sku text)',

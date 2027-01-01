@@ -167,7 +167,7 @@ async function detail({ id, actor, db = dbDefault }) {
     view.holders = mine >= need ? [...me, ...others] : [...others, ...me];
   }
   // « En équipe » : la direction désigne qui enverra l'argent, jamais un compte pris au hasard.
-  if (view.state === 'mobile_send' && !solo) view.senders = (await db.query("SELECT id, full_name AS name FROM users WHERE role = 'admin' AND id <> $1 ORDER BY full_name LIMIT 30", [actor.id])).rows;
+  if (view.state === 'mobile_send' && !solo) view.senders = (await db.query("SELECT id, full_name AS name FROM users WHERE role = 'admin' AND id <> $1 ORDER BY full_name LIMIT 200", [actor.id])).rows;
   return view;
 }
 

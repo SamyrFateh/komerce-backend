@@ -43,7 +43,7 @@ describePg('Poste de remboursement (PostgreSQL réel)', () => {
     await seed(`INSERT INTO markets(id,code,name,currency,minor_unit,lifecycle_status,is_active) VALUES ($1,$2,'Marché test','XAF',0,'ACTIVE',true)`, [market.id, market.code]);
     await seed(`INSERT INTO relais(id,name,phone,address,market_id) VALUES ($1,'Relais test','+2370000000','Adresse',$2)`, [relais, market.id]);
     await seed(`INSERT INTO products(id,name,price_kmf,category) VALUES ($1,'Parapluie',3750,'test')`, [product]);
-    for (const [name, id] of Object.entries(people)) await seed(`INSERT INTO users(id,full_name,email,phone,role,relais_id) VALUES ($1,$2,$3,$4,$5,$6)`, [id, 'Personne ' + name, name + '.' + tag + '@rd.test', '+23799' + name.length + id.replace(/\D/g, '').slice(0, 7), as(name).role, as(name).role === 'admin' ? null : relais]);
+    for (const [name, id] of Object.entries(people)) await seed(`INSERT INTO users(id,full_name,email,phone,role,relais_id) VALUES ($1,$2,$3,$4,$5,$6)`, [id, '0 Personne ' + name, name + '.' + tag + '@rd.test', '+23799' + name.length + id.replace(/\D/g, '').slice(0, 7), as(name).role, as(name).role === 'admin' ? null : relais]);
   });
   afterAll(async () => { if (c) { await q('ROLLBACK'); c.release(); } await db.pool?.end?.(); });
 
@@ -57,9 +57,9 @@ describePg('Poste de remboursement (PostgreSQL réel)', () => {
   });
   test('espèces, « En équipe » : la direction désigne, l’agent rend, la caisse sort une seule fois', async () => {
     const x = await order('cash_relais'), key = uid(), { id } = await begin(x, 1, key); expect((await begin(x, 1, key)).id).toBe(id);
-    const choose = await run('detail', 'un', { id }); expect(choose.state).toBe('cash_choose'); expect(choose.holders.some(h => h.me)).toBe(false); expect(choose.holders[0]).toMatchObject({ name: 'Personne agent', enough: true }); expect(choose.holders.find(h => h.name === 'Personne voisin').enough).toBe(false);
+    const choose = await run('detail', 'un', { id }); expect(choose.state).toBe('cash_choose'); expect(choose.holders.some(h => h.me)).toBe(false); expect(choose.holders[0]).toMatchObject({ name: '0 Personne agent', enough: true }); expect(choose.holders.find(h => h.name === 'Personne voisin').enough).toBe(false);
     await refused(() => run('assign', 'un', { id, holderId: people.voisin }), /CASH_SHORT/); await refused(() => run('assign', 'un', { id, holderId: people.un }), /CASH_SHORT|DUAL_ACTOR/);
-    expect(await run('assign', 'un', { id, holderId: people.agent })).toMatchObject({ state: 'wait', who: 'Personne agent' });
+    expect(await run('assign', 'un', { id, holderId: people.agent })).toMatchObject({ state: 'wait', who: '0 Personne agent' });
     await refused(() => run('give', 'voisin', { id, piece: 'id_card', receipt: '118' }), /NOT_FOUND/); await refused(() => run('give', 'un', { id, piece: 'id_card', receipt: '118' }), /NOT_HOLDER/); await refused(() => run('give', 'agent', { id, receipt: '118' }), /PIECE_REQUIRED/); await refused(() => run('give', 'agent', { id, piece: 'id_card', receipt: '' }), /FIELD_REQUIRED/);
     const kmf = async () => Number((await q('SELECT COALESCE(SUM(delta_kmf),0)::float AS k FROM cash_custody_movements WHERE holder_id=$1', [people.agent])).rows[0].k), before = await kmf();
     expect(await run('detail', 'agent', { id })).toMatchObject({ state: 'cash_give', amount: 5000, currency: 'XAF', client_name: null });
@@ -70,7 +70,7 @@ describePg('Poste de remboursement (PostgreSQL réel)', () => {
   });
   test('espèces, « Seul » : la direction rend elle-même si elle a la somme ; c’est listé à relire', async () => {
     await team.setMode(c, { marketCode: market.code, mode: 'SOLO', actor: as('un') }); const x = await order('cash_relais'), { id } = await begin(x);
-    expect((await run('detail', 'un', { id })).holders[0]).toMatchObject({ name: 'Personne agent' }); await seed('UPDATE cash_collections SET collected_by=$2 WHERE order_id=$1', [x.o, people.un]);
+    expect((await run('detail', 'un', { id })).holders[0]).toMatchObject({ name: '0 Personne agent' }); await seed('UPDATE cash_collections SET collected_by=$2 WHERE order_id=$1', [x.o, people.un]);
     expect((await run('detail', 'un', { id })).holders.find(h => h.me)).toMatchObject({ enough: true, cash: 10000 }); expect(await run('assign', 'un', { id, holderId: people.un })).toMatchObject({ state: 'cash_give' });
     await run('give', 'un', { id, piece: 'passport', receipt: '120' }); const mine = (await run('list', 'un', {})).refunds.find(r => r.id === id); expect(mine).toMatchObject({ state: 'done', alone: true, amount: 5000, currency: 'XAF' });
     expect((await team.overview(c)).operations.find(o => o.label === x.reference)).toMatchObject({ kind: 'CASH_REFUND', currency: 'XAF' });
