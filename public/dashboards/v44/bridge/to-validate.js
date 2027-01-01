@@ -7,8 +7,14 @@
  const STATUS={REAL:'Réel',ESTIMATED:'Estimé',COMPUTED:'Calculé',MISSING:'Manquant',NOT_NEEDED:'Non nécessaire'};
  const amountOf=text=>{const n=Number(String(text||'').replace(/[\s\u202f\u00a0]/g,'').replace(',','.'));return n>0?n:null;};
  // Outils communs aux deux fiches : Direction et responsable de marché.
+ /** Une page restée ouverte pendant une mise en ligne garde l'ancienne feuille avec ce nouvel écran : la feuille est relue une fois avec lui. */
+ const STYLES='/dashboards/v44/bridge/transaction-forms.css',dressed=new WeakSet();
+ function freshStyles(doc){
+  const old=[...doc.querySelectorAll('link[rel=stylesheet][href^="'+STYLES+'"]')];if(!old.length||dressed.has(doc))return;dressed.add(doc);
+  const link=doc.createElement('link');link.rel='stylesheet';link.href=STYLES+'?v='+Date.now();link.onload=()=>old.forEach(x=>x.remove());link.onerror=()=>link.remove();old[old.length-1].after(link);
+ }
  function kit(host,win){
-  const doc=host.ownerDocument;host.dataset.v44ToValidate='';
+  const doc=host.ownerDocument;host.dataset.v44ToValidate='';freshStyles(doc);
   const el=(tag,text,parent,cls)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
   // [libellé, empreinte] : l'empreinte (data-geste) reste quand le libellé change.
   const btn=(label,parent,fn,cls)=>{const [text,geste]=Array.isArray(label)?label:[label];const n=el('button',text,parent,cls);if(geste)n.dataset.geste=geste;n.type='button';if(cls==='tv-back'){n.setAttribute('aria-label','Fermer la fiche');n.title='Fermer la fiche';}n.addEventListener('click',fn);return n;};
@@ -639,7 +645,7 @@
   function list(){
    if(back){void load();return;}
    const items=queue.items.filter(i=>tab!=='todo'||!skipped.includes(i.product_ref));
-   compact(body,{el,btn,items,state:states[tab],total:queue.counts?.[tab],describe:i=>({name:i.name,ref:i.product_ref,tone:tab==='done'&&i.markets?.length?'is-positive':tab==='rejected'?'is-negative':'',status:tab==='local'?i.lifecycle_status:tab==='todo'?'À valider':tab==='done'?(i.markets?.length?'En vente : '+i.markets.join(', '):'En attente du prix des marchés'):'Écarté'}),choose:['todo','done'].includes(tab)?i=>{say('');void open(i.product_ref,++revision,i);}:null});
+   compact(body,{el,btn,items,state:states[tab],total:queue.counts?.[tab],describe:i=>({name:i.name,ref:i.product_ref,tone:tab==='done'&&i.markets?.length?'is-positive':tab==='rejected'?'is-negative':'',status:tab==='local'?i.lifecycle_status:tab==='todo'?'À valider':tab==='done'?(i.markets?.length?'En vente : '+i.markets.join(', '):'Prix à fixer'):'Écarté'}),choose:['todo','done'].includes(tab)?i=>{say('');void open(i.product_ref,++revision,i);}:null});
    if(tab==='todo'&&!items.length)el('p',queue.items.length?'Les autres sont gardés pour plus tard':'Tout est traité',body,'tv-note');
    if(tab==='todo'&&skipped.length)btn('Les reprendre',body,()=>{skipped=[];list();});
   }
@@ -694,6 +700,11 @@
   }
   function draw(p,meta={}){
    const editing=!!p.revision;body.replaceChildren();const sheet=sheetHeader(body,editing?'Fiche produit':'À valider',p.product_ref,()=>{if(!busy){if(registryEntry)leaveRegistry();else{++revision;list();say('');}}},{el,btn});const card=el('div',null,sheet.content,'tv-card tv-fiche-v3a tv-fiche-review'),right=el('section',null,card,'tv-sheet tv-v3a-editor'),left=el('section',null,card,'tv-photos tv-v3a-preview');right.dataset.fichePane='editor';left.dataset.fichePane='preview';el('h1',editing?'Modifier le produit':'Vérifier le produit',right);
+   // Validé mais vendu nulle part : la suite est un prix, pas une attente. Chaque pays ouvre directement son écran de prix.
+   if(editing&&!market&&Array.isArray(meta.markets)&&!meta.markets.length){const box=el('div',null,null,'tv-needs tv-to-price');card.before(box);el('strong','Pas encore en vente. Fixer le prix :',box);
+    void shelfOf(sheetCtx).exits().then(all=>{if(!box.isConnected)return;const places=all.filter(x=>x.key!=='HUB'&&x.can_finish&&!/^Local · (?:E2E|Test)\b/i.test(x.label)&&(!p.only_market||x.label==='Local · '+p.only_market));
+     if(!places.length){box.firstChild.textContent='Pas encore en vente. Le responsable de chaque pays fixe son prix.';return;}
+     for(const x of places)btn([x.label.replace(/^Local · /,''),'fiche.fixer-prix'],box,()=>{if(!busy)void openCountry(x,{price:p.product_ref},()=>{tab='done';return load();});});});}
    const removed=new Set(editing&&p.revision.removed_photos?p.revision.removed_photos:p.photos.filter(f=>f.text).map(f=>f.id));let facts=p.facts.slice(0,FACT_MAX),busy=false,refreshPreview=()=>{};let coverMediaId=p.revision?.cover_media_id||null,previewPrice='',shownPrice='';
    markFiche(sheet,el);focusSheet(card,win);let videoDecision='';
    const parts=rubriques(right,{el,btn}),heading=right.firstElementChild;heading.dataset.rubrique='*';const mode=sheetMode(sheet,meta.mode||(editing?'voir':'modifier'),{el,btn});
