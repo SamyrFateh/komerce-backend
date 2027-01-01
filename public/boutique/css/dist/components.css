@@ -14171,6 +14171,27 @@ body.k-id-scroll-lock { overflow: hidden; }
   margin: 0 0 16px;
 }
 
+/* ── Mes demandes : premier besoin de la page ──────────────────── */
+.k-kmc-requests { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 10px 12px; background: var(--sage-bg); }
+.k-kmc-requests strong { font-size: 1rem; }
+.k-kmc-requests p { margin: 2px 0 0; font-size: .82rem; color: var(--text-muted); }
+.k-kmc-requests > button { grid-column: 1 / -1; min-height: 46px; margin: 0; }
+.k-kmc-requests-icon { width: 40px; height: 40px; fill: none; stroke: var(--green-dark-text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── Rubriques repliées ─────────────────────────────────────────── */
+.k-kmc-fold,
+.k-kmc-help { background: var(--white); border: 1.5px solid var(--sand-dark); border-radius: 16px; }
+.k-kmc-fold > summary,
+.k-kmc-help { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; min-height: 54px; padding: 0 18px; font-family: var(--font); font-size: .92rem; font-weight: 700; color: var(--text); text-align: left; cursor: pointer; list-style: none; }
+.k-kmc-fold > summary::-webkit-details-marker { display: none; }
+.k-kmc-fold > summary::after,
+.k-kmc-help::after { content: '›'; font-size: 1.4rem; font-weight: 400; color: var(--text-muted); transition: transform .15s; }
+.k-kmc-fold[open] > summary::after { transform: rotate(90deg); }
+.k-kmc-fold > .k-kmc-block { padding: 4px 18px 18px; border: 0; background: transparent; box-shadow: none; }
+.k-kmc-fold h3.k-kmc-block-title { display: none; }
+.is-gated .k-kmc-fold > summary,
+.is-gated .k-kmc-col-secondary .k-kmc-fold { display: none; }
+
 /* ── Loading ────────────────────────────────────────────────────── */
 .k-kmc-loading {
   text-align: center;
@@ -14420,8 +14441,6 @@ body.k-id-scroll-lock { overflow: hidden; }
     gap: 24px;
   }
 
-  /* Visiteur non identifié : la seconde colonne est vide, les cartes prennent toute la largeur. */
-  .k-kmc-col-secondary:not(:has(> .k-kmc-block:not([hidden], .u-hidden, [style*="none"]))) { display: none; }
   .k-kmc-col-primary   { flex: 1.2; }
   .k-kmc-col-secondary { flex: 1; }
 
