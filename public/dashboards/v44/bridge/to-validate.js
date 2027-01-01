@@ -345,25 +345,43 @@
    btn('Supprimer',line,async()=>{if(!win.confirm('Supprimer définitivement cette fiche commencée ?'))return;try{await store.remove(x);}catch(error){el('small',error.message,line);return;}void drawStarted(box,ctx,resume);}).setAttribute('aria-label','Supprimer '+(x.name||'la fiche sans nom'));}
  }
  /**
-  * Atelier : chaque fiche est dans une colonne, avec le seul geste qui la fait avancer.
-  * Chaque colonne se charge seule ; une panne reste dans la sienne et se dit.
+  * Atelier : une barre d'étapes, puis les produits en photo. Toute la carte ouvre la fiche.
+  * Chaque étape se charge seule ; une panne reste dans la sienne et se dit. `ctx.step` garde l'étape au retour d'une fiche.
   */
  async function drawBoard(box,ctx,{resume,columns}){
-  const {el,btn,win}=ctx,store=shelfOf(ctx);box.replaceChildren();const board=el('div',null,box,'tv-board');
-  const column=(title,empty)=>{const own=el('section',null,board,'tv-board-col');own.setAttribute('aria-label',title);const h=el('h3',title+' ',own),count=el('small','…',h),list=el('div',null,own,'tv-board-list');list.setAttribute('aria-busy','true');
-   return {list,own,done(cards,total=cards.length,partial=false){list.removeAttribute('aria-busy');count.textContent=total+(partial?'+':'');list.replaceChildren();if(!cards.length)el('p',empty,list,'tv-note');const show=max=>{list.replaceChildren();cards.slice(0,max).forEach(c=>card(list,c));if(cards.length>max)btn('Voir les '+(cards.length-max)+' suivantes',list,()=>show(max+20));};if(cards.length)show(8);},
-    fail(error){list.removeAttribute('aria-busy');count.textContent='';list.replaceChildren();el('p',error?.message||'Colonne indisponible.',list,'tv-note is-error').setAttribute('role','alert');}};};
-  function card(list,c){
-   const own=el('article',null,list,'tv-board-card'),thumb=c.plain?null:el('span',null,own,'tv-thumb');own.toggleAttribute('data-plain',!thumb);if(c.image&&thumb){const img=el('img',null,thumb);img.alt='';img.loading='lazy';img.addEventListener('error',()=>{img.remove();thumb.dataset.missing='';});img.src=c.image;}else if(thumb)thumb.dataset.missing='';
-   const text=el('div',null,own);el('strong',c.name,text);if(c.meta)el('small',c.meta,text);const row=el('div',null,own,'tv-board-actions');if(c.lead)el('small',c.lead,row);
-   for(const [label,go,kind] of c.actions)btn(label,row,async e=>{const b=e.currentTarget;b.disabled=true;try{await go();}catch(error){if(own.isConnected)el('small',error.message||'Action refusée.',row,'is-error');}finally{b.disabled=false;}},kind||'').setAttribute('aria-label',label+' : '+c.name);
+  const {el,btn,win}=ctx,store=shelfOf(ctx);box.replaceChildren();
+  const head=el('div',null,box,'tv-steps'),nav=el('div',null,head,'tv-steps-nav'),search=el('input',null,head),note=el('p','',box,'tv-note is-error'),grid=el('div',null,box,'tv-tiles');note.setAttribute('role','alert');
+  nav.setAttribute('role','group');nav.setAttribute('aria-label','Étapes');search.type='search';search.placeholder='Nom ou référence';search.setAttribute('aria-label','Rechercher une fiche');grid.setAttribute('aria-live','polite');
+  let max=24,chosen=Boolean(ctx.step);
+  const steps=[{key:'started',title:'En cours',empty:'Aucune fiche commencée.'},...columns].map(s=>({...s,cards:null,total:null,error:null}));
+  const shown=()=>steps.find(s=>s.key===ctx.step)||steps[0];
+  const tally=s=>s.cards?String(s.total??s.cards.length)+(s.partial?'+':''):s.error?'!':'…';
+  function paint(){
+   if(!grid.isConnected)return;const now=shown(),q=search.value.trim().toLocaleLowerCase('fr'),cards=(now.cards||[]).filter(c=>[c.name,c.meta].join(' ').toLocaleLowerCase('fr').includes(q));
+   for(const s of steps){s.tab.setAttribute('aria-pressed',String(s===now));s.count.textContent=tally(s);}
+   search.hidden=!(now.cards?.length>6)&&!q;note.textContent=now.error||'';grid.setAttribute('aria-label',now.title);grid.replaceChildren();
+   if(!now.cards){if(!now.error)el('p','Chargement…',grid,'tv-tiles-empty');return;}
+   if(!cards.length){el('p',q?'Aucune fiche trouvée.':now.empty,grid,'tv-tiles-empty');return;}
+   for(const c of cards.slice(0,max))tile(c);
+   if(cards.length>max)btn('Voir les '+(cards.length-max)+' suivantes',grid,()=>{max+=24;paint();},'tv-tiles-more');
   }
-  const mine=column('En cours','Aucune fiche commencée.'),others=columns.map(c=>({...c,view:column(c.title,c.empty)}));
-  async function started(){const [found,exits]=await Promise.all([store.list(),store.exits()]);
-   mine.done(found.map(x=>({plain:true,name:x.name||'Sans nom',meta:[x.near?'Sur cet ordinateur':exits.find(e=>e.key===x.destination)?.label||x.destination,new Date(x.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),x.photos?x.photos+(x.photos>1?' photos':' photo'):'sans photo',x.mine===false&&x.author?'par '+x.author:''].filter(Boolean).join(' · '),
-    actions:[['Reprendre',async()=>resume(await store.open(x).catch(()=>{throw Error('Cette fiche ne peut pas être relue.');})),'is-primary'],['Supprimer',async()=>{if(!win.confirm('Supprimer définitivement cette fiche commencée ?'))return;await store.remove(x);await started();}]]})));
+  function tile(c){
+   const own=el('article',null,grid,'tv-tile'),[label,go]=c.open,guard=work=>async e=>{const b=e.currentTarget;b.disabled=true;try{await work();}catch(error){note.textContent=error.message||'Action refusée.';}finally{b.disabled=false;}};
+   const face=btn(null,own,guard(go),'tv-tile-open');face.setAttribute('aria-label',label+' : '+c.name);if(c.ref)face.dataset.productRef=c.ref;const photo=el('span',null,face,'tv-thumb');
+   if(c.image){const img=el('img',null,photo);img.alt='';img.loading='lazy';img.addEventListener('error',()=>{img.remove();photo.dataset.missing='';});img.src=c.image;}else photo.dataset.missing='';
+   el('strong',c.name,face);if(c.meta)el('small',c.meta,face);if(!c.more?.length)el('span',label,face,'tv-tile-go');
+   if(c.more?.length){const row=el('div',null,own,'tv-tile-more');if(c.lead)el('small',c.lead,row);for(const [text,work] of c.more)btn(text,row,guard(work)).setAttribute('aria-label',text+' : '+c.name);}
   }
-  await Promise.all([started().catch(mine.fail),...others.map(async c=>{try{const out=await c.load();c.view.done(out.cards,out.total,out.partial);if(out.error)el('p',out.error,c.view.own,'tv-note is-error').setAttribute('role','alert');}catch(error){c.view.fail(error);}})]);
+  for(const s of steps){s.tab=btn(null,nav,()=>{chosen=true;ctx.step=s.key;max=24;search.value='';paint();});el('span',s.title,s.tab);s.count=el('b','…',s.tab);}
+  search.addEventListener('input',()=>{max=24;paint();});
+  steps[0].load=async()=>{const [found,exits]=await Promise.all([store.list(),store.exits()]);
+   return {cards:found.map(x=>({name:x.name||'Sans nom',image:x.cover?SHARED+'/'+encodeURIComponent(x.id)+'/files/'+x.cover:null,meta:[x.near?'Sur cet ordinateur':exits.find(e=>e.key===x.destination)?.label||x.destination,new Date(x.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),x.mine===false&&x.author?'par '+x.author:''].filter(Boolean).join(' · '),
+    open:['Reprendre',async()=>resume(await store.open(x).catch(()=>{throw Error('Cette fiche ne peut pas être relue.');}))],
+    more:[['Reprendre',async()=>resume(await store.open(x).catch(()=>{throw Error('Cette fiche ne peut pas être relue.');}))],['Supprimer',async()=>{if(!win.confirm('Supprimer définitivement cette fiche commencée ?'))return;await store.remove(x);await read(steps[0]);}]]}))};};
+  const read=async s=>{try{Object.assign(s,{error:null,partial:false,total:null},await s.load());}catch(error){s.error=error.message||'Étape indisponible.';}
+   // À l'arrivée, on montre la première étape qui attend un geste.
+   if(!chosen&&steps.every(x=>x.cards||x.error)){chosen=true;ctx.step=(steps.find(x=>x.cards?.length)||steps[0]).key;}paint();};
+  paint();await Promise.all(steps.map(read));
  }
  /** Les kits ont leur propre module, chargé à la demande. */
  function openKits(body,ctx){
@@ -371,7 +389,7 @@
   const ready=win.V44Kits?Promise.resolve():new Promise((ok,ko)=>{const s=doc.createElement('script');s.src='/dashboards/v44/bridge/kits.js';s.onload=ok;s.onerror=()=>{s.remove();ko(Error('Les kits ne se chargent pas. Rechargez la page.'));};doc.head.append(s);});
   return ready.then(()=>win.V44Kits.mount(body,ctx)).catch(error=>{body.replaceChildren(el('p',error.message));});
  }
- const toCheck=(i,go,where='')=>({name:i.name||i.product_ref,meta:[i.product_ref,where,i.supplier].filter(Boolean).join(' · '),image:i.image_url,actions:[['Vérifier',go,'is-primary']]});
+ const toCheck=(i,go,where='')=>({name:i.name||i.product_ref,meta:[where.replace(/^Local · /,''),i.product_ref].filter(Boolean).join(' · '),ref:i.product_ref,image:i.image_url,open:['Vérifier',go]});
  const exposureOf=market=>'/api/market-delegation/markets/'+encodeURIComponent(market)+'/catalog/exposure?price_state=undecided&price_page=1';
  /**
   * Nouvelle fiche, la même pour la Direction et le responsable : seulement ce que la personne est seule à savoir.
@@ -547,13 +565,14 @@
    // Dans le Catalogue d'un marché, le titre et le retour sont déjà au-dessus.
    bar.replaceChildren();el('h2',market?'À valider localement':'Atelier produits',bar);const group=el('div',null,bar,'tv-tabs');
    if(onBack&&!market)btn('Retour au catalogue',group,onBack);
-   if(form&&!market)btn('Atelier',group,()=>{back=null;tab='board';status.textContent='';void load();}).setAttribute('aria-pressed',String(tab==='board'));
-   for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+(queue?.counts?.[key]===0?'':' · '+(queue?.counts?.[key]??'…')),group,()=>{back=null;tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
+   const steps=start==='board'&&form&&!market;// Les étapes remplacent les onglets équivalents.
+   if(form&&!market)btn(steps?'Fiches':'Atelier',group,()=>{back=null;tab='board';status.textContent='';void load();}).setAttribute('aria-pressed',String(tab==='board'));
+   if(form&&!market)btn(['Kits','atelier.kits'],group,()=>{back=null;++revision;tab='kits';onCatalogue(false);drawBar();say('');const own=el('div',null);body.replaceChildren(own);void openKits(own,sheetCtx);}).setAttribute('aria-pressed',String(tab==='kits'));
+   for(const [key,label] of TABS.filter(([k])=>steps?k!=='todo':!market||k==='todo'||k==='done')){const b=btn(label+(!queue?.counts?.[key]&&(steps||queue?.counts?.[key]===0)?'':' · '+(queue?.counts?.[key]??'…')),group,()=>{back=null;tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
    const create=startSheet=resume=>{back=tab==='board'?toBoard:null;++revision;tab='new';onCatalogue(false);drawBar();say('');
     void openSheet({...sheetCtx,form,local:false,onCountry:openCountry,submitUrl:API+'/product-sheet',reviewUrl:API+'/to-validate',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
      say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}},resume);};
    started.hidden=true;if(form&&!market){btn(['+ Nouvelle fiche','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(tab==='new'));if(tab==='todo')void drawStarted(started,sheetCtx,create);}
-   if(form&&!market)btn(['Kits','atelier.kits'],group,()=>{back=null;++revision;tab='kits';onCatalogue(false);drawBar();say('');const own=el('div',null);body.replaceChildren(own);void openKits(own,sheetCtx);}).setAttribute('aria-pressed',String(tab==='kits'));
    if(!market)btn('Catalogue complet',group,()=>{back=null;++revision;tab='catalogue';drawBar();body.replaceChildren();status.textContent='';onCatalogue(true);}).setAttribute('aria-pressed',String(tab==='catalogue'));
   }
   async function load(){
@@ -568,15 +587,15 @@
   const toBoard=()=>{tab='board';return load();};
   /** Le tableau de la Direction : le Hub et les pays qu'elle peut finir, réunis. */
   async function board(){
-   const ready=shelfOf(sheetCtx).exits().then(x=>x.filter(e=>e.key!=='HUB'&&e.can_finish)),short=x=>x.label.replace(/^Local · /,'');
+   const ready=shelfOf(sheetCtx).exits().then(x=>x.filter(e=>e.key!=='HUB'&&e.can_finish&&!/^Local · E2E\b/.test(e.label))),short=x=>x.label.replace(/^Local · /,'');
    const each=async read=>{const all=await ready,out=await Promise.allSettled(all.map(read)),down=all.filter((x,i)=>out[i].status==='rejected');return {found:out.flatMap((o,i)=>o.status==='fulfilled'?[[all[i],o.value]]:[]),error:down.length?'Indisponible : '+down.map(short).join(', ')+'.':null};};
    const open2=(exit,step)=>{back=null;return openCountry(exit,step,toBoard);};
    await drawBoard(body,sheetCtx,{resume:record=>startSheet(record),columns:[
-    {title:'À valider',empty:'Rien à valider.',async load(){const {found,error}=await each(x=>call(x.review_base+'?view=todo'));
+    {key:'check',title:'À valider',empty:'Rien à valider.',async load(){const {found,error}=await each(x=>call(x.review_base+'?view=todo'));
       return {error,total:(queue.counts?.todo??queue.items.length)+found.reduce((n,[,q])=>n+(q.counts?.todo??q.items.length),0),cards:[...queue.items.map(i=>toCheck(i,()=>{back=toBoard;tab='todo';drawBar();return open(i.product_ref,++revision,i);},'Hub')),...found.flatMap(([x,q])=>q.items.map(i=>toCheck(i,()=>open2(x,{review:i.product_ref}),x.label)))]};}},
-    {title:'Mise en vente',empty:'Aucun prix à fixer.',async load(){const {found,error}=await each(x=>call(exposureOf(x.key)).then(d=>d.ready_to_sell)),products=new Map();
+    {key:'price',title:'Prix à fixer',empty:'Aucun prix à fixer.',async load(){const {found,error}=await each(x=>call(exposureOf(x.key)).then(d=>d.ready_to_sell)),products=new Map();
       for(const [x,q] of found)for(const i of q.items){const p=products.get(i.product_ref)||{item:i,where:[]};p.where.push(x);products.set(i.product_ref,p);}
-      return {error,partial:found.some(([,q])=>q.pagination?.has_more),cards:[...products.values()].map(({item:i,where})=>({name:i.product_name||i.product_ref,meta:i.product_ref,image:i.image_url,lead:'Fixer le prix :',actions:where.map(x=>[short(x),()=>open2(x,{price:i.product_ref})])}))};}}]});
+      return {error,partial:found.some(([,q])=>q.pagination?.has_more),cards:[...products.values()].map(({item:i,where})=>({name:i.product_name||i.product_ref,meta:i.product_ref,ref:i.product_ref,image:i.image_url,open:['Fixer le prix'+(where.length>1?'':' · '+short(where[0])),()=>open2(where[0],{price:i.product_ref})],lead:'Fixer le prix',more:where.length>1?where.map(x=>[short(x),()=>open2(x,{price:i.product_ref})]):[]}))};}}]});
   }
   /** La Direction ouvre l'écran complet d'un pays : valider, recevoir, fixer le prix et vendre. Les droits sont revus par le serveur. */
   async function openCountry(exit,start=false,leave=null){
@@ -856,13 +875,14 @@
   function drawBar(){
    bar.replaceChildren();el('h2','Atelier produits',bar);const group=el('div',null,bar,'tv-tabs');
    const open=mode=>()=>{back=null;full=mode;data=null;state.query='';state.filters={};state.scroll=0;state.ref=null;say('');void load();};
-   if(form)btn('Atelier',group,open('board')).setAttribute('aria-pressed',String(full==='board'));
-   btn('À publier'+(counts.undecided===0?'':' · '+(counts.undecided??'…')),group,open(false)).setAttribute('aria-pressed',String(full===false));
+   const steps=start==='board'&&form;
+   if(form)btn(steps?'Fiches':'Atelier',group,open('board')).setAttribute('aria-pressed',String(full==='board'));
+   if(form)btn(['Kits','atelier.kits'],group,()=>{back=null;++revision;full='kits';onCatalogue(false);drawBar();say('');const own=el('div',null);body.replaceChildren(own);void openKits(own,sheetCtx);}).setAttribute('aria-pressed',String(full==='kits'));
+   if(!steps)btn('À publier'+(counts.undecided===0?'':' · '+(counts.undecided??'…')),group,open(false)).setAttribute('aria-pressed',String(full===false));
    btn('En vente'+(counts.decided?' · '+counts.decided:''),group,open('sale')).setAttribute('aria-pressed',String(onSale()));
-   if(form)btn('À valider localement',group,()=>{back=null;void review();});
+   if(form&&!steps)btn('À valider localement',group,()=>{back=null;void review();});
    const create=startSheet=resume=>{back=full==='board'?toBoard:null;++revision;full=null;onCatalogue(false);drawBar();say('');newSheet(resume);};started.hidden=true;if(form&&full!==null&&full!=='board'&&full!=='kits')void drawStarted(started,sheetCtx,create);
    if(form)btn(['+ Nouvelle fiche','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(full===null));
-   if(form)btn(['Kits','atelier.kits'],group,()=>{back=null;++revision;full='kits';onCatalogue(false);drawBar();say('');const own=el('div',null);body.replaceChildren(own);void openKits(own,sheetCtx);}).setAttribute('aria-pressed',String(full==='kits'));
    btn('Catalogue complet',group,()=>{back=null;++revision;full=true;drawBar();body.replaceChildren();say('');onCatalogue(true);}).setAttribute('aria-pressed',String(full===true));
   }
   /** Première page aussitôt affichée ; les suivantes complètent la liste sans fermer une fiche ouverte. */
@@ -878,8 +898,8 @@
   const review=(ref=null,leave=null)=>{++revision;full='review';drawBar();body.replaceChildren();return mount(body,{win,localMarket:market,start:ref?{review:ref}:null,onMessage:say,onBack:leave||(()=>{full=false;void load();})});};
   /** Le tableau du responsable : ses fiches, ses validations, ses prix. */
   const board=()=>drawBoard(body,sheetCtx,{resume:record=>startSheet(record),columns:[
-   {title:'À valider',empty:'Rien à valider.',async load(){const q=await call(LOCAL+'/review?view=todo');return {total:q.counts?.todo,cards:q.items.map(i=>toCheck(i,()=>review(i.product_ref,toBoard)))};}},
-   {title:'Mise en vente',empty:'Aucun prix à fixer.',async load(){return {total:data.pagination?.total,cards:data.items.map(i=>({name:i.product_name||i.product_ref,meta:i.product_ref,image:i.image_url,actions:[['Fixer le prix',()=>{say('');back=toBoard;draw(i);},'is-primary']]}))};}}]});
+   {key:'check',title:'À valider',empty:'Rien à valider.',async load(){const q=await call(LOCAL+'/review?view=todo');return {total:q.counts?.todo,cards:q.items.map(i=>toCheck(i,()=>review(i.product_ref,toBoard)))};}},
+   {key:'price',title:'Prix à fixer',empty:'Aucun prix à fixer.',async load(){return {total:data.pagination?.total,cards:data.items.map(i=>({name:i.product_name||i.product_ref,meta:i.product_ref,ref:i.product_ref,image:i.image_url,open:['Fixer le prix',()=>{say('');back=toBoard;draw(i);}]}))};}}]});
   async function more(mine,page){
    try{for(let n=2;data.pagination?.has_more;n++){const next=await page(n);if(mine!==revision)return;const known=new Set(data.items.map(i=>i.product_id)),fresh=next.items.filter(i=>!known.has(i.product_id));if(!fresh.length)return;
      data={...next,items:[...data.items,...fresh]};if(listed)list();}}

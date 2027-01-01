@@ -71,7 +71,8 @@ async function list(user) {
   const access = await accessOf(user);
   const { rows } = await db.query(
     `SELECT d.id, d.payload #>> '{fields,name}' AS name, d.updated_at, d.created_by = $1 AS mine, u.full_name AS author, COALESCE(m.code, '${HUB}') AS destination,
-            (SELECT COUNT(*)::int FROM product_sheet_draft_files f WHERE f.draft_id = d.id AND f.file_key LIKE 'n%') AS photos
+            (SELECT COUNT(*)::int FROM product_sheet_draft_files f WHERE f.draft_id = d.id AND f.file_key LIKE 'n%') AS photos,
+            (SELECT f.file_key FROM product_sheet_draft_files f WHERE f.draft_id = d.id AND f.file_key LIKE 'n%' ORDER BY length(f.file_key), f.file_key LIMIT 1) AS cover
        FROM product_sheet_drafts d JOIN users u ON u.id = d.created_by LEFT JOIN markets m ON m.id = d.destination_market_id
       WHERE ${VISIBLE} ORDER BY d.updated_at DESC LIMIT 100`, scope(user, access));
   return { drafts: rows };

@@ -19,10 +19,9 @@
    const top=el('div',null,body,'tv-bar');el('p','Un kit réunit des articles déjà au catalogue. Il s’affiche dans la fiche de chacun d’eux ; le client ajoute ou enlève ce qu’il veut.',top,'tv-note');
    btn(['+ Nouveau kit','kit.creer'],top,()=>edit(null,data.markets),'is-create');
    if(!data.kits.length){el('p','Aucun kit pour le moment.',body,'tv-empty');return true;}
-   const rows=el('div',null,body,'tv-compact-list');
-   for(const k of data.kits){const row=btn(null,rows,()=>void open(k.id),'tv-compact-row');thumb(row,k.image_url);const id=el('span',null,row,'tv-identity');el('strong',k.name||'Sans nom',id);
-    el('small',[k.kit_ref,k.items+(k.items>1?' articles':' article')].join(' · '),id);const live=k.markets.length?'En vente : '+k.markets.join(', '):'Brouillon';el('span',live,id,'tv-row-status '+(k.markets.length?'is-positive':'is-pending'));
-    const meta=el('span',null,row,'tv-row-meta');el('small',k.mine?'':'par '+(k.author||'un collègue'),meta);el('span','›',row,'tv-chevron');}
+   const rows=el('div',null,body,'tv-tiles');
+   for(const k of data.kits){const own=el('article',null,rows,'tv-tile'),face=btn(null,own,()=>void open(k.id),'tv-tile-open');thumb(face,k.image_url);el('strong',k.name||'Sans nom',face);
+    el('small',[k.items+(k.items>1?' articles':' article'),k.mine?'':'par '+(k.author||'un collègue')].filter(Boolean).join(' · '),face);el('span',k.markets.length?'En vente : '+k.markets.join(', '):'Brouillon',face,'tv-row-status '+(k.markets.length?'is-positive':'is-pending'));}
    return true;
   }
   async function open(id){const mine=++turn;try{const kit=await call(at(id));if(mine===turn)edit(kit,kit.markets);}catch(error){say(error.message,true);}}
