@@ -45,6 +45,10 @@ const { resolveRuntimeEnvironment } = require('../middleware/require-non-product
 function loadAndValidateEnv({ exitOnMissing = true } = {}) {
   require('dotenv').config();
 
+  // Même clé publique, deux noms historiques : la boutique lisait l'un, le moyen « Carte » exigeait l'autre.
+  const stripePublic = process.env.STRIPE_PUBLISHABLE_KEY || process.env.STRIPE_PUBLIC_KEY || process.env.STRIPE_PK;
+  if (stripePublic) process.env.STRIPE_PUBLISHABLE_KEY = stripePublic;
+
   const requiredEnv = [
     'DATABASE_URL',
     'JWT_SECRET',

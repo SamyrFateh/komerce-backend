@@ -5,6 +5,12 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Stripe et PayPal au Cameroun et au Congo — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/paiement-en-ligne-marches`.** Décision du propriétaire le 01/01/2027 : les pays paient par Stripe et PayPal comme les Comores.
+**Livré :** migration 528 (autorisation CM et CG, mêmes comptes marchands Komerce que KM ; DJ reste à décider à son ouverture). Carte fermée partout, même aux Comores : Railway nomme la clé `STRIPE_PUBLIC_KEY`, le code exigeait `STRIPE_PUBLISHABLE_KEY` ; les deux noms sont lus. Le client de recette guidée peut payer en ligne, sur staging et avec un prestataire en mode test seulement.
+**Prochaine action :** commande de 2 articles payée par carte de test, puis N26a. **Paiement en ligne CM/CG : NOT_PROVEN.**
+
 ## N26a : remboursement partiel par carte sur le nouvel écran — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/n26a-nouvel-ecran`.** Accord du propriétaire le 01/01/2027.
