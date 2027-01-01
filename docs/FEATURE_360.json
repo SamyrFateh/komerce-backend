@@ -53,15 +53,15 @@
   },
   "summary": {
     "features": 40,
-    "healthy": 40,
+    "healthy": 37,
     "attention": 0,
-    "blocked": 0,
+    "blocked": 3,
     "businessDependencies": 386,
-    "directCrossFeatureImports": 0,
+    "directCrossFeatureImports": 3,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
     "ontologyGaps": 0,
-    "debtItemsTotal": 0,
+    "debtItemsTotal": 3,
     "gateHealthy": 40,
     "gateBlocked": 0
   },
@@ -24855,8 +24855,8 @@
         "details": []
       },
       "boundaryHealth": {
-        "status": "HEALTHY",
-        "directCrossFeatureImports": 0,
+        "status": "BLOCKED",
+        "directCrossFeatureImports": 1,
         "runtimeCycles": 0,
         "unclassifiedDependencies": 0,
         "declaredNotObserved": 0,
@@ -24880,8 +24880,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "DIRECT_CROSS_FEATURE_IMPORT",
+            "severity": "high",
+            "evidence": "1 paire(s) classées CROSS_FEATURE_DIRECT_IMPORT"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",
@@ -26111,7 +26117,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 27,
+            "count": 28,
             "files": [
               {
                 "declared": "dashboards/canonical/access.html",
@@ -26211,6 +26217,11 @@
               {
                 "declared": "dashboards/canonical/js/market-settlement.js",
                 "resolvedPath": "public/dashboards/canonical/js/market-settlement.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/js/market-team-mode.js",
+                "resolvedPath": "public/dashboards/canonical/js/market-team-mode.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -26356,7 +26367,7 @@
             ]
           }
         },
-        "totalFiles": 45,
+        "totalFiles": 46,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -26689,6 +26700,16 @@
       ],
       "implementation": {
         "byCategory": {
+          "migrations": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "migrations/524_market_team_mode.sql",
+                "resolvedPath": "migrations/524_market_team_mode.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              }
+            ]
+          },
           "routes": {
             "count": 1,
             "files": [
@@ -26715,7 +26736,7 @@
             ]
           },
           "services": {
-            "count": 5,
+            "count": 6,
             "files": [
               {
                 "declared": "services/central-authority.js",
@@ -26741,15 +26762,25 @@
                 "declared": "services/market-provisioning-service.js",
                 "resolvedPath": "services/market-provisioning-service.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-team-mode-service.js",
+                "resolvedPath": "services/market-team-mode-service.js",
+                "status": "resolved-in-technical-graph"
               }
             ]
           },
           "tests": {
-            "count": 13,
+            "count": 15,
             "files": [
               {
                 "declared": "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js",
                 "resolvedPath": "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/market-team-mode-postgres.test.js",
+                "resolvedPath": "tests/integration/market-team-mode-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -26808,6 +26839,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/market-team-mode-panel.test.js",
+                "resolvedPath": "tests/unit/market-team-mode-panel.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/order-checkout-delivery-proof.test.js",
                 "resolvedPath": "tests/unit/order-checkout-delivery-proof.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -26815,7 +26851,7 @@
             ]
           }
         },
-        "totalFiles": 21,
+        "totalFiles": 25,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -26827,87 +26863,13 @@
           {
             "table": "market_delivery_attestations",
             "resolution": "single-writer"
-          }
-        ],
-        "writesTables": [
-          {
-            "table": "market_delivery_attestations",
-            "mode": "RW",
-            "lifecycleOwner": "market-control-plane",
-            "ownershipStatus": "owner"
-          }
-        ],
-        "readsTables": [
-          {
-            "table": "assignment_capability_ceiling",
-            "lifecycleOwner": "market-delegation"
           },
           {
-            "table": "assignment_memberships",
-            "lifecycleOwner": "market-delegation"
+            "table": "market_team_modes",
+            "resolution": "single-writer"
           },
           {
-            "table": "carriers",
-            "lifecycleOwner": "logistics"
-          },
-          {
-            "table": "catalog_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          },
-          {
-            "table": "dashboard_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          },
-          {
-            "table": "decision_signal_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          },
-          {
-            "table": "market_cash_control_policies",
-            "lifecycleOwner": "market-delegation"
-          },
-          {
-            "table": "market_central_collection_modes",
-            "lifecycleOwner": "payments"
-          },
-          {
-            "table": "market_operating_assignments",
-            "lifecycleOwner": "market-delegation"
-          },
-          {
-            "table": "market_payment_providers",
-            "lifecycleOwner": "payments"
-          },
-          {
-            "table": "markets",
-            "lifecycleOwner": "market"
-          },
-          {
-            "table": "membership_capabilities",
-            "lifecycleOwner": "market-delegation"
-          },
-          {
-            "table": "orders",
-            "lifecycleOwner": "orders"
-          },
-          {
-            "table": "pricing_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          },
-          {
-            "table": "relais",
-            "lifecycleOwner": "logistics"
-          },
-          {
-            "table": "sourcing_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          }
-        ]
-      },
-      "data": {
-        "ownsTables": [
-          {
-            "table": "market_delivery_attestations",
+            "table": "solo_operation_reviews",
             "resolution": "single-writer"
           }
         ],
@@ -26917,6 +26879,18 @@
             "mode": "RW",
             "lifecycleOwner": "market-control-plane",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_team_modes",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "solo_operation_reviews",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
           }
         ],
         "readsTables": [
@@ -26983,6 +26957,116 @@
           {
             "table": "sourcing_global_access_grants",
             "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "v_solo_operations",
+            "lifecycleOwner": null
+          }
+        ]
+      },
+      "data": {
+        "ownsTables": [
+          {
+            "table": "market_delivery_attestations",
+            "resolution": "single-writer"
+          },
+          {
+            "table": "market_team_modes",
+            "resolution": "single-writer"
+          },
+          {
+            "table": "solo_operation_reviews",
+            "resolution": "single-writer"
+          }
+        ],
+        "writesTables": [
+          {
+            "table": "market_delivery_attestations",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_team_modes",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "solo_operation_reviews",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
+          }
+        ],
+        "readsTables": [
+          {
+            "table": "assignment_capability_ceiling",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "assignment_memberships",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "carriers",
+            "lifecycleOwner": "logistics"
+          },
+          {
+            "table": "catalog_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "dashboard_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "decision_signal_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "market_cash_control_policies",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "market_central_collection_modes",
+            "lifecycleOwner": "payments"
+          },
+          {
+            "table": "market_operating_assignments",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "market_payment_providers",
+            "lifecycleOwner": "payments"
+          },
+          {
+            "table": "markets",
+            "lifecycleOwner": "market"
+          },
+          {
+            "table": "membership_capabilities",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "orders",
+            "lifecycleOwner": "orders"
+          },
+          {
+            "table": "pricing_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "relais",
+            "lifecycleOwner": "logistics"
+          },
+          {
+            "table": "sourcing_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "v_solo_operations",
+            "lifecycleOwner": null
           }
         ]
       },
@@ -27045,7 +27129,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 14
+          "count": 17
         }
       },
       "businessDependencies": [
@@ -27182,9 +27266,14 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 0,
+        "testOnlyRelations": 1,
         "compositionRootRelations": 0,
-        "details": []
+        "details": [
+          {
+            "to": "refunds",
+            "family": "NON_RUNTIME_TEST"
+          }
+        ]
       },
       "boundaryHealth": {
         "status": "HEALTHY",
@@ -33523,8 +33612,8 @@
         ]
       },
       "boundaryHealth": {
-        "status": "HEALTHY",
-        "directCrossFeatureImports": 0,
+        "status": "BLOCKED",
+        "directCrossFeatureImports": 1,
         "runtimeCycles": 0,
         "unclassifiedDependencies": 0,
         "declaredNotObserved": 0,
@@ -33548,8 +33637,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "DIRECT_CROSS_FEATURE_IMPORT",
+            "severity": "high",
+            "evidence": "1 paire(s) classées CROSS_FEATURE_DIRECT_IMPORT"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",
@@ -38472,8 +38567,8 @@
         ]
       },
       "boundaryHealth": {
-        "status": "HEALTHY",
-        "directCrossFeatureImports": 0,
+        "status": "BLOCKED",
+        "directCrossFeatureImports": 1,
         "runtimeCycles": 0,
         "unclassifiedDependencies": 0,
         "declaredNotObserved": 0,
@@ -38497,8 +38592,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "DIRECT_CROSS_FEATURE_IMPORT",
+            "severity": "high",
+            "evidence": "1 paire(s) classées CROSS_FEATURE_DIRECT_IMPORT"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",

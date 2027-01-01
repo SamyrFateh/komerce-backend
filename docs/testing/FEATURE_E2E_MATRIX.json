@@ -2891,18 +2891,19 @@
       "domain": "market-control-plane",
       "lifecycle": "staging",
       "lot": null,
-      "exposedRoutes": 14,
+      "exposedRoutes": 17,
       "invariants": {
         "declared": 6,
         "executable": 0,
         "tests": []
       },
       "tests": {
-        "declared": 13,
-        "proofs": 13,
+        "declared": 15,
+        "proofs": 15,
         "byCategory": {
           "unit": [
             "tests/unit/central-market-operation-service.test.js",
+            "tests/unit/market-team-mode-panel.test.js",
             "tests/unit/dj-canonical-activation.test.js",
             "tests/unit/market-control-plane-service.test.js",
             "tests/unit/admin-market-control-plane-routes.test.js",
@@ -2915,6 +2916,9 @@
             "tests/unit/market-control-plane-lifecycle-gate.test.js",
             "tests/unit/cm-cg-market-delegation-audit.test.js"
           ],
+          "integration": [
+            "tests/integration/market-team-mode-postgres.test.js"
+          ],
           "e2e-api": [
             "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js"
           ]
@@ -2923,7 +2927,6 @@
       },
       "status": "PROVEN",
       "gaps": [
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
         "6/6 invariant(s) non exécutable(s)."
       ]
     },

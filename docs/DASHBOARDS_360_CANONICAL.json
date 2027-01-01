@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-30T18:04:54.944Z",
+  "generatedAt": "2027-01-01T11:41:38.291Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
-    "canonicalModules": 95,
+    "canonicalModules": 96,
     "apiEdgesTraced": 397,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
@@ -4437,6 +4437,20 @@
         "KomerceMarketSettlement"
       ],
       "fetchCount": 4
+    },
+    {
+      "file": "market-team-mode.js",
+      "hasHeader": true,
+      "isLite": false,
+      "role": "market-team-mode-panel",
+      "domain": "market-control-plane",
+      "layer": "front",
+      "criticality": null,
+      "doctrine": [],
+      "exportsGlobals": [
+        "KomerceMarketTeamMode"
+      ],
+      "fetchCount": 0
     },
     {
       "file": "market-team.js",

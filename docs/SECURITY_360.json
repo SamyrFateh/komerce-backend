@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T08:41:01.068Z",
+  "generatedAt": "2027-01-01T11:41:37.160Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1108,
-    "protected": 1051,
+    "total": 1111,
+    "protected": 1054,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -1482,6 +1482,13 @@
       ]
     },
     {
+      "key": "PUT /api/admin/markets/{marketCode}/team-mode",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "PUT /api/admin/markets/{marketCode}/transport-sale-rates/{rateKey}",
       "level": "PROTECTED",
       "roles": [
@@ -1497,6 +1504,20 @@
     },
     {
       "key": "GET /api/admin/markets/central-authority",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/solo-operations/review",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/markets/team-modes",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -7239,14 +7260,16 @@
       "key": "POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/confirm",
       "level": "PROTECTED",
       "roles": [
-        "agent_relais"
+        "agent_relais",
+        "admin"
       ]
     },
     {
       "key": "POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/start",
       "level": "PROTECTED",
       "roles": [
-        "agent_relais"
+        "agent_relais",
+        "admin"
       ]
     },
     {
