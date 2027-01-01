@@ -62533,6 +62533,10 @@
               },
               {
                 "sourceFileId": "services/sourcing-workspace.js",
+                "targetFile": "services/catalog-product-mutation-service.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-workspace.js",
                 "targetFile": "services/catalog-candidate-product-service.js"
               },
               {

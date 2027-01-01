@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2653,
-    "edges": 12878,
+    "edges": 12879,
     "dbTables": 304,
     "doctrines": 957,
     "impactAreas": 221,
@@ -41148,6 +41148,12 @@
       "dbWriteVia": [
         {
           "via": "sourcing-mutations",
+          "tables": [
+            "products"
+          ]
+        },
+        {
+          "via": "catalog-product-mutation-service",
           "tables": [
             "products"
           ]
@@ -124789,6 +124795,13 @@
     },
     {
       "from": "services/sourcing-workspace.js",
+      "to": "db:products",
+      "type": "db-write-via",
+      "label": "products",
+      "via": "catalog-product-mutation-service"
+    },
+    {
+      "from": "services/sourcing-workspace.js",
       "to": "db:sourcing_candidates",
       "type": "db-write-via",
       "label": "sourcing_candidates",
@@ -176381,6 +176394,12 @@
       "dbWriteVia": [
         {
           "via": "sourcing-mutations",
+          "tables": [
+            "products"
+          ]
+        },
+        {
+          "via": "catalog-product-mutation-service",
           "tables": [
             "products"
           ]
