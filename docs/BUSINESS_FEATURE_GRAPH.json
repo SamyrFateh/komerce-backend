@@ -2602,6 +2602,20 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/product-sheet-draft-service.js",
+        "resolvedPath": "services/product-sheet-draft-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "routes/product-sheet-drafts.js",
+        "resolvedPath": "routes/product-sheet-drafts.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/catalog-sheet-revision-media.js",
         "resolvedPath": "services/catalog-sheet-revision-media.js",
         "status": "resolved-in-technical-graph"
@@ -3213,6 +3227,13 @@
         "category": "migrations",
         "declared": "migrations/521_catalog_sheet_revision_media.sql",
         "resolvedPath": "migrations/521_catalog_sheet_revision_media.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "migrations/527_product_sheet_drafts.sql",
+        "resolvedPath": "migrations/527_product_sheet_drafts.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -24260,6 +24281,13 @@
       {
         "feature": "purchasing",
         "category": "services",
+        "declared": "services/market-central-authority.js",
+        "resolvedPath": "services/market-central-authority.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
         "declared": "services/purchase-line-snapshot.js",
         "resolvedPath": "services/purchase-line-snapshot.js",
         "status": "resolved-in-technical-graph"
@@ -44026,6 +44054,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "routes/product-sheet-drafts.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
                 "sourceFileId": "routes/products.js",
                 "targetFile": "middleware/auth.js"
               },
@@ -44473,6 +44505,14 @@
               {
                 "sourceFileId": "services/product-sheet-service.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "routes/product-sheet-drafts.js",
+                "targetFile": "middleware/upload.js"
               },
               {
                 "sourceFileId": "services/catalog-sheet-revision-media.js",
@@ -45433,6 +45473,14 @@
                 "targetFile": "services/market-supplier-service.js"
               },
               {
+                "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "services/hub-authorization-service.js"
+              },
+              {
                 "sourceFileId": "services/catalog-sheet-revision-variants.js",
                 "targetFile": "services/market-supplier-service.js"
               },
@@ -45646,6 +45694,10 @@
               {
                 "sourceFileId": "services/product-sheet-service.js",
                 "targetFile": "services/sourcing-workspace.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "middleware/require-sourcing-global-authority.js"
               },
               {
                 "sourceFileId": "services/catalog-sheet-revision-variants.js",
@@ -50654,6 +50706,10 @@
               },
               {
                 "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/product-sheet-drafts.js"
+              },
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/integrations-aliexpress.js"
               },
               {
@@ -55605,6 +55661,10 @@
               {
                 "sourceFileId": "scripts/recette/rm5712-local-seed.js",
                 "targetFile": "services/hub-authorization-service.js"
+              },
+              {
+                "sourceFileId": "services/market-delegation-local-stock-service.js",
+                "targetFile": "services/market-central-authority.js"
               },
               {
                 "sourceFileId": "routes/market-delegation-supplier.js",
@@ -63695,7 +63755,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2914
+        "filesObserved": 2917
       },
       "boutique": {
         "filesObserved": 234,
@@ -64835,6 +64895,32 @@
       "resolution": "declared-table-owner"
     },
     "catalog_sheet_revision_media": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "product_sheet_drafts": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "product_sheet_draft_files": {
       "writers": [
         {
           "feature": "catalog",
@@ -68568,8 +68654,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 814,
-        "technicalNodesOwned": 814,
+        "technicalNodesTotal": 817,
+        "technicalNodesOwned": 817,
         "technicalOrphans": 0
       },
       "dash": {

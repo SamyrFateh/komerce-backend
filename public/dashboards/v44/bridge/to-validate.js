@@ -299,22 +299,59 @@
   async files(win,id){return new Map(((await this.run(win,'readonly',(a,b)=>b.getAll(this.range(win,id))))||[]).map(x=>[x.cle.slice(id.length+1),x.file]));},
   remove(win,id){return this.run(win,'readwrite',(a,b)=>{a.delete(id);b.delete(this.range(win,id));});}
  };
+ const SHARED='/api/product-sheet-drafts';
+ const newDraftId=win=>{const b=win.crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');};
+ /**
+  * Fiches commencées : le serveur fait foi et les rend sur tout appareil. Le navigateur ne prend le relais que si le serveur ne répond pas.
+  * `ctx` est l'écran qui ouvre la fiche ; ses sorties (Hub, marchés) viennent du serveur.
+  */
+ const shelfOf=ctx=>{const {win,call}=ctx,at=id=>SHARED+'/'+encodeURIComponent(id),send=async(url,method,body)=>{const res=await win.fetch(url,{method,credentials:'same-origin',headers:{Accept:'application/json'},body});if(!res.ok)throw Object.assign(Error((await res.json().catch(()=>null))?.error||'Enregistrement refusé ('+res.status+').'),{status:res.status});return res;};
+  return {
+   exits:()=>ctx.exits||=call(SHARED+'/destinations').then(x=>Array.isArray(x?.destinations)?x.destinations:[],()=>[]),
+   async list(){const [far,near]=await Promise.all([call(SHARED).then(x=>Array.isArray(x?.drafts)?x.drafts:[],()=>[]),drafts.list(win,ctx.base).catch(()=>[])]);
+    return [...far.map(x=>({...x,at:new Date(x.updated_at).getTime()})),...near.filter(x=>!far.some(y=>y.id===x.id)).map(x=>({id:x.id,name:x.fields?.name,at:x.at,photos:x.photos?.length||0,mine:true,near:x}))].sort((a,b)=>b.at-a.at);},
+   async open(x){if(x.near)return {...x.near,revision:0,files:await drafts.files(win,x.id)};
+    const d=await call(at(x.id)),files=new Map();await Promise.all(d.files.map(async f=>{const res=await send(at(d.id)+'/files/'+f.key,'GET');files.set(f.key,new win.File([await res.blob()],f.name,{type:f.type}));}));
+    return {...d.payload,id:d.id,revision:d.revision,destination:d.destination,files,shared:true};},
+   // Rend 'shared' ou 'near' ; un conflit remonte, pour ne jamais écraser le travail d'un collègue.
+   async save(record,files,written,state){try{
+     if(!(await this.exits()).length)throw Error('serveur indisponible');
+     const out=await call(at(record.id),{...record,revision:state.revision});state.revision=out.revision;
+     for(const x of files)if(written.get(x.cle)!==x.file){const form=new win.FormData();form.set(x.cle==='video'?'video':'image',x.file,x.file.name);await send(at(record.id)+(x.cle==='video'?'/video':'/files/'+x.cle),'POST',form);written.set(x.cle,x.file);}
+     for(const k of [...written.keys()])if(!files.some(x=>x.cle===k)){await send(at(record.id)+'/files/'+k,'DELETE');written.delete(k);}
+     void drafts.remove(win,record.id).catch(()=>{});return 'shared';
+    }catch(error){if(error.status===409)throw error;await drafts.save(win,{...record,base:ctx.base},files,new Map());return 'near';}},
+   async remove(x){await drafts.remove(win,x.id).catch(()=>{});if(!x.near)await send(at(x.id),'DELETE');}
+  };};
+ /** Ouvre la fiche vers sa sortie. Sans le droit de la finir, la personne la prépare puis la transmet. */
+ async function openSheet(ctx,resume=null){
+  const store=shelfOf(ctx),exits=(await store.exits()).map(x=>({...x})),home=exits.find(x=>x.key===(ctx.market||'HUB'));
+  if(!home)return drawNewSheet(ctx.body,{...ctx,store,resume});
+  Object.assign(home,{base:ctx.base,review_base:ctx.reviewUrl,can_finish:true});
+  const exit=exits.find(x=>x.key===resume?.destination)||home;
+  try{const form=exit===home?ctx.form:exit.can_finish?await ctx.call(exit.base+'/form'):{shelves:ctx.form.shelves,suppliers:[],currencies:exit.currencies};
+   drawNewSheet(ctx.body,{...ctx,store,form,exit,exits,resume,base:exit.can_finish?exit.base:ctx.base,local:exit.key!=='HUB',submitUrl:exit.base,reviewUrl:exit.review_base,onExit:record=>openSheet(ctx,record),
+    onDone:exit===home?ctx.onDone:async()=>{if(exit.key!=='HUB'&&ctx.onCountry){await ctx.onCountry(exit,'review');return;}ctx.onBack();ctx.say('Fiche créée · '+exit.label+'.');}});
+  }catch(error){ctx.onBack();ctx.say(error.message,true);}
+ }
  /** Bandeau au-dessus de la liste : reprendre ou supprimer une fiche commencée. */
- async function drawStarted(box,base,resume,{el,btn,win}){
-  const found=await drafts.list(win,base).catch(()=>[]);box.replaceChildren();box.hidden=!found.length;box.className='tv-started';if(!found.length)return;
+ async function drawStarted(box,ctx,resume){
+  const {el,btn,win}=ctx,store=shelfOf(ctx),turn=box.dataset.turn=String(Number(box.dataset.turn||0)+1),[found,exits]=await Promise.all([store.list(),store.exits()]);if(box.dataset.turn!==turn)return;
+  box.replaceChildren();box.hidden=!found.length;box.className='tv-started';if(!found.length)return;
   el('strong',found.length>1?'Fiches commencées':'Fiche commencée',box);
-  for(const x of found){const line=el('div',null,box,'tv-started-row');el('span',(x.fields?.name||'Sans nom')+' · '+new Date(x.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(x.photos?.length?' · '+x.photos.length+(x.photos.length>1?' photos':' photo'):''),line);
-   btn('Reprendre',line,async()=>{try{resume({...x,files:await drafts.files(win,x.id)});}catch{el('small','Cette fiche ne peut pas être relue.',line);}},'is-primary').setAttribute('aria-label','Reprendre '+(x.fields?.name||'la fiche sans nom'));
-   btn('Supprimer',line,async()=>{if(!win.confirm('Supprimer définitivement cette fiche commencée ?'))return;await drafts.remove(win,x.id).catch(()=>{});void drawStarted(box,base,resume,{el,btn,win});}).setAttribute('aria-label','Supprimer '+(x.fields?.name||'la fiche sans nom'));}
-  el('small','Gardées dans ce navigateur, sur cet ordinateur.',box,'tv-note');
+  for(const x of found){const line=el('div',null,box,'tv-started-row'),title=x.name||'Sans nom',where=x.near?'sur cet ordinateur':exits.find(e=>e.key===x.destination)?.label||x.destination;
+   el('span',[title,new Date(x.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),x.photos?x.photos+(x.photos>1?' photos':' photo'):'',where,x.mine===false&&x.author?'par '+x.author:''].filter(Boolean).join(' · '),line);
+   btn('Reprendre',line,async e=>{e.currentTarget.disabled=true;try{resume(await store.open(x));}catch{el('small','Cette fiche ne peut pas être relue.',line);}},'is-primary').setAttribute('aria-label','Reprendre '+(x.name||'la fiche sans nom'));
+   btn('Supprimer',line,async()=>{if(!win.confirm('Supprimer définitivement cette fiche commencée ?'))return;try{await store.remove(x);}catch(error){el('small',error.message,line);return;}void drawStarted(box,ctx,resume);}).setAttribute('aria-label','Supprimer '+(x.name||'la fiche sans nom'));}
  }
  /**
   * Nouvelle fiche, la même pour la Direction et le responsable : seulement ce que la personne est seule à savoir.
   * Référence, codes SKU, langue, description, douane et poids sont remplis ou laissés inconnus par le serveur.
   */
- function drawNewSheet(body,{el,btn,icon,call,win,form,base,local,submitUrl,reviewUrl,say,onDone,onBack,resume=null}){
+ function drawNewSheet(body,{el,btn,icon,call,win,form,base,local,submitUrl,reviewUrl,say,onDone,onBack,resume=null,store,exit=null,exits=[],onExit=null}){
+  const finishes=exit?.can_finish!==false;
   body.replaceChildren();let send,refreshPreview=()=>{},processing=0,dirty=false,disposed=false;
-  const sheet=sheetHeader(body,local?'Nouveau produit local':'Nouveau produit Hub','',()=>{if(!send?.disabled)void leave();},{el,btn});
+  const sheet=sheetHeader(body,exits.length>1?'Nouvelle fiche produit':local?'Nouveau produit local':'Nouveau produit Hub','',()=>{if(!send?.disabled)void leave();},{el,btn});
   const card=el('form',null,sheet.content,'tv-card tv-fiche-v3a');card.id='tv-new-sheet-form';card.noValidate=true;markFiche(sheet,el,{mobile:local});
   const editor=el('section',null,card,'tv-sheet tv-v3a-editor'),preview=el('section',null,card,'tv-photos tv-v3a-preview');
   editor.dataset.fichePane='editor';preview.dataset.fichePane='preview';
@@ -384,31 +421,42 @@
   parts.take('logistique');parts.ready(checks);
   refreshPreview=previewSheet(preview,()=>({name:name.value,description:description.value,category:shelf.value?shelf.selectedOptions[0]?.textContent:'',...variants.preview(photos.map(x=>({id:x.id,url:imageUrls.get(x),choice:variants.photo(x)}))),facts:currentFacts,video:video.value.trim()}),{el,btn,win});
   const purchaseEntered=()=>Boolean(buy.value.trim()||(!variants.list().length&&count.value.trim())||variants.list().some(v=>v.pieces||v.price)||ref.value.trim()||proofs.length);
-  const actions=el('div',null,sheet.footer,'tv-actions'),later=btn(['Enregistrer le brouillon','fiche.garder-brouillon'],actions,async()=>{if(later.disabled||saving)return;later.disabled=true;try{await queued;}finally{later.disabled=false;}
-   // Essentiel présent et aucun achat commencé : brouillon sur le serveur. Sinon, tout est gardé ici, tel quel.
-   if(!purchaseEntered()&&!lacking().length)card.requestSubmit();else await leave();});let saving=false;send=el('button','Créer la fiche',actions,'is-primary');send.type='submit';send.dataset.geste='fiche.creer-enregistrer';send.setAttribute('form',card.id);
+  const actions=el('div',null,sheet.footer,'tv-actions'),later=btn(['Enregistrer le brouillon','fiche.garder-brouillon'],actions,async()=>{if(later.disabled||saving)return;later.disabled=true;try{await queued;await leave();}finally{later.disabled=false;}});let saving=false;send=el('button','Créer la fiche',actions,'is-primary');send.type='submit';send.dataset.geste='fiche.creer-enregistrer';send.setAttribute('form',card.id);
+  // La fiche est la même pour tous ; c'est ici que se choisit la sortie.
+  if(exits.length>1){const l=el('label','Publier par',null,'tv-exit'),i=el('select',null,l);actions.prepend(l);for(const x of exits)el('option',x.label,i).value=x.key;i.value=exit.key;i.addEventListener('change',()=>void leaveBy(exits.find(x=>x.key===i.value)));}
   // Ce qui manque, avec l'endroit où le saisir. Le serveur refait ses propres contrôles.
   const lacking=()=>{const buying=purchaseEntered(),lines=variants.list();return [[name.value.trim().length>=2,'le nom commercial','produit',name],[shelf.value,'le rayon','produit',shelf],[photos.length,'une photo','photos',photoMore],[seller?.value||vendor.value.trim(),'le fournisseur','fournisseur',seller||vendor],
    ...(buying?[[amountOf(buy.value),'le prix d’achat','fournisseur',buy],[lines.length?lines.every(v=>/^\d+$/.test(v.pieces||'')):/^\d+$/.test(count.value.trim()),lines.length?'les pièces de chaque variante':'le nombre de pièces',lines.length?'variantes':'fournisseur',lines.length?null:count],[ref.value.trim()||proofs.length,'la facture ou le reçu','fournisseur',ref]]:[])].filter(([ok])=>!ok);};
-  const sync=()=>{const buying=purchaseEntered(),gaps=lacking();send.textContent=local?'Créer le produit local':'Créer la fiche';send.hidden=!buying;later.classList.toggle('is-primary',!buying);checks.textContent=gaps.length?'À compléter : '+gaps.map(x=>x[1]).join(', ')+'.':'Informations principales renseignées. Contrôles serveur à l’enregistrement.';refreshPreview();keepSoon();};
-  const draftId=resume?.id||'fiche-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),written=new Map(resume?[...resume.files]:[]);let keepTimer=null,finished=false,keeping=Promise.resolve(true);
-  const snapshot=()=>{const fields={};for(const i of card.elements)if(i.name&&i.type!=='file')fields[i.name]=i.value;
-   return [{id:draftId,base,at:Date.now(),fields,variants:variants.state(),photos:photos.map(x=>({id:x.id,key:x.key,original:x.original,hand:variants.handOf(x)})),proofs:proofs.map((f,n)=>'p'+n),clip:Boolean(clip)},
+  const sync=()=>{const buying=purchaseEntered(),gaps=lacking();send.textContent=!finishes?(exit.key==='HUB'?'Transmettre au Hub':'Transmettre au responsable'):local?'Créer le produit local':'Créer la fiche';checks.textContent=gaps.length?'À compléter : '+gaps.map(x=>x[1]).join(', ')+'.':'Informations principales renseignées. Contrôles serveur à l’enregistrement.';refreshPreview();keepSoon();};
+  const draftId=/^[0-9a-f-]{36}$/.test(resume?.id||'')?resume.id:newDraftId(win),written=new Map(resume?.shared?resume.files:[]),version={revision:resume?.revision||0};let keepTimer=null,finished=false,stale=false,keeping=Promise.resolve(resume?.shared?'shared':'near');
+  const snapshot=()=>{const fields={...(resume?.fields||{})};for(const i of card.elements)if(i.name&&i.type!=='file')fields[i.name]=i.value;
+   return [{id:draftId,at:Date.now(),destination:exit?.key,fields,variants:variants.state(),photos:photos.map(x=>({id:x.id,key:x.key,original:x.original,hand:variants.handOf(x)})),proofs:proofs.map((f,n)=>'p'+n),clip:Boolean(clip)},
     [...photos.map(x=>({cle:x.id,file:x.file})),...proofs.map((file,n)=>({cle:'p'+n,file})),...(clip?[{cle:'video',file:clip}]:[])]];};
-  const keepNow=()=>{win.clearTimeout(keepTimer);keepTimer=null;if(finished||!dirty)return keeping;const [record,files]=snapshot();return keeping=keeping.then(()=>drafts.save(win,record,files,written)).then(()=>true,()=>false);};
-  const keepSoon=()=>{if(finished||!dirty||!card.isConnected)return;win.clearTimeout(keepTimer);keepTimer=win.setTimeout(keepNow,700);};
-  async function leave(){const kept=await keepNow();if(dirty&&!kept&&!win.confirm('Ce navigateur ne peut pas garder la fiche. Fermer et perdre la saisie ?'))return;const worth=dirty||resume;finished=true;onBack?.();if(worth&&kept)say('Brouillon gardé sur cet ordinateur. Touchez « Reprendre » pour finir.');}
+  const keepNow=()=>{win.clearTimeout(keepTimer);keepTimer=null;if(finished||!dirty)return keeping;const [record,files]=snapshot();dirty=false;return keeping=keeping.then(()=>store.save(record,files,written,version)).then(async kept=>{if(resume&&resume.id!==draftId)await drafts.remove(win,resume.id).catch(()=>{});return kept;}).catch(error=>{dirty=true;if(error.status===409){finished=stale=true;say('Cette fiche a été modifiée ailleurs. Fermez-la puis reprenez-la pour voir la dernière version.',true);return 'conflict';}return false;});};
+  const keepSoon=()=>{if(finished||!dirty||!card.isConnected)return;win.clearTimeout(keepTimer);keepTimer=win.setTimeout(keepNow,1200);};
+  async function leave(text=null){const typed=dirty||keepTimer!==null||resume||version.revision,kept=await keepNow();if(typed&&!kept&&!win.confirm('La fiche ne peut pas être gardée. Fermer et perdre la saisie ?'))return;finished=true;onBack?.();if(kept==='conflict')return;if(typed)say(text&&kept==='shared'?text:kept==='shared'?'Brouillon enregistré. Vous le retrouverez sur tout appareil.':'Serveur injoignable : brouillon gardé sur cet ordinateur. Touchez « Reprendre » pour finir.');}
+  /** Changer de sortie garde tout. Le vendeur devient un nom ; un prix ne suit que si la monnaie existe de l'autre côté. */
+  async function leaveBy(next){if(!next||next===exit||saving||stale)return;await queued;win.clearTimeout(keepTimer);await keeping;
+   const [record,files]=snapshot(),known=form.suppliers.find(x=>x.id===seller?.value),currency=money?.value||form.currencies[0];
+   if(known)Object.assign(record.fields,{supplier_name:known.name,supplier_phone:known.phone||''});record.fields.supplier_id='';
+   if(next.currencies.includes(currency))record.fields.currency=currency;else {record.fields.currency='';record.fields.price='';for(const x of Object.values(record.variants.data||{}))delete x.price;}
+   record.destination=next.key;finished=true;let shared=false;try{shared=await store.save(record,files,written,version)==='shared';}catch(error){finished=false;say(error.message,true);return;}
+   await onExit({...record,revision:version.revision,shared,files:new Map(files.map(x=>[x.cle,x.file]))});
+  }
   card.addEventListener('input',()=>{dirty=true;sync();});card.addEventListener('change',()=>{dirty=true;sync();});card.addEventListener('click',()=>win.queueMicrotask(sync));if(resume)void restore();else sync();focusSheet(card,win);
   async function restore(){busy(1);try{
    for(const i of card.elements)if(i.name&&i.type!=='file'&&resume.fields[i.name]!=null){i.value=resume.fields[i.name];if(i.tagName==='SELECT'&&i.selectedIndex<0)i.value='';}
-   chosen=Boolean(shelf.value);moneyTouched=Boolean(money?.value);swap();shelfHint();
+   // Le même vendeur existe peut-être déjà de ce côté.
+   if(seller&&!seller.value&&resume.fields.supplier_name){const same=form.suppliers.find(x=>plain(x.name)===plain(resume.fields.supplier_name));if(same)seller.value=same.id;}
+   if(money&&!money.value)money.selectedIndex=0;
+   chosen=Boolean(shelf.value);moneyTouched=Boolean(resume.fields.currency);swap();shelfHint();
    for(const x of resume.photos||[]){const file=resume.files.get(x.id);if(!file)continue;const url=await urlFor(file),entry={id:x.id,file,key:x.key,original:x.original};serial=Math.max(serial,Number(x.id.slice(1))||0);photos.push(entry);origKeys.add(x.key);imageUrls.set(entry,url);if(x.hand!==null)variants.hand(entry,x.hand);}
    for(const k of resume.proofs||[])if(resume.files.get(k))proofs.push(resume.files.get(k));paintProof();if(resume.clip&&resume.files.get('video'))setVideo(resume.files.get('video'));
    variants.load(resume.variants);paintPhotos();void suggest();
   }catch(e){say('Une partie de la fiche n’a pas pu être relue : '+e.message,true);}finally{busy(-1);dirty=false;sync();}}
   // Quitter la page autrement que par la croix garde aussi la saisie.
   const removal=new win.MutationObserver(()=>{if(!card.isConnected){if(!finished)void keepNow();disposed=true;removal.disconnect();win.clearTimeout(timer);imageUrls.clear();photos.length=0;}});removal.observe(doc.body,{childList:true,subtree:true});
-  card.addEventListener('submit',async event=>{event.preventDefault();if(send.disabled||processing||(!local&&!win.matchMedia('(min-width:980px)').matches))return;
+  card.addEventListener('submit',async event=>{event.preventDefault();if(stale){say('Cette fiche a été modifiée ailleurs. Fermez-la puis reprenez-la pour voir la dernière version.',true);return;}if(!finishes){if(!send.disabled&&!processing)await leave('Fiche transmise · '+exit.label+'.');return;}if(send.disabled||processing||(!local&&!win.matchMedia('(min-width:980px)').matches))return;
    const gaps=lacking();if(gaps.length){say('Il manque : '+gaps.map(x=>x[1]).join(', ')+'. Votre saisie est gardée.',true);parts.show(gaps[0][2]);gaps[0][3]?.focus();void keepNow();return;}
    saving=true;send.disabled=true;say('Envoi…');try{
     const [category,subcategory]=shelf.value.split('|'),out=new win.FormData(),put=(k,v)=>{if(v!==''&&v!=null)out.set(k,String(v));};
@@ -420,8 +468,8 @@
     const res=await win.fetch(submitUrl,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:out}),answer=await res.json().catch(()=>null);if(!res.ok)throw Error(answer?.error||'Envoi refusé ('+res.status+').');
     let refusal='';if(clip&&answer.result?.product_ref){say('Envoi de la vidéo…');const form=new win.FormData();form.set('video',clip);try{const sent=await win.fetch(reviewUrl+'/'+encodeURIComponent(answer.result.product_ref)+'/video',{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:form});if(!sent.ok)throw Error((await sent.json().catch(()=>null))?.error||'refusée ('+sent.status+')');}catch(e){refusal=e.message;}}
     else if(clip)refusal='la fiche reste à compléter';
-    await keepNow();finished=true;await drafts.remove(win,draftId).catch(()=>{});await onDone(answer.result);if(refusal)say('Produit enregistré, mais la vidéo n’est pas passée : '+refusal+'. Ajoutez-la depuis la fiche.',true);
-   }catch(error){say(error.message+' Votre saisie est gardée.',true);send.disabled=false;saving=false;}});
+    win.clearTimeout(keepTimer);finished=true;await keeping;await store.remove({id:draftId,near:!version.revision}).catch(()=>{});await onDone(answer.result);if(refusal)say('Produit enregistré, mais la vidéo n’est pas passée : '+refusal+'. Ajoutez-la depuis la fiche.',true);
+   }catch(error){void keepNow();say(error.message+' Votre saisie est gardée.',true);send.disabled=false;saving=false;}});
  }
  // Shared compact queue; no business writes from the list.
  function scrollOwner(node){
@@ -463,15 +511,16 @@
   const say=(text,bad=false)=>mirrorStatus(body,status,text,bad);
   const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),started=el('div',null,host),body=el('div',null,host);
   status.setAttribute('role','status');started.hidden=true;
+  const sheetCtx={body,el,btn,icon,call,win,say,base:API+'/product-sheet',market:null,exits:null};
   function drawBar(){
    // Dans le Catalogue d'un marché, le titre et le retour sont déjà au-dessus.
    bar.replaceChildren();el('h2',market?'À valider localement':'Produits',bar);const group=el('div',null,bar,'tv-tabs');
    if(onBack&&!market)btn('Retour au catalogue',group,onBack);
    for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+(queue?.counts?.[key]===0?'':' · '+(queue?.counts?.[key]??'…')),group,()=>{tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
    const create=resume=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
-    drawNewSheet(body,{resume,el,btn,icon,call,win,form,base:API+'/product-sheet',local:false,submitUrl:API+'/product-sheet',reviewUrl:API+'/to-validate',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
-     say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}});};
-   started.hidden=true;if(form&&!market){btn(['+ Produit Hub','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(tab==='new'));if(tab==='todo')void drawStarted(started,API+'/product-sheet',create,{el,btn,win});}
+    void openSheet({...sheetCtx,form,local:false,onCountry:openCountry,submitUrl:API+'/product-sheet',reviewUrl:API+'/to-validate',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
+     say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}},resume);};
+   started.hidden=true;if(form&&!market){btn(['+ Nouvelle fiche','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(tab==='new'));if(tab==='todo')void drawStarted(started,sheetCtx,create);}
    if(!market)btn('Catalogue complet',group,()=>{++revision;tab='catalogue';drawBar();body.replaceChildren();status.textContent='';onCatalogue(true);}).setAttribute('aria-pressed',String(tab==='catalogue'));
   }
   async function load(){
@@ -479,7 +528,12 @@
    const mine=++revision;onCatalogue(false);drawBar();body.replaceChildren(el('p','Chargement…'));
    try{queue=await call(reviewBase+'?view='+tab);}catch(error){if(mine!==revision)return false;body.replaceChildren(el('p',error.message));return false;}
    if(mine!==revision)return false;drawBar();
-   list();return true;
+   list();if(tab==='local'&&!market)void drawCountries(mine);return true;
+  }
+  /** La Direction ouvre l'écran complet d'un pays : valider, recevoir, fixer le prix et vendre. Les droits sont revus par le serveur. */
+  async function openCountry(exit,start=false){
+   ++revision;onCatalogue(false);started.hidden=true;status.textContent='';bar.replaceChildren();btn('← Tous les produits',bar,()=>{tab='todo';void load();});el('strong',exit.label,bar);
+   body.replaceChildren();const own=el('div',null,body);await mountMarket(own,{market:exit.key,win,start,onCatalogue});
   }
   function list(){
    const items=queue.items.filter(i=>tab!=='todo'||!skipped.includes(i.product_ref));
@@ -487,6 +541,7 @@
    if(tab==='todo'&&!items.length)el('p',queue.items.length?'Les autres sont gardés pour plus tard':'Tout est traité',body,'tv-note');
    if(tab==='todo'&&skipped.length)btn('Les reprendre',body,()=>{skipped=[];list();});
   }
+  async function drawCountries(mine){const countries=(await shelfOf(sheetCtx).exits()).filter(x=>x.key!=='HUB'&&x.can_finish);if(mine!==revision||tab!=='local'||!countries.length)return;const line=el('div',null,null,'tv-tabs');body.prepend(line);for(const x of countries)btn('Gérer · '+x.label,line,()=>void openCountry(x));}
   function leaveRegistry(technical=false){
    const entry=registryEntry;if(!entry)return;registryEntry=null;++revision;tab='catalogue';body.replaceChildren();drawBar();say('');onCatalogue(true);
    if(technical)entry.onTechnical?.();else entry.onReturn?.();
@@ -739,22 +794,23 @@
   return {tone:'is-good',text:left};
  }
  // Responsable de marché : la fiche est déjà faite. Un prix, puis publier ; ou pas dans son pays.
- async function mountMarket(host,{market,win=root,onCatalogue=()=>{}}={}){
+ async function mountMarket(host,{market,win=root,onCatalogue=()=>{},start=false}={}){
   const {el,btn,icon,call}=kit(host,win),MARKET='/api/market-delegation/markets/'+encodeURIComponent(market)+'/catalog/exposure';
   const LOCAL='/api/market-delegation/markets/'+encodeURIComponent(market)+'/local-products';
   let data=null,form=null,skipped=[],full=false,revision=0,listed=false,started=null;const state={query:'',scroll:0},counts={};
+  const sheetCtx={el,btn,icon,call,win,base:LOCAL,market,exits:null};
   // full : false = à publier, 'sale' = en vente, 'review' = à valider, null = création, true = catalogue complet.
   const onSale=()=>full==='sale';
   const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status');started=el('div',null,host);started.hidden=true;const body=el('div',null,host);status.setAttribute('role','status');
-  const say=(text,bad=false)=>mirrorStatus(body,status,text,bad);
+  const say=(text,bad=false)=>mirrorStatus(body,status,text,bad);Object.assign(sheetCtx,{body,say});
   function drawBar(){
    bar.replaceChildren();el('h2','Produits',bar);const group=el('div',null,bar,'tv-tabs');
    const open=mode=>()=>{full=mode;data=null;state.query='';state.filters={};state.scroll=0;state.ref=null;say('');void load();};
    btn('À publier'+(counts.undecided===0?'':' · '+(counts.undecided??'…')),group,open(false)).setAttribute('aria-pressed',String(full===false));
    btn('En vente'+(counts.decided?' · '+counts.decided:''),group,open('sale')).setAttribute('aria-pressed',String(onSale()));
    if(form)btn('À valider localement',group,()=>{++revision;full='review';drawBar();body.replaceChildren();void mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});});
-   const create=resume=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet(resume);};started.hidden=true;if(form&&full!==null)void drawStarted(started,LOCAL,create,{el,btn,win});
-   if(form)btn(['+ Produit local','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(full===null));
+   const create=resume=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet(resume);};started.hidden=true;if(form&&full!==null)void drawStarted(started,sheetCtx,create);
+   if(form)btn(['+ Nouvelle fiche','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(full===null));
    btn('Catalogue complet',group,()=>{++revision;full=true;drawBar();body.replaceChildren();say('');onCatalogue(true);}).setAttribute('aria-pressed',String(full));
   }
   /** Première page aussitôt affichée ; les suivantes complètent la liste sans fermer une fiche ouverte. */
@@ -837,11 +893,12 @@
    void local();
    if(item.decision_state.key==='BLOCKED'){price.disabled=true;publish.disabled=true;answer.textContent='Ce produit ne peut pas encore recevoir de prix.';answer.classList.add('is-bad');}else void check();
   }
-  const newSheet=(resume=null)=>drawNewSheet(body,{resume,el,btn,icon,call,win,form,base:LOCAL,local:true,submitUrl:LOCAL,reviewUrl:LOCAL+'/review',say,onBack:()=>{full=false;void load();},onDone:async out=>{
+  const newSheet=(resume=null)=>openSheet({...sheetCtx,form,local:true,submitUrl:LOCAL,reviewUrl:LOCAL+'/review',say,onBack:()=>{full=false;void load();},onDone:async out=>{
    form=await call(LOCAL+'/form').catch(()=>form);full=false;await load();
-   if(out.status==='TO_APPROVE'){full='review';drawBar();body.replaceChildren();await mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});say(out.draft_only?'Brouillon enregistré. Complétez la fiche et l’offre locale.':'Fiche créée. Validez-la ici, sans Direction.');}else say('Fiche à compléter : '+out.reason,true);}});
+   if(out.status==='TO_APPROVE'){full='review';drawBar();body.replaceChildren();await mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});say(out.draft_only?'Brouillon enregistré. Complétez la fiche et l’offre locale.':'Fiche créée. Validez-la ici, sans Direction.');}else say('Fiche à compléter : '+out.reason,true);}},resume);
   form=await call(LOCAL+'/form').catch(()=>null);
   const ready=await load();
+  if(start==='review'&&form){full='review';drawBar();body.replaceChildren();await mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});say('Fiche créée. Validez-la ici.');}
   return ready;
  }
  async function mountHub(host,{win=root}={}){
@@ -862,12 +919,13 @@
    drawPurchase(sheet.content,{el,btn,call,url:base+'/'+encodeURIComponent(item.product_ref)+'/purchase',run,say});
    focusSheet(sheet.content,win);
   }
-  const create=(resume=null)=>{if(busy)return;++revision;started.hidden=true;drawNewSheet(body,{resume,el,btn,icon,call,win,form,base,local:false,submitUrl:base,say,onBack:()=>{body.replaceChildren();say('');void drawStarted(started,base,create,{el,btn,win});},onDone:async out=>{
-   void drawStarted(started,base,create,{el,btn,win});
+  const sheetCtx={body,el,btn,icon,call,win,say,base,market:null,exits:null};
+  const create=(resume=null)=>{if(busy)return;++revision;started.hidden=true;void openSheet({...sheetCtx,form,local:false,submitUrl:base,reviewUrl:null,onBack:()=>{body.replaceChildren();say('');void drawStarted(started,sheetCtx,create);},onDone:async out=>{
+   void drawStarted(started,sheetCtx,create);
    if(out.status==='TO_APPROVE'&&out.draft_only){state.query='';state.ref=out.product_ref;openPurchase({product_ref:out.product_ref});say('Brouillon enregistré. Vous pouvez compléter l’offre maintenant ou plus tard.');return;}
    body.replaceChildren();say(out.status==='TO_APPROVE'?'Fiche transmise à la Direction : '+out.product_ref:'Fiche à compléter : '+out.reason,out.status!=='TO_APPROVE');
-  }});};
-  btn(['+ Produit Hub','fiche.creer'],bar,()=>create());void drawStarted(started,base,create,{el,btn,win});
+  }},resume);};
+  btn(['+ Nouvelle fiche','fiche.creer'],bar,()=>create());void drawStarted(started,sheetCtx,create);
   btn('Offres à compléter',bar,()=>void loadPurchases());void loadPurchases();return true;
  }
  const api={mount,mountMarket,mountHub,amountOf,verdict};

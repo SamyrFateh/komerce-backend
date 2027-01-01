@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2027-01-01T12:46:45.231Z",
+  "generatedAt": "2027-01-01T15:20:55.716Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1119,
-    "protected": 1062,
+    "total": 1128,
+    "protected": 1071,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -6728,6 +6728,51 @@
       "roles": [
         "admin"
       ]
+    },
+    {
+      "key": "DELETE /api/product-sheet-drafts/{id}/files/{key}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts/{id}/files/{key}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-sheet-drafts/{id}/files/{key}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-sheet-drafts/{id}/video",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/product-sheet-drafts/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-sheet-drafts/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts/destinations",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "GET /api/products/{id}/detail",

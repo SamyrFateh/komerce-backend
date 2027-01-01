@@ -48,11 +48,11 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 296 | Vérifié sur le dump live Railway. |
+| Tables | 298 | Vérifié sur le dump live Railway. |
 | Vues | 22 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 594 | Performance + contraintes uniques |
-| Foreign keys | 676 | Cohérence relationnelle |
+| Index | 596 | Performance + contraintes uniques |
+| Foreign keys | 680 | Cohérence relationnelle |
 | Fonctions | 188 | Fonctions présentes dans le dump live Railway. |
 | Triggers | 261 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
@@ -1264,6 +1264,20 @@ Colonnes ajoutées au glossaire Catalogue (migration 517, intended_migration_sch
 ### Medias prives des revisions catalogue (intended_migration_schema)
 
 `catalog_sheet_revision_media` conserve les images privees des revisions, leur empreinte SHA-256 et leur auteur. Publication canonique uniquement lors de la requalification.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_sheet_drafts (migration 527) -->
+### Fiches produit commencees (intended_migration_schema)
+
+`product_sheet_drafts` garde une saisie incomplete hors du catalogue : contenu, version, auteur et sortie (`destination_market_id` NULL = Hub). Supprimee une fois la fiche creee.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_sheet_draft_files (migration 527) -->
+### Fichiers des fiches commencees (intended_migration_schema)
+
+`product_sheet_draft_files` garde photos et justificatifs en base, prives ; la video va au stockage media.
 
 <!-- /schema-pending -->
 
