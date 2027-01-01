@@ -289,7 +289,8 @@ router.get('/market/:marketCode/journal/:view(summary|movements|documents|reconc
       return res.json(await reporting.listMovements(db, { ...scope, state: req.query.state, direction: req.query.direction, limit: req.query.limit, offset: req.query.offset }));
     }
     if (req.params.view === 'documents') return res.json(await reporting.listDocuments(db, scope));
-    return res.json(await reporting.reconcileWithSources(db, { marketId: scope.marketId }));
+    const recon = await reporting.reconcileWithSources(db, { marketId: scope.marketId });
+    return res.json(await reporting.localizeChecks(recon, req.workspaceMarket.currency));
   } catch (err) {
     log.error({ err, market: req.workspaceMarket && req.workspaceMarket.code }, '[finance-accounting-workspace] journal read failed');
     return sendWorkspaceError(err, res, next);

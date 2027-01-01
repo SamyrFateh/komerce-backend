@@ -248,11 +248,11 @@ GENERATORS.supplier_payment_review = async function() {
 GENERATORS.financial_journal_gap = async function() {
   try {
     const reporting = require('./financial-journal-reporting');
-    const markets = (await db.query('SELECT id, code FROM markets WHERE is_active = TRUE')).rows;
+    const markets = (await db.query('SELECT id, code, currency FROM markets WHERE is_active = TRUE')).rows;
     let generated = 0;
     const entityIds = [];
     for (const market of markets) {
-      const recon = await reporting.reconcileWithSources(db, { marketId: market.id });
+      const recon = await reporting.localizeChecks(await reporting.reconcileWithSources(db, { marketId: market.id }), market.currency);
       const summary = await reporting.summarize(db, { marketId: market.id });
       const failed = recon.checks.filter(check => !check.ok);
       const eurMissing = summary.eur_unavailable_movements || 0;
