@@ -39,7 +39,7 @@ const isLocal = actor => Boolean(actor.marketCode);
 async function readForm(actor) {
   return db.withTransaction(async client => {
     const owned = isLocal(actor) ? (await suppliers.list(client, actor)).filter(s => s.editable && s.is_active)
-      : (await registry.listSuppliers(client)).filter(s => s.is_active && ['local', 'whatsapp'].includes(s.platform) && !s.managed_by_market  && s.recipe !== true);
+      : (await registry.listSuppliers(client)).filter(s => s.is_active && ['local', 'whatsapp'].includes(s.platform) && !s.managed_by_market && !s.system && s.recipe !== true);
     const { rows: [market] } = isLocal(actor) ? await client.query('SELECT currency FROM markets WHERE code = $1', [String(actor.marketCode).toUpperCase()]) : { rows: [null] };
     const { rows: shelves } = await client.query(
       `SELECT c.key AS category, c.label AS category_label, s.key AS subcategory, s.label AS label, cus.label AS customs_label, cus.default_weight_kg::float8 AS estimated_weight_kg

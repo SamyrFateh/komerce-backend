@@ -587,7 +587,7 @@
   const toBoard=()=>{tab='board';return load();};
   /** Le tableau de la Direction : le Hub et les pays qu'elle peut finir, réunis. */
   async function board(){
-   const ready=shelfOf(sheetCtx).exits().then(x=>x.filter(e=>e.key!=='HUB'&&e.can_finish&&!/^Local · E2E\b/.test(e.label))),short=x=>x.label.replace(/^Local · /,'');
+   const ready=shelfOf(sheetCtx).exits().then(x=>x.filter(e=>e.key!=='HUB'&&e.can_finish&&!/^Local · (?:E2E|Test)\b/i.test(e.label))),short=x=>x.label.replace(/^Local · /,'');
    const each=async read=>{const all=await ready,out=await Promise.allSettled(all.map(read)),down=all.filter((x,i)=>out[i].status==='rejected');return {found:out.flatMap((o,i)=>o.status==='fulfilled'?[[all[i],o.value]]:[]),error:down.length?'Indisponible : '+down.map(short).join(', ')+'.':null};};
    const open2=(exit,step)=>{back=null;return openCountry(exit,step,toBoard);};
    await drawBoard(body,sheetCtx,{resume:record=>startSheet(record),columns:[
