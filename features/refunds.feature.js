@@ -107,6 +107,7 @@ module.exports = {
       'tests/e2e-api/refunds.local-shortage-reservation.e2e.test.js',
       'tests/integration/fable-cash-refund-handoff-postgres.test.js',
       'tests/unit/g8-remboursements.test.js',
+      'tests/unit/refund-desk-service.test.js',
       'tests/integration/refund-desk-postgres.test.js',
       'tests/e2e/refund-desk.spec.js',
       'tests/unit/n27-remnant-cancellation-service.test.js',

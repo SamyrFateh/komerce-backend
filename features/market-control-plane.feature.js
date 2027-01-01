@@ -84,6 +84,7 @@ module.exports = {
       'tests/unit/central-market-operation-service.test.js',
       'tests/integration/market-team-mode-postgres.test.js',
       'tests/unit/market-team-mode-panel.test.js',
+      'tests/unit/market-team-mode-service.test.js',
       'tests/unit/dj-canonical-activation.test.js',
       'tests/unit/market-control-plane-service.test.js',
       'tests/unit/admin-market-control-plane-routes.test.js',
