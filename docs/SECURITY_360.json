@@ -1,15 +1,22 @@
 {
-  "generatedAt": "2027-01-01T15:20:55.716Z",
+  "generatedAt": "2027-01-01T18:01:18.832Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1128,
-    "protected": 1071,
+    "total": 1135,
+    "protected": 1077,
     "public": 57,
-    "unprotected": 0,
+    "unprotected": 1,
     "admin_no_guard": 0,
     "unknown": 0
   },
-  "flagged": [],
+  "flagged": [
+    {
+      "key": "GET /api/product-kits/public",
+      "level": "UNPROTECTED",
+      "severity": "medium",
+      "roles": []
+    }
+  ],
   "dispositions": [
     {
       "key": "POST /api/auth/activate-account",
@@ -6728,6 +6735,41 @@
       "roles": [
         "admin"
       ]
+    },
+    {
+      "key": "DELETE /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/products",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/public",
+      "level": "UNPROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/together",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "DELETE /api/product-sheet-drafts/{id}/files/{key}",

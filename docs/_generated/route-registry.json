@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-01T15:20:54.810Z",
+  "generatedAt": "2027-01-01T18:01:17.976Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1131,
+  "count": 1138,
   "routes": [
     {
       "method": "GET",
@@ -9438,6 +9438,76 @@
       "mountPrefix": "/api/pricing/strategy",
       "localPath": "/history",
       "routeFile": "routes/pricing-strategy.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/product-kits/:id",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/:id",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits/:id",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/:id",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-kits/:id",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/:id",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits/products",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/products",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits/public",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/public",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits/together",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/together",
+      "routeFile": "routes/product-kits.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]
