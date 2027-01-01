@@ -89,27 +89,28 @@ test('la V44 reçoit la KOMBOX et remet la commande payée via V35', async ({ pa
     actor: { id: 'relay-actor' },
   });
   const cashBar = frame.locator('[data-v44-relay-order-lease=relay_cash]');
-  await expect(cash).toBeDisabled();
-  await cashBar.locator('[data-v44-order-claim]').click();
-  await expect(cashBar).toHaveAttribute('data-mine', 'true');
+  // Un seul bouton, qui dit la somme : ni réservation à demander, ni case à cocher.
+  await expect(cashBar).toHaveText('');
+  await expect(cashBar).toBeHidden();
+  await expect(frame.locator('#v43CashConfirmed')).toHaveCount(0);
+  await expect(cash).toHaveText(/^J’ai reçu et compté .*500/);
   await cash.click();
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await menu('receipt').click();
   await expect(app.locator('.scannerbar')).toBeVisible();
   await expect(app.locator('.scannerbar')).toHaveCSS('position', 'static');
   await expect(frame.locator('#scanDock')).toBeHidden();
-  await button('phone-toggle').click();
-  await expect(frame.locator('#phoneScan')).toBeVisible();
+  // À l'ordinateur, la douchette est prête dès l'ouverture.
+  await expect(frame.locator('#phoneScan')).toBeFocused();
   await expect(frame.locator('#scanDock')).toBeHidden();
   await scan('KB-TEST-1');
   await expect(toast).toContainText('KOMBOX reconnue');
   const receiptBar = frame.locator('[data-v44-relay-receipt-lease]');
   await expect(button('relay-finish')).toBeDisabled();
-  await receiptBar.locator('[data-v44-relay-lease-claim]').click();
-  await expect(receiptBar).toHaveAttribute('data-mine', 'true');
+  await expect(receiptBar).toBeHidden();
   await scan('L1');
-  await expect(app).toContainText('1 / 1 scanné(s)');
-  await frame.locator('#v43ReceiptProof').fill('BORD-1');
+  await expect(app).toContainText('1 sur 1 article(s) scanné(s)');
+  await expect(frame.locator('#v43ReceiptProof')).toHaveCount(0);
   await button('relay-finish').click();
   await expect(app).toContainText('Réception attestée');
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');

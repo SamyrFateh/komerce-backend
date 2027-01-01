@@ -2008,3 +2008,12 @@ html[data-v44-physical-post="relay"] #app :is(input:not([type="hidden"], [type="
 [data-v44-to-validate] .tv-started-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 [data-v44-to-validate] .tv-started-row>span{flex:1 1 200px;font-weight:600}
 [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-sheet-footer .tv-status.is-error{flex:1 1 100%;padding:10px 12px;border:1px solid #9d2f2b;border-radius:8px;background:#fdf0ef;color:#9d2f2b;font-size:14px}
+/* Comptoir relais : ce qui n'a rien à dire ne se voit pas. */
+:is([data-v44-relay-order-lease],[data-v44-relay-receipt-lease],[data-v44-receipt-why])[hidden]{display:none!important}
+[data-v44-receipt-card]{display:grid;gap:12px}
+[data-v44-receipt-card] ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+[data-v44-receipt-card] :is(p,h2){margin:0}
+[data-v44-receipt-card] p strong{font-size:22px}
+[data-v44-receipt-card]>label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px}
+[data-v44-receipt-card] #v43ReceiptProof{flex:1 1 240px;min-height:44px;font-size:16px}
+[data-v44-receipt-card]>button{min-height:48px;width:100%;max-width:420px}

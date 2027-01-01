@@ -1,6 +1,6 @@
 'use strict';
 
-const {humanGoto,humanClick,humanCheck}=require('./human-gestures');
+const {humanGoto,humanClick}=require('./human-gestures');
 const check=(condition,code)=>{if(!condition)throw Error(code);};
 
 async function v44CashAction(page,{base,order,actor,resume=false,market='KM'}){
@@ -47,7 +47,6 @@ async function v44CashAction(page,{base,order,actor,resume=false,market='KM'}){
   const action=frame.locator('[data-do="v43-confirm-cash"][data-id='+JSON.stringify(order.reference)+']');
   await action.waitFor({state:'visible',timeout:15000});
   check(await action.count()===1,'G6_V44_CASH_ACTION_NOT_UNIQUE');
-  await humanCheck(page,frame.locator('#v43CashConfirmed'));
   return action;
 }
 
