@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/cash-operations.js, services/cash-deposit-service.js, services/invoice-service.js, services/loyalty-service.js, services/notification-service.js, services/pickup-secret-service.js, services/purchasing-trigger-service.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       cash_collections, cash_deposits, orders, users
+ * @db-read       cash_collections, cash_deposits, markets, orders, users
  * @db-write      cash_deposits
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
