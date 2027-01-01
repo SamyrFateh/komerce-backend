@@ -1834,7 +1834,8 @@ BEGIN
     END IF;
     SELECT * INTO v_source FROM public.local_item_refund_reservations WHERE id=NEW.reservation_id;
     IF v_source.id IS NULL OR v_source.order_id<>NEW.order_id OR v_source.market_id<>NEW.market_id
-       OR v_source.payment_mode<>'cash_relais' OR v_source.currency<>'KMF' OR v_source.minor_unit<>0
+       OR v_source.payment_mode<>'cash_relais'
+       OR NOT EXISTS (SELECT 1 FROM public.markets m WHERE m.id=v_source.market_id AND m.currency=v_source.currency AND m.minor_unit=v_source.minor_unit)
        OR v_source.status<>'reserved' THEN
       RAISE EXCEPTION 'CASH_REFUND_INVALID_SOURCE' USING ERRCODE='23514';
     END IF;
@@ -1894,8 +1895,9 @@ BEGIN
      OR a.order_id<>NEW.order_id OR a.market_id<>NEW.market_id OR a.holder_id<>NEW.holder_id
      OR (a.approved_by=NEW.paid_by AND NOT public.market_solo(a.market_id)) OR NEW.paid_by<>NEW.holder_id
      OR r.order_id<>NEW.order_id OR r.market_id<>NEW.market_id
-     OR r.payment_mode<>'cash_relais' OR r.currency<>'KMF' OR r.minor_unit<>0
-     OR NEW.amount_kmf<>r.amount_kmf OR NEW.amount_kmf<>r.amount_minor::numeric THEN
+     OR r.payment_mode<>'cash_relais'
+     OR NOT EXISTS (SELECT 1 FROM public.markets m WHERE m.id=r.market_id AND m.currency=r.currency AND m.minor_unit=r.minor_unit)
+     OR NEW.amount_kmf<>r.amount_kmf OR (r.currency='KMF' AND NEW.amount_kmf<>r.amount_minor::numeric) THEN
     RAISE EXCEPTION 'CASH_REFUND_PAYOUT_INVALID_OR_UNATTESTED' USING ERRCODE='23514';
   END IF;
   PERFORM public.cash_custody_lock(NEW.holder_id,NULL);
@@ -16408,10 +16410,11 @@ CREATE VIEW public.v_solo_operations AS
     a.approved_by AS actor_id,
     p.disbursed_at AS occurred_at,
     o.reference AS label,
-    (p.amount_kmf)::numeric AS amount,
-    'KMF'::text AS currency
-   FROM ((public.local_cash_refund_authorizations a
+    ((r.amount_minor)::numeric / (power((10)::double precision, (r.minor_unit)::double precision))::numeric) AS amount,
+    r.currency
+   FROM (((public.local_cash_refund_authorizations a
      JOIN public.local_cash_refund_payouts p ON ((p.authorization_id = a.id)))
+     JOIN public.local_item_refund_reservations r ON ((r.id = a.reservation_id)))
      JOIN public.orders o ON ((o.id = a.order_id)))
   WHERE (a.approved_by = p.paid_by)
 UNION ALL
