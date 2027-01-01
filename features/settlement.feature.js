@@ -66,6 +66,7 @@ module.exports = {
   files: {
     migrations: [
       'migrations/208_market_settlement_foundation.sql',
+      'migrations/526_settlement_paid_without_request.sql',
       'migrations/452_hub_internal_invoices.sql',
       'migrations/466_finance_operation_closures.sql',
     ],

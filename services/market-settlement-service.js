@@ -381,16 +381,19 @@ async function requestSettlement(executor, { settlementId, marketId, assignmentI
   return { before, after };
 }
 
+/** Dû suffit pour payer : la demande du pays est une relance, pas une condition. */
+const requirePayable = row => { if (row.status !== 'READY') requireStatus(row, 'REQUESTED'); };
+
 async function markPaid(executor, { settlementId, actorUserId, paymentReference, correlationId = null, idempotencyKey = null, expectedContext = null }) {
   const db = requireExecutor(executor);
   const beforeRow = await lockById(db, settlementId);
   assertExpectedContext(expectedContext, actorUserId, beforeRow.assignment_id);
-  if (idempotencyKey == null) requireStatus(beforeRow, 'REQUESTED');
+  if (idempotencyKey == null) requirePayable(beforeRow);
   const reference = optionalText(paymentReference, 200);
   if (!reference) throw new MarketSettlementError('SETTLEMENT_PAYMENT_REFERENCE_REQUIRED', 'Référence de paiement requise.', 400);
   const proof = await transitionProof(db, beforeRow, actorUserId, 'PAID', idempotencyKey, { payment_reference: reference });
   if (proof.replay) return proof.replay;
-  requireStatus(beforeRow, 'REQUESTED');
+  requirePayable(beforeRow);
   // A V43 prepared gesture carries an assignment precondition. Do not write
   // a new PAID fact from a stale list after assignment replacement.
   // Exact historical replay above stays readable; legacy callers retain
@@ -401,7 +404,7 @@ async function markPaid(executor, { settlementId, actorUserId, paymentReference,
   const { rows } = await db.query(
     `UPDATE market_settlements
         SET status='PAID', paid_by=$2::uuid, paid_at=NOW(), payment_reference=$3
-      WHERE id=$1::uuid AND status='REQUESTED'
+      WHERE id=$1::uuid AND status IN ('READY','REQUESTED')
       RETURNING *`,
     [settlementId, actorUserId, reference]
   );

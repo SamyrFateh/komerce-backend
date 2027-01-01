@@ -64,18 +64,16 @@ for (const financePosting of [true, false]) {
   });
 }
 
-test('Finance : les remises historiques ne chargent leur contrôleur et autorité que sur ouverture explicite', async ({ page }) => {
+test('Finance : le contrôleur de garde et ses habilitations ne se chargent qu’à l’ouverture des remises', async ({ page }) => {
   const reads=[], writes=[], assets=[];
   page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/finance-accounting-workspace.js')) assets.push(req.url());});
   await mount(page,'finance',{role:'admin',reads,writes});
   await expect(page.locator('#main')).toContainText('Flux financiers');
+  expect(assets).toEqual([]);
+  expect(reads.some(url=>url.includes('/custody/actions'))).toBe(false);
   await page.locator('#other-actions details > summary').click();
   await page.locator('#other-actions button[data-tab="Gérer les remises"]').click();
   const panel=page.locator('details[data-v43-finance-legacy="custody"]');
-  await expect(panel).toBeVisible();
-  expect(assets).toEqual([]);
-  expect(reads.some(url=>url.includes('/custody/actions'))).toBe(false);
-  await panel.locator('summary').click();
   await expect(panel).toContainText('Garde non disponible ou accès refusé.');
   expect(assets).toHaveLength(1);
   expect(reads.some(url=>url.includes('/custody/actions'))).toBe(true);

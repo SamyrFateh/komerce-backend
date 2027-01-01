@@ -1,5 +1,6 @@
 'use strict';
 /** @test-kind unit @test-runner jest @test-requires none */
+jest.mock('../../services/market-team-mode-service',()=>({isSolo:jest.fn(async()=>false)}));
 jest.mock('../../db',()=>({query:jest.fn()}));
 jest.mock('../../services/cash-custody-service',()=>({snapshot:jest.fn(),holdings:jest.fn(),transferRows:jest.fn(),legacyToRegularize:jest.fn(),holdingOf:jest.fn()}));
 const db=require('../../db'),custody=require('../../services/cash-custody-service'),workspace=require('../../services/finance-accounting-workspace');

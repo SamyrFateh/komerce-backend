@@ -5,9 +5,18 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Espèces et règlements : une carte par geste — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/especes-simples`. Migration 526.** Même accord du propriétaire.
+**Espèces :** « Je remets cette somme », « J'ai reçu et compté », « C'est juste, clôturer ». Un formulaire sur la page au lieu de quatre à cinq fenêtres du navigateur ; la monnaie est celle du marché. L'agent relais a une seule page de caisse au lieu de deux onglets.
+**« Seul » :** un dépôt en banque se fait en un formulaire (somme, bordereau) ; la réception et le contrôle suivent. **Corrigé :** l'écran cachait ces deux gestes à la personne seule, alors que le réglage #6026 les autorise.
+**Règlement du marché :** dû, payé, reçu. La demande du pays n'est plus une condition (migration 526) ; les codes READY/PAID et les clés ont disparu de l'écran.
+**Inchangé :** la garde ne change qu'à la réception, plafonds, contrôle par une autre personne « En équipe », reprise sans double écriture, référence de paiement obligatoire, réception confirmée par le marché.
+**Joué, Chromium, banc :** remise agent vers responsable, dépôt seul clôturé, règlement complet de 12 500 XAF. **PostgreSQL réel :** cycle du règlement 21/21. **À rejouer sur environnement isolé :** `tests/e2e-cash/cash-custody-multiuser.spec.js`, réaligné, non exécuté.
+
 ## Comptoir relais : encaisser et recevoir sans détour — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/relais-simples`.** Même accord du propriétaire.
+**Responsable : Claude. Branche `claude/relais-simples` (#6031, fusionnée, servie sur le site de recette).** Même accord du propriétaire.
 **Encaisser :** un bouton, « J'ai reçu et compté 15 000 XAF ». **Stock local :** un bouton, « J'ai reçu et contrôlé les 2 articles ».
 **KomBox :** la scanner, scanner chaque article, « C'est reçu ». Le scan est la preuve. Un manque se déclare en clair ; sans cela, le bouton reste fermé tant qu'une pièce n'est pas scannée.
 **Disparu au relais :** « Prendre en charge » / « Libérer » (encaissement, KomBox, retours), cases de confirmation, référence de preuve à inventer, « Activer le scanner » à l'ordinateur, compteur de scans toujours à zéro.
