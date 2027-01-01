@@ -93,6 +93,8 @@ const FORM = { currencies: ['XAF'], suppliers: [{ id: 's1', name: 'Atelier Baba'
 // Vraie image : la fiche la décode et l'optimise en WebP avant l'envoi.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const image = name => ({ name, mimeType: 'image/png', buffer: PNG });
+/** PNG d'une seule couleur : deux photos distinctes restent distinctes après optimisation. */
+const BLUE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQUHEHAADbAIQihwrSAAAAAElFTkSuQmCC', 'base64');
 
 test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, plusieurs photos et justificatifs', async ({ page }) => {
   await open(page, {
@@ -116,9 +118,9 @@ test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, pl
   await rubrique(page, 'Fournisseur');
   await page.getByLabel(/Prix d’achat, une pièce/).fill('4 000');
   await rubrique(page, 'Variantes');
-  await page.getByRole('button', { name: '+ Variante' }).click();
-  await page.getByLabel('Taille, couleur ou modèle').fill('Rouge');
-  await page.getByLabel('Pièces', { exact: true }).fill('6');
+  await page.getByLabel('Ajouter ou coller').fill('Rouge');
+  await page.getByRole('button', { name: 'Ranger' }).click();
+  await page.getByLabel('Pièces Rouge', { exact: true }).fill('6');
   await rubrique(page, 'Fournisseur');
   await expect(page.getByLabel('Nombre de pièces achetées')).toBeHidden();
   await expect(page.getByLabel('Nom du vendeur')).toBeHidden();
@@ -126,7 +128,66 @@ test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, pl
   await page.getByLabel('Nom du vendeur').fill('Marché central');
   await page.getByRole('button', { name: 'Créer le produit local' }).click();
   await expect(page.getByText(/Fiche créée. Validez-la ici/)).toBeVisible();
-  expect(await page.evaluate(() => window.sent)).toEqual({ photos: ['photo-1.webp', 'photo-3.webp'], proofs: ['recu.png'], name: ['Lampe solaire'], price: ['4000'], currency: ['XAF'], supplier_name: ['Marché central'], category: ['maison'], subcategory: ['deco'], photo_variants: ['["",""]'], variants: ['[{"label":"Rouge","quantity":6,"price":null,"reference":""}]'] });
+  expect(await page.evaluate(() => window.sent)).toEqual({ photos: ['photo-1.webp', 'photo-3.webp'], proofs: ['recu.png'], name: ['Lampe solaire'], price: ['4000'], currency: ['XAF'], supplier_name: ['Marché central'], category: ['maison'], subcategory: ['deco'], photo_variants: ['["",""]'], variants: ['[{"label":"Rouge","options":{"Couleur":"Rouge"},"quantity":6,"price":null,"reference":""}]'] });
+});
+
+test('Variantes : liste collée, tailles par couleur, photos rangées, vidéo déposée, aperçu client fidèle', async ({ page }) => {
+  const fs = require('node:fs'), root = join(__dirname, '../../public');
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.route('http://fiche.test/**', r => {
+    const name = new URL(r.request().url()).pathname;
+    if (name === '/') return r.fulfill({ contentType: 'text/html', body: '<main></main>' });
+    const file = root + (name === '/boutique/' ? '/boutique/index.html' : name);
+    return fs.existsSync(file) ? r.fulfill({ path: file }) : r.fulfill({ status: 404 });
+  });
+  await page.goto('http://fiche.test/');
+  const shelves = [{ category: 'maison', category_label: 'Maison', subcategory: 'deco', label: 'Déco' }];
+  await open(page, { '/product-sheet/form': { currencies: ['AED'], shelves, suppliers: [{ id: 's1', name: 'Deira', used: true, currency: 'AED' }] }, '/product-sheet': { ok: true, result: { status: 'TO_APPROVE', draft_only: true, product_ref: 'KPR-NEUF' } }, '/to-validate?view=todo': { counts: { todo: 0, done: 0 }, items: [] } }, 'mount');
+  await page.evaluate(() => { const api = window.fetch; window.posts = [];
+    window.fetch = async (url, o) => {
+      if (url === '/boutique/') return new Response(await new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', url); x.onload = () => ok(x.responseText); x.onerror = no; x.send(); }), { headers: { 'Content-Type': 'text/html' } });
+      if (o?.body instanceof FormData) window.posts.push([url.split('/api/')[1], Object.fromEntries([...new Set(o.body.keys())].map(k => [k, o.body.getAll(k).map(v => (v instanceof File ? v.name : v))]))]);
+      return api(url, o);
+    }; });
+  await page.locator('[data-geste="fiche.creer"]').first().click();
+  await page.getByLabel('Nom commercial').fill('Kasaka anjouanais');
+  await page.locator('select[name=shelf]').selectOption('maison|deco');
+  await page.locator('[data-files=photos]').setInputFiles([image('kasaka-bordeaux-face.png'), image('kasaka-bordeaux-dos.png'), { ...image('kasaka-bleu-nuit-face.png'), buffer: BLUE }, image('IMG_2041.png'), image('a5.png'), image('a6.png')]);
+  await page.locator('[data-files=video]').setInputFiles([{ name: 'demo.mp4', mimeType: 'video/mp4', buffer: Buffer.from('x') }]);
+  await rubrique(page, 'Variantes');
+  // Coller suffit : la liste est rangée sans autre geste.
+  await page.getByLabel('Ajouter ou coller').evaluate(n => { n.value = 'Couleurs : Bordeaux, Bleu nuit\nTailles : S, M, L, XL\nBleu nuit, M\n'; n.dispatchEvent(new ClipboardEvent('paste', { bubbles: true })); });
+  const row = name => page.locator(`[data-variant-row="${name}"]`);
+  await expect(row('Bordeaux').locator('.tv-var-photo')).toHaveCount(2);
+  await expect(row('Bleu nuit').locator('.tv-var-photo')).toHaveCount(1);
+  for (const size of ['S', 'XL']) await row('Bleu nuit').getByRole('button', { name: size, exact: true }).click();
+  await expect(page.getByRole('heading', { name: '6 variantes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Déplacer IMG_2041.png' }).click();
+  await page.getByRole('button', { name: 'Placer la photo sur Bleu nuit' }).click();
+  await expect(row('Bleu nuit').locator('.tv-var-photo')).toHaveCount(2);
+  // La vraie fiche client : couleur d'abord, tailles ensuite, celles qui n'existent pas ne sont pas proposées.
+  const client = page.frameLocator('.tv-preview-frame'), option = v => client.locator(`#k-modal-variants [data-option-value="${v}"]`);
+  await expect(option('Bleu nuit')).toBeVisible();
+  await expect(option('S')).toHaveAttribute('data-option-state', 'INCOMPATIBLE');
+  await expect(option('M')).toHaveAttribute('data-option-state', 'AVAILABLE');
+  // Chaque couleur porte sa propre photo ; une taille n'en porte aucune.
+  const src = v => option(v).locator('img').getAttribute('src');
+  expect(await src('Bleu nuit')).not.toBe(await src('Bordeaux'));
+  await expect(option('M').locator('img')).toHaveCount(0);
+  await row('Bordeaux').getByRole('button', { name: 'Bordeaux', exact: true }).click();
+  await expect(option('S')).toHaveAttribute('data-option-state', 'AVAILABLE');
+  // Annuler revient sur le dernier geste.
+  await page.getByRole('button', { name: 'Retirer Bordeaux', exact: true }).click();
+  await expect(row('Bordeaux')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(row('Bordeaux').locator('.tv-var-photo')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect.poll(() => page.evaluate(() => window.posts.length)).toBe(2);
+  const [[, sheet], [videoUrl, video]] = await page.evaluate(() => window.posts);
+  expect(JSON.parse(sheet.variants[0]).map(v => v.options)).toEqual([...['S', 'M', 'L', 'XL'].map(Taille => ({ Couleur: 'Bordeaux', Taille })), ...['M', 'L'].map(Taille => ({ Couleur: 'Bleu nuit', Taille }))]);
+  expect(JSON.parse(sheet.photo_variants[0])).toEqual(['Bordeaux', 'Bordeaux', 'Bleu nuit', 'Bleu nuit', '', '']);
+  expect(sheet.photos).toHaveLength(6);
+  expect([videoUrl, video.video]).toEqual(['admin/workspaces/catalog/to-validate/KPR-NEUF/video', ['demo.mp4']]);
 });
 
 test('Brouillon local : même fiche, sans achat ni facture', async ({page})=>{
