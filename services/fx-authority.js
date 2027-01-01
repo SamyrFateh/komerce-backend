@@ -8,7 +8,7 @@
  * @outputs       converted_amount, legs, rounding
  * @depends       db, services/fx-chain-service.js
  * @used-by       utils/currency.js, services/market-transport-sale-rates.js
- * @db-read       currency_parities, fx_pegs, fx_rate_observations, fx_public_reference_quotes
+ * @db-read       currency_parities, fx_pegs, fx_rate_observations, fx_public_reference_quotes, markets, orders
  * @db-write      none
  * @db-txn        none
  * @doctrine      eur_is_the_pivot, single_conversion_authority, fail_closed, no_float_arithmetic, single_rounding
