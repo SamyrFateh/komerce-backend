@@ -433,3 +433,9 @@ describe('finance-accounting-workspace — rafraîchissement intersession sans d
     expect(source).toContain('Accès expiré ou non autorisé. Rechargez votre session.');
   });
 });
+
+test('factures : la lecture porte le montant natif et sa devise', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../services/finance-accounting-workspace.js'), 'utf8');
+  expect(src).toContain('COALESCE(i.payment_currency, o.display_currency) AS native_currency');
+  expect(src).toContain("local(row, 'total_local', same(row.native_currency, row.native_amount), row.total_kmf)");
+});
