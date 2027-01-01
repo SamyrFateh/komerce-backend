@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 814 | 814 | 0 |
+| backend | 36 | 36 | 816 | 816 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 118 | 118 | 0 |
 
@@ -186,17 +186,17 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - ci: 87
 - utils: 1
 - scripts: 35
-- services: 99
+- services: 101
 - schemas: 5
-- migrations: 30
+- migrations: 31
 - config: 2
 - docs: 19
 - routes: 7
 - boutique: 44
 - dash: 1
 - tests: 226
-- tables owned (lifecycle): 29 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_glossary`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_sheet_revisions`, `catalog_sheet_revision_media`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
-- tables written: 29
+- tables owned (lifecycle): 31 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_glossary`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_sheet_revisions`, `catalog_sheet_revision_media`, `product_sheet_drafts`, `product_sheet_draft_files`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
+- tables written: 31
 - interfaces exposed: 57
 - internal APIs: 10
 - dependencies (consumes): 19 — market-delegation, external-provider-contracts, sourcing, notifications, auth-identity, platform-ops, infrastructure, business-rules, economic-engine, customs, market-autonomy, market, sourcing, supplier-connectivity, purchasing, logistics, shared-cart, auth, orders
@@ -958,6 +958,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `product_market_exposure` | `catalog` | declared-table-owner | catalog | dashboard, market-delegation |
 | `product_market_price_draft_events` | `market-autonomy` | declared-table-owner | market-autonomy | — |
 | `product_market_price_drafts` | `market-autonomy` | declared-table-owner | market-autonomy | catalog, dashboard, market-delegation |
+| `product_sheet_draft_files` | `catalog` | declared-table-owner | catalog | — |
+| `product_sheet_drafts` | `catalog` | declared-table-owner | catalog | — |
 | `product_sku_media` | `catalog` | declared-table-owner | catalog | sourcing |
 | `product_sku_physical_codes` | `logistics` | declared-table-owner | logistics | — |
 | `product_skus` | `catalog` | declared-table-owner | catalog | market-autonomy, market-delegation, purchasing, sourcing |
@@ -2805,7 +2807,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2914 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2916 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 234 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2848,13 +2850,13 @@ Meta Graph monté : oui.
 | business-rules | auth | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | business-rules | auth-identity | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | business-rules | infrastructure | static-code | 4 | **DECLARED_AND_OBSERVED** |
-| catalog | auth | static-code | 5 | **DECLARED_AND_OBSERVED** |
+| catalog | auth | static-code | 6 | **DECLARED_AND_OBSERVED** |
 | catalog | auth-identity | interface | 1 | **DECLARED_AND_OBSERVED** |
 | catalog | business-rules | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | catalog | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | economic-engine | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | catalog | external-provider-contracts | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| catalog | infrastructure | static-code | 123 | **DECLARED_AND_OBSERVED** |
+| catalog | infrastructure | static-code | 125 | **DECLARED_AND_OBSERVED** |
 | catalog | logistics | static-code, interface | 12 | **DECLARED_AND_OBSERVED** |
 | catalog | market | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | catalog | market-autonomy | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
@@ -2862,9 +2864,9 @@ Meta Graph monté : oui.
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 19 | **DECLARED_AND_OBSERVED** |
 | catalog | platform-ops | static-code | 83 | **DECLARED_AND_OBSERVED** |
-| catalog | purchasing | static-code, data-read | 22 | **DECLARED_AND_OBSERVED** |
+| catalog | purchasing | static-code, data-read | 24 | **DECLARED_AND_OBSERVED** |
 | catalog | shared-cart | static-code, interface | 16 | **DECLARED_AND_OBSERVED** |
-| catalog | sourcing | static-code, data-read | 44 | **DECLARED_AND_OBSERVED** |
+| catalog | sourcing | static-code, data-read | 45 | **DECLARED_AND_OBSERVED** |
 | catalog | supplier-connectivity | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | customs | auth | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | customs | catalog | data-read | 1 | **DECLARED_AND_OBSERVED** |
@@ -2960,7 +2962,7 @@ Meta Graph monté : oui.
 | infrastructure | auth-identity | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | auth-passkey | static-code | 1 | **OBSERVED_UNDECLARED** |
 | infrastructure | business-rules | static-code | 2 | **OBSERVED_UNDECLARED** |
-| infrastructure | catalog | static-code | 9 | **DECLARED_AND_OBSERVED** |
+| infrastructure | catalog | static-code | 10 | **DECLARED_AND_OBSERVED** |
 | infrastructure | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | infrastructure | dashboard | static-code | 19 | **DECLARED_AND_OBSERVED** |
 | infrastructure | decision-signals | static-code | 4 | **OBSERVED_UNDECLARED** |
