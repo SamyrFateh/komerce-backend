@@ -35815,7 +35815,7 @@
             ]
           },
           "services": {
-            "count": 63,
+            "count": 64,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -35835,6 +35835,11 @@
               {
                 "declared": "services/hub-authorization-service.js",
                 "resolvedPath": "services/hub-authorization-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-central-authority.js",
+                "resolvedPath": "services/market-central-authority.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -36685,7 +36690,7 @@
             ]
           }
         },
-        "totalFiles": 215,
+        "totalFiles": 216,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

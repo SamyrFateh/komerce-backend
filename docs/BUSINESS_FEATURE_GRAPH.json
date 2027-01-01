@@ -24281,6 +24281,13 @@
       {
         "feature": "purchasing",
         "category": "services",
+        "declared": "services/market-central-authority.js",
+        "resolvedPath": "services/market-central-authority.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
         "declared": "services/purchase-line-snapshot.js",
         "resolvedPath": "services/purchase-line-snapshot.js",
         "status": "resolved-in-technical-graph"
@@ -55648,6 +55655,10 @@
                 "targetFile": "services/hub-authorization-service.js"
               },
               {
+                "sourceFileId": "services/market-delegation-local-stock-service.js",
+                "targetFile": "services/market-central-authority.js"
+              },
+              {
                 "sourceFileId": "routes/market-delegation-supplier.js",
                 "targetFile": "services/market-supplier-service.js"
               }
@@ -63736,7 +63747,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2916
+        "filesObserved": 2917
       },
       "boutique": {
         "filesObserved": 234,
@@ -68635,8 +68646,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 816,
-        "technicalNodesOwned": 816,
+        "technicalNodesTotal": 817,
+        "technicalNodesOwned": 817,
         "technicalOrphans": 0
       },
       "dash": {

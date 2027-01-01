@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 816 | 816 | 0 |
+| backend | 36 | 36 | 817 | 817 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 118 | 118 | 0 |
 
@@ -604,7 +604,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 > Transformer un besoin d'approvisionnement issu d'une commande en engagement fournisseur traçable (bon de commande), puis constater sa réception.
 
 - ci: 6
-- services: 63
+- services: 64
 - routes: 2
 - migrations: 21
 - scripts: 14
@@ -2807,7 +2807,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2916 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2917 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 234 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -3075,7 +3075,7 @@ Meta Graph monté : oui.
 | market-delegation | orders | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | providers-services | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
-| market-delegation | purchasing | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
+| market-delegation | purchasing | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | settlement | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | sourcing | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-operator-dashboard | catalog | static-code | 2 | **DECLARED_AND_OBSERVED** |

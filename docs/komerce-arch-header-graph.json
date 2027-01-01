@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 934,
-    "filesWithFullHeaders": 841,
+    "scannedCodeFiles": 935,
+    "filesWithFullHeaders": 842,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 934,
+    "filesWithAnyHeaders": 935,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2639,
-    "edges": 12821,
+    "graphNodes": 2643,
+    "edges": 12834,
     "dbTables": 301,
-    "doctrines": 950,
+    "doctrines": 953,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -36,7 +36,7 @@
     "catalog": 160,
     "notification": 22,
     "auth": 15,
-    "market-delegation": 50,
+    "market-delegation": 51,
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 149,
     "entrypoint": 1,
-    "service": 580,
+    "service": 581,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 135,
     "medium": 169,
-    "high": 524,
+    "high": 525,
     "low": 104,
     "unknown": 2
   },
@@ -26827,6 +26827,52 @@
       "version": "2026-09"
     },
     {
+      "id": "services/market-central-authority.js",
+      "file": "services/market-central-authority.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "market-central-authority",
+      "domain": "market-delegation",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "acteur annoncé Direction",
+        "code marché"
+      ],
+      "outputs": [
+        "autorisation centrale sur ce marché",
+        "sans membership"
+      ],
+      "depends": [],
+      "usedBy": [
+        "services/market-supplier-service.js",
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "dbRead": [
+        "users",
+        "markets",
+        "market_operating_assignments"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "delegated"
+      ],
+      "doctrine": [
+        "admin_is_central_authority",
+        "database_role_not_browser_claim",
+        "actor_is_always_traced"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "catalog",
+        "local-stock"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "services/market-commercial-price-service.js",
       "file": "services/market-commercial-price-service.js",
       "type": "file",
@@ -27378,6 +27424,7 @@
       "depends": [
         "services/local-stock-service.js",
         "services/market-delegation-service.js",
+        "services/market-central-authority.js",
         "services/market-delegation-team-service.js"
       ],
       "usedBy": [],
@@ -28958,6 +29005,7 @@
         "audit"
       ],
       "depends": [
+        "services/market-central-authority.js",
         "services/market-delegation-team-service.js",
         "services/market-delegation-service.js",
         "services/supplier-registry-service.js"
@@ -50864,6 +50912,21 @@
       "id": "doctrine:no_client_market_id_authority",
       "type": "doctrine",
       "doctrine": "no_client_market_id_authority"
+    },
+    {
+      "id": "doctrine:admin_is_central_authority",
+      "type": "doctrine",
+      "doctrine": "admin_is_central_authority"
+    },
+    {
+      "id": "doctrine:database_role_not_browser_claim",
+      "type": "doctrine",
+      "doctrine": "database_role_not_browser_claim"
+    },
+    {
+      "id": "doctrine:actor_is_always_traced",
+      "type": "doctrine",
+      "doctrine": "actor_is_always_traced"
     },
     {
       "id": "doctrine:country_strategy_is_local",
@@ -100146,6 +100209,72 @@
       "label": "relay"
     },
     {
+      "from": "services/market-supplier-service.js",
+      "to": "services/market-central-authority.js",
+      "type": "uses",
+      "label": "services/market-supplier-service.js"
+    },
+    {
+      "from": "services/market-delegation-local-stock-service.js",
+      "to": "services/market-central-authority.js",
+      "type": "uses",
+      "label": "services/market-delegation-local-stock-service.js"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "db:market_operating_assignments",
+      "type": "db-read",
+      "label": "market_operating_assignments"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "doctrine:admin_is_central_authority",
+      "type": "doctrine",
+      "label": "admin_is_central_authority"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "doctrine:database_role_not_browser_claim",
+      "type": "doctrine",
+      "label": "database_role_not_browser_claim"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "doctrine:actor_is_always_traced",
+      "type": "doctrine",
+      "label": "actor_is_always_traced"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "impact:local-stock",
+      "type": "impact",
+      "label": "local-stock"
+    },
+    {
       "from": "services/market-commercial-price-service.js",
       "to": "db.js",
       "type": "depends",
@@ -101084,6 +101213,12 @@
       "to": "services/market-delegation-service.js",
       "type": "depends",
       "label": "services/market-delegation-service.js"
+    },
+    {
+      "from": "services/market-delegation-local-stock-service.js",
+      "to": "services/market-central-authority.js",
+      "type": "depends",
+      "label": "services/market-central-authority.js"
     },
     {
       "from": "services/market-delegation-local-stock-service.js",
@@ -104009,6 +104144,12 @@
       "to": "doctrine:zero_reference_is_not_a_fact",
       "type": "doctrine",
       "label": "zero_reference_is_not_a_fact"
+    },
+    {
+      "from": "services/market-supplier-service.js",
+      "to": "services/market-central-authority.js",
+      "type": "depends",
+      "label": "services/market-central-authority.js"
     },
     {
       "from": "services/market-supplier-service.js",
@@ -160822,6 +160963,50 @@
         "services/market-provisioning-service.js"
       ]
     },
+    "services/market-central-authority.js": {
+      "role": "market-central-authority",
+      "domain": "market-delegation",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "services/market-supplier-service.js",
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "users",
+        "markets",
+        "market_operating_assignments"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "admin_is_central_authority",
+        "database_role_not_browser_claim",
+        "actor_is_always_traced"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "catalog",
+        "local-stock"
+      ],
+      "mustCheck": [
+        "db:market_operating_assignments",
+        "db:markets",
+        "db:users",
+        "doctrine:actor_is_always_traced",
+        "doctrine:admin_is_central_authority",
+        "doctrine:database_role_not_browser_claim",
+        "impact:catalog",
+        "impact:local-stock",
+        "impact:market-delegation",
+        "services/market-delegation-local-stock-service.js",
+        "services/market-supplier-service.js"
+      ]
+    },
     "services/market-commercial-price-service.js": {
       "role": "market-commercial-price-decision-owner",
       "domain": "market-autonomy",
@@ -161391,6 +161576,7 @@
       "directDependsOn": [
         "services/local-stock-service.js",
         "services/market-delegation-service.js",
+        "services/market-central-authority.js",
         "services/market-delegation-team-service.js"
       ],
       "directUsedBy": [],
@@ -161447,6 +161633,7 @@
         "impact:market-delegation",
         "routes/market-local-stock.js",
         "services/local-stock-service.js",
+        "services/market-central-authority.js",
         "services/market-delegation-service.js",
         "services/market-delegation-team-service.js",
         "services/product-sheet-service.js"
@@ -163093,6 +163280,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/market-central-authority.js",
         "services/market-delegation-team-service.js",
         "services/market-delegation-service.js",
         "services/supplier-registry-service.js"
@@ -163156,6 +163344,7 @@
         "impact:sourcing",
         "routes/admin/system.js",
         "routes/market-delegation-supplier.js",
+        "services/market-central-authority.js",
         "services/market-delegation-service.js",
         "services/market-delegation-team-service.js",
         "services/product-sheet-draft-service.js",

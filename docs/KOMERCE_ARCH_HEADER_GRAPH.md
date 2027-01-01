@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 934
-- Files with full headers: 841
+- Scanned code files: 935
+- Files with full headers: 842
 - Files with lite headers: 93
-- Files with any headers: 934
+- Files with any headers: 935
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2639
-- Edges: 12821
+- Graph nodes: 2643
+- Edges: 12834
 - DB tables: 301
-- Doctrines: 950
+- Doctrines: 953
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
@@ -52,7 +52,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - market: 10
 - market-autonomy: 4
 - market-control-plane: 7
-- market-delegation: 50
+- market-delegation: 51
 - markets: 1
 - notification: 22
 - notifications: 2
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 149
 - route-manifest: 1
 - schema: 1
-- service: 580
+- service: 581
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -555,6 +555,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/management-preparation-fence.js — management-preparation-fence (market-delegation, high, full)
 - services/manual-scan-confirmation.js — manual-scan-confirmation (dashboard, high, full)
 - services/market-business-day.js — market-business-day-authority (admin-dashboard, high, full)
+- services/market-central-authority.js — market-central-authority (market-delegation, high, full)
 - services/market-commercial-price-service.js — market-commercial-price-decision-owner (market-autonomy, high, full)
 - services/market-cost-attribution-service.js — economic-engine-market-cost-attribution (economic-engine, high, full)
 - services/market-delegation-catalog-service.js — market-delegation-catalog-service (market-delegation, high, full)
