@@ -1133,7 +1133,7 @@
       bar.appendChild(submit);
     }
     if (context.user?.role==='admin' && ['notified','confirmed'].includes(po.status) &&
-        detail.g6_recipe?.eligible===true) {
+        detail.g6_recipe?.eligible===true&&detail.g6_recipe.cancellable!==false) {
       const cancelG6=makeButton(doc,'Annuler le PO de recette','cancel-g6-po',true);
       cancelG6.addEventListener('click',()=>{
         const reason=context.prompt('Motif de clôture G6 (obligatoire) :');
