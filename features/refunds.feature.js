@@ -181,6 +181,7 @@ module.exports = {
     ],
     consumes: [
       'market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)',
+      'auth (garde de route et contexte identité du poste de remboursement)',
       'market (prorata SAV dans les devises figées via fx-authority)',
       'infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)',
       'orders (commande source)',
