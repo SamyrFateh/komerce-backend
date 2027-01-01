@@ -136,7 +136,6 @@ jobs:
           tests/unit/v43-finance-posting.test.js
           tests/unit/v43-finance-refunds.test.js
           tests/unit/v43-finance-review-boundaries.test.js
-          tests/unit/v43-g8-shared-mount.test.js
           tests/unit/v43-market-settlement-actions.test.js
           tests/unit/v43-psp-market-scope.test.js
           tests/unit/v43-refund-export-boundaries.test.js

@@ -388,7 +388,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Faire transiter un colis du scan initial au retrait final, avec tracking client et transporteur.
 
-- ci: 37
+- ci: 34
 - middleware: 1
 - migrations: 19
 - docs: 8
@@ -639,7 +639,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 4
 - services: 14
 - routes: 1
-- tests: 33
+- tests: 32
 - tables owned (lifecycle): 7 — `refunds`, `refund_execution_intents`, `order_item_refund_reservations`, `local_item_refund_reservations`, `local_cash_refund_authorizations`, `local_cash_refund_payouts`, `local_mobile_refund_handoffs`
 - tables written: 7
 - interfaces exposed: 0
@@ -2807,7 +2807,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2917 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2916 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 234 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
