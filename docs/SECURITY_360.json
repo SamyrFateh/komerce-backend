@@ -1,34 +1,15 @@
 {
-  "generatedAt": "2027-01-01T12:43:55.905Z",
+  "generatedAt": "2027-01-01T12:46:45.231Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
     "total": 1119,
-    "protected": 1059,
+    "protected": 1062,
     "public": 57,
-    "unprotected": 3,
+    "unprotected": 0,
     "admin_no_guard": 0,
     "unknown": 0
   },
-  "flagged": [
-    {
-      "key": "POST /api/refund-desk/{id}/give",
-      "level": "UNPROTECTED",
-      "severity": "medium",
-      "roles": []
-    },
-    {
-      "key": "GET /api/refund-desk/{id}",
-      "level": "UNPROTECTED",
-      "severity": "medium",
-      "roles": []
-    },
-    {
-      "key": "GET /api/refund-desk",
-      "level": "UNPROTECTED",
-      "severity": "medium",
-      "roles": []
-    }
-  ],
+  "flagged": [],
   "dispositions": [
     {
       "key": "POST /api/auth/activate-account",
@@ -7203,55 +7184,59 @@
       "key": "POST /api/refund-desk/{id}/assign",
       "level": "PROTECTED",
       "roles": [
-        "admin",
-        "agent_relais"
+        "admin"
       ]
     },
     {
       "key": "POST /api/refund-desk/{id}/confirm-send",
       "level": "PROTECTED",
       "roles": [
-        "admin",
-        "agent_relais"
+        "admin"
       ]
     },
     {
       "key": "POST /api/refund-desk/{id}/give",
-      "level": "UNPROTECTED",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
     },
     {
       "key": "POST /api/refund-desk/{id}/prepare-send",
       "level": "PROTECTED",
       "roles": [
-        "admin",
-        "agent_relais"
+        "admin"
       ]
     },
     {
       "key": "GET /api/refund-desk/{id}",
-      "level": "UNPROTECTED",
-      "roles": []
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
     },
     {
       "key": "GET /api/refund-desk/order/{reference}",
       "level": "PROTECTED",
       "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/refund-desk",
+      "level": "PROTECTED",
+      "roles": [
         "admin",
         "agent_relais"
       ]
     },
     {
-      "key": "GET /api/refund-desk",
-      "level": "UNPROTECTED",
-      "roles": []
-    },
-    {
       "key": "POST /api/refund-desk",
       "level": "PROTECTED",
       "roles": [
-        "admin",
-        "agent_relais"
+        "admin"
       ]
     },
     {
