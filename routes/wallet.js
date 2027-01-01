@@ -338,7 +338,7 @@ router.post('/admin/reverse-lot', requireAdmin, async (req, res, next) => {
 
     res.json({
       success:      true,
-      message:      `${result.reversed_kmf} KMF annulés`,
+      message:      'Crédit annulé.',
       reversed_kmf: result.reversed_kmf,
       transaction:  result.transaction,
     });

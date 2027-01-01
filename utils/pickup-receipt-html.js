@@ -47,8 +47,8 @@ function escapeHTML(s) {
  * @param {{ code: string, order: object, items: object[] }} param
  * @returns {string} HTML complet prêt à envoyer en text/html
  */
-function buildReceiptHTML({ code, order, items }) {
-  const fmtKmf = (n) => Number(n || 0).toLocaleString('fr-FR') + ' KMF';
+function buildReceiptHTML({ code, order, items, money }) {
+  const fmtKmf = money || ((n) => Number(n || 0).toLocaleString('fr-FR') + ' KMF');
   const dateFr = (d) => {
     const dt = new Date(d);
     return dt.toLocaleString('fr-FR', {

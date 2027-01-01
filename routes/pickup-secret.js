@@ -225,6 +225,7 @@ router.get('/receipt/:orderId', authenticate, requireRelaisOrAdmin, async (req, 
       code:       data.code,
       order,
       items,
+      money: await require('../services/fx-authority').marketMoney(db, { orderId }, [order.total_kmf, ...items.map(i => i.price_kmf * i.quantity)]),
     });
 
     res.set('Content-Type', 'text/html; charset=utf-8');

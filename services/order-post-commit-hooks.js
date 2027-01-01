@@ -9,7 +9,7 @@
  * @depends       services/pickup-secret-service.js, services/cart-share-service.js,
  *                services/notification-service.js, services/loyalty-service.js
  * @used-by       services/order-checkout-service.js
- * @db-read       none
+ * @db-read       markets
  * @db-write      none
  * @doctrine-note toutes ces actions sont fire-and-forget, exécutées APRÈS le
  *                COMMIT de la commande — un échec ici ne doit jamais faire
@@ -98,11 +98,11 @@ function runOrderPostCommitHooks({
 
   const userEmail = user?.email || bodyEmail || null;
 
-  let cashSmsText = null;
-  if (payment_mode === 'cash_relais') {
-    const totalStr = Number(order.total_kmf).toLocaleString('fr-FR');
-    cashSmsText = `Komerce : Commande ${reference} enregistree ! Rendez-vous au ${relais?.name || 'relais'} pour payer ${totalStr} KMF. Code : ${cash_ref_code}. Vous avez ${cashTimeout}h.`;
-  }
+  // Le SMS de paiement au relais écrit la somme dans la devise du marché.
+  const cashSmsText = payment_mode === 'cash_relais'
+    ? require('./fx-authority').marketMoney(require('../db'), { marketId: order.market_id }, [order.total_kmf]).then(money =>
+      `Komerce : Commande ${reference} enregistree ! Rendez-vous au ${relais?.name || 'relais'} pour payer ${money(order.total_kmf)}. Code : ${cash_ref_code}. Vous avez ${cashTimeout}h.`)
+    : Promise.resolve(null);
 
   const emailItems = items.map(i => {
     const p = productMap[i.product_id] || {};
@@ -118,7 +118,7 @@ function runOrderPostCommitHooks({
     };
   });
 
-  notifyOrderCreated(order, smsPhones, userEmail, emailItems, relais, cashSmsText)
+  cashSmsText.then(smsText => notifyOrderCreated(order, smsPhones, userEmail, emailItems, relais, smsText))
     .catch(err => log.error({ err }, '[ORDER-CREATED] ❌'));
 
   // LOY-01 — Hook fidélité gros panier (wallet full payment, fire-and-forget)

@@ -22,6 +22,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { authenticate } = require('../middleware/auth');
+const { withLocalAmounts } = require('../services/fx-authority');
 const { getMarketCostStatement } = require('../services/market-delegation-cost-statement-service');
 
 function sendKnownError(res, error) {
@@ -33,14 +34,14 @@ function sendKnownError(res, error) {
 // Lecture seule : un opérateur ne corrige rien ici, le relevé projette la vérité économique du siège.
 router.get('/markets/:marketCode/cost-statement', authenticate, async (req, res, next) => {
   try {
-    res.json(await getMarketCostStatement(db, {
+    res.json(await withLocalAmounts(db, req.params.marketCode, await getMarketCostStatement(db, {
       marketCode: req.params.marketCode,
       actorUserId: req.user.id,
       ...(req.user.role === 'admin' ? { actorRole: req.user.role } : {}),
       from: req.query.from || null,
       to: req.query.to || null,
       ...(req.query.scope === undefined ? {} : { scope: req.query.scope }),
-    }));
+    })));
   } catch (error) {
     if (sendKnownError(res, error)) return;
     next(error);

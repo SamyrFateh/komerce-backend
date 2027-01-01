@@ -21,8 +21,8 @@
  * Même patron que market-settlement.js : une section par projection, ajoutée sous
  * « Mon Market » après le rendu du workspace. Aucune écriture, aucun calcul métier :
  * chaque valeur affichée est un champ de la réponse serveur. Une capacité absente (403)
- * retire la section, elle ne la grise pas. Les montants `_kmf` sont libellés « KMF » :
- * c'est l'unité comptable de la plateforme, pas la devise locale du Market.
+ * retire la section, elle ne la grise pas. Les montants `_kmf` sont la base comptable ; hors Comores
+ * ils s'affichent dans la monnaie du Market avec la projection fournie par le serveur.
  */
 (function bootMarketReadonlyViews(global) {
   function createInstance(root, { embedded = false, selectedMarket = null, viewKeys = null, periodStart = null, readOnly = false } = {}) {
@@ -79,10 +79,18 @@
 
   const dash = value => (value == null || value === '' ? '—' : String(value));
   const day = value => (value ? String(value).slice(0, 10) : '—');
+  // Une instance sert un seul Market : les projections de ses réponses s'additionnent.
+  let local = null;
+  const useLocal = data => {
+    const next = data?.local_currency_projection;
+    if (next) local = { currency: next.currency, amounts: { ...(local?.currency === next.currency ? local.amounts : {}), ...next.amounts } };
+  };
+  const money = (value, currency) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(value)} ${currency}`;
   const kmf = value => {
-    if (value == null || value === '') return '—';
-    const n = Number(value);
-    return Number.isFinite(n) ? `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(value)} KMF` : '—';
+    if (value == null || value === '' || !Number.isFinite(Number(value))) return '—';
+    if (!local) return money(value, 'KMF');
+    const shown = local.amounts[String(value)];
+    return shown == null ? '—' : money(shown, local.currency);
   };
 
   function row(label, value) {
@@ -117,7 +125,7 @@
     const c = data.contribution;
     const s = data.structure_costs;
     const cov = data.coverage;
-    const card = item(`${market.name || market.code || ''}`, `Devise locale ${dash(market.currency)} · montants en KMF (unité comptable plateforme)`, pill(data.status === 'AVAILABLE' ? 'Disponible' : 'Partiel', data.status === 'AVAILABLE'));
+    const card = item(`${market.name || market.code || ''}`, `Devise locale ${dash(market.currency)} · montants en ${local ? local.currency : 'KMF (unité comptable plateforme)'}`, pill(data.status === 'AVAILABLE' ? 'Disponible' : 'Partiel', data.status === 'AVAILABLE'));
     if (a) {
       card.appendChild(row('Commandes matures', dash(a.mature_order_count)));
       card.appendChild(row('Chiffre d’affaires', kmf(a.revenue_kmf)));
@@ -147,8 +155,8 @@
       details.open = true;
     }
     details.appendChild(el('summary', '', centralFinance ? 'Refacturation marchés' : 'Relevé du Hub'));
-    details.appendChild(el('p', 'kmc-workspace-note',
-      'Quotes-parts actives des charges de structure du Hub central entièrement rattachées à la période. Relevé interne en KMF.'));
+    const note = el('p', 'kmc-workspace-note', 'Quotes-parts actives des charges de structure du Hub central entièrement rattachées à la période. Relevé interne.');
+    details.appendChild(note);
     const form = el('form', 'kmc-team-summary');
     const addDate = caption => {
       const label = el('label', '', caption);
@@ -199,6 +207,8 @@
     }
 
     function show(reply) {
+      useLocal(reply);
+      if (local) note.textContent = `Quotes-parts actives des charges de structure du Hub central entièrement rattachées à la période. Montants en ${local.currency} (parité fixe).`;
       result.replaceChildren();
       const invoice = reply.invoice;
       const data = invoice?.statement_snapshot || reply.statement || reply;
@@ -251,7 +261,8 @@
         }));
       }
       if (invoice?.status === 'ISSUED') {
-        const amountLabel = el('label', '', 'Montant reçu en KMF');
+        const expected = local ? local.amounts[String(invoice.amount_kmf)] : null;
+        const amountLabel = el('label', '', `Montant reçu en ${local ? local.currency : 'KMF'}`);
         const amount = el('input');
         amount.required = true;
         amount.inputMode = 'decimal';
@@ -262,10 +273,15 @@
         reference.minLength = 3;
         reference.maxLength = 200;
         referenceLabel.appendChild(reference);
-        addAction([amountLabel, referenceLabel], 'Confirmer le règlement reçu', () => request(
-          `${invoiceUrl}/${encodeURIComponent(invoice.id)}/payment`,
-          { amount_kmf: amount.value.trim().replace(',', '.'), reference: reference.value },
-        ));
+        // Hors Comores, la somme saisie doit être celle affichée : le fait enregistré reste le montant exact de la facture.
+        addAction([amountLabel, referenceLabel], 'Confirmer le règlement reçu', () => {
+          const typed = amount.value.trim().replace(/\s/g, '').replace(',', '.');
+          if (local && (expected == null || Number(typed) !== Number(expected))) {
+            return Promise.reject(new Error(expected == null ? 'Conversion indisponible : règlement non saisissable.' : `Le montant reçu doit être exactement ${money(expected, local.currency)}.`));
+          }
+          return request(`${invoiceUrl}/${encodeURIComponent(invoice.id)}/payment`,
+            { amount_kmf: local ? String(invoice.amount_kmf) : typed, reference: reference.value });
+        });
       }
     }
 
@@ -291,7 +307,7 @@
   function renderCostStatement(section, data, marketCode, actorRole) {
     appendHubStatement(section, marketCode, ['admin', 'finance'].includes(actorRole));
     const totals = data.totals || {};
-    section.appendChild(el('p', 'kmc-workspace-note', `Relevé des charges du Market (base ${dash(data.currency_basis)}). Lecture seule : les corrections restent au siège.`));
+    section.appendChild(el('p', 'kmc-workspace-note', `Relevé des charges du Market (${local ? `montants en ${local.currency}` : `base ${dash(data.currency_basis)}`}). Lecture seule : les corrections restent au siège.`));
     const summary = el('div', 'kmc-team-summary');
     summary.appendChild(pill(`Direct ${kmf(totals.direct_kmf)}`));
     summary.appendChild(pill(`Attribué siège ${kmf(totals.group_attributed_kmf)}`));
@@ -386,6 +402,7 @@
           periodQuery='?'+new URLSearchParams({from:periodStart,to:next.toISOString().slice(0,10)});
         }
         const data = await request(endpoint+periodQuery);
+        useLocal(data);
         view.render(section, data, marketCode, context.actor?.role);
       } catch (error) {
         if (error.status === 403) {

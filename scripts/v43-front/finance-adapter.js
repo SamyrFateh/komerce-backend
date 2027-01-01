@@ -64,9 +64,11 @@
   }
   function hubInvoice($b) {
     if (!$b) return null;
-    const $v = $b.invoice || null, $t = $b.statement || null;
-    return { invoice: $v ? { status: nz($v.status), amountKmf: nz($v.amount_kmf), paidAt: nz($v.paid_at), reference: nz($v.payment_reference), outstanding: $v.balance ? nz($v.balance.hub_receivable_kmf) : null } : null,
-      statement: $t ? { totalKmf: nz($t.total_kmf), coverage: $t.coverage ? nz($t.coverage.status) : null, truncated: $t.truncated === true } : null, canIssue: $b.can_issue === true };
+    const $v = $b.invoice || null, $t = $b.statement || null, $l = $b.local_currency_projection || null;
+    // Hors Comores : montants dans la monnaie du marché, projetés par le serveur.
+    const shown = v => (v == null ? null : $l ? nz($l.amounts?.[String(v)]) : v);
+    return { currency: $l ? $l.currency : 'KMF', invoice: $v ? { status: nz($v.status), amountKmf: nz(shown($v.amount_kmf)), paidAt: nz($v.paid_at), reference: nz($v.payment_reference), outstanding: $v.balance ? nz(shown($v.balance.hub_receivable_kmf)) : null } : null,
+      statement: $t ? { totalKmf: nz(shown($t.total_kmf)), coverage: $t.coverage ? nz($t.coverage.status) : null, truncated: $t.truncated === true } : null, canIssue: $b.can_issue === true };
   }
   /** Preuves PSP : on ne conserve que la référence, les montants et l'état déclaré par le PSP ; noms, e-mails et derniers chiffres de carte ne sont pas projetés. */
   function psp($p, market) {
