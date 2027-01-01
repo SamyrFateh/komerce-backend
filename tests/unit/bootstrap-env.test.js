@@ -127,6 +127,17 @@ describe('bootstrap/env — loadAndValidateEnv', () => {
       expect(mockLog.warn).not.toHaveBeenCalled();
     });
 
+    test('clé publique Stripe sous son autre nom : reprise, le moyen « Carte » reste ouvert', () => {
+      setAllRequired(process.env);
+      setAllRecommended(process.env);
+      delete process.env.STRIPE_PUBLISHABLE_KEY;
+      process.env.STRIPE_PUBLIC_KEY = 'pk_test_autre_nom';
+      try {
+        expect(loadAndValidateEnv().ok).toBe(true);
+        expect(process.env.STRIPE_PUBLISHABLE_KEY).toBe('pk_test_autre_nom');
+      } finally { delete process.env.STRIPE_PUBLIC_KEY; }
+    });
+
     test('une variable recommandée manquante → log.warn dédié, mais ok:true et pas de process.exit', () => {
       setAllRequired(process.env);
       setAllRecommended(process.env);
