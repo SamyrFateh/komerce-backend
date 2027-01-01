@@ -27,6 +27,7 @@
 **Fait** : panier réduit, rail « Près de vous », Mon Komerce (crédit, documents, choix de devise), aucun montant tant que les taux ne sont pas chargés, fiche client 360.
 **Lot 2 (relais)** : encaissements et remises en monnaie locale (`/api/cash/collections` et `/deposits`).
 **Lot 3 (Finance)** : factures en monnaie locale ; le reste de l'écran marché l'était déjà.
+**Lot 4 (Comptabilité)** : Journal › Rapprochements et le signal associé affichent les montants en monnaie locale (verdict inchangé, calculé sur la base) — écart trouvé au contrôle Chromium. Vérifiés sans autre KMF hors Comores : boutique staging CM/CG, Pilotage, Finance, relais, pièces et garde des espèces (copie locale).
 **Reste** : gestes de correction centraux (pertes, contre-passations, factures internes Hub), rapport des remboursements et écrans prix qui affichent des montants de base en KMF (`v43/finance`, écrans prix canoniques) — ils demandent les montants en monnaie locale côté serveur ; anciens documents sans montant natif.
 
 ## Stripe et PayPal au Cameroun et au Congo — 01/01/2027 (Claude)
