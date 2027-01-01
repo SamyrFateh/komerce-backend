@@ -18,6 +18,11 @@ describe('G6 recipe PO scope guards',()=>{
    expect((await readEligibility(PO,q)).eligible).toBe(true);
    expect(await readEligibility(PO,q)).toMatchObject({eligible:false,reason:'G6_PO_MIXED_SCOPE'});
  });
+ test('commande de recette payée en ligne : achat simulé permis, annulation réservée aux espèces',async()=>{
+   const read=rows=>readEligibility(PO,{query:jest.fn().mockResolvedValue({rows})});
+   expect(await read([ITEM])).toEqual({eligible:true,cancellable:true});
+   expect(await read([ITEM,{...ITEM,payment_mode:'stripe_eur'}])).toEqual({eligible:true,cancellable:false});
+ });
  test('admin and reason required before DB access',async()=>{
    await expect(cancelRecipePo(PO,{actor:{role:'agent_hub',id:ACTOR.id},reason:'Nettoyage de recette'})).rejects.toMatchObject({code:'G6_PO_ADMIN_ONLY'});
    await expect(cancelRecipePo(PO,{actor:ACTOR,reason:'a'})).rejects.toMatchObject({code:'G6_PO_REASON_REQUIRED'});
