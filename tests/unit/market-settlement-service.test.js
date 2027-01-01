@@ -77,9 +77,9 @@ describe('market-settlement lifecycle owner', () => {
     expect(db.query.mock.calls[1][0]).not.toMatch(/amount\s*=|currency\s*=/i);
   });
 
-  test('PAID est impossible depuis READY et exige REQUESTED', async () => {
+  test('PAID est impossible une fois payé ou reçu : jamais deux paiements pour la même somme', async () => {
     const db = executor();
-    db.query.mockResolvedValueOnce({ rows: [baseRow] });
+    db.query.mockResolvedValueOnce({ rows: [{ ...baseRow, status: 'PAID' }] });
     await expect(service.markPaid(db, {
       settlementId: baseRow.id,
       actorUserId: '00000000-0000-4000-8000-000000000003',

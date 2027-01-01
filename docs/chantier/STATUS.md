@@ -5,6 +5,28 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Film « Une commande complète » refait — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/retours-simples` (#6034, qui contient #6033).** Le film montrait l'ancien achat, l'ancienne douane et l'ancien relais. Il a été refilmé sur le banc (commande mixte, Comores, données fictives) : 13 étapes, 6 minutes, chapitres recalés.
+**Simplification des processus : lots terminés.** Reste au propriétaire : interrupteurs `FABLE_LOCAL_*` des remboursements sur le site de recette, et sort des anciennes recettes manuelles.
+
+## Retour client au comptoir : une fiche — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/retours-simples`.** Même accord du propriétaire.
+**Client présent avec l'article :** rechercher, choisir pourquoi et l'état, « J'ai repris l'article ». La demande et la reprise s'enregistrent l'une après l'autre ; si la seconde échoue, le dossier reste ouvert juste en dessous. **Sans l'article :** « Le client ne l'a pas avec lui », puis reprise plus tard.
+**Disparu :** le constat de dix caractères à rédiger, la quantité quand il n'y a qu'un article.
+**Inchangé :** un seul retour par article remis, article mis de côté hors vente, remboursement décidé par la direction. L'état doit être choisi, jamais supposé.
+**Joué, Chromium, banc :** N25 (double reprise refusée), N26 (avoir unique).
+
+## Espèces et règlements : une carte par geste — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/especes-simples` (#6033). Migration 526.** Même accord du propriétaire.
+**Espèces :** « Je remets cette somme », « J'ai reçu et compté », « C'est juste, clôturer ». Un formulaire sur la page au lieu de quatre à cinq fenêtres du navigateur ; la monnaie est celle du marché. L'agent relais a une seule page de caisse au lieu de deux onglets.
+**« Seul » :** un dépôt en banque se fait en un formulaire (somme, bordereau) ; la réception et le contrôle suivent. **Corrigé :** l'écran cachait ces deux gestes à la personne seule, alors que le réglage #6026 les autorise.
+**Règlement du marché :** dû, payé, reçu. La demande du pays n'est plus une condition (migration 526) ; les codes READY/PAID et les clés ont disparu de l'écran.
+**Inchangé :** la garde ne change qu'à la réception, plafonds, contrôle par une autre personne « En équipe », reprise sans double écriture, référence de paiement obligatoire, réception confirmée par le marché.
+**Joué, Chromium, banc :** remise agent vers responsable, dépôt seul clôturé, règlement complet de 12 500 XAF. **PostgreSQL réel :** cycle du règlement 21/21. **À rejouer sur environnement isolé :** `tests/e2e-cash/cash-custody-multiuser.spec.js`, réaligné, non exécuté.
+
 ## Page Komerce : mes demandes d'abord, le reste replié — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/page-komerce`.** Demande du propriétaire : pas de nouvel onglet, optimiser la page existante.
@@ -22,7 +44,7 @@
 
 ## Comptoir relais : encaisser et recevoir sans détour — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/relais-simples`.** Même accord du propriétaire.
+**Responsable : Claude. Branche `claude/relais-simples` (#6031, fusionnée, servie sur le site de recette).** Même accord du propriétaire.
 **Encaisser :** un bouton, « J'ai reçu et compté 15 000 XAF ». **Stock local :** un bouton, « J'ai reçu et contrôlé les 2 articles ».
 **KomBox :** la scanner, scanner chaque article, « C'est reçu ». Le scan est la preuve. Un manque se déclare en clair ; sans cela, le bouton reste fermé tant qu'une pièce n'est pas scannée.
 **Disparu au relais :** « Prendre en charge » / « Libérer » (encaissement, KomBox, retours), cases de confirmation, référence de preuve à inventer, « Activer le scanner » à l'ordinateur, compteur de scans toujours à zéro.

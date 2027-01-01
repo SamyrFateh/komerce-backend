@@ -2500,8 +2500,8 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 15 fichier(s) déclaré(s)
-  - migrations : 3
+**Implementation** : 16 fichier(s) déclaré(s)
+  - migrations : 4
   - routes : 1
   - services : 2
   - tests : 9

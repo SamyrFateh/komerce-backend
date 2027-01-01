@@ -25828,6 +25828,13 @@
       {
         "feature": "settlement",
         "category": "migrations",
+        "declared": "migrations/526_settlement_paid_without_request.sql",
+        "resolvedPath": "migrations/526_settlement_paid_without_request.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "settlement",
+        "category": "migrations",
         "declared": "migrations/452_hub_internal_invoices.sql",
         "resolvedPath": "migrations/452_hub_internal_invoices.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -47622,6 +47629,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "services/finance-accounting-workspace.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
               {
                 "sourceFileId": "services/dashboard-admin-context.js",
                 "targetFile": "services/market-control-plane.js"

@@ -296,6 +296,17 @@ describeE2E('E2E-SETTLEMENT — state machine DB (SQL direct)', ({ db }) => {
       expect(rows[0].status).toBe('REQUESTED');
     });
 
+    test('READY -> PAID est accepté avec une référence, refusé sans : le marché n’a pas à réclamer son dû', async () => {
+      const id = await insertReady();
+      const pay = reference => db.query(
+        `UPDATE market_settlements SET status = 'PAID', paid_by = $2, paid_at = NOW(), payment_reference = $3 WHERE id = $1 RETURNING status, requested_by`,
+        [id, operatorUserId, reference]
+      );
+      await expect(pay('  ')).rejects.toThrow(/paid_stage_invalid/);
+      expect((await pay('VIR-1')).rows[0]).toEqual({ status: 'PAID', requested_by: null });
+      await expect(pay('VIR-2')).rejects.toThrow(/transition_invalid/);
+    });
+
     test('READY -> RECEIVED est refusé', async () => {
       const id = await insertReady();
       await expect(db.query(

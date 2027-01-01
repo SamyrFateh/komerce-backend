@@ -24,6 +24,7 @@ const db = require('../db');
 const deposits = require('./cash-deposit-service');
 const custody = require('./cash-custody-service');
 const nativeAmounts = require('./cash-native-amounts');
+const { isSolo } = require('./market-team-mode-service');
 const { audit } = require('./market-delegation-service');
 const closure = require('./cash-operation-closure');
 
@@ -339,7 +340,7 @@ async function buildRelayWorkspace(market, filters, binding){
       pending_deposits:depositRows.filter(r=>r.status==='pending').length,disputed_deposits:depositRows.filter(r=>r.status==='disputed').length,
       uncollected_orders:uncollected.length,uncollected_kmf:uncollected.reduce((n,r)=>n+Number(r.total_kmf||0),0),invoices:invoices.length},
     reconciliation,deposits:depositRows,uncollected,collections,invoices,
-    custody:{limits:snapshot.limits,
+    custody:{limits:snapshot.limits,solo:await isSolo(db,mid),
       // Only the authorised handoff directory is shared, not other holders' balances or internal destination metadata.
       recipients:snapshot.recipients.map(({user_id,full_name,role,holding_limit_kmf})=>({user_id,full_name,role,holding_limit_kmf})),
       destinations:snapshot.destinations.filter(d=>d.status==='ACTIVE').map(({id,kind,label,currency,status})=>({id,kind,label,currency,status})),
@@ -389,7 +390,7 @@ async function buildWorkspace({ market, from, to, hours, relayActorId } = {}) {
     uncollected,
     collections,
     invoices,
-    custody: { ...custodySnapshot, holders, transfers, legacy_to_regularize: legacy },
+    custody: { ...custodySnapshot, solo: await isSolo(db, resolved.id), holders, transfers, legacy_to_regularize: legacy },
   }, resolved, filters);
 }
 

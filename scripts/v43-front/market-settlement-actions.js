@@ -65,9 +65,9 @@
     return stable(q)===stable(expected);
   }
   function canAct(view,action,row){
-    if(view.mode==='central')return action==='READY'||action==='PAID'&&row?.status==='REQUESTED';
+    if(view.mode==='central')return action==='READY'||action==='PAID'&&['READY','REQUESTED'].includes(row?.status);
     const caps=view.data.actor_capabilities||[];
-    return action==='REQUESTED'&&row?.status==='READY'&&caps.includes('finance.act')||action==='RECEIVED'&&row?.status==='PAID'&&caps.includes('settlement.receive');
+    return action==='RECEIVED'&&row?.status==='PAID'&&caps.includes('settlement.receive');
   }
   function validList(data,market,m){
     return data?.market?.code===market&&typeof data.market.currency==='string'&&id(data.assignment_id)&&Array.isArray(data.settlements)&&
@@ -115,74 +115,83 @@
       catch(e){draw(e.message);}
       finally{busy=false;onBusyChange(false);}
     }
+    const sum=(amount,currency)=>Number(amount).toLocaleString('fr-FR',{maximumFractionDigits:2})+' '+currency;
+    const when=v=>v?new Date(v).toLocaleDateString('fr-FR'):null;
+    const STATE={READY:'À payer',REQUESTED:'À payer · le marché l’a réclamé',PAID:'Payé · à confirmer par le marché',RECEIVED:'Reçu'};
+    const GESTURE={READY:'somme due',REQUESTED:'demande de règlement',PAID:'paiement',RECEIVED:'réception'};
+    /** Trois étapes : dû, payé, reçu. Une carte par geste attendu ; le reste se lit en une ligne. */
     function draw(message=''){
       if(!current())return;host.replaceChildren();
-      host.appendChild(make('h2','Règlements marché · '+state.market));
-      host.appendChild(make('p','Montants attestés par la Finance centrale. La consignation constate un paiement déjà réalisé ; elle ne déclenche aucun virement.','muted'));
+      host.appendChild(make('h2','Règlements du marché · '+state.market));
       const note=make('p',message,'v4-status');note.setAttribute('role','status');host.appendChild(note);
       if(blocked||!view)return;
-      if(targetSettlement&&op){host.appendChild(make('p','Une opération est déjà conservée. Revenez au poste Finance habituel pour la rapprocher avant toute nouvelle action.','muted'));return;}
+      const card=(title,text)=>{const c=make('section',null,'kmc-cash-gesture');c.appendChild(make('h3',title));if(text)c.appendChild(make('p',text,'muted'));host.appendChild(c);return c;};
+      if(targetSettlement&&op){host.appendChild(make('p','Un geste précédent attend encore sa confirmation. Terminez-le dans la page Argent.','muted'));return;}
       if(op){
-        host.appendChild(make('p','Opération en attente : '+op.action+' · '+(op.id||op.body.amount+' '+op.currency),'muted'));
-        host.appendChild(button(op.receiptId?'Relire le règlement':'Confirmer la même opération',()=>submit()));
+        const known=op.id&&view.data.settlements.find(r=>r.id===op.id),amount=op.body.amount||known?.amount;
+        const c=card('Un geste attend sa confirmation','La connexion a coupé pendant l’enregistrement : '+GESTURE[op.action]+(amount?' de '+sum(amount,op.currency):'')+'. Reprendre ne compte jamais deux fois.');
+        c.appendChild(button(op.receiptId?'Vérifier l’enregistrement':'Reprendre ce geste',()=>submit()));
         if(!op.receiptId&&view.data.assignment_id===op.assignment&&view.mode===op.mode){
-          const displayed=JSON.stringify(op);
-          host.appendChild(make('p','Clôture de la clé uniquement : si un fait existe, la clôture est refusée. Ce geste ne rembourse ni n’annule un paiement, une dette ou un transfert externe.','muted'));
-          host.appendChild(button('Clôturer la clé sans écriture',()=>closePending(displayed)));
+          const displayed=JSON.stringify(op),b=button('Abandonner ce geste',()=>closePending(displayed));
+          b.className='is-secondary';c.appendChild(b);
         }
         return;
       }
-      host.appendChild(button('Actualiser',async()=>{view=await read();draw();}));
-      if(!targetSettlement&&canAct(view,'READY')){
-        const form=make('div',null,'v4-form'),amount=field(form,'Montant attesté ('+view.data.market.currency+')'),reference=field(form,'Référence source'),from=field(form,'Début de période','date'),to=field(form,'Fin de période','date'),noteField=field(form,'Note d’attestation');
-        form.appendChild(button('Attester le montant',()=>start('READY',null,{amount:amount.value.trim(),source_reference:reference.value.trim()||null,period_start:from.value||null,period_end:to.value||null,attestation_note:noteField.value.trim()||null})));host.appendChild(form);
-      }
       const rows=targetSettlement?view.data.settlements.filter(row=>row.id===targetSettlement):view.data.settlements;
       if(targetSettlement&&!rows.length){host.appendChild(make('p','Dossier indisponible dans la lecture autorisée.','muted'));return;}
+      const why=row=>[row.source_reference,when(row.period_start)&&when(row.period_end)?'du '+when(row.period_start)+' au '+when(row.period_end):null].filter(Boolean).join(' · ');
+      const lines=[];
       for(const row of rows){
-        const panel=make('section',null,'panel');
-        if(targetSettlement)panel.setAttribute('data-recipe-settlement',row.id);
-        panel.appendChild(make('p',row.amount+' '+row.currency+' · '+row.status+' · '+row.id));
-        panel.appendChild(make('p','Source : '+(row.source_reference||'—')+' · Paiement : '+(row.payment_reference||'—')+' · Réception : '+(row.receipt_note||'—'),'muted'));
-        if(canAct(view,'REQUESTED',row))panel.appendChild(button('Demander le règlement',()=>start('REQUESTED',row,{})));
-        if(canAct(view,'PAID',row)){const f=field(panel,'Référence du paiement réalisé');panel.appendChild(button('Consigner le paiement',()=>start('PAID',row,{payment_reference:f.value.trim()})));}
-        if(canAct(view,'RECEIVED',row)){const f=field(panel,'Note de réception (facultative)');panel.appendChild(button('Confirmer la réception',()=>start('RECEIVED',row,{receipt_note:f.value.trim()||null})));}
-        host.appendChild(panel);
+        const pay=canAct(view,'PAID',row),receive=canAct(view,'RECEIVED',row);
+        if(!pay&&!receive){lines.push(row);continue;}
+        const c=card((pay?'À payer : ':'Payé par la Finance : ')+sum(row.amount,row.currency),[why(row),receive?'Paiement '+row.payment_reference:null].filter(Boolean).join(' · '));
+        if(targetSettlement)c.setAttribute('data-recipe-settlement',row.id);
+        const f=field(c,pay?'N° du virement ou de la transaction':'Remarque (facultatif)');
+        c.appendChild(pay?button('J’ai payé '+sum(row.amount,row.currency),()=>start('PAID',row,{payment_reference:f.value.trim()}))
+          :button('J’ai reçu '+sum(row.amount,row.currency),()=>start('RECEIVED',row,{receipt_note:f.value.trim()||null})));
+      }
+      if(!targetSettlement&&canAct(view,'READY')){
+        const form=card('Noter une somme due au marché'),amount=field(form,'Somme ('+view.data.market.currency+')'),reference=field(form,'Pour quoi (facultatif)'),from=field(form,'Du (facultatif)','date'),to=field(form,'Au (facultatif)','date');
+        form.appendChild(button('Noter cette somme',()=>start('READY',null,{amount:amount.value.replace(/[\s\u202f\u00a0]/g,'').replace(',','.'),source_reference:reference.value.trim()||null,period_start:from.value||null,period_end:to.value||null,attestation_note:null})));
+      }
+      if(!rows.length)host.appendChild(make('p','Aucun règlement pour ce marché.','muted'));
+      for(const row of lines){
+        const line=make('p',sum(row.amount,row.currency)+' · '+STATE[row.status]+(why(row)?' · '+why(row):'')+(row.payment_reference?' · paiement '+row.payment_reference:''),'panel');
+        if(targetSettlement)line.setAttribute('data-recipe-settlement',row.id);host.appendChild(line);
       }
     }
     async function start(action,row,body){
-      if(op){draw('Une opération antérieure doit être confirmée.');return;}
+      if(op){draw('Terminez d’abord le geste précédent.');return;}
       if(targetSettlement&&row?.id!==targetSettlement)return;
-      if(!bodyValid(action,body)){draw('Champs invalides.');return;}
+      if(!bodyValid(action,body)){draw(action==='PAID'?'Indiquez le numéro du virement ou de la transaction.':action==='READY'?'Indiquez une somme et, s’il y en a, des dates dans l’ordre.':'Remarque trop longue.');return;}
       const before=view;
       view=await read();
       const actual=row&&view.data.settlements.find(r=>r.id===row.id);
-      if(before.mode!==view.mode||before.data.assignment_id!==view.data.assignment_id||before.data.market.currency!==view.data.market.currency||!canAct(view,action,actual)){draw('Contexte ou état modifié.');return;}
-      if(!confirm('Confirmer '+action+' · '+state.market+' ?'))return;
+      if(before.mode!==view.mode||before.data.assignment_id!==view.data.assignment_id||before.data.market.currency!==view.data.market.currency||!canAct(view,action,actual)){draw('Ce règlement vient de changer. Relisez-le avant de continuer.');return;}
       const next={actor,market:state.market,mode:view.mode,assignment:view.data.assignment_id,currency:view.data.market.currency,action,id:row?.id||null,key:uuid(),body,receiptId:null};
       if(!validOperation(next,actor,state.market))throw Error('Opération invalide.');
       save(next);
       await submit();
     }
     async function closePending(displayed){
-      if(!op||op.receiptId||JSON.stringify(op)!==displayed){draw('Opération modifiée. Relire le dossier.');return;}
+      if(!op||op.receiptId||JSON.stringify(op)!==displayed){draw('Ce geste vient de changer. Relisez-le.');return;}
       try{
         view=await read();
         if(view.mode!==op.mode||view.data.assignment_id!==op.assignment||view.data.market.currency!==op.currency||
           (op.mode==='delegated'&&!view.data.actor_capabilities.includes(op.action==='REQUESTED'?'finance.act':'settlement.receive')))
           throw Error('Autorité ou affectation modifiée. Clôture interdite.');
-        if(!confirm('Clôturer définitivement cette clé de reprise ? Je confirme avoir rapproché les éventuels faits externes. Aucun paiement, dette ou transfert n’est annulé par ce geste. Ne pas répéter un paiement externe.'))return;
+        if(!confirm('Abandonner ce geste ? Vérifiez d’abord que l’argent n’est pas déjà parti : un virement fait à la banque n’est pas annulé ici.'))return;
         const terminal=await request(listUrl(op.mode,op.market)+'/operations/'+op.action+'/'+encodeURIComponent(op.key)+'/close',
           {...op,body:{acknowledgement:'EXTERNAL_ACTION_RECONCILED',currency:op.currency,settlement_id:op.id,content:op.body}});
         if(!terminalMatches(terminal,op))throw Error('Accusé terminal incohérent.');
         view=await read();
         if(!current()||view.mode!==op.mode||JSON.stringify(loadPending())!==JSON.stringify(op))throw Error('Contexte modifié.');
-        const key=op.key;clear();draw('Clé clôturée sans écriture de règlement · '+key+'. Vérifier le dossier avant toute nouvelle décision.');
+        clear();draw('Geste abandonné : rien n’a été enregistré.');
       }catch(e){draw(e.message+' · Opération conservée.');}
     }
     async function submit(){
       if(!op)return;
-      draw('Vérification en cours…');
+      draw('Enregistrement…');
       try{
         view=await read();
         if(view.mode!==op.mode)throw Error('Contexte modifié. Reprise interdite.');
@@ -199,7 +208,7 @@
         if(!op.receiptId)save({...op,receiptId:evidence.proof.settlement.id});
         view=await read();
         if(view.mode!==op.mode||JSON.stringify(loadPending())!==JSON.stringify(op))throw Error('Contexte modifié.');
-        const ref=op.receiptId;clear();draw('Règlement confirmé · '+ref);
+        const done=op.action;clear();draw({READY:'Somme due notée.',REQUESTED:'Règlement demandé.',PAID:'Paiement enregistré. Le marché doit confirmer la réception.',RECEIVED:'Réception enregistrée. Règlement terminé.'}[done]);
       }catch(e){draw(e.message+' · Opération conservée, aucun nouveau geste.');}
     }
     try{

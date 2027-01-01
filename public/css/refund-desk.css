@@ -21,3 +21,17 @@
 .rd-choice{display:flex;flex-wrap:wrap;gap:8px}.rd-choice legend{width:100%}.rd-choice label{position:relative;display:inline-flex}.rd-choice input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.rd-choice label>span{display:grid;align-content:center;min-height:44px;padding:6px 14px;border:1px solid #cfc7bc;border-radius:12px;background:#fff;font-weight:600}.rd-choice :checked+span{border-color:var(--rd-green);background:#e3f4ea;color:#14693a}.rd-choice :disabled+span{opacity:.5}.rd-choice :focus-visible+span{outline:2px solid var(--rd-green);outline-offset:2px}
 .rd-help{margin:0;color:var(--rd-muted);font-size:14px}.rd-dialog .rd-link{justify-self:start;min-height:40px;padding:0;border:0;background:none;color:#14693a}
 @media(max-width:760px){.rd-row{grid-template-columns:minmax(0,1fr) auto}.rd-row .rd-chip{grid-row:2}.rd-row button{grid-row:2;justify-self:end}.rd .rd-head{align-items:stretch}.rd .rd-head :is(h2,h3){flex:1 1 100%}.rd .rd-start{flex:1}}
+
+/* Argent : une carte par geste, aucune fenêtre du navigateur. */
+.kmc-cash-gesture{display:grid;gap:12px;max-width:560px;padding:16px;margin:12px 0;border:1px solid #e6ded3;border-radius:10px;background:#f7f4ee}
+.kmc-cash-gesture h3{margin:0;font-size:18px}
+.kmc-cash-gesture label{display:grid;gap:5px;min-width:0;white-space:normal}
+.kmc-cash-gesture label[hidden]{display:none!important}
+.kmc-cash-gesture :is(input,select){width:100%;min-width:0;min-height:46px;box-sizing:border-box;font-size:16px;background:#fff;border:1px solid #cfc5b6;border-radius:8px;padding:8px 10px}
+.kmc-cash-gesture button{width:100%;min-height:48px;white-space:normal;background:#2a7a3e;color:#fff;border:1px solid #2a7a3e;border-radius:8px}
+.kmc-cash-gesture button.is-secondary{background:#fff;color:#1f2924;border-color:#cfc5b6}
+.kmc-cash-gesture-note{margin:0;color:#a12f20}
+.kmc-cash-gesture-note:empty{display:none}
+details.v43-cash-post{border:0;padding:0;background:none}
+#v43-custody-actions button.is-secondary{min-height:44px;padding:8px 14px;margin:12px 0;background:#fff;color:#1f2924;border:1px solid #cfc5b6;border-radius:8px}
+.v43-cash-post>summary{display:none!important}

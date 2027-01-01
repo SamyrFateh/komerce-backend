@@ -651,7 +651,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Tracer de bout en bout le règlement dû à un opérateur pays : READY attesté centralement, REQUESTED par le pays, PAID centralement, RECEIVED par le pays.
 
-- migrations: 3
+- migrations: 4
 - services: 2
 - routes: 1
 - tests: 9
@@ -2891,7 +2891,7 @@ Meta Graph monté : oui.
 | dashboard | loyalty | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | market | static-code, data-read | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
-| dashboard | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
+| dashboard | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-delegation | static-code, interface | 42 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | orders | static-code, interface, data-write, data-read | 25 | **DECLARED_AND_OBSERVED** |
