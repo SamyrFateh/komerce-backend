@@ -30,7 +30,7 @@
 
 import { state }              from './b-store.js';
 import { cartQty, cartTotal } from './b-cart-core.js';
-import { optimizeImgUrl } from './b-utils.js';
+import { fmt, optimizeImgUrl } from './b-utils.js';
 import { fmtLocalLinesTotal } from './b-market-price-format.js';
 import { bus }                from './b-bus.js';
 
@@ -84,10 +84,6 @@ function _getCartSnapshot() {
     price: item.price ?? item.product?.price_kmf ?? 0,
     qty:   item.qty ?? 1,
   }));
-}
-
-function _fmt(kmf) {
-  return new Intl.NumberFormat('fr-FR').format(Math.round(kmf)) + ' KMF';
 }
 
 // ── Positionnement ────────────────────────────────────────────────────
@@ -243,7 +239,7 @@ function _buildDOM() {
 </svg></span>
       <div class="kmc__thumbs" aria-hidden="true"></div>
       <div class="kmc__summary">
-        <span class="kmc__total">0 KMF</span>
+        <span class="kmc__total"></span>
         <span class="kmc__count">0 article</span>
       </div>
       <button class="kmc__cta" aria-label="Voir le panier" type="button">

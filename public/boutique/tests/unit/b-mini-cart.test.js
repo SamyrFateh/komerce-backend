@@ -434,3 +434,16 @@ describe('b-mini-cart', () => {
     });
   });
 });
+
+describe('b-mini-cart — devise du marché', () => {
+  afterEach(() => { delete window.KomerceMarket; });
+
+  it('hors Comores, le total initial n’affiche jamais de KMF', () => {
+    jest.resetModules();
+    document.body.innerHTML = '';
+    setViewport(390);
+    window.KomerceMarket = { DEFAULT: 'CG', getByCode: () => ({ code: 'CG', currency: 'XAF', minor_unit: 0 }) };
+    require('../../js/b-mini-cart.js').setupMiniCart();
+    expect(document.querySelector('.kmc__total').textContent).not.toContain('KMF');
+  });
+});

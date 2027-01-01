@@ -10,7 +10,7 @@
  */
 'use strict';
 
-import { sanitize } from '../b-utils.js';
+import { fmt, sanitize } from '../b-utils.js';
 
 const CARD_KIND = new Set(['product', 'physical_offer', 'service']);
 
@@ -64,7 +64,7 @@ function normalizeCard(card) {
 
 function formatPrice(price) {
   if (price == null) return '';
-  return new Intl.NumberFormat('fr-FR', { style: 'decimal', maximumFractionDigits: 0 }).format(price) + ' KMF';
+  return fmt(price, 'KMF');
 }
 
 /**
