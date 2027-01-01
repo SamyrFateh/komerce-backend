@@ -123,7 +123,7 @@
       host.appendChild(text(doc, 'p', `kmc-workspace-note ${data.ok ? 'is-ok' : 'is-ko'}`,
         data.ok ? 'Journal réconcilié avec les sources métier.' : 'Écarts détectés entre le journal et les sources : à traiter avant toute validation.'));
       host.appendChild(table(doc, ['Contrôle', 'Journal', 'Source', 'Résultat'],
-        data.checks.map(check => [check.label, check.journal, check.source, check.ok ? 'Conforme' : 'ÉCART']), 'Aucun contrôle.'));
+        data.checks.map(check => [check.label, check.journal ?? '—', check.source ?? '—', check.ok ? 'Conforme' : 'ÉCART']), 'Aucun contrôle.'));
     },
     documents(doc, host, data) {
       host.appendChild(table(doc, ['Date', 'Mouvement', 'Pièce', 'Référence', 'Montant natif'],

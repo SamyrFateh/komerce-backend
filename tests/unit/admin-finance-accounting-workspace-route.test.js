@@ -73,6 +73,7 @@ jest.mock('../../services/financial-journal-reporting', () => ({
   listMovements: jest.fn(async () => ({ total: 0, rows: [] })),
   listDocuments: jest.fn(async () => ({ documents: [], missing_documents: [] })),
   reconcileWithSources: jest.fn(async () => ({ ok: true, checks: [] })),
+  localizeChecks: jest.fn(async result => result),
 }));
 
 jest.mock('../../utils/logger', () => ({ child: () => ({ error: jest.fn(), warn: jest.fn(), info: jest.fn() }) }));
