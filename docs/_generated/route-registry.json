@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-31T08:41:00.205Z",
+  "generatedAt": "2027-01-01T11:41:36.521Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1111,
+  "count": 1114,
   "routes": [
     {
       "method": "GET",
@@ -1676,6 +1676,16 @@
       ]
     },
     {
+      "method": "PUT",
+      "fullPath": "/api/admin/markets/:marketCode/team-mode",
+      "mountPrefix": "/api/admin/markets",
+      "localPath": "/:marketCode/team-mode",
+      "routeFile": "routes/admin-market-control-plane.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/admin/markets/:marketCode/transport-sale-rates",
       "mountPrefix": "/api/admin/markets",
@@ -1700,6 +1710,26 @@
       "fullPath": "/api/admin/markets/central-authority",
       "mountPrefix": "/api/admin/markets",
       "localPath": "/central-authority",
+      "routeFile": "routes/admin-market-control-plane.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/markets/solo-operations/review",
+      "mountPrefix": "/api/admin/markets",
+      "localPath": "/solo-operations/review",
+      "routeFile": "routes/admin-market-control-plane.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/markets/team-modes",
+      "mountPrefix": "/api/admin/markets",
+      "localPath": "/team-modes",
       "routeFile": "routes/admin-market-control-plane.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

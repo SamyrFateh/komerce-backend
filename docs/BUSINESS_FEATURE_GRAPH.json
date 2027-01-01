@@ -7740,6 +7740,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/markets/market-team-mode.js",
+        "resolvedPath": "public/dashboards/v43/markets/market-team-mode.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/providers/provenance.json",
         "resolvedPath": "public/dashboards/v43/providers/provenance.json",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -20038,6 +20045,13 @@
       },
       {
         "feature": "market-control-plane",
+        "category": "services",
+        "declared": "services/market-team-mode-service.js",
+        "resolvedPath": "services/market-team-mode-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-control-plane",
         "category": "routes",
         "declared": "routes/admin-market-control-plane.js",
         "resolvedPath": "routes/admin-market-control-plane.js",
@@ -20045,9 +20059,30 @@
       },
       {
         "feature": "market-control-plane",
+        "category": "migrations",
+        "declared": "migrations/524_market_team_mode.sql",
+        "resolvedPath": "migrations/524_market_team_mode.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
         "category": "tests",
         "declared": "tests/unit/central-market-operation-service.test.js",
         "resolvedPath": "tests/unit/central-market-operation-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
+        "category": "tests",
+        "declared": "tests/integration/market-team-mode-postgres.test.js",
+        "resolvedPath": "tests/integration/market-team-mode-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
+        "category": "tests",
+        "declared": "tests/unit/market-team-mode-panel.test.js",
+        "resolvedPath": "tests/unit/market-team-mode-panel.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -38739,6 +38774,12 @@
       },
       {
         "from": "logistics",
+        "to": "market-control-plane",
+        "raw": "market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)",
+        "resolved": true
+      },
+      {
+        "from": "logistics",
         "to": "sourcing",
         "raw": "sourcing (global-task-leases consomme le scope fournisseur canonique loadScope pour une réservation ; sans autorité de qualification propre)",
         "resolved": true
@@ -39399,6 +39440,12 @@
       },
       {
         "from": "payments",
+        "to": "market-control-plane",
+        "raw": "market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)",
+        "resolved": true
+      },
+      {
+        "from": "payments",
         "to": "auth-identity",
         "raw": "auth-identity (dépendance data cross-feature observée et gouvernée par O5)",
         "resolved": true
@@ -39755,6 +39802,12 @@
         "from": "recommendations",
         "to": "providers-services",
         "raw": "providers-services — isServiceExposable()/getService()/isPhysicalOfferExposable()/getPhysicalOffer() pour les cartes tierces",
+        "resolved": true
+      },
+      {
+        "from": "refunds",
+        "to": "market-control-plane",
+        "raw": "market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)",
         "resolved": true
       },
       {
@@ -52690,6 +52743,22 @@
       },
       {
         "from": "logistics",
+        "to": "market-control-plane",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/hub-box-custody-scans.js",
+                "targetFile": "services/market-team-mode-service.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "logistics",
         "to": "market-delegation",
         "channels": [
           {
@@ -54304,7 +54373,15 @@
                 "targetFile": "utils/phone.js"
               },
               {
+                "sourceFileId": "services/market-team-mode-service.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "routes/admin-market-control-plane.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/market-team-mode-postgres.test.js",
                 "targetFile": "db.js"
               }
             ]
@@ -54446,6 +54523,10 @@
                 "targetFile": "services/market-delegation-service.js"
               },
               {
+                "sourceFileId": "services/market-team-mode-service.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
+              {
                 "sourceFileId": "routes/admin-market-control-plane.js",
                 "targetFile": "services/market-delegation-service.js"
               },
@@ -54552,6 +54633,26 @@
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "market-control-plane",
+        "to": "refunds",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "tests/integration/market-team-mode-postgres.test.js",
+                "targetFile": "services/local-cash-refund-handoff.js"
+              },
+              {
+                "sourceFileId": "tests/integration/market-team-mode-postgres.test.js",
+                "targetFile": "services/local-mobile-refund-handoff.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
       },
       {
         "from": "market-control-plane",
@@ -58253,6 +58354,22 @@
       },
       {
         "from": "payments",
+        "to": "market-control-plane",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/cash-custody-service.js",
+                "targetFile": "services/market-team-mode-service.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "payments",
         "to": "market-delegation",
         "channels": [
           {
@@ -61156,6 +61273,26 @@
       },
       {
         "from": "refunds",
+        "to": "market-control-plane",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/local-mobile-refund-handoff.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
+                "sourceFileId": "services/local-cash-refund-handoff.js",
+                "targetFile": "services/market-team-mode-service.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "refunds",
         "to": "notifications",
         "channels": [
           {
@@ -63414,7 +63551,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2903
+        "filesObserved": 2907
       },
       "boutique": {
         "filesObserved": 234,
@@ -63450,7 +63587,7 @@
     "familySummary": {
       "PROJECTION": 0,
       "COMPOSITION_ROOT_WIRING": 15,
-      "NON_RUNTIME_TEST": 21,
+      "NON_RUNTIME_TEST": 22,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
       "CROSS_FEATURE_DIRECT_IMPORT": 0,
@@ -63760,6 +63897,21 @@
         "exceptionReasons": []
       },
       {
+        "from": "market-control-plane",
+        "to": "refunds",
+        "family": "NON_RUNTIME_TEST",
+        "evidenceRole": "TEST_ONLY",
+        "consumerKind": "business-feature",
+        "providerKind": "business-transversal",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "business-file-import",
+        "policy": "non-runtime-evidence",
+        "exceptionRequired": false,
+        "exceptionReasons": []
+      },
+      {
         "from": "market-delegation",
         "to": "market-operator-dashboard",
         "family": "NON_RUNTIME_TEST",
@@ -64010,7 +64162,7 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 8,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 4,
+      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 5,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-transversal|business-feature|business-file-import": 3,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-transversal|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|technical-transversal|business-feature|business-file-import": 1,
@@ -67155,6 +67307,40 @@
       "lifecycleOwner": "sourcing",
       "resolution": "declared-table-owner"
     },
+    "market_team_modes": {
+      "writers": [
+        {
+          "feature": "market-control-plane",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "market-control-plane",
+      "resolution": "single-writer"
+    },
+    "solo_operation_reviews": {
+      "writers": [
+        {
+          "feature": "market-control-plane",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "market-control-plane",
+      "resolution": "single-writer"
+    },
+    "v_solo_operations": {
+      "writers": [],
+      "readers": [
+        "market-control-plane"
+      ],
+      "lifecycleOwner": null,
+      "resolution": "no-declared-writer"
+    },
     "capability_registry": {
       "writers": [
         {
@@ -68239,8 +68425,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 811,
-        "technicalNodesOwned": 811,
+        "technicalNodesTotal": 812,
+        "technicalNodesOwned": 812,
         "technicalOrphans": 0
       },
       "dash": {
@@ -68454,6 +68640,11 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "market-control-plane -> refunds",
+        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"market-control-plane\" vers \"refunds\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "market-delegation -> market-operator-dashboard",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"market-delegation\" vers \"market-operator-dashboard\""
       },
@@ -68628,9 +68819,9 @@
     "summary": {
       "signals": 0,
       "debt": 0,
-      "expectedTopology": 47,
+      "expectedTopology": 48,
       "generatorLimitations": 9,
-      "classifiedCandidates": 56
+      "classifiedCandidates": 57
     }
   }
 }

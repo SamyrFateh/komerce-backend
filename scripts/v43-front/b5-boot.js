@@ -41,8 +41,16 @@ if(id==='markets'&&state.central===true&&!state.selected){
   create.disabled=false;create.removeAttribute('title');create.dataset.b5MarketControl='new';
  }
  create.title='Création centrale indépendante du filtre de consultation';
+ void mountTeamMode();
 }
 if(id==='communications'&&Array.isArray(state.communicationRows))mountCommunicationRegister();
+}
+// Réglage « Seul / En équipe » et gestes à relire, sous le registre des marchés.
+async function mountTeamMode(){
+ if(!window.KomerceMarketTeamMode||!Array.isArray(state.marketRows)||main.querySelector('[data-team-mode-host]'))return;
+ const host=document.createElement('div');host.dataset.teamModeHost='';main.append(host);
+ try{await window.KomerceMarketTeamMode.mount(host,{names:Object.fromEntries(state.marketRows.map(m=>[m.code,m.name||m.code]))});}
+ catch{host.remove();}
 }
 function communicationOrderTarget(row){
  if(!row||!caps?.destinations?.includes('orders')||!caps.destinations.includes('communications')||

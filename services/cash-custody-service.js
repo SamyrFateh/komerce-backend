@@ -207,7 +207,7 @@ async function transitionDestination(db, { userId, marketCode, destinationId, ve
   if (!target.from.includes(before.status)) {
     throw new CashCustodyError('custody_destination_transition_forbidden', `Transition ${before.status} → ${target.to} interdite.`, 409);
   }
-  if (target.to === 'ACTIVE' && String(before.proposed_by) === String(userId)) {
+  if (target.to === 'ACTIVE' && String(before.proposed_by) === String(userId) && !(await require('./market-team-mode-service').isSolo(db, authz.market_id))) {
     throw new CashCustodyError('custody_destination_two_actors_required', 'Le proposant ne peut pas activer sa propre destination (deux acteurs distincts).', 403);
   }
   const why = reason == null ? null : String(reason).trim();

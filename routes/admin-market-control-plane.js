@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        central admin actor, canonical market code in path
  * @outputs       market list/control view, provisioning/reprovisioning/lifecycle and assignment-status mutations, exit-readiness read, central authority overview
- * @depends       services/fx-authority.js, services/market-payment-provider-config-service.js, db.js, middleware/auth.js, services/market-control-plane.js, services/market-delivery-proof-service.js, services/central-authority.js
+ * @depends       services/fx-authority.js, services/market-payment-provider-config-service.js, db.js, middleware/auth.js, services/market-control-plane.js, services/market-delivery-proof-service.js, services/central-authority.js, services/market-team-mode-service.js
  * @used-by       bootstrap/api-routes.js
  * @used-by-note  central admin workspace
  * @db-read       none
@@ -15,6 +15,7 @@
  * @db-write-via:market-transport-sale-rate-command market_transport_sale_rates, market_delegation_audit
  * @db-write-via:market-provisioning-service markets, market_operating_assignments, assignment_capability_ceiling, assignment_memberships, membership_capabilities, market_cash_control_policies, market_payment_providers, relais
  * @db-write-via:market-lifecycle-service markets
+ * @db-write-via:market-team-mode-service market_team_modes, solo_operation_reviews, market_delegation_audit
  * @db-write-via:market-delegation-service market_delegation_audit, assignment_memberships, membership_capabilities
  * @db-write-via:market-scope-projector operator_market_scopes
  * @db-read-via:market-control-plane markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, market_payment_providers, market_cash_control_policies, relais, market_delivery_attestations, orders
@@ -34,6 +35,7 @@ const controlPlane = require('../services/market-control-plane');
 const deliveryProof = require('../services/market-delivery-proof-service');
 const transportSale = require('../services/market-transport-sale-rate-command');
 const centralAuthority = require('../services/central-authority');
+const teamMode = require('../services/market-team-mode-service');
 const { paymentOptions } = require('../services/market-payment-provider-config-service');
 const { MINOR_UNITS } = require('../services/fx-authority');
 const delegation = require('../services/market-delegation-service');
@@ -245,6 +247,20 @@ router.get('/', ...centralAdmin, async (req, res, next) => {
   } catch (error) {
     if (!sendKnownError(res, error)) next(error);
   }
+});
+
+// « Seul » ou « En équipe » : réglage par marché, et gestes sensibles menés par une seule personne.
+router.get('/team-modes', ...centralAdmin, async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store').json(await teamMode.overview(db)); }
+  catch (error) { if (!sendKnownError(res, error)) next(error); }
+});
+router.put('/:marketCode/team-mode', ...centralAdmin, async (req, res, next) => {
+  try { res.json(await withTransaction(client => teamMode.setMode(client, { marketCode: req.params.marketCode, mode: req.body?.mode, actor: req.user }))); }
+  catch (error) { if (!sendKnownError(res, error)) next(error); }
+});
+router.post('/solo-operations/review', ...centralAdmin, async (req, res, next) => {
+  try { res.json(await teamMode.review(db, { kind: req.body?.kind, refId: req.body?.ref_id, actor: req.user })); }
+  catch (error) { if (!sendKnownError(res, error)) next(error); }
 });
 
 // Autorité centrale (lecture seule) : qui détient une autorisation explicite active, par domaine.

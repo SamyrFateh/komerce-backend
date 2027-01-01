@@ -5,9 +5,18 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Réglage « Seul » ou « En équipe » par marché — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/seul-ou-equipe`. Migration 524.** Décision du propriétaire le 01/01/2027 : petite entreprise, chaque processus doit pouvoir être mené par une seule personne et rester prêt pour une équipe.
+**Réglage :** page Marchés, direction seulement, historique conservé. Sans choix, « En équipe » : rien ne change.
+**« Seul » lève la deuxième personne sur cinq gestes :** remboursement en espèces, remboursement Mobile Money, réception et contrôle d'un dépôt d'espèces, activation d'un compte de dépôt, remise Hub vers transitaire. Montants, preuves, soldes et ordre des étapes restent tenus en base.
+**À relire :** `v_solo_operations` lit les faits ; une relecture s'ajoute, rien ne s'efface.
+**Prouvé, PostgreSQL réel :** refus en équipe et passage seul pour les quatre gestes d'argent, dont la remise refusée sans détenir la somme. Remise au transitaire : test unitaire. Écran joué sur le banc, ordinateur et téléphone.
+**Reste :** les écrans de remboursement et d'espèces ne profitent pas encore du mode « Seul » ; ils sont refaits dans la suite, chacun sur maquette : remboursements, transitaire et douane, relais, espèces et règlements, retours. Film « Une commande complète » à refaire une fois à la fin : il montre l'ancien achat.
+
 ## L'achat fournisseur en trois étapes — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/achat-3-etapes`.** Le propriétaire a vécu l'enchaînement comme non naturel ; accord donné le 01/01/2027 sur maquette (« oui absolument, on rend simple »).
+**Responsable : Claude. Branche `claude/achat-3-etapes` (#6025, fusionnée, servie sur le site de recette).** Le propriétaire a vécu l'enchaînement comme non naturel ; accord donné le 01/01/2027 sur maquette (« oui absolument, on rend simple »).
 **Avant :** préparer, autoriser, lancer, noter l'envoi, confirmer, autoriser le règlement. **Maintenant :** « Commander » (articles, moyen, devis, un bouton), « Le fournisseur a répondu » (prérempli), « Autoriser le règlement » (montant et facture repris).
 **Inchangé au serveur :** accord d'achat, lancement, envoi et règlement restent des écritures distinctes, avec auteur, date, plafond et réservation du dossier. Si « Commander » s'arrête en route, le dossier reprend où il en est.
 **Joué, Chromium, banc :** deux commandes import Cameroun complètes, 15 étapes sur 15 ; refus N11 et N12 ; reprise après coupure jouée ; téléphone et ordinateur relus.

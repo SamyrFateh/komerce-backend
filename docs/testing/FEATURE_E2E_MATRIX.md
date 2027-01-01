@@ -76,7 +76,7 @@ E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 | `local-stock` | feature / feature | staging | 2 | 12/12 | unit:5 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). |
 | `market` | feature / feature | production | 0 | 0/30 | e2e-api:1 integration:11 unit:20 | `PROVEN` | 30/30 invariant(s) non exécutable(s). |
 | `market-autonomy` | feature / feature | staging | 0 | 10/10 | autre:1 integration:2 unit:8 | `PROVEN` | Aucun E2E fonctionnel possédé. |
-| `market-control-plane` | feature / feature | staging | 14 | 0/6 | e2e-api:1 unit:12 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 6/6 invariant(s) non exécutable(s). |
+| `market-control-plane` | feature / feature | staging | 14 | 0/6 | e2e-api:1 integration:1 unit:13 | `PROVEN` | 6/6 invariant(s) non exécutable(s). |
 | `market-operator-dashboard` | feature / feature | staging | 0 | 0/15 | unit:3 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 15/15 invariant(s) non exécutable(s). |
 | `providers-services` | feature / feature | staging | 3 | 9/9 | boutique-unit:1 unit:7 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). |
 | `settlement` | feature / feature | staging | 9 | 0/8 | e2e-api:1 unit:8 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 8/8 invariant(s) non exécutable(s). |

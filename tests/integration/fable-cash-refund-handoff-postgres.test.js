@@ -135,7 +135,7 @@ describePg('Fable F1 — cash proof, handoff and settlement (real PG)',()=>{
     await expect(approve(A,{originalPayerProofRef:'short'})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_PROOF_REQUIRED'});
     const a=await approve();
     await expect(approve(B,{identityCheckProofRef:'SOMETHING-ELSE-1234'})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_AUTH_CONFLICT'});
-    await expect(begin(a.authorizationId,B,{actor:{id:adminId,role:'admin'}})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_ACTOR_FORBIDDEN'});
+    await expect(begin(a.authorizationId,B,{actor:{id:adminId,role:'admin'}})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_WRONG_HOLDER'});
     await begin(a.authorizationId);
     await expect(confirm(a.authorizationId,B,{actor:{id:adminId,role:'agent_relais'}})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_WRONG_HOLDER'});
   });
