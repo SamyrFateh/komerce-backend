@@ -1286,3 +1286,16 @@ Migrations 518 a 521 : verification PostgreSQL en CI puis staging. Appliquer ava
 `invoices.payment_breakdown` (JSONB, nullable) fige chaque paiement réel : `method`, `amount`, `currency`, `minor_unit`. NULL pour l'existant : aucune conversion après coup.
 
 <!-- /schema-pending -->
+
+<!-- schema-pending: market_team_modes, solo_operation_reviews, v_solo_operations (migration 524, intended_migration_schema; not yet live) -->
+### « Seul » ou « En équipe » par marché (intended_migration_schema)
+
+`market_team_modes` (ajout seul) garde chaque réglage : `market_id`, `mode` (`SOLO` ou `TEAM`), `set_by`, `set_at`. La dernière ligne d'un marché fait foi ; aucune ligne = `TEAM`. `market_solo(market_id)` est la seule lecture à utiliser avant d'exiger une deuxième personne.
+
+`v_solo_operations` lit dans les faits les gestes sensibles menés par une seule personne : remboursement en espèces ou Mobile Money, contrôle d'un dépôt, activation d'un compte de dépôt, remise d'une KomBox.
+
+`solo_operation_reviews` (ajout seul, clé `kind` + `ref_id`) note qui a relu une opération et quand. Une relecture n'efface ni ne valide l'opération.
+
+La règle « validateur distinct » de `local_cash_refund_authorizations`, `local_mobile_refund_handoffs`, `cash_custody_receipts` et `market_cash_destinations` passe des contraintes aux déclencheurs : inchangée en `TEAM`, levée en `SOLO`. Montants, devises, preuves et soldes restent contrôlés dans les deux cas.
+
+<!-- /schema-pending -->
