@@ -330,7 +330,7 @@ async function declareCustoms(market,actor,reference,body={},database=db){
         shipmentId:s.customs_shipment_id,marketId:market.id,amountKmf:amount,actorId:actor.id,
       });
     }catch(e){throw toJourneyError(e);}
-    await evidence(client,s,'customs_amount_confirmed',actor,proof,s.stage,s.stage,{amount_kmf:amount});
+    await evidence(client,s,'customs_amount_confirmed',actor,proof,s.stage,s.stage,{amount_kmf:amount,...(body.native?{amount:body.native.amount,currency:body.native.currency}:{})});
     return {reference:s.reference,amount_kmf:amount,customs_status:'declared'};
   });
 }

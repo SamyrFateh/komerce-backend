@@ -377,6 +377,19 @@ test('admin crée la douane avec parcel_refs sans identifiant marché client', a
   );
 });
 
+test('douane : montants saisis dans la monnaie du marché, grand livre en KMF, autre monnaie refusée', async () => {
+  mockUserRole = 'admin'; mockGlobalAllowed = true;
+  const convert = jest.spyOn(require('../../services/fx-authority'), 'convert').mockResolvedValue({ amount_text: '750' });
+  const to = '/api/admin/workspaces/shipping-customs/market/CM';
+  expect((await request(app()).post(to + '/customs/shipments').send({ shipment_date: '2027-01-01', cif_value: '1000', currency: 'XAF', parcel_refs: [] })).status).toBe(201);
+  expect(mockCreateCustomsShipment.mock.calls.at(-1)[0]).toEqual({ shipment_date: '2027-01-01', cif_value_kmf: 750, parcel_refs: [], native: { amount: '1000', currency: 'XAF' } });
+  expect((await request(app()).post(to + '/international/INT-1/customs-amount').send({ amount: '1000', currency: 'XAF', proof_ref: 'Q' })).status).toBe(200);
+  expect(mockJourneyDeclareCustoms.mock.calls.at(-1)[3]).toEqual({ amount_kmf: '750', proof_ref: 'Q', native: { amount: '1000', currency: 'XAF' } });
+  const before = mockJourneyDeclareCustoms.mock.calls.length;
+  for (const bad of [{ amount: '1000', currency: 'KMF' }, { amount: '1000' }, { amount: '-1', currency: 'XAF' }]) expect((await request(app()).post(to + '/international/INT-1/customs-amount').send({ ...bad, proof_ref: 'Q' })).status).toBe(400);
+  expect(mockJourneyDeclareCustoms.mock.calls).toHaveLength(before); convert.mockRestore();
+});
+
 // DOUANE-2A: audit actor must be wired by the authenticated mutation boundary.
 describe('DOUANE-2A actor audit wiring: routes/admin-shipping-customs-workspace.js', () => {
   test('keeps authenticated actor propagation explicit', () => {

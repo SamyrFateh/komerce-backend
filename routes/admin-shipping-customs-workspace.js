@@ -207,9 +207,20 @@ router.post('/market/:marketCode/parcels/:reference/confirm-transit', requireTra
   }
 });
 
+/** L'opérateur saisit dans la monnaie de son marché ; le grand livre garde des KMF, convertis par l'autorité de change (parité fixe KMF/XAF). */
+async function inLedger(body, field, ledgerField, market) {
+  if (body[field] === undefined) return body;
+  const currency = String(body.currency || '').trim().toUpperCase(), amount = String(body[field] ?? '').trim();
+  if (currency !== market?.currency) throw new journey.JourneyError(400, 'CUSTOMS_CURRENCY_INVALID', 'Le montant se saisit dans la monnaie du marché.');
+  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(amount)) throw new journey.JourneyError(400, 'CUSTOMS_AMOUNT_INVALID', 'Montant invalide.');
+  const { [field]: _amount, currency: _currency, ...rest } = body;
+  const ledger = currency === 'KMF' ? amount : (await require('../services/fx-authority').convert({ amount, from: currency, to: 'KMF' })).amount_text;
+  return { ...rest, [ledgerField]: field === 'cif_value' ? Number(ledger) : ledger, ...(currency === 'KMF' ? {} : { native: { amount, currency } }) };
+}
+
 router.post('/market/:marketCode/customs/shipments', requireCustomsClearRole, requireClearForOperator, async (req, res, next) => {
   try {
-    const result = await workspace.createCustomsShipment(req.body || {}, req.workspaceMarket, actionActor(req));
+    const result = await workspace.createCustomsShipment(await inLedger(req.body || {}, 'cif_value', 'cif_value_kmf', req.workspaceMarket), req.workspaceMarket, actionActor(req));
     return res.status(201).json({ ok: true, action: 'create_customs_shipment', result });
   } catch (err) {
     return sendWorkspaceError(err, res, next);
@@ -388,7 +399,7 @@ router.post('/market/:marketCode/international/:reference/link-customs',requireC
 });
 // Customs amount belongs to the shipment dossier, not to article allocations.
 router.post('/market/:marketCode/international/:reference/customs-amount',requireCustomsClearRole,requireClearForOperator,async(req,res,next)=>{
-  try{return res.json({ok:true,result:await journey.declareCustoms(req.workspaceMarket,leaseActor(req),req.params.reference,req.body||{})});}
+  try{return res.json({ok:true,result:await journey.declareCustoms(req.workspaceMarket,leaseActor(req),req.params.reference,await inLedger(req.body||{},'amount','amount_kmf',req.workspaceMarket))});}
   catch(err){return journeyError(err,res,next);}
 });
 router.post('/market/:marketCode/international/:reference/costs',requireCustomsAction,async(req,res,next)=>{

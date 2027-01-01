@@ -582,15 +582,17 @@
     let logisticsPresentation;
     let shippingContracts;
     let transportAsset;
+    let stepsAsset;
     function loadShippingAssets(customs) {
       shippingContracts ||= Promise.all(['shipping-adapter', 'shipping-writer', 'shipping-boot'].map(name =>
         loadScript('/dashboards/v43/shipping/' + name + '.js', true)));
       const controls = customs
         ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
         : (transportAsset ||= loadScript('/dashboards/v44/bridge/transport.js'));
+      stepsAsset ||= loadScript('/dashboards/v44/bridge/shipment-steps.js');
       journeyLabels ||= loadScript('/dashboards/canonical/js/international-journey-panel.js');
       logisticsPresentation ||= loadScript('/dashboards/v44/bridge/logistics-presentation.js');
-      return Promise.all([shippingContracts, controls, journeyLabels, logisticsPresentation]);
+      return Promise.all([shippingContracts, controls, stepsAsset, journeyLabels, logisticsPresentation]);
     }
 
     let customsAsset;

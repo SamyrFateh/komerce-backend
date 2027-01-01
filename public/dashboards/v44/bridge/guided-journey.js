@@ -26,8 +26,8 @@
   step('reception','import','Réceptionner au Hub','Hub · Réception',HUBS,'hub','Contrôlez les articles reçus et leur quantité.',['Entrepôt, onglet Réception : ouvrez un poste.','Au poste de scan : scannez l’étiquette de l’achat, puis chaque article.','Isolez un article non conforme.'],'Tous les bons sont reçus au Hub.',f=>all(f.received,f.pos),f=>of(f.received,f.pos,'Bons reçus')),
   step('kombox','import','Constituer la KOMBOX','Hub · KOMBOX',HUBS,'hub','Étiquetez, scannez, pesez, puis fermez la KOMBOX.',['Scannez l’étiquette d’une KomBox vide : elle s’ouvre.','Scannez chaque article, puis la KomBox où le ranger.','Pesez, puis fermez la KomBox.'],'Tous les articles importés sont dans une KOMBOX fermée.',f=>all(f.packed,f.imports),f=>of(f.packed,f.imports,'Articles emballés')),
   step('depart','import','Remettre au transitaire','Hub · Expédition',HUBS,'hub','Créez l’expédition, rattachez la KOMBOX et confirmez la remise.',['Au poste Départ, scannez la première KomBox : l’expédition s’ouvre.','Scannez les autres KomBox.','Scannez le badge du transitaire pour constater la remise.'],'Le transitaire a la marchandise.',f=>f.at('handed_over'),f=>f.at('hub_ready')?'Expédition créée, remise non confirmée.':'Aucune expédition.'),
-  step('transport','import','Acheminer','Transitaire',['agent_transitaire'],'shipping','Prenez en charge, suivez le transport et confirmez l’arrivée.',['Choisissez le marché, puis ouvrez l’expédition.',TAKE,'Scannez la KOMBOX, puis « Confirmer la réception du dossier ».','Enregistrez le suivi, confirmez le départ, puis « Confirmer l’arrivée à destination ».'],'L’arrivée est constatée.',f=>f.at('arrived'),f=>'Transport : '+(STAGE[f.stage]||'pas commencé')+'.'),
-  step('douane','import','Dédouaner et livrer','Responsable de marché · Douane',['admin'],'shipping','Enregistrez les droits, la mainlevée, puis la livraison locale.',['Rubrique « Logistique », puis « Douane » : ouvrez l’expédition.','« Créer le dossier douanier », puis « Associer le dossier ».','« Constater les droits et taxes », puis « Enregistrer la mainlevée ».','« À acheminer » : « Confirmer l’acheminement local ».'],'La livraison au relais est lancée.',f=>f.at('local_delivery'),f=>'Transport : '+(STAGE[f.stage]||'pas commencé')+'.'),
+  step('transport','import','Acheminer','Transitaire',['agent_transitaire'],'shipping','Recevez les KomBox, faites-les partir, annoncez l’arrivée.',['Choisissez le marché, puis ouvrez l’expédition.','À la réception : scannez chaque KomBox.','Au chargement : scannez-les encore, notez le numéro de suivi, puis « L’expédition est partie ».','Sur place : « L’expédition est arrivée ».'],'L’arrivée est constatée.',f=>f.at('arrived'),f=>'Transport : '+(STAGE[f.stage]||'pas commencé')+'.'),
+  step('douane','import','Dédouaner et livrer','Responsable de marché · Douane',['admin'],'shipping','Dédouanez en une fois, puis envoyez au relais.',['Rubrique « Logistique », puis « Douane » : ouvrez l’expédition.','Indiquez la valeur, les droits payés, la quittance et le bon à enlever, puis « C’est dédouané ».','Quand elle quitte la douane : « C’est parti au relais ».'],'La livraison au relais est lancée.',f=>f.at('local_delivery'),f=>'Transport : '+(STAGE[f.stage]||'pas commencé')+'.'),
  ];
  const STAGE={hub_ready:'prêt au Hub',handed_over:'remis au transitaire',forwarder_received:'reçu par le transitaire',in_transit:'en route',arrived:'arrivé',customs_released:'dédouané',local_delivery:'en livraison locale',relay_received:'reçu au relais'};
  const STAGES=Object.keys(STAGE);
@@ -46,7 +46,7 @@
   kombox:['Les articles sont dans une KOMBOX fermée et pesée.','Elle peut être confiée au transitaire.'],
   depart:['Le transitaire a pris la marchandise en charge.','La marchandise n’est plus sous la garde du Hub.'],
   transport:['La marchandise est arrivée dans votre pays.','La douane peut être traitée.'],
-  douane:['Les droits sont constatés et la mainlevée donnée.','La KOMBOX est en route vers le relais.'],
+  douane:['L’expédition est dédouanée.','La KOMBOX est en route vers le relais.'],
   'relais-reception':['Le relais a contrôlé chaque article importé.',{hub:'Le client peut venir retirer sa commande.',mixte:'La remise est possible dès que les articles locaux sont là aussi.'}],
   remise:['Le client a tout reçu contre son code.','La commande est terminée.'],
  };
@@ -66,8 +66,8 @@
   'reception':[["reception-1", "Le colis est ouvert : l’agent scanne chaque pièce"], ["reception-2", "L’écran dit où ranger la pièce"], ["reception-3", "Le colis est terminé"]],
   'kombox':[["kombox-1", "La KomBox est pesée, l’étiquette collée puis scannée"], ["kombox-2", "Elle est fermée et part au quai"]],
   'depart':[["depart-1", "L’agent charge les KomBox en les scannant"], ["depart-2", "Le transitaire présente son badge"]],
-  'transport':[["transport-1", "Le transitaire scanne la KomBox reçue"], ["transport-2", "Il scelle le conteneur, puis confirme le départ"], ["transport-3", "Il confirme l’arrivée à destination"]],
-  'douane':[["douane-1", "Le responsable enregistre les droits et taxes"], ["douane-2", "Il enregistre la mainlevée"], ["douane-3", "Il lance la livraison vers le relais"]],
+  'transport':[["transport-1", "Le transitaire scanne la KomBox reçue"], ["transport-2", "Il note le suivi et le départ"], ["transport-3", "Il annonce l’arrivée"]],
+  'douane':[["douane-1", "Le responsable dédouane en une seule fois"], ["douane-2", "Il envoie les KomBox au relais"]],
   'relais-reception':[["relais-reception-1", "L’agent scanne la KomBox arrivée"], ["relais-reception-2", "Il scanne chaque article, puis confirme le contrôle"]],
   'remise':[["remise-1", "Le client affiche son code de retrait"], ["remise-2", "L’agent vérifie ce code"], ["remise-3", "Chaque article est scanné, puis la remise confirmée"]],
  };

@@ -5,9 +5,18 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Transitaire et douane : un geste à la fois — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/transit-douane-simples`.** Même accord du propriétaire (« continue tranquillement et merge tes parcours »).
+**Transitaire :** recevoir (un scan par KomBox), charger (un scan par KomBox) puis noter le départ, annoncer l'arrivée. La dernière KomBox scannée fait avancer l'expédition. Au téléphone, la caméra vaut scan quand l'appareil sait lire un QR.
+**Douane :** « C'est dédouané » en une fois (valeur, droits, quittance, bon à enlever) puis « C'est parti au relais ». Si le bon à enlever arrive plus tard, les droits s'enregistrent seuls.
+**Disparu :** « Prendre en charge » sur ces deux postes (la réservation se prend et se rend toute seule), les justificatifs à inventer, la saisie en KMF pour un marché en XAF. Le montant saisi reste dans la trace ; le grand livre garde des KMF, convertis par l'autorité de change.
+**Inchangé :** ordre des étapes, preuve par KomBox, retenue en douane, refus du serveur affichés tels quels. Le départ d'une KomBox n'est plus scanné à part : le serveur n'exige que le chargement de toutes et le départ de l'expédition.
+**Joué, Chromium, banc, Cameroun :** deux commandes importées complètes (15/15), N11, N12, N17, N18. **Non prouvé :** vraie douchette, caméra d'un vrai téléphone, site de recette.
+
 ## Remboursements : une référence, un article, l'argent rendu — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/remboursements-simples`. Migration 525.** Maquette montrée le 01/01/2027, accord du propriétaire (« continue tranquillement et merge tes parcours »).
+**Responsable : Claude. Branche `claude/remboursements-simples` (#6029). Migration 525.** Maquette montrée le 01/01/2027, accord du propriétaire (« continue tranquillement et merge tes parcours »).
 **Avant :** cinq outils, identifiants et « empreinte SHA-256 » à saisir, trois preuves à rédiger. **Maintenant :** rechercher la commande, choisir l'article, rendre l'argent par le moyen utilisé pour payer. Une seule liste, sur la page Argent et pour l'agent relais.
 **Corrigé :** le remboursement en espèces n'existait qu'en KMF ; il se fait dans la monnaie du marché, au montant payé d'origine. Un article déclaré manquant par le relais restait « en route » dans l'outil de reliquat, donc sans issue.
 **Inchangé :** les écritures existantes, la preuve du manquant, la caisse jamais négative, une seule sortie, l'interrupteur de chaque moyen de paiement, le PSP réservé au bac à sable.

@@ -72,7 +72,7 @@ function internalStaticGuard(req, res, next) {
   if (/^\/dashboards\/v44(?:\/|$)/i.test(decoded) &&
       (!v44Enabled() || !/^\/dashboards\/v44\/bridge\/gestes\/(?:[a-z-]+-\d\.webp|commande-complete\.mp4)$/.test(decoded) && !['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/hub.js',
         '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transport.js',
-        '/dashboards/v44/bridge/customs.js', '/dashboards/v44/bridge/mobile.js',
+        '/dashboards/v44/bridge/customs.js', '/dashboards/v44/bridge/shipment-steps.js', '/dashboards/v44/bridge/mobile.js',
         '/dashboards/v44/bridge/logistics-presentation.js',
         '/dashboards/v44/bridge/post-navigation.js', '/dashboards/v44/bridge/hub-desk.js', '/dashboards/v44/bridge/commande-360.html', '/dashboards/v44/bridge/commande-360.js', '/dashboards/v44/bridge/guided-journey.js', '/dashboards/v44/bridge/hub-post.js',
         '/dashboards/v44/bridge/transaction-forms.css',
