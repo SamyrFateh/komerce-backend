@@ -387,18 +387,19 @@ router.post('/:id/cancel', authenticate, validate(orders.cancelOrder), async (re
     let message;
     const parts = [];
     const walletReversed = cancelFx.walletReversalAmount || 0;
+    const money = await require('../../services/fx-authority').marketMoney(db, { marketId: order.market_id }, [walletReversed, refundAmountKmf]);
 
     if (!isPaid && walletReversed === 0) {
       message = 'Commande annulée — aucun prélèvement effectué';
     } else {
       if (walletReversed > 0) {
-        parts.push(`${walletReversed.toLocaleString('fr-FR')} KMF reversés sur votre wallet`);
+        parts.push(`${money(walletReversed)} reversés sur votre wallet`);
       }
       if (isPaid && refundResult) {
         if (refundResult.method === 'stripe') {
           parts.push(`${refundAmountEur.toFixed(2)}€ remboursés via Stripe (2–5 jours ouvrés)`);
         } else {
-          parts.push(`${refundAmountKmf.toLocaleString('fr-FR')} KMF crédités en avoir`);
+          parts.push(`${money(refundAmountKmf)} crédités en avoir`);
         }
       }
       if (stripeIntent && !refundResult) {

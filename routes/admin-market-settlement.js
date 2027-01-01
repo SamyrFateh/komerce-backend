@@ -184,7 +184,7 @@ router.get('/markets/:marketCode/hub-invoices', ...centralFinance, async (req, r
   try {
     const result = await hubInvoices.preview(db, { marketCode: req.params.marketCode, from: req.query.from, to: req.query.to });
     res.set('Cache-Control', 'private, no-store');
-    res.json(result);
+    res.json(await require('../services/fx-authority').withLocalAmounts(db, req.params.marketCode, result));
   } catch (error) { sendInvoiceError(res, error, next); }
 });
 

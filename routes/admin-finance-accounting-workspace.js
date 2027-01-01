@@ -254,7 +254,7 @@ router.get('/market/:marketCode/custody/reversals', requireCentralAuthority, asy
       ? { proof: await custody.reversalProof(db, market.id, req.query.reversal_id) }
       : await custody.reversalTargets(db, market.id);
     res.set('Cache-Control', 'private, no-store');
-    return res.json({ market: market.code, actor_id: req.user.id, ...result });
+    return res.json(await require('../services/fx-authority').withLocalAmounts(db, market.code, { market: market.code, actor_id: req.user.id, ...result }));
   } catch (error) {
     return sendWorkspaceError(error, res, next);
   }

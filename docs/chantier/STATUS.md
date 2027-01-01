@@ -29,7 +29,8 @@
 **Lot 3 (Finance)** : factures en monnaie locale ; le reste de l'écran marché l'était déjà.
 **Lot 4 (Comptabilité)** : Journal › Rapprochements et le signal associé affichent les montants en monnaie locale (verdict inchangé, calculé sur la base) — écart trouvé au contrôle Chromium. Vérifiés sans autre KMF hors Comores : boutique staging CM/CG, Pilotage, Finance, relais, pièces et garde des espèces (copie locale).
 **Lot 5** : rapport des remboursements finalisés en monnaie du marché.
-**Reste** : gestes de correction centraux (pertes, contre-passations, factures internes Hub) et écrans prix qui affichent des montants de base en KMF (`v43/finance`, écrans prix canoniques) — ils demandent les montants en monnaie locale côté serveur ; anciens documents sans montant natif.
+**Lot 6 (branche `claude/kmf-restes`)** : gestes de correction centraux (pertes, contre-passations, factures internes Hub, refacturation), Atelier économique, garde des espèces, mention PSP, et messages clients ou relais (SMS de paiement au relais, reçu de retrait, étiquette colis, annulation, backorder, invendus, confirmations d'encaissement). Vérifié par la suite unitaire complète et un balayage Chromium des 21 écrans d'un marché XAF.
+**Reste** : la liste « Monnaie » du prix d'achat fournisseur (Catalogue) propose AED, EUR, USD, KMF, PLN et pas XAF (devise d'achat, filière fournisseur : décision et changement séparés) ; anciens documents émis sans montant natif, laissés tels quels.
 
 ## Stripe et PayPal au Cameroun et au Congo — 01/01/2027 (Claude)
 

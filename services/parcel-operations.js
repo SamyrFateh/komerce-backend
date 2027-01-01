@@ -562,8 +562,9 @@ async function cancelBackorder(orderId, body, user) {
     }
 
     // Historique (I-04)
+    const money = await require('./fx-authority').marketMoney(client, { marketId: order.market_id }, [backorderValueKmf]);
     await appendOrderHistoryNote(client, orderId, order.status,
-      `Backorder ${parcel.reference} annulé — ${boItems.length} article(s), ${Number(backorderValueKmf).toLocaleString('fr-FR')} KMF ${stripeIntent ? 'Stripe en attente de rapprochement' : (refundResult?.method === 'stripe' ? 'remboursé (Stripe)' : 'crédité (boutique)')}`,
+      `Backorder ${parcel.reference} annulé — ${boItems.length} article(s), ${money(backorderValueKmf)} ${stripeIntent ? 'Stripe en attente de rapprochement' : (refundResult?.method === 'stripe' ? 'remboursé (Stripe)' : 'crédité (boutique)')}`,
       user.id);
 
     await client.query('COMMIT');
@@ -608,7 +609,7 @@ async function cancelBackorder(orderId, body, user) {
         ? `remboursement Stripe ${refundAmountEur.toFixed(2)}EUR en attente de verification`
         : (refundResult?.method === 'stripe'
           ? `${refundAmountEur.toFixed(2)}EUR rembourse via Stripe`
-          : `${Number(backorderValueKmf).toLocaleString('fr-FR')} KMF credite sur votre compte`);
+          : `${money(backorderValueKmf)} credite sur votre compte`);
       const smsText = `Komerce : Backorder ${parcel.reference} annule. ${creditStr}. Merci de votre comprehension.`;
       notifyText(order.user_phone, smsText, 'backorder_cancelled', orderId)
         .catch(err => log.error({ err }, 'Notification backorder_cancelled failed'));

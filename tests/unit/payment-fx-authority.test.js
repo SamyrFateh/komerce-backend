@@ -31,3 +31,24 @@ describe('Payment & FX Authority', () => {
     expect(svc).toContain('fx_rate_unavailable');
   });
 });
+
+describe('projection d’affichage en monnaie du marché', () => {
+  const fx = require('../../services/fx-authority');
+  const client = currency => ({ query: jest.fn(async sql => (/FROM markets/.test(sql) ? { rows: currency ? [{ currency }] : [] } : { rows: [] })) });
+  test('Comores ou marché inconnu : réponse inchangée', async () => {
+    const payload = { total_kmf: '750' };
+    expect(await fx.withLocalAmounts(client('KMF'), 'KM', payload)).toBe(payload);
+    expect(await fx.withLocalAmounts(client(null), 'ZZ', payload)).toBe(payload);
+  });
+});
+
+describe('projection locale des montants KMF (marché CFA)', () => {
+  const { localAmountProjection } = require('../../services/fx-authority');
+  const client = { query: async (sql, params) => (/FROM markets/.test(sql) ? { rows: [{ currency: 'XAF' }] }
+    : { rows: [{ rate: params[0] === 'XAF' ? '655.957' : '491.96775' }] }) };
+
+  test('chaque montant *_kmf est projeté en XAF à la parité fixe', async () => {
+    const projection = await localAmountProjection(client, 'CG', { invoice: { amount_kmf: '45000' }, lines: [{ total_kmf: 750 }] });
+    expect(projection).toEqual({ currency: 'XAF', kmf_per_unit: 0.75, amounts: { 45000: '60000', 750: '1000' } });
+  });
+});

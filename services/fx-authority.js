@@ -201,4 +201,60 @@ async function fixedUnitsPerEur(ccy, client = db) {
   return Number((await fixedParityLeg(c, client)).rate);
 }
 
-module.exports = { convert, convertMany, prorate, fixedUnitsPerEur, FxError, MINOR_UNITS, roundHalfEven, parseDecimal };
+/**
+ * Correspondance « montant KMF -> montant dans la monnaie du marché » pour l'affichage (XAF au CM/CG).
+ * Les faits restent en KMF ; null aux Comores. Conversion impossible : table vide, l'écran affiche « — ».
+ */
+async function localAmountProjection(client, marketCode, payload) {
+  const code = String(marketCode || '').toUpperCase();
+  const currency = (await client.query('SELECT currency FROM markets WHERE code = $1', [code]))?.rows?.[0]?.currency;
+  if (!currency || currency === 'KMF') return null;
+  const values = new Set();
+  (function visit(node) {
+    if (!node || typeof node !== 'object') return;
+    for (const [key, value] of Object.entries(node)) {
+      if (value && typeof value === 'object') visit(value);
+      else if (key.endsWith('_kmf') && value !== null && value !== '' && Number.isFinite(Number(value))) values.add(String(value));
+    }
+  })(payload);
+  const list = [...values];
+  try {
+    const [unit] = await convertMany({ client, amounts: ['1000000'], from: currency, to: 'KMF' });
+    const converted = await convertMany({ client, amounts: list, from: 'KMF', to: currency });
+    return { currency, kmf_per_unit: Number(unit.amount_text) / 1000000, amounts: Object.fromEntries(list.map((value, i) => [value, converted[i].amount_text])) };
+  } catch (error) {
+    if (!(error instanceof FxError)) throw error;
+    return { currency, amounts: {} };
+  }
+}
+
+/** Même réponse, accompagnée de sa projection locale quand le marché n'est pas en KMF. */
+async function withLocalAmounts(client, marketCode, payload) {
+  const projection = await localAmountProjection(client, marketCode, payload);
+  return projection ? { ...payload, local_currency_projection: projection } : payload;
+}
+
+/**
+ * Libellés des messages et documents : montant KMF (base technique) écrit dans la devise du marché
+ * de la commande ou du marché donné. Ne lève jamais (un message ne doit pas échouer pour cela) ;
+ * sans marché connu, le montant reste en KMF (commandes historiques des Comores).
+ */
+async function marketMoney(client, { orderId = null, marketId = null } = {}, amounts = []) {
+  const ledger = value => `${Number(value || 0).toLocaleString('fr-FR')} KMF`;
+  try {
+    if (!orderId && !marketId) return ledger;
+    const result = orderId
+      ? await client.query('SELECT m.currency FROM orders o JOIN markets m ON m.id = o.market_id WHERE o.id = $1', [orderId])
+      : await client.query('SELECT currency FROM markets WHERE id = $1', [marketId]);
+    const currency = result?.rows?.[0]?.currency;
+    if (!currency || currency === 'KMF') return ledger;
+    const list = [...new Set(amounts.map(value => String(Number(value || 0))))];
+    const converted = await convertMany({ client, amounts: list, from: 'KMF', to: currency });
+    const local = new Map(list.map((value, i) => [value, `${Number(converted[i].amount_text).toLocaleString('fr-FR')} ${currency}`]));
+    return value => local.get(String(Number(value || 0))) || ledger(value);
+  } catch (_) {
+    return ledger;
+  }
+}
+
+module.exports = { marketMoney, localAmountProjection, withLocalAmounts, convert, convertMany, prorate, fixedUnitsPerEur, FxError, MINOR_UNITS, roundHalfEven, parseDecimal };

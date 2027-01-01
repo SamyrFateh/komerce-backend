@@ -139,6 +139,7 @@ async function getReceiptHTML({ orderId, token }) {
     code:  tokenData.code,
     order,
     items,
+    money: await require('./fx-authority').marketMoney(db, { orderId }, [order.total_kmf, ...items.map(i => i.price_kmf * i.quantity)]),
   });
 
   return { status: 200, html };
