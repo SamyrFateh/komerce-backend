@@ -73,3 +73,10 @@ test('changing market before send fails closed',async()=>{
  await openOnDemand();click('Déposer une demande');const input=dialog().querySelector('textarea');input.value='Pièce';input.dispatchEvent(new Event('input'));market='CM';click('Envoyer ma demande');await flush();expect(fetch).toHaveBeenCalledTimes(1);expect(dialog().textContent).toContain('marché a changé');
 });
 test('notification deep-link registers once',()=>{setupOnDemand();setupOnDemand();expect(mockBus.on).toHaveBeenCalledTimes(1);expect(mockBus.on).toHaveBeenCalledWith('on-demand:open',expect.any(Function))});
+test('the account page button opens the deposit screen directly',async()=>{
+ setupOnDemand();window.KomerceMarket={get:()=>({code:'KM'})};mockIdentity.mockResolvedValue({id:'c',role:'client'});
+ fetch.mockResolvedValueOnce({ok:true,json:async()=>({requests:[]})});
+ document.body.insertAdjacentHTML('beforeend','<button data-on-demand="new">x</button>');
+ document.querySelector('[data-on-demand="new"]').click();for(let i=0;i<5;i++)await flush();
+ expect(dialog().querySelector('h2').textContent).toBe('Déposer une demande');
+});
