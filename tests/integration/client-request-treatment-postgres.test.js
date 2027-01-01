@@ -38,6 +38,9 @@ test('agent desk: qualify, forward, record one supplier answer, never shown to t
   const as=actor=>({actor,market:m.code,ref:opened.request.reference});
   const refuse=async(work,code)=>{await q.query('SAVEPOINT s');await expect(work()).rejects.toMatchObject({code});await q.query('ROLLBACK TO s')};
 
+  // Avant le second message : dans une même transaction, now() leur donne la même heure.
+  expect((await svc.list(q,{actor:agent,scope:'market',market:m.code}))[0]).toMatchObject({preview:'Alternateur Hilux',outcome:null});
+
   // Droits : lecture seule et autre marché ne traitent rien.
   await q.query('SAVEPOINT r');await expect(desk.qualify(q,{...as(reader),value:'sufficient'})).rejects.toMatchObject({status:403});await q.query('ROLLBACK TO r');
   await q.query('SAVEPOINT w');await expect(desk.take(q,{actor:wrong,market:other.code,ref:opened.request.reference})).rejects.toMatchObject({status:404});await q.query('ROLLBACK TO w');
@@ -67,11 +70,11 @@ test('agent desk: qualify, forward, record one supplier answer, never shown to t
 
   // Ni le coût, ni le fournisseur, ni sa photo ne sortent vers le client ; le Hub non partagé ne voit rien.
   const seen=await svc.read(q,{...as(owner),scope:'client'});
-  expect(JSON.stringify(seen)).not.toMatch(/65|USD|Pièces du port|qualification|consultation/);
+  expect(JSON.stringify(seen)).not.toMatch(/65[.,]5|USD|27060|Pièces du port|qualification|consultation/);
   const inner=(await desk.read(q,as(agent))).messages.find(x=>x.event_type==='supplier_reply');
   await expect(svc.attachment(q,{...as(owner),scope:'client',attachmentId:inner.attachments[0].id})).rejects.toMatchObject({status:404});
   await expect(svc.read(q,{actor:hub,scope:'hub',ref:opened.request.reference})).rejects.toMatchObject({status:404});
-  expect((await svc.list(q,{actor:agent,scope:'market',market:m.code}))[0]).toMatchObject({preview:'Alternateur Hilux',outcome:'confirmed',handling:'supplier'});
+  expect((await svc.list(q,{actor:agent,scope:'market',market:m.code}))[0]).toMatchObject({outcome:'confirmed',handling:'supplier'});
   expect((await svc.list(q,{actor:owner,scope:'client'}))[0]).not.toHaveProperty('outcome');
 
   // Traitement direct par Komerce : une seule personne suffit, mêmes exigences.
