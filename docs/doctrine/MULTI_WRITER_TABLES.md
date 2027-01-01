@@ -11,8 +11,8 @@ Pour chaque `(feature, table)` déclaré `W`/`RW`, on vérifie si un fichier
 réellement possédé par la feature porte un `@db-write` direct sur cette
 table (pas seulement une délégation `@db-write-via`).
 
-- **309** couples (feature, table) en écriture au total
-- **297** confirmés par du vrai `@db-write` direct — ce ne sont PAS des erreurs de manifest, la multipropriété est réelle au niveau du code, vérifiée jusqu'au SQL brut (échantillon `orders` : 4 `UPDATE orders SET ...` retrouvés dans 4 features indépendantes).
+- **310** couples (feature, table) en écriture au total
+- **298** confirmés par du vrai `@db-write` direct — ce ne sont PAS des erreurs de manifest, la multipropriété est réelle au niveau du code, vérifiée jusqu'au SQL brut (échantillon `orders` : 4 `UPDATE orders SET ...` retrouvés dans 4 features indépendantes).
 - **0** délégation pure (déclaré W/RW mais seule preuve = `@db-write-via`) → candidats à correction de manifest.
 - **12** orphelin (W/RW déclaré, aucune preuve directe ni déléguée) → à examiner.
 

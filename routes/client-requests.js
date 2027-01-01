@@ -6,11 +6,12 @@
  * @criticality   high
  * @inputs        authenticated client, market agent or Hub actor
  * @outputs       authorized private dossier, message, attachment
- * @depends       middleware/auth.js, middleware/require-verified-identity.js, middleware/rate-limit.js, middleware/upload.js, services/market-delegation-client-request-service.js, services/conversation-service.js, services/signal-service.js, services/client-notification-service.js
+ * @depends       middleware/auth.js, middleware/require-verified-identity.js, middleware/rate-limit.js, middleware/upload.js, services/market-delegation-client-request-service.js, services/client-request-treatment-service.js, services/conversation-service.js, services/signal-service.js, services/client-notification-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-delegation-client-request-service client_requests
+ * @db-write-via:client-request-treatment-service client_requests, client_request_consultations
  * @db-write-via:conversation-service conversation_messages, conversation_attachments
  * @db-write-via:signal-service signals
  * @db-write-via:client-notification-service client_notifications
@@ -29,6 +30,7 @@ const {clientRequestLimiter}=require('../middleware/rate-limit');
 const {validateMagicBytes}=require('../middleware/upload');
 const {MAX_PHOTOS}=require('../services/conversation-service');
 const requestService=require('../services/market-delegation-client-request-service');
+const treatment=require('../services/client-request-treatment-service');
 const {upsertSignal,resolveSignalForEntity}=require('../services/signal-service');
 const {emitClientRequestReply}=require('../services/client-notification-service');
 const router=express.Router();
@@ -36,7 +38,7 @@ const clientAuth=[authenticate,requireVerifiedIdentityForCheckout,requireRole(['
 const hubAuth=[authenticate,requireRole(['admin','agent_hub'])];
 const marketAuth=[authenticate];
 const formats=new Set(['.jpg','.jpeg','.png','.webp']);
-const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:MAX_PHOTOS,fields:8,fieldSize:10000,parts:MAX_PHOTOS+9},fileFilter(_req,file,cb){
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:MAX_PHOTOS,fields:12,fieldSize:10000,parts:MAX_PHOTOS+13},fileFilter(_req,file,cb){
   if(!formats.has(path.extname(file.originalname).toLowerCase()))return cb(Object.assign(new Error('CONVERSATION_IMAGE_INVALID'),{status:415,code:'CONVERSATION_IMAGE_INVALID'}));
   cb(null,true);
 }}).array('photos',MAX_PHOTOS);
@@ -104,9 +106,19 @@ router.get('/client-requests/:ref',...clientAuth,readHandler('client'));
 router.post('/client-requests/:ref/messages',...clientAuth,clientRequestLimiter,photoUpload,postHandler('client'));
 router.get('/client-requests/:ref/attachments/:id',...clientAuth,attachmentHandler('client'));
 router.get('/markets/:code/client-requests',...marketAuth,listHandler('market'));
-router.get('/markets/:code/client-requests/:ref',...marketAuth,readHandler('market'));
+router.get('/markets/:code/client-requests/:ref',...marketAuth,wrap(async(req,res)=>resultResponse(res,await db.withTransaction(q=>treatment.read(q,{...params(req,'market'),before:cursor(req,'messages')})))));
 router.post('/markets/:code/client-requests/:ref/messages',...marketAuth,clientRequestLimiter,photoUpload,postHandler('market'));
 router.get('/markets/:code/client-requests/:ref/attachments/:id',...marketAuth,attachmentHandler('market'));
+// Traitement par l'agent : chaque geste rend le dossier à jour, relu au serveur.
+function treat(allowed,work){return wrap(async(req,res)=>{
+  verifyFields(req,allowed);
+  return resultResponse(res,await db.withTransaction(async q=>{const input=params(req,'market');await work(q,input,req);return treatment.read(q,input)}));
+});}
+router.get('/markets/:code/client-request-suppliers',...marketAuth,wrap(async(req,res)=>resultResponse(res,{suppliers:await db.withTransaction(q=>treatment.suppliers(q,params(req,'market')))})));
+router.post('/markets/:code/client-requests/:ref/qualification',...marketAuth,clientRequestLimiter,treat(['value'],(q,input,req)=>treatment.qualify(q,{...input,value:req.body?.value})));
+router.post('/markets/:code/client-requests/:ref/take',...marketAuth,clientRequestLimiter,treat([],(q,input)=>treatment.take(q,input)));
+router.post('/markets/:code/client-requests/:ref/forward',...marketAuth,clientRequestLimiter,treat(['supplier_id','channel','text'],(q,input,req)=>treatment.forward(q,{...input,supplierId:req.body?.supplier_id,channel:req.body?.channel,text:req.body?.text})));
+router.post('/markets/:code/client-requests/:ref/supplier-reply',...marketAuth,clientRequestLimiter,photoUpload,treat(['outcome','item_label','cost_amount','cost_currency','weight_kg','delay_days','valid_days','safety_critical','note'],(q,input,req)=>treatment.reply(q,{...input,body:req.body,files:req.files||[]})));
 router.get('/hub/client-requests',...hubAuth,listHandler('hub'));
 router.get('/hub/client-requests/:ref',...hubAuth,readHandler('hub'));
 router.post('/hub/client-requests/:ref/messages',...hubAuth,clientRequestLimiter,photoUpload,postHandler('hub'));

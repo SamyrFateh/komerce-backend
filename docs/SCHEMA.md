@@ -409,7 +409,7 @@ Trigger `trg_customs_anomaly` détecte les anomalies de taux.
 | `market_delegation_audit` | Journal append-only des mutations de délégation, distinct des faits économiques. **Migration 194 — promue le 2026-09-09 (schema-promote, dump live verifie).** |
 | `market_team_invitations` | Invitations d’équipe expirantes pour un Market Operating Assignment ; seul le hash SHA-256 du token est persisté et les capabilities demandées sont revalidées à l’acceptation. **Migration 196 — promue le 2026-09-09 (schema-promote, dump live verifie).** **Migration 277 (`intended_migration_schema`)** : + `phone_e164` TEXT nullable pour le destinataire WhatsApp au format E.164, + `channel` EMAIL|WHATSAPP, + `invited_by_user_id` pour tracer l’invitant central ou membre, + `grants_operating_lead` pour porter explicitement l’intention de désignation sans créer de capability implicite ; email peut être nullable lorsque le canal est WHATSAPP. |
 | `market_cash_control_policies` | Politique de contrôle cash définie par le partenaire pour son assignment ; cash activé/désactivé et mode SINGLE ou DUAL_ALWAYS. **Migration 198 — promue le 2026-09-10 (schema-promote, dump live verifie).** **Migration 288 (2026-10-11, `intended_migration_schema`)** : + `custody_max_days` INTEGER nullable (1–365), délai de garde des espèces du Market ; `NULL` = défaut central ; toujours borné par la limite centrale côté service. |
-| `client_requests` | Dossier privé client-marché, état, motif et partage explicite Hub. **Migration 457 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
+| `client_requests` | Dossier privé client-marché, état, motif et partage explicite Hub. **migration 528 (intended_migration_schema)** : + `qualification` (`pending`, `more`, `sufficient`) et `handling` (`manual`, `supplier`, NULL avant prise en charge). **Migration 457 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 | `conversation_messages` | Messages et événements internes ou visibles client, rattachés au dossier. **Migration 457 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 | `conversation_attachments` | Photos privées, empreinte, type MIME, taille et échéance de purge. **Migration 457 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 
@@ -760,6 +760,12 @@ Migration 300 ajoute `customs_shipment_fees.post_closure` (boolean, défaut fals
 
 `customs_shipment_parcel_events` is an append-only journal of parcel attach/detach events on an open customs shipment (groupage). Every event carries actor, date and a mandatory reason; UPDATE/DELETE are refused. It deliberately has no foreign key (like `customs_shipment_financial_audit`) so the evidence survives deactivation. Cost lines are re-allocated by the existing conserving allocator in the same transaction; prices and margin writers are untouched.
 
+
+<!-- schema-pending: client_request_consultations (migration 528) -->
+| Table | Intention |
+|---|---|
+| `client_request_consultations` | Une consultation par transmission à un fournisseur, ou par article trouvé directement par l'agent (`channel='manual'`, sans fournisseur). Porte la réponse : issue, article, coût et monnaie, poids, délai, validité, sécurité, message interne et ses photos. Une réponse notée ne se modifie plus ; une correction passe par une nouvelle consultation. Jamais projetée vers le client. |
+<!-- /schema-pending -->
 
 <!-- schema-pending: customs_shipment_holds (migration 421) -->
 ### Customs shipment holds (migration 421 — intended_migration_schema)

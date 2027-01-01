@@ -2544,7 +2544,7 @@
       "domain": "market-delegation",
       "lifecycle": "staging",
       "lot": 4,
-      "exposedRoutes": 73,
+      "exposedRoutes": 78,
       "invariants": {
         "declared": 46,
         "executable": 46,
@@ -2598,8 +2598,8 @@
         ]
       },
       "tests": {
-        "declared": 68,
-        "proofs": 69,
+        "declared": 69,
+        "proofs": 70,
         "byCategory": {
           "unit": [
             "tests/unit/session-capabilities-service.test.js",
@@ -2662,6 +2662,7 @@
             "tests/unit/dispute-mutation-service.test.js"
           ],
           "integration": [
+            "tests/integration/client-request-treatment-postgres.test.js",
             "tests/integration/on-demand-conversations.test.js",
             "tests/integration/retired-mark-ordered-capability-postgres.test.js"
           ],
