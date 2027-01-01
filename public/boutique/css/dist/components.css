@@ -1625,9 +1625,9 @@ html.k-mobile-premium-v1 .k-chip-label {
 /* État "dans le panier" : stepper inline, pilule verte pleine */
 .k-card-add.in-cart {
   width: auto;
-  min-width: 92px;
-  max-width: 92px;
-  height: 34px;
+  min-width: 84px;
+  max-width: 84px;
+  height: 28px; /* laisse le prix entièrement lisible au-dessus */
   padding: 0;
   background: var(--state-positive);
   border: 0;
@@ -1650,9 +1650,9 @@ html.k-mobile-premium-v1 .k-chip-label {
 .k-card-add.in-cart .k-add-minus,
 .k-card-add.in-cart .k-add-plus-ic {
   position: relative;
-  flex: 0 0 34px;
+  flex: 0 0 30px;
   height: 100%;
-  padding: 0 0 5px;
+  padding: 0 0 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1671,7 +1671,7 @@ html.k-mobile-premium-v1 .k-chip-label {
 .k-card-add.in-cart .k-add-plus-ic::after {
   content: '';
   position: absolute;
-  inset: -5px;
+  inset: -8px -5px;
 }
 
 .k-card-add.in-cart .k-add-minus:active,
