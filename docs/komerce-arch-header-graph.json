@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 938,
-    "filesWithFullHeaders": 845,
+    "scannedCodeFiles": 935,
+    "filesWithFullHeaders": 842,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 938,
+    "filesWithAnyHeaders": 935,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2653,
-    "edges": 12877,
-    "dbTables": 304,
-    "doctrines": 957,
+    "graphNodes": 2643,
+    "edges": 12835,
+    "dbTables": 301,
+    "doctrines": 953,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 162,
+    "catalog": 160,
     "notification": 22,
     "auth": 15,
     "market-delegation": 51,
@@ -49,7 +49,7 @@
     "account": 3,
     "payment": 33,
     "shared-cart-modal": 8,
-    "recommendations": 7,
+    "recommendations": 6,
     "auth-passkey": 7,
     "tracking": 1,
     "wallet": 3,
@@ -91,7 +91,7 @@
     "middleware": 31,
     "ui-bootstrap": 4,
     "ui-infrastructure": 2,
-    "ui-component": 45,
+    "ui-component": 44,
     "ui-enhancer": 4,
     "ui-renderer": 12,
     "ui-page": 5,
@@ -117,9 +117,9 @@
     "state-store": 1,
     "utility": 3,
     "schema": 1,
-    "route": 150,
+    "route": 149,
     "entrypoint": 1,
-    "service": 582,
+    "service": 581,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -130,8 +130,8 @@
   },
   "byCriticality": {
     "critical": 135,
-    "medium": 171,
-    "high": 526,
+    "medium": 169,
+    "high": 525,
     "low": 104,
     "unknown": 2
   },
@@ -4278,56 +4278,6 @@
         "boutique"
       ],
       "version": "2026-12"
-    },
-    {
-      "id": "public/boutique/js/b-pdp-kit.js",
-      "file": "public/boutique/js/b-pdp-kit.js",
-      "type": "file",
-      "headerType": "full",
-      "role": "product-modal-kit",
-      "domain": "recommendations",
-      "layer": "ui-component",
-      "criticality": "high",
-      "owner": null,
-      "purpose": null,
-      "inputs": [
-        "current_product",
-        "product_detail_contract",
-        "kits_around_product"
-      ],
-      "outputs": [
-        "assembly_block",
-        "adjustable_assembly_dialog",
-        "cart_lines"
-      ],
-      "depends": [
-        "b-bus.js",
-        "b-store.js",
-        "b-utils.js",
-        "cart-public-api.js",
-        "b-market-price-format.js",
-        "product-store.js",
-        "modal-selection-model.js",
-        "modal-cart-product-model.js"
-      ],
-      "usedBy": [
-        "main.js"
-      ],
-      "dbRead": [],
-      "dbWrite": [],
-      "dbWriteVia": [],
-      "dbTxn": [],
-      "doctrine": [
-        "suggestions_decouverte_non_intrusives",
-        "item_price_is_the_only_price",
-        "never_choose_a_variant_silently"
-      ],
-      "impactAreas": [
-        "modal",
-        "product-discovery",
-        "cart"
-      ],
-      "version": "2027-01"
     },
     {
       "id": "public/boutique/js/b-phone.js",
@@ -9764,6 +9714,7 @@
       "dbRead": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ],
@@ -13601,46 +13552,6 @@
         "economic-engine"
       ],
       "version": "2026-06"
-    },
-    {
-      "id": "routes/product-kits.js",
-      "file": "routes/product-kits.js",
-      "type": "file",
-      "headerType": "full",
-      "role": "product-kits-routes",
-      "domain": "catalog",
-      "layer": "route",
-      "criticality": "medium",
-      "owner": null,
-      "purpose": "Kits : composition privée dans l'Atelier, lecture publique autour d'un article pour la boutique.",
-      "inputs": [
-        "session authentifiée",
-        "kit complet ; marché et article pour la lecture publique"
-      ],
-      "outputs": [
-        "JSON"
-      ],
-      "depends": [
-        "services/product-kit-service.js",
-        "middleware/auth.js"
-      ],
-      "usedBy": [
-        "bootstrap/api-routes.js"
-      ],
-      "dbRead": [],
-      "dbWrite": [],
-      "dbWriteVia": [],
-      "dbTxn": [
-        "delegated"
-      ],
-      "doctrine": [
-        "kit_is_a_list_not_a_stock_product"
-      ],
-      "impactAreas": [
-        "catalog",
-        "boutique"
-      ],
-      "version": "2027-01"
     },
     {
       "id": "routes/product-sheet-drafts.js",
@@ -34731,67 +34642,6 @@
       "dbWriteViaOverlapWarning": "services/product-admin-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> products"
     },
     {
-      "id": "services/product-kit-service.js",
-      "file": "services/product-kit-service.js",
-      "type": "file",
-      "headerType": "full",
-      "role": "product-kit-service",
-      "domain": "catalog",
-      "layer": "service",
-      "criticality": "medium",
-      "owner": null,
-      "purpose": null,
-      "inputs": [
-        "compte habilité à créer",
-        "produits déjà au catalogue",
-        "quantités",
-        "marchés de vente"
-      ],
-      "outputs": [
-        "kits composés",
-        "mis en vente par marché ; projection publique par marché"
-      ],
-      "depends": [
-        "db.js",
-        "services/catalog-public-view.js",
-        "services/market-local-price-resolution-service.js",
-        "services/market-supplier-service.js"
-      ],
-      "usedBy": [
-        "routes/product-kits.js"
-      ],
-      "dbRead": [
-        "markets",
-        "users",
-        "products",
-        "product_kits",
-        "product_kit_items",
-        "product_kit_markets",
-        "orders",
-        "order_items"
-      ],
-      "dbWrite": [
-        "product_kits",
-        "product_kit_items",
-        "product_kit_markets"
-      ],
-      "dbWriteVia": [],
-      "dbTxn": [
-        "une transaction par geste"
-      ],
-      "doctrine": [
-        "kit_is_a_list_not_a_stock_product",
-        "item_price_is_the_only_price",
-        "server_market_visibility"
-      ],
-      "impactAreas": [
-        "catalog",
-        "market-delegation",
-        "boutique"
-      ],
-      "version": "2027-01"
-    },
-    {
       "id": "services/product-media-storage.js",
       "file": "services/product-media-storage.js",
       "type": "file",
@@ -47880,21 +47730,6 @@
       "table": "pricing_strategy_history"
     },
     {
-      "id": "db:product_kits",
-      "type": "db-table",
-      "table": "product_kits"
-    },
-    {
-      "id": "db:product_kit_items",
-      "type": "db-table",
-      "table": "product_kit_items"
-    },
-    {
-      "id": "db:product_kit_markets",
-      "type": "db-table",
-      "table": "product_kit_markets"
-    },
-    {
       "id": "db:product_sheet_drafts",
       "type": "db-table",
       "table": "product_sheet_drafts"
@@ -48538,16 +48373,6 @@
       "id": "doctrine:otp_fallback_then_optional_enrollment",
       "type": "doctrine",
       "doctrine": "otp_fallback_then_optional_enrollment"
-    },
-    {
-      "id": "doctrine:item_price_is_the_only_price",
-      "type": "doctrine",
-      "doctrine": "item_price_is_the_only_price"
-    },
-    {
-      "id": "doctrine:never_choose_a_variant_silently",
-      "type": "doctrine",
-      "doctrine": "never_choose_a_variant_silently"
     },
     {
       "id": "doctrine:phone_normalization",
@@ -49368,11 +49193,6 @@
       "id": "doctrine:payment_to_stock_single_entry",
       "type": "doctrine",
       "doctrine": "payment_to_stock_single_entry"
-    },
-    {
-      "id": "doctrine:kit_is_a_list_not_a_stock_product",
-      "type": "doctrine",
-      "doctrine": "kit_is_a_list_not_a_stock_product"
     },
     {
       "id": "doctrine:draft_is_not_a_product",
@@ -51978,11 +51798,6 @@
       "id": "doctrine:sourcing_and_audit_global_only",
       "type": "doctrine",
       "doctrine": "sourcing_and_audit_global_only"
-    },
-    {
-      "id": "doctrine:server_market_visibility",
-      "type": "doctrine",
-      "doctrine": "server_market_visibility"
     },
     {
       "id": "doctrine:GAP-07",
@@ -61409,96 +61224,6 @@
       "to": "impact:boutique",
       "type": "impact",
       "label": "boutique"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "public/boutique/js/b-bus.js",
-      "type": "depends",
-      "label": "b-bus.js"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "public/boutique/js/b-store.js",
-      "type": "depends",
-      "label": "b-store.js"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "public/boutique/js/b-utils.js",
-      "type": "depends",
-      "label": "b-utils.js"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "public/boutique/js/cart-public-api.js",
-      "type": "depends",
-      "label": "cart-public-api.js"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "public/boutique/js/b-market-price-format.js",
-      "type": "depends",
-      "label": "b-market-price-format.js"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "public/boutique/js/product-store.js",
-      "type": "depends",
-      "label": "product-store.js"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "public/boutique/js/view-models/modal-selection-model.js",
-      "type": "depends",
-      "label": "modal-selection-model.js"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "public/boutique/js/view-models/modal-cart-product-model.js",
-      "type": "depends",
-      "label": "modal-cart-product-model.js"
-    },
-    {
-      "from": "public/boutique/js/main.js",
-      "to": "public/boutique/js/b-pdp-kit.js",
-      "type": "uses",
-      "label": "main.js"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "doctrine:suggestions_decouverte_non_intrusives",
-      "type": "doctrine",
-      "label": "suggestions_decouverte_non_intrusives"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "doctrine:item_price_is_the_only_price",
-      "type": "doctrine",
-      "label": "item_price_is_the_only_price"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "doctrine:never_choose_a_variant_silently",
-      "type": "doctrine",
-      "label": "never_choose_a_variant_silently"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "impact:modal",
-      "type": "impact",
-      "label": "modal"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "impact:product-discovery",
-      "type": "impact",
-      "label": "product-discovery"
-    },
-    {
-      "from": "public/boutique/js/b-pdp-kit.js",
-      "to": "impact:cart",
-      "type": "impact",
-      "label": "cart"
     },
     {
       "from": "public/boutique/js/b-checkout.js",
@@ -70930,6 +70655,12 @@
     },
     {
       "from": "routes/cash.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "routes/cash.js",
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
@@ -76752,42 +76483,6 @@
       "to": "impact:economic-engine",
       "type": "impact",
       "label": "economic-engine"
-    },
-    {
-      "from": "routes/product-kits.js",
-      "to": "services/product-kit-service.js",
-      "type": "depends",
-      "label": "services/product-kit-service.js"
-    },
-    {
-      "from": "routes/product-kits.js",
-      "to": "middleware/auth.js",
-      "type": "depends",
-      "label": "middleware/auth.js"
-    },
-    {
-      "from": "bootstrap/api-routes.js",
-      "to": "routes/product-kits.js",
-      "type": "uses",
-      "label": "bootstrap/api-routes.js"
-    },
-    {
-      "from": "routes/product-kits.js",
-      "to": "doctrine:kit_is_a_list_not_a_stock_product",
-      "type": "doctrine",
-      "label": "kit_is_a_list_not_a_stock_product"
-    },
-    {
-      "from": "routes/product-kits.js",
-      "to": "impact:catalog",
-      "type": "impact",
-      "label": "catalog"
-    },
-    {
-      "from": "routes/product-kits.js",
-      "to": "impact:boutique",
-      "type": "impact",
-      "label": "boutique"
     },
     {
       "from": "routes/product-sheet-drafts.js",
@@ -113945,138 +113640,6 @@
       "label": "admin-dashboard"
     },
     {
-      "from": "services/product-kit-service.js",
-      "to": "db.js",
-      "type": "depends",
-      "label": "db.js"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "services/catalog-public-view.js",
-      "type": "depends",
-      "label": "services/catalog-public-view.js"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "services/market-local-price-resolution-service.js",
-      "type": "depends",
-      "label": "services/market-local-price-resolution-service.js"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "services/market-supplier-service.js",
-      "type": "depends",
-      "label": "services/market-supplier-service.js"
-    },
-    {
-      "from": "routes/product-kits.js",
-      "to": "services/product-kit-service.js",
-      "type": "uses",
-      "label": "routes/product-kits.js"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:markets",
-      "type": "db-read",
-      "label": "markets"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:users",
-      "type": "db-read",
-      "label": "users"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:products",
-      "type": "db-read",
-      "label": "products"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:product_kits",
-      "type": "db-read",
-      "label": "product_kits"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:product_kit_items",
-      "type": "db-read",
-      "label": "product_kit_items"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:product_kit_markets",
-      "type": "db-read",
-      "label": "product_kit_markets"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:orders",
-      "type": "db-read",
-      "label": "orders"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:order_items",
-      "type": "db-read",
-      "label": "order_items"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:product_kits",
-      "type": "db-write",
-      "label": "product_kits"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:product_kit_items",
-      "type": "db-write",
-      "label": "product_kit_items"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "db:product_kit_markets",
-      "type": "db-write",
-      "label": "product_kit_markets"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "doctrine:kit_is_a_list_not_a_stock_product",
-      "type": "doctrine",
-      "label": "kit_is_a_list_not_a_stock_product"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "doctrine:item_price_is_the_only_price",
-      "type": "doctrine",
-      "label": "item_price_is_the_only_price"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "doctrine:server_market_visibility",
-      "type": "doctrine",
-      "label": "server_market_visibility"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "impact:catalog",
-      "type": "impact",
-      "label": "catalog"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "impact:market-delegation",
-      "type": "impact",
-      "label": "market-delegation"
-    },
-    {
-      "from": "services/product-kit-service.js",
-      "to": "impact:boutique",
-      "type": "impact",
-      "label": "boutique"
-    },
-    {
       "from": "routes/products.js",
       "to": "services/product-media-storage.js",
       "type": "uses",
@@ -132992,7 +132555,6 @@
         "routes/pickup-secret.js",
         "routes/pricing-strategy.js",
         "routes/pricing.js",
-        "routes/product-kits.js",
         "routes/product-sheet-drafts.js",
         "routes/products.js",
         "routes/providers-services.js",
@@ -133841,7 +133403,6 @@
         "routes/pickup-secret.js",
         "routes/pricing-strategy.js",
         "routes/pricing.js",
-        "routes/product-kits.js",
         "routes/product-sheet-drafts.js",
         "routes/products.js",
         "routes/purchasing.js",
@@ -135186,7 +134747,6 @@
         "public/boutique/js/b-notifications.js",
         "public/boutique/js/b-pager.js",
         "public/boutique/js/b-pdp-curation-suggestions.js",
-        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-product-open-contract.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-subcat.js",
@@ -136149,7 +135709,6 @@
         "impact:catalog",
         "impact:checkout",
         "impact:market",
-        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-utils.js"
       ]
     },
@@ -137356,58 +136915,6 @@
         "public/dashboards/v44/bridge/to-validate.js"
       ]
     },
-    "public/boutique/js/b-pdp-kit.js": {
-      "role": "product-modal-kit",
-      "domain": "recommendations",
-      "criticality": "high",
-      "headerType": "full",
-      "owner": null,
-      "purpose": null,
-      "directDependsOn": [
-        "public/boutique/js/b-bus.js",
-        "public/boutique/js/b-store.js",
-        "public/boutique/js/b-utils.js",
-        "public/boutique/js/cart-public-api.js",
-        "public/boutique/js/b-market-price-format.js",
-        "public/boutique/js/product-store.js",
-        "public/boutique/js/view-models/modal-selection-model.js",
-        "public/boutique/js/view-models/modal-cart-product-model.js"
-      ],
-      "directUsedBy": [
-        "public/boutique/js/main.js"
-      ],
-      "ownedFiles": [],
-      "dbRead": [],
-      "dbWrite": [],
-      "dbWriteVia": [],
-      "doctrines": [
-        "suggestions_decouverte_non_intrusives",
-        "item_price_is_the_only_price",
-        "never_choose_a_variant_silently"
-      ],
-      "impactAreas": [
-        "modal",
-        "product-discovery",
-        "cart"
-      ],
-      "mustCheck": [
-        "doctrine:item_price_is_the_only_price",
-        "doctrine:never_choose_a_variant_silently",
-        "doctrine:suggestions_decouverte_non_intrusives",
-        "impact:cart",
-        "impact:modal",
-        "impact:product-discovery",
-        "public/boutique/js/b-bus.js",
-        "public/boutique/js/b-market-price-format.js",
-        "public/boutique/js/b-store.js",
-        "public/boutique/js/b-utils.js",
-        "public/boutique/js/cart-public-api.js",
-        "public/boutique/js/main.js",
-        "public/boutique/js/product-store.js",
-        "public/boutique/js/view-models/modal-cart-product-model.js",
-        "public/boutique/js/view-models/modal-selection-model.js"
-      ]
-    },
     "public/boutique/js/b-phone.js": {
       "role": "phone-normalization-ui",
       "domain": "auth",
@@ -137953,7 +137460,6 @@
         "public/boutique/js/b-on-demand.js",
         "public/boutique/js/b-pager.js",
         "public/boutique/js/b-pdp-curation-suggestions.js",
-        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-product-open-contract.js",
         "public/boutique/js/b-share-cart.js",
         "public/boutique/js/b-subcat.js",
@@ -138306,7 +137812,6 @@
         "public/boutique/js/b-notifications.js",
         "public/boutique/js/b-passkey-security.js",
         "public/boutique/js/b-paypal.js",
-        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-subcat.js",
         "public/boutique/js/b-tracking.js",
@@ -138568,7 +138073,6 @@
         "doctrine:feature_first_public_boundary",
         "public/boutique/js/b-cart.js",
         "public/boutique/js/b-modal-suggestions.js",
-        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/cart-product-summary.js"
       ]
     },
@@ -139352,7 +138856,6 @@
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
         "public/boutique/js/b-notifications.js",
         "public/boutique/js/b-passkey-enrollment.js",
-        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-scroll-owner.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-utils.js",
@@ -139577,7 +139080,6 @@
         "public/boutique/js/b-catalog.js",
         "public/boutique/js/b-modal-core.js",
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
-        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/boutique.js",
         "public/boutique/js/komerce-api.js",
         "public/boutique/js/market-context.js",
@@ -139990,8 +139492,7 @@
         "public/boutique/js/b-modal-buybox-shared.js",
         "public/boutique/js/b-modal-cart.js",
         "public/boutique/js/b-modal-desktop-product.js",
-        "public/boutique/js/b-modal-mobile-product.js",
-        "public/boutique/js/b-pdp-kit.js"
+        "public/boutique/js/b-modal-mobile-product.js"
       ]
     },
     "public/boutique/js/view-models/modal-selection-model.js": {
@@ -140042,7 +139543,6 @@
         "public/boutique/js/b-modal-desktop-product.js",
         "public/boutique/js/b-modal-mobile-product.js",
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
-        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/tests/unit/b-modal-desktop-product.test.js",
         "public/boutique/tests/unit/b-modal-mobile-product-pdc6-coverage.test.js",
         "public/boutique/tests/unit/b-modal-mobile-product.test.js",
@@ -143303,6 +142803,7 @@
       "dbRead": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ],
@@ -143321,6 +142822,7 @@
         "db.js",
         "db:cash_collections",
         "db:cash_deposits",
+        "db:markets",
         "db:orders",
         "db:users",
         "doctrine:resolve_before_behavior_change",
@@ -147243,40 +146745,6 @@
         "services/pricing-recommend.js"
       ]
     },
-    "routes/product-kits.js": {
-      "role": "product-kits-routes",
-      "domain": "catalog",
-      "criticality": "medium",
-      "headerType": "full",
-      "owner": null,
-      "purpose": "Kits : composition privée dans l'Atelier, lecture publique autour d'un article pour la boutique.",
-      "directDependsOn": [
-        "services/product-kit-service.js",
-        "middleware/auth.js"
-      ],
-      "directUsedBy": [
-        "bootstrap/api-routes.js"
-      ],
-      "ownedFiles": [],
-      "dbRead": [],
-      "dbWrite": [],
-      "dbWriteVia": [],
-      "doctrines": [
-        "kit_is_a_list_not_a_stock_product"
-      ],
-      "impactAreas": [
-        "catalog",
-        "boutique"
-      ],
-      "mustCheck": [
-        "bootstrap/api-routes.js",
-        "doctrine:kit_is_a_list_not_a_stock_product",
-        "impact:boutique",
-        "impact:catalog",
-        "middleware/auth.js",
-        "services/product-kit-service.js"
-      ]
-    },
     "routes/product-sheet-drafts.js": {
       "role": "product-sheet-drafts-routes",
       "domain": "catalog",
@@ -151146,7 +150614,6 @@
         "services/central-hub-on-order.js",
         "services/discovery-rail-composer.js",
         "services/market-ready-to-sell-projection.js",
-        "services/product-kit-service.js",
         "services/public-cart-quote-service.js",
         "services/supplier-source-resolution.js"
       ]
@@ -163059,7 +162526,6 @@
         "services/market-ready-to-sell-projection.js",
         "services/order-checkout-service.js",
         "services/pricing-market-corridor.js",
-        "services/product-kit-service.js",
         "services/product-sellable-service.js",
         "services/public-cart-quote-service.js",
         "services/shared-cart-creation.js",
@@ -163890,7 +163356,6 @@
         "services/market-central-authority.js",
         "services/market-delegation-service.js",
         "services/market-delegation-team-service.js",
-        "services/product-kit-service.js",
         "services/product-sheet-draft-service.js",
         "services/product-sheet-service.js",
         "services/supplier-registry-service.js"
@@ -169729,71 +169194,6 @@
         "services/product-variant-service.js",
         "services/shared-cart-creation.js",
         "utils/logger.js"
-      ]
-    },
-    "services/product-kit-service.js": {
-      "role": "product-kit-service",
-      "domain": "catalog",
-      "criticality": "medium",
-      "headerType": "full",
-      "owner": null,
-      "purpose": null,
-      "directDependsOn": [
-        "db.js",
-        "services/catalog-public-view.js",
-        "services/market-local-price-resolution-service.js",
-        "services/market-supplier-service.js"
-      ],
-      "directUsedBy": [
-        "routes/product-kits.js"
-      ],
-      "ownedFiles": [],
-      "dbRead": [
-        "markets",
-        "users",
-        "products",
-        "product_kits",
-        "product_kit_items",
-        "product_kit_markets",
-        "orders",
-        "order_items"
-      ],
-      "dbWrite": [
-        "product_kits",
-        "product_kit_items",
-        "product_kit_markets"
-      ],
-      "dbWriteVia": [],
-      "doctrines": [
-        "kit_is_a_list_not_a_stock_product",
-        "item_price_is_the_only_price",
-        "server_market_visibility"
-      ],
-      "impactAreas": [
-        "catalog",
-        "market-delegation",
-        "boutique"
-      ],
-      "mustCheck": [
-        "db.js",
-        "db:markets",
-        "db:order_items",
-        "db:orders",
-        "db:product_kit_items",
-        "db:product_kit_markets",
-        "db:product_kits",
-        "db:products",
-        "db:users",
-        "doctrine:item_price_is_the_only_price",
-        "doctrine:kit_is_a_list_not_a_stock_product",
-        "doctrine:server_market_visibility",
-        "impact:boutique",
-        "impact:catalog",
-        "impact:market-delegation",
-        "routes/product-kits.js",
-        "services/catalog-public-view.js",
-        "services/market-local-price-resolution-service.js",
-        "services/market-supplier-service.js"
       ]
     },
     "services/product-media-storage.js": {

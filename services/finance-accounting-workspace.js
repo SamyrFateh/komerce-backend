@@ -162,6 +162,8 @@ async function queryInvoices(marketId, relayId = null) {
            o.reference AS order_ref,
            i.total_kmf,
            i.total_eur,
+           COALESCE(i.payment_currency, o.display_currency) AS native_currency,
+           CASE WHEN i.payment_currency IS NOT NULL THEN i.payment_total_amount ELSE o.display_total_amount END AS native_amount,
            i.payment_mode,
            i.payment_status,
            i.created_at,
@@ -268,6 +270,8 @@ async function withLocalAmounts(workspace, market, filters, { relayId = null, ac
   const deposits = workspace.deposits.map(row => ({ ...row }));
   const holders = workspace.custody.holders.map(row => ({ ...row, balance_local: ledger.holders.get(String(row.holder_id)) ?? null }));
   const transfers = workspace.custody.transfers.map(row => ({ ...row }));
+  const invoices = (workspace.invoices || []).map(row => ({ ...row }));
+  for (const row of invoices) local(row, 'total_local', same(row.native_currency, row.native_amount), row.total_kmf);
   const recipients = (workspace.custody.recipients || []).map(row => ({ ...row }));
   const limits = { ...workspace.custody.limits };
   for (const row of collections) local(row, 'amount_local', same(row.native_currency, row.native_amount), row.amount_kmf);
@@ -299,7 +303,7 @@ async function withLocalAmounts(workspace, market, filters, { relayId = null, ac
     reconciliation: { ...workspace.reconciliation, expected_local: totals.expected, collected_local: totals.collected, gap_collection_local: totals.expected - totals.collected,
       held_local: held, awaiting_reply_local: awaiting, transferred_local: flow('TRANSFER_OUT'), closed_local: closed, lost_local: lost,
       gap_closure_local: closed == null ? null : totals.collected - closed - lost },
-    custody: { ...workspace.custody, limits, recipients, holders, transfers },
+    invoices, custody: { ...workspace.custody, limits, recipients, holders, transfers },
   };
 }
 

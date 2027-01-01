@@ -73,7 +73,7 @@
     const custody = payload.custody || {};
     return {
       ...payload, summary: tag(payload.summary), reconciliation: tag(payload.reconciliation),
-      collections: (payload.collections || []).map(tag), uncollected: (payload.uncollected || []).map(tag), deposits: (payload.deposits || []).map(tag),
+      collections: (payload.collections || []).map(tag), uncollected: (payload.uncollected || []).map(tag), deposits: (payload.deposits || []).map(tag), invoices: (payload.invoices || []).map(tag),
       custody: { ...custody, limits: tag(custody.limits), holders: (custody.holders || []).map(tag), transfers: (custody.transfers || []).map(tag), recipients: (custody.recipients || []).map(tag) },
     };
   }
@@ -862,7 +862,7 @@
       tr.appendChild(orderCell);
       const amount = row.payment_mode === 'stripe_eur' || row.payment_mode === 'paypal_eur'
         ? `${Number(row.total_eur || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €`
-        : formatKmf(row.total_kmf);
+        : cash(row, 'total_kmf');
       [amount, row.payment_mode, accountingCodeLabel(row.payment_status, ACCOUNTING_PAYMENT_LABELS), formatDate(row.created_at), row.pdf_generated_at ? 'Disponible' : 'En attente'].forEach(value => {
         const td = doc.createElement('td');
         td.textContent = value || '—';

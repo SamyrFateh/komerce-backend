@@ -62,8 +62,8 @@
     const byRef = Object.fromEntries(rows.map(r => [r.ref, r]));
     // Encaissements et dépôts : serveur (agent = ses propres lignes) ; ligne hors commandes du périmètre écartée.
     const cash = (($col && $col.collections) || []).filter($c => byRef[$c.order_reference]).map($c => ({ id: 'REC-' + safe($c.id).slice(0, 8).toUpperCase(), ref: $c.order_reference,
-      at: $c.confirmed_at, amount: money(Number($c.amount_kmf), 'KMF'), by: $c.agent_name || NP }));
-    const deposits = (($dep && $dep.deposits) || []).map($x => ({ id: String($x.id), at: $x.deposited_at, amount: money(Number($x.amount_kmf), 'KMF'), proof: $x.reference || NP, status: $x.status, kind: $x.movement_kind || NP }));
+      at: $c.confirmed_at, amount: $c.local_currency ? money($c.local_amount == null ? null : Number($c.local_amount), $c.local_currency) : null, by: $c.agent_name || NP }));
+    const deposits = (($dep && $dep.deposits) || []).map($x => ({ id: String($x.id), at: $x.deposited_at, amount: $x.local_currency ? money($x.local_amount == null ? null : Number($x.local_amount), $x.local_currency) : null, proof: $x.reference || NP, status: $x.status, kind: $x.movement_kind || NP }));
     const cases = (($inc && $inc.incidents) || []).map($i => ({ id: String($i.id), client: byRef[$i.order_reference] ? byRef[$i.order_reference].client : NP, at: $i.created_at,
       type: $i.title || $i.incident_type, status: $i.status }));
     // Garde cash du marché (multihop : habilités -> destinations finales) : lecture finance.read ; refusée (null) = « Non disponible ». account_ref jamais affiché.
