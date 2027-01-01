@@ -83,9 +83,17 @@
 **Inchangé :** la garde ne change qu'à la réception, plafonds, contrôle par une autre personne « En équipe », reprise sans double écriture, référence de paiement obligatoire, réception confirmée par le marché.
 **Joué, Chromium, banc :** remise agent vers responsable, dépôt seul clôturé, règlement complet de 12 500 XAF. **PostgreSQL réel :** cycle du règlement 21/21. **À rejouer sur environnement isolé :** `tests/e2e-cash/cash-custody-multiuser.spec.js`, réaligné, non exécuté.
 
+## Onglets sur téléphone : retour et titre sur une ligne — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/onglets-retour`.** Demande du propriétaire, capture à l'appui.
+**Commandes, Partages, Favoris, Komerce :** la flèche de retour et le titre tiennent sur une ligne ; le titre ne se répète plus dessous.
+**Bouton retour du téléphone :** dans Mon Komerce, « Mon compte » ramène à « Mes demandes », puis à l'écran d'avant.
+**Compteur sur les cartes :** 84 × 28 px au lieu de 92 × 34, il ne mord plus sur le prix ; zone de toucher de 44 px de haut conservée.
+**Inchangé :** ordinateur. **Non prouvé :** vrai téléphone, site de recette.
+
 ## Mon Komerce sur téléphone : deux espaces — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/komerce-deux-espaces`.** Proposition du propriétaire.
+**Responsable : Claude. Branche `claude/komerce-deux-espaces` (#6038, fusionnée).** Proposition du propriétaire.
 **« Mes demandes »** s'ouvre en premier et ne montre que les demandes : en déposer une, et les dernières avec leur état. **« Mon compte »** réunit crédit, documents, profil, retrait et sécurité, aide.
 **Sur ordinateur :** rien ne change, tout reste côte à côte. **Non prouvé :** vrai téléphone, site de recette.
 
