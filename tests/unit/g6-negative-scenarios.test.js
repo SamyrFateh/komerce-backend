@@ -739,9 +739,9 @@ describe('G6-G5B N40, N26a PSP et N27 reliquat',()=>{
  });
  it('oracle N26a : capture du payeur d’origine, un seul refund PSP, quantité et reçu confirmés',async()=>{
   const gesture={order_id:'o',reference:'K1FOWL5',verdict:'G6_N26A_PSP_PARTIAL_LINE_REFUND_CHROMIUM_PASS',
-   request:{operation_key:'key-1',incident_id:'incident-1',quantity:1,reason:'Manquant attesté — N26a'},
+   request:{operation_key:'key-1',incident_id:'incident-1',quantity:1,order_id:'o',order_item_id:'item-1'},
    candidate:{incident_id:'incident-1',order_item_id:'item-1',verified_missing:1},
-   reservation_response:{reservationId:'reservation-1'},execution_response:{status:'confirmed'},
+   execution_response:{id:'reservation-1',state:'done'},
    before:{payer_user_id:'user-1',items:[{id:'item-1',qty_collected:0,qty_refunded:0}],
     effects:{reservations:0,refunds:0,intents:0,local_reservations:0,wallet_credits:0}},
    after:{effects:{reservations:1,refunds:1,intents:1,local_reservations:0,wallet_credits:0}}};
@@ -756,12 +756,12 @@ describe('G6-G5B N40, N26a PSP et N27 reliquat',()=>{
   await expect(N.oracleN26a(mk({...effects,reservations:2}),{orderId:'o',gesture}))
    .rejects.toThrow('G6_N26A_PRODUCT_GAP_DUPLICATE_OR_MISSING_SETTLEMENT_EFFECT');
   await expect(N.oracleN26a(mk(effects),{orderId:'o',gesture:{...gesture,verdict:'BLOCKED',
-   execution_response:{status:'unknown'}}})).rejects.toThrow('G6_N26A_PRODUCT_GAP_CHROMIUM_GESTURE_NOT_PROVEN');
+   execution_response:{id:'reservation-1',state:'checking'}}})).rejects.toThrow('G6_N26A_PRODUCT_GAP_CHROMIUM_GESTURE_NOT_PROVEN');
  });
  it('scripts et workflow',()=>{
   const a=read('scripts/recette/g6-negative-n40-price-gap-chromium.js'),b=read('scripts/recette/g6-negative-n26a-psp-refund-chromium.js'),c=read('scripts/recette/g6-negative-n26a-n27-screen-probe-chromium.js');
-  expect(a).toMatch(/data-confirmed-price/);expect(b).toMatch(/E7_N26A|item-refund-context/);
-  expect(b).toMatch(/execute-item-refund/);expect(c).toMatch(/G6_N27_SCREEN_MISSING_REMNANT_CANCEL/);expect(a+b+c).not.toMatch(/screenshot/);
+  expect(a).toMatch(/data-confirmed-price/);expect(b).toMatch(/refund-desk/);
+  expect(b).toMatch(/G6_N26A_AMOUNT_NOT_THE_APPROVED_ONE/);expect(c).toMatch(/G6_N27_SCREEN_MISSING_REMNANT_CANCEL/);expect(a+b+c).not.toMatch(/screenshot/);
   const wf=read('.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml');
   for(const id of ['N40','N26a','N27'])for(const m of ['KM','CM','CG'])expect(wf).toContain("'[staging-op] g6-dynamic-fresh-full-"+id+'-'+m+"'");
   expect(['N40','N26a','N27'].every(N.isNegative)).toBe(true);
