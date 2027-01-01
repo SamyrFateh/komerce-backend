@@ -3613,8 +3613,8 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "migrations/526_product_sheet_drafts.sql",
-                "resolvedPath": "migrations/526_product_sheet_drafts.sql",
+                "declared": "migrations/527_product_sheet_drafts.sql",
+                "resolvedPath": "migrations/527_product_sheet_drafts.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
