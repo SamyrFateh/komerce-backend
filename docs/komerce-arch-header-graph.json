@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2643,
-    "edges": 12835,
+    "edges": 12836,
     "dbTables": 301,
     "doctrines": 953,
     "impactAreas": 221,
@@ -22647,7 +22647,8 @@
         "source_reconciliation"
       ],
       "depends": [
-        "services/financial-journal.js"
+        "services/financial-journal.js",
+        "services/cash-native-amounts.js"
       ],
       "usedBy": [
         "routes/admin-finance-accounting-workspace.js",
@@ -92123,6 +92124,12 @@
       "label": "services/financial-journal.js"
     },
     {
+      "from": "services/financial-journal-reporting.js",
+      "to": "services/cash-native-amounts.js",
+      "type": "depends",
+      "label": "services/cash-native-amounts.js"
+    },
+    {
       "from": "routes/admin-finance-accounting-workspace.js",
       "to": "services/financial-journal-reporting.js",
       "type": "uses",
@@ -148980,6 +148987,7 @@
         "impact:payment",
         "services/cash-deposit-service.js",
         "services/finance-accounting-workspace.js",
+        "services/financial-journal-reporting.js",
         "services/fx-authority.js"
       ]
     },
@@ -156393,7 +156401,8 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
-        "services/financial-journal.js"
+        "services/financial-journal.js",
+        "services/cash-native-amounts.js"
       ],
       "directUsedBy": [
         "routes/admin-finance-accounting-workspace.js",
@@ -156444,6 +156453,7 @@
         "impact:dashboards",
         "impact:finance",
         "routes/admin-finance-accounting-workspace.js",
+        "services/cash-native-amounts.js",
         "services/dashboard-commerce.js",
         "services/dashboard-finance-canonical.js",
         "services/financial-journal.js",
