@@ -198,7 +198,7 @@ describe('Expéditions : retenir / libérer en douane par hub.supervise', () => 
     const selected = stage => { const shipment = { reference: 'EXP-KM-1', market: 'KM', stage, customs_reference: null }; return { ...adminState, journeys: [shipment], journey: { shipment, hub_units: [] } }; };
     expect(render(selected('in_transit'))).not.toContain('data-w="createCustoms"');
     const admin = render(selected('arrived'));
-    expect(admin).toContain('data-w="createCustoms"');
+    expect(admin).toContain('data-v44-shipment-steps="customs"');
     expect(admin).not.toMatch(/holdCustoms|releaseCustoms/);
   });
   test('la destination Expéditions est offerte au responsable de marché avec hub.supervise (lecture / écriture gardées par route)', () => {

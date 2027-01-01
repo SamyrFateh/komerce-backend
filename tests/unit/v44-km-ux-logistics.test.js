@@ -66,11 +66,9 @@ test('customs shows only useful action; transport history has no transition writ
  for(const file of ['transport','customs'])vm.runInNewContext(read('public/dashboards/v44/bridge/'+file+'.js'),{window});
  const state={role:'admin',market:'KM',transit:{ready:[],inTransit:[]},journeys:[{reference:'EXP-1',stage:'arrived'}],journey:{shipment:{reference:'EXP-1',stage:'arrived'},box_journey:{boxes:[]}},customs:{shipments:[]}};
  let html=window.KomerceV44Customs(state,{filter:'arrived'});
- assert.ok(html.includes('data-wform="createCustoms"'));assert.ok(!html.includes('data-wform="linkCustoms"'));
+ assert.ok(html.includes('data-v44-shipment-steps="customs"'));
  assert.ok(html.includes('Expédition sélectionnée'));assert.ok(html.includes('data-v44-journey-search-status'));
- html=window.KomerceV44Customs({...state,customs:{shipments:[{active:true,ref:'DOU-1',status:'open'}]}},{filter:'arrived'});
- assert.ok(html.indexOf('data-wform="linkCustoms"')<html.indexOf('data-wform="createCustoms"'));
  const ship={...state,journeys:[{reference:'EXP-1',stage:'in_transit'}],journey:{shipment:{reference:'EXP-1',stage:'in_transit'},box_journey:{boxes:[]}}};
- html=window.KomerceV44Transport(ship,undefined,{mode:'work'});assert.ok(html.includes('data-v44-transport-primary'));assert.ok(html.includes('data-wform="transition"'));
- html=window.KomerceV44Transport(ship,undefined,{mode:'history'});assert.ok(!html.includes('data-wform="transition"'));
+ html=window.KomerceV44Transport(ship,undefined,{mode:'work'});assert.ok(html.includes('data-v44-transport-primary data-v44-shipment-steps="transport"'));
+ html=window.KomerceV44Transport(ship,undefined,{mode:'history'});assert.ok(!html.includes('data-v44-shipment-steps'));
 });

@@ -1957,6 +1957,28 @@ html[data-v44-physical-post="relay"] #app :is(input:not([type="hidden"], [type="
   html[data-v44-physical-post="relay"] #app .km-relais-tabs button { flex:1 1 auto; min-height:44px; padding:0 6px; font-size:13px; white-space:nowrap; }
   html[data-v44-physical-post="relay"] #app :is(.btn, [data-counter-order], .scannerbar button) { min-height:44px; }
 }
+
+/* Transitaire et douane : une carte, un geste. */
+[data-v44-shipment-steps] .v44-step{display:grid;gap:12px;max-width:560px;padding:16px;margin:12px 0;border:1px solid #e6ded3;border-radius:10px;background:#f7f4ee}
+[data-v44-shipment-steps] h3{margin:0;font-size:18px}
+[data-v44-shipment-steps] .v44-step-body{display:grid;gap:12px;min-width:0}
+[data-v44-shipment-steps] .v44-step-body p{margin:0;overflow-wrap:anywhere}
+[data-v44-shipment-steps] label{display:grid;gap:5px;min-width:0;white-space:normal}
+[data-v44-shipment-steps] label[hidden]{display:none}
+[data-v44-shipment-steps] label.v44-step-check{display:flex;gap:10px;align-items:center;min-height:44px}
+[data-v44-shipment-steps] label.v44-step-check input{width:22px;height:22px;min-height:0;flex:none}
+[data-v44-shipment-steps] :is(input,select){width:100%;min-width:0;min-height:46px;box-sizing:border-box;font-size:16px;background:#fff;border:1px solid #cfc5b6;border-radius:8px;padding:8px 10px}
+[data-v44-shipment-steps] button{width:100%;min-height:48px;white-space:normal}
+[data-v44-shipment-steps] .v44-step-count strong{font-size:22px}
+[data-v44-shipment-steps] .v44-step-known{color:#2a7a3e}
+[data-v44-shipment-steps] .v44-step-note{margin:0}
+[data-v44-shipment-steps] .v44-step-note:empty{display:none}
+[data-v44-shipment-steps] .v44-step-note.is-bad{color:#a12f20}
+[data-v44-transport-current] .v44-transport-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.v44-post-detail:empty{display:none}
+@media(max-width:600px){[data-v44-transport-current] .v44-transport-metrics button{padding:8px;align-content:start}[data-v44-transport-current] .v44-transport-metrics span{font-size:13px;overflow-wrap:anywhere}}
+[data-v44-shipment-steps] video{width:100%;max-height:320px;object-fit:cover;border-radius:8px;background:#1f2924}[data-v44-shipment-steps] video[hidden]{display:none}
+
 /* Variantes : ce qui existe, la liste collée, puis les tailles disponibles par couleur. */
 [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-var,[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-var-body{display:grid;gap:10px;min-width:0}
 [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-var-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

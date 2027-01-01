@@ -227,8 +227,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 48
 - routes: 29
 - migrations: 3
-- dash: 378
-- tests: 312
+- dash: 379
+- tests: 313
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
 - interfaces exposed: 217
@@ -2805,7 +2805,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2912 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2914 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 234 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2889,7 +2889,7 @@ Meta Graph monté : oui.
 | dashboard | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | logistics | static-code, interface, data-read, data-write | 52 | **DECLARED_AND_OBSERVED** |
 | dashboard | loyalty | static-code | 1 | **OBSERVED_UNDECLARED** |
-| dashboard | market | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
+| dashboard | market | static-code, data-read | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-delegation | static-code, interface | 42 | **DECLARED_AND_OBSERVED** |

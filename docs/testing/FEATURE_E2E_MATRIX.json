@@ -1473,8 +1473,8 @@
         ]
       },
       "tests": {
-        "declared": 312,
-        "proofs": 312,
+        "declared": 313,
+        "proofs": 313,
         "byCategory": {
           "unit": [
             "tests/unit/golden-recipe-staging-tools.test.js",
@@ -1731,6 +1731,7 @@
           "autre": [
             "tests/staging-canonical/market-visibility-mono.spec.js",
             "tests/staging-business/market-chromium-real-readonly.spec.js",
+            "tests/e2e/shipment-steps.spec.js",
             "tests/e2e/purchasing-workspace.spec.js",
             "tests/e2e/v43-b4-pixel.spec.js",
             "tests/e2e/v43-catalogue.spec.js",
