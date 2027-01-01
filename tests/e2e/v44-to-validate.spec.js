@@ -104,7 +104,7 @@ test('Produit local : rayon et dessins proposés, nouveau vendeur, variantes, pl
     'local-products/review': { counts:{todo:1},items:[{product_ref:'KPR-LOCAL',name:'Lampe solaire',origin:'Full Local',supplier:'Atelier Baba',market_code:'CM'}] },
     'local-products': { ok: true, result: { status: 'TO_APPROVE' } },
   }, 'mountMarket');
-  await page.getByRole('button', { name: '+ Produit local' }).click();
+  await page.getByRole('button', { name:'+ Nouvelle fiche' }).click();
   await page.locator('[data-files=photos]').setInputFiles([image('a.png'), image('b.png')]);
   await page.locator('[data-files=photos]').setInputFiles([image('c.png')]);
   await rubrique(page, 'Photos');
@@ -181,7 +181,7 @@ test('Variantes : liste collée, tailles par couleur, photos rangées, vidéo d�
   await expect(row('Bordeaux')).toHaveCount(0);
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(row('Bordeaux').locator('.tv-var-photo')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await page.getByRole('button', { name: 'Créer la fiche' }).click();
   await expect.poll(() => page.evaluate(() => window.posts.length)).toBe(2);
   const [[, sheet], [videoUrl, video]] = await page.evaluate(() => window.posts);
   expect(JSON.parse(sheet.variants[0]).map(v => v.options)).toEqual([...['S', 'M', 'L', 'XL'].map(Taille => ({ Couleur: 'Bordeaux', Taille })), ...['M', 'L'].map(Taille => ({ Couleur: 'Bleu nuit', Taille }))]);
@@ -237,13 +237,84 @@ test('Rien ne se perd : brouillon toujours proposé, ce qui manque est dit, la f
   await expect(page.locator('.tv-started')).toBeHidden();
 });
 
+test('Atelier partagé : brouillon repris sur un autre appareil, sortie Hub ou Local choisie à la fin, rien d’écrasé', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const store = { drafts: {}, files: {}, created: [], fail: false };
+  const exits = [{ key: 'HUB', label: 'Hub', can_finish: true, currencies: ['AED', 'EUR'], base: '/api/admin/workspaces/catalog/product-sheet', review_base: '/api/admin/workspaces/catalog/to-validate' },
+    { key: 'CG', label: 'Local · Congo', can_finish: false, currencies: ['XAF'], base: '/api/market-delegation/markets/CG/local-products', review_base: null }];
+  const form = { currencies: ['AED', 'EUR'], shelves: [{ category: 'maison', category_label: 'Maison', subcategory: 'deco', label: 'Déco' }], suppliers: [{ id: 's1', name: 'Deira', used: true, currency: 'AED' }] };
+  await page.route('http://fiche.test/**', async r => {
+    const q = r.request(), path = new URL(q.url()).pathname, json = (body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    const m = path.match(/^\/api\/product-sheet-drafts(?:\/([^/]+))?(?:\/(?:files\/)?([^/]+))?$/);
+    if (path === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><main><div id="host"></div></main>' });
+    if (path.startsWith('/js/')) return r.fulfill({ path: join(base, path.slice(4)) });
+    if (path.endsWith('/form')) return json(form);
+    if (path.endsWith('/suggest')) return json({ facts: [] });
+    if (path.endsWith('/to-validate')) return json({ counts: { todo: 0, done: 0 }, items: [] });
+    if (path.endsWith('/product-sheet')) { store.created.push(q.postData().includes('name="price"')); return json({ result: { status: 'TO_APPROVE', product_ref: 'KPR-1' } }, 201); }
+    if (!m) return json({});
+    const [, id, file] = m;
+    if (id === 'destinations') return json({ destinations: exits });
+    if (!id) return json({ drafts: Object.values(store.drafts).map(d => ({ id: d.id, name: d.payload.fields.name, updated_at: new Date().toISOString(), mine: true, destination: d.destination, photos: Object.keys(store.files[d.id] || {}).length })) });
+    const draft = store.drafts[id], files = store.files[id] ||= {};
+    if (file) { if (q.method() === 'POST') { files[file] = q.postDataBuffer(); return json({ ok: true }); } if (q.method() === 'DELETE') { delete files[file]; return json({ ok: true }); } return r.fulfill({ contentType: 'image/png', body: PNG }); }
+    if (q.method() === 'DELETE') { delete store.drafts[id]; delete store.files[id]; return json({ ok: true }); }
+    if (q.method() === 'GET') return json({ id, revision: draft.revision, destination: draft.destination, payload: draft.payload, files: Object.keys(files).map(key => ({ key, name: key + '.png', type: 'image/png' })) });
+    const { revision, destination, ...payload } = q.postDataJSON();
+    if (draft && draft.revision !== revision) return json({ error: 'Cette fiche a été modifiée ailleurs.' }, 409);
+    store.drafts[id] = { id, destination, payload, revision: (revision || 0) + 1 };
+    return json({ id, revision: store.drafts[id].revision });
+  });
+  const visit = async () => { await page.goto('http://fiche.test/'); await page.addStyleTag({ content: readFileSync(join(base, 'transaction-forms.css'), 'utf8').replace(/@import[^;]+;/g, '') }); await page.addScriptTag({ url: '/js/to-validate.js' }); await page.evaluate(() => window.V44ToValidate.mount(document.querySelector('#host'), {})); };
+  const wipe = () => page.evaluate(() => new Promise(ok => { const q = indexedDB.deleteDatabase('komerce-fiches'); q.onsuccess = q.onerror = q.onblocked = () => ok(); }));
+  const only = () => Object.values(store.drafts)[0];
+  await visit();
+  await page.getByRole('button', { name: '+ Nouvelle fiche' }).click();
+  await page.getByLabel('Nom commercial').fill('Kasaka');
+  await page.locator('[data-files=photos]').setInputFiles([image('kasaka.png')]);
+  await rubrique(page, 'Fournisseur');
+  await page.getByLabel(/Prix d’achat, une pièce/).fill('45');
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Brouillon enregistré. Vous le retrouverez sur tout appareil.')).toBeVisible();
+  expect(store.created).toEqual([]);
+  // Un autre appareil : navigateur vide.
+  await wipe(); await visit();
+  await expect(page.locator('.tv-started')).toContainText('Kasaka'); await expect(page.locator('.tv-started')).toContainText('1 photo · Hub');
+  await page.getByRole('button', { name: 'Reprendre Kasaka' }).click();
+  await rubrique(page, 'Fournisseur'); await expect(page.getByLabel(/Prix d’achat, une pièce/)).toHaveValue('45');
+  // Sortie locale : la fiche suit, le vendeur devient un nom, le prix en AED ne devient jamais des XAF.
+  await page.getByLabel('Publier par').selectOption('CG');
+  await expect(page.getByRole('button', { name: 'Transmettre au responsable' })).toBeVisible();
+  await expect(page.getByLabel('Nom commercial')).toHaveValue('Kasaka');
+  await rubrique(page, 'Fournisseur'); await expect(page.getByLabel(/Prix d’achat, une pièce/)).toHaveValue('');
+  expect(only()).toMatchObject({ destination: 'CG', payload: { fields: { supplier_name: 'Deira', supplier_id: '', price: '' } } });
+  await page.getByRole('button', { name: 'Transmettre au responsable' }).click();
+  await expect(page.getByText('Fiche transmise · Local · Congo.')).toBeVisible();
+  expect(store.created).toEqual([]);
+  // Retour au Hub : le même vendeur est reconnu, la création supprime le brouillon.
+  await page.getByRole('button', { name: 'Reprendre Kasaka' }).click();
+  await page.getByLabel('Publier par').selectOption('HUB');
+  await rubrique(page, 'Fournisseur'); await expect(page.getByLabel('Acheté à')).toHaveValue('s1');
+  // Un collègue l'a modifiée entre-temps : son travail n'est pas écrasé.
+  only().revision += 5;
+  await page.getByLabel('Nom commercial').evaluate(n => { n.value = 'Écrasement'; n.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.getByText(/modifiée ailleurs/).last()).toBeVisible();
+  expect(only().payload.fields.name).toBe('Kasaka');
+  await page.locator('.tv-sheet-dialog .tv-back').click();
+  await page.getByRole('button', { name: 'Reprendre Kasaka' }).click();
+  await page.locator('select[name=shelf]').selectOption('maison|deco');
+  await page.getByRole('button', { name: 'Créer la fiche' }).click();
+  await expect(page.getByText(/Brouillon enregistré. Complétez|Fiche créée/).first()).toBeVisible();
+  expect([store.created.length, Object.keys(store.drafts).length]).toEqual([1, 0]);
+});
+
 test('Brouillon local : même fiche, sans achat ni facture', async ({page})=>{
   await open(page,{'local-products/form':FORM,'local-products/suggest':{shelf:{category:'maison',subcategory:'deco',origin:'glossaire'},facts:[pic]},'price_state=undecided':{ready_to_sell:{pagination:{total:0},items:[]}},'local-products/review':{counts:{todo:1},items:[{product_ref:'KPR-DRAFT',name:'Panier'}]},'local-products':{ok:true,result:{status:'TO_APPROVE',draft_only:true,product_ref:'KPR-DRAFT'}}},'mountMarket');
-  await page.getByRole('button',{name:'+ Produit local'}).click();
+  await page.getByRole('button',{name:'+ Nouvelle fiche'}).click();
   await page.locator('[data-files=photos]').setInputFiles([image('draft.png')]);
   await page.getByLabel('Nom commercial').fill('Panier');
   await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
-  await page.getByRole('button',{name:'Enregistrer le brouillon'}).click();
+  await page.getByRole('button',{name:'Créer le produit local'}).click();
   await expect(page.getByText(/Brouillon enregistré/)).toBeVisible();
   const sent=await page.evaluate(()=>window.sent);expect(sent.draft_only).toEqual(['true']);expect(sent.price).toBeUndefined();expect(sent.quantity).toBeUndefined();expect(sent.proof).toBeUndefined();expect(sent.proofs).toBeUndefined();
 });
@@ -336,8 +407,8 @@ test('Responsable Hub : reprise directe de l’offre, même référence, un seul
 });
 test('Responsable Hub : création brouillon et accès direct à son offre, aucun achat forcé',async({page})=>{
  await open(page,{'/product-sheet/form':{...FORM,currencies:['AED','EUR']},'/product-sheet/suggest':{shelf:{category:'maison',subcategory:'deco',origin:'glossaire'},facts:[pic]},'/product-sheet/KPR-NEW/purchase':{currency:'AED',currencies:['AED','EUR'],offers:[{id:'k',label:'Modèle unique'}]},'/product-sheet':{result:{status:'TO_APPROVE',draft_only:true,product_ref:'KPR-NEW'}}},'mountHub');
- await page.getByRole('button',{name:'+ Produit Hub'}).click();await page.locator('[data-files=photos]').setInputFiles([image('draft.png')]);await page.getByLabel('Nom commercial').fill('Panier');await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
- await page.getByRole('button',{name:'Enregistrer le brouillon'}).click();await expect(page.getByRole('dialog')).toContainText('KPR-NEW');await expect(page.getByRole('button',{name:'Enregistrer l’offre Hub'})).toBeEnabled();
+ await page.getByRole('button',{name:'+ Nouvelle fiche'}).click();await page.locator('[data-files=photos]').setInputFiles([image('draft.png')]);await page.getByLabel('Nom commercial').fill('Panier');await expect(page.getByLabel('Rayon')).toHaveValue('maison|deco');
+ await page.getByRole('button',{name:'Créer la fiche'}).click();await expect(page.getByRole('dialog')).toContainText('KPR-NEW');await expect(page.getByRole('button',{name:'Enregistrer l’offre Hub'})).toBeEnabled();
  expect(await page.evaluate(()=>window.writes)).toEqual([]);const sent=await page.evaluate(()=>window.sent);expect(sent.draft_only).toEqual(['true']);expect(sent.price).toBeUndefined();
 });
 
@@ -406,11 +477,11 @@ test('Responsable au téléphone : miniature réelle, brouillon local enregistr�
   await expect(page.locator('.tv-compact-row')).toHaveCount(2);
   await expect.poll(() => page.locator('[data-product-ref="KPR-1"] .tv-thumb img').evaluate(n => n.naturalWidth)).toBe(1);
   await expect(page.locator('[data-product-ref="KPR-2"] .tv-thumb')).toHaveAttribute('data-missing', '');
-  await page.getByRole('button', { name: '+ Produit local' }).click();
+  await page.getByRole('button', { name:'+ Nouvelle fiche' }).click();
   await page.getByLabel('Nom commercial').fill('Panier');
   await page.getByLabel('Rayon').selectOption('maison|deco');
   await page.locator('[data-files=photos]').setInputFiles([image('a.png')]);
-  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await page.getByRole('button', { name: 'Créer le produit local' }).click();
   await expect(page.getByText(/Brouillon enregistré/)).toBeVisible();
   expect((await page.evaluate(() => window.sent)).photos).toEqual(['photo-1.webp']);
 });

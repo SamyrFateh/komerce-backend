@@ -287,4 +287,4 @@ async function receive(actor, productId, body = {}, key) {
   });
 }
 
-module.exports = { readForm, suggest, create, read, receive, readDraftPurchase, completeDraftPurchase, listHubDraftPurchases, readHubDraftPurchase, completeHubDraftPurchase };
+module.exports = { CENTRAL_CURRENCIES, readForm, suggest, create, read, receive, readDraftPurchase, completeDraftPurchase, listHubDraftPurchases, readHubDraftPurchase, completeHubDraftPurchase };

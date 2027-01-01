@@ -2017,3 +2017,5 @@ html[data-v44-physical-post="relay"] #app :is(input:not([type="hidden"], [type="
 [data-v44-receipt-card]>label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px}
 [data-v44-receipt-card] #v43ReceiptProof{flex:1 1 240px;min-height:44px;font-size:16px}
 [data-v44-receipt-card]>button{min-height:48px;width:100%;max-width:420px}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-sheet-footer .tv-exit{display:inline-flex;align-items:center;gap:8px;margin-right:auto;font-size:13px;font-weight:600}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-sheet-footer .tv-exit select{width:auto;min-height:44px}

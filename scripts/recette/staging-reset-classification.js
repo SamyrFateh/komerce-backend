@@ -70,6 +70,8 @@ const ENTRIES = [
   R('catalog_product_quality_notes', 'observations SAV et qualité historisées, purgées avec les produits de recette'),
   V('catalog_sheet_revisions', 'historique et brouillons des fiches, enfants des produits de recette, conservés en activity'),
   V('catalog_sheet_revision_media', 'médias privés des révisions catalogue, conservés en activity'),
+  V('product_sheet_drafts', 'fiches produit commencées, conservées en activity avec le catalogue'),
+  V('product_sheet_draft_files', 'photos et justificatifs privés des fiches commencées, conservés en activity'),
   V('economic_sku_rail_selection_events', 'retraits versionnes des variantes de recette, purges avec leurs SKU hors mode activity'),
   R('catalog_product_sale_holds', 'gel qualité de produits de recette, purgé sans toucher les référentiels globaux'),
   R('relay_product_return_receipts', 'preuves de retour SAV des commandes de recette, purgeables avec les litiges de test'),
@@ -234,8 +236,8 @@ const FIXTURE_ROOT_TABLES = Object.freeze(['users', 'relais', 'partners']);
 const ACTIVITY_PRESERVED_GROUPS = Object.freeze({
   catalogue: `products product_skus product_variants product_attributes product_suppliers product_content_profile product_content_sections
     product_sku_physical_codes catalog_field_overrides catalog_field_sync_state catalog_enrichment_runs catalog_publication_decision_audit
-    catalog_stock_sync_state catalog_product_sale_holds catalog_sheet_revisions local_stock local_stock_variants supplier_local_offers local_stock_economic_lots`,
-  medias: 'catalog_sheet_revision_media catalog_media catalog_media_recovery_audit catalog_media_visual_fr_reviews product_sku_media',
+    catalog_stock_sync_state catalog_product_sale_holds catalog_sheet_revisions product_sheet_drafts local_stock local_stock_variants supplier_local_offers local_stock_economic_lots`,
+  medias: 'catalog_sheet_revision_media product_sheet_draft_files catalog_media catalog_media_recovery_audit catalog_media_visual_fr_reviews product_sku_media',
   prix: `product_market_exposure product_market_price_drafts product_market_price_draft_events economic_sku_rail_selection_events pricing_strategies pricing_strategy_history
     price_history competitor_prices market_price_observations market_price_observation_events`,
   sourcing: `supplier_catalog_imports supplier_catalog_sync_checkpoints supplier_catalog_import_rejections import_runtime_runs
