@@ -11,12 +11,13 @@ test('rapprochement fournisseur sur chaque fait, devise, sens et pièce ; aucune
 
 test('rapprochement d’un marché CFA affiché en XAF ; les Comores restent en KMF ; le verdict ne change pas',async()=>{
  const build=()=>({ok:false,checks:[{name:'order_payments_origin_kmf',label:'Encaissements (KMF)',journal:0,source:750,ok:false},{name:'movements_without_provenance',label:'Sans provenance',journal:0,source:0,ok:true}]});
- const spy=jest.spyOn(require('../../services/cash-native-amounts'),'project').mockResolvedValue(['0','1000']);
+ const fx=require('../../services/fx-authority');
+ const spy=jest.spyOn(fx,'convertMany').mockResolvedValue([{amount:'0'},{amount:'1000'}]);
  const cm=await reporting.localizeChecks(build(),'XAF');
  expect(cm.checks[0]).toMatchObject({label:'Encaissements (XAF)',journal:0,source:1000,ok:false});
  expect(cm.checks[1]).toMatchObject({label:'Sans provenance',journal:0,source:0});
  expect((await reporting.localizeChecks(build(),'KMF')).checks[0]).toMatchObject({label:'Encaissements (KMF)',source:750});
- spy.mockResolvedValue(null);
+ spy.mockRejectedValue(new fx.FxError('fx_parity_missing','parité absente'));
  expect((await reporting.localizeChecks(build(),'XAF')).checks[0].source).toBeNull();
  spy.mockRestore();
 });

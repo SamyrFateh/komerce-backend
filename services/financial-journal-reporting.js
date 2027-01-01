@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        market_id, period, financial_movements
  * @outputs       journal_summary, source_reconciliation
- * @depends       services/financial-journal.js, services/cash-native-amounts.js
+ * @depends       services/financial-journal.js, services/fx-authority.js
  * @used-by       routes/admin-finance-accounting-workspace.js, services/dashboard-commerce.js, services/dashboard-finance-canonical.js, services/signal-service.js
  * @used-by-note  finance projections, accounting workspace
  * @db-read       financial_movements, financial_movement_documents, orders, refunds, supplier_payment_settlements, supplier_execution_payments, purchase_orders, order_item_real_cost_allocations
@@ -344,14 +344,19 @@ async function reconcileWithSources(client, scope = {}) {
 
 /** Contrôles calculés sur la base KMF, affichés dans la monnaie du marché (XAF au CM/CG). Le verdict reste celui de la base. */
 async function localizeChecks(result, currency) {
-  const nativeAmounts = require('./cash-native-amounts');
-  if (nativeAmounts.isLedger(currency)) return result;
+  if (!currency || currency === 'KMF') return result;
+  const fx = require('./fx-authority');
   const based = result.checks.filter(check => check.name.endsWith('_kmf'));
-  const values = await nativeAmounts.project(based.flatMap(check => [check.journal, check.source]), currency);
+  let values = null;
+  try {
+    values = await fx.convertMany({ amounts: based.flatMap(check => [String(check.journal), String(check.source)]), from: 'KMF', to: currency });
+  } catch (error) {
+    if (!(error instanceof fx.FxError)) throw error;
+  }
   based.forEach((check, i) => {
     check.label = check.label.replace('(KMF)', `(${currency})`);
-    check.journal = values ? Number(values[i * 2]) : null;
-    check.source = values ? Number(values[i * 2 + 1]) : null;
+    check.journal = values ? Number(values[i * 2].amount) : null;
+    check.source = values ? Number(values[i * 2 + 1].amount) : null;
   });
   return result;
 }
