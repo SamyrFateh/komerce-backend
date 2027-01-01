@@ -1267,14 +1267,14 @@ Colonnes ajoutées au glossaire Catalogue (migration 517, intended_migration_sch
 
 <!-- /schema-pending -->
 
-<!-- schema-pending: product_sheet_drafts (migration 526) -->
+<!-- schema-pending: product_sheet_drafts (migration 527) -->
 ### Fiches produit commencees (intended_migration_schema)
 
 `product_sheet_drafts` garde une saisie incomplete hors du catalogue : contenu, version, auteur et sortie (`destination_market_id` NULL = Hub). Supprimee une fois la fiche creee.
 
 <!-- /schema-pending -->
 
-<!-- schema-pending: product_sheet_draft_files (migration 526) -->
+<!-- schema-pending: product_sheet_draft_files (migration 527) -->
 ### Fichiers des fiches commencees (intended_migration_schema)
 
 `product_sheet_draft_files` garde photos et justificatifs en base, prives ; la video va au stockage media.
