@@ -126,9 +126,9 @@
     const r = s.refunds;
     return panel('Remboursements finalisés · 30 jours', r
       ? '<p class="muted">Événements de remboursement finalisés · ' + day(r.from) + ' au ' + day(r.to)
-        + (r.timezone ? ' · ' + esc(r.timezone) : '') + '. Montants de diagnostic KMF du serveur, pas des montants natifs du payeur.</p>'
-        + '<div class="grid">' + kpi('Nombre finalisé', esc(r.count)) + kpi('Total finalisé (base KMF)', mon(r.total)) + '</div>'
-        + tbl(['Commande', 'Montant (base KMF)', 'Mode', 'Finalisé'], r.rows.map(x => [orderLink(s,x.order), mon(x.amount), esc(x.method), day(x.at)]))
+        + (r.timezone ? ' · ' + esc(r.timezone) : '') + '. Montants en ' + esc(r.currency) + ' calculés par le serveur, pas des montants natifs du payeur.</p>'
+        + '<div class="grid">' + kpi('Nombre finalisé', esc(r.count)) + kpi('Total finalisé (' + esc(r.currency) + ')', mon(r.total)) + '</div>'
+        + tbl(['Commande', 'Montant (' + esc(r.currency) + ')', 'Mode', 'Finalisé'], r.rows.map(x => [orderLink(s,x.order), mon(x.amount), esc(x.method), day(x.at)]))
         + '<p class="muted">' + esc(r.rows.length) + ' sur ' + esc(r.count) + ' remboursements finalisés · 20 derniers maximum.</p>'
       : np('lecture des remboursements finalisés indisponible pour ce marché.'));
   }
