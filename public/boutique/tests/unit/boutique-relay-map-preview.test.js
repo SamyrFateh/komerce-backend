@@ -16,6 +16,7 @@ jest.mock('../../js/b-store.js', () => ({
   $: jest.fn(), $$: jest.fn(() => []), CART_VERSION: 1, PAGE_SIZE: 24,
 }));
 jest.mock('../../js/b-utils.js', () => ({
+  ratesReady: jest.fn(() => null),
   optimizeImgUrl: mockNoop, sanitize: mockNoop, promoImgUrl: mockNoop,
   renderProductCarousel: mockNoop, bindCarouselDots: mockNoop, detectCurrency: mockNoop,
   fmt: mockNoop, fmtPrice: mockNoop, productEmoji: mockNoop, genIdempotencyKey: mockNoop,
