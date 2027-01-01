@@ -94,19 +94,6 @@
       cash: [], hold: {}, legacy: false };
   }
   // Relay session balances and remittances, not central accounting.
-  function relayCustody(s) {
-    const w=s.workspace;
-    if(s.role!=='agent_relais'||!w?.relayScoped||w.market!==s.market)return panel('Garde cash',np('lecture du relais non fournie.'));
-    const movements=w.transfers.map(t=>{
-      const proof=[t.proof?'<p>Justificatif : '+esc(t.proof)+'</p>':'',t.refusal?'<p>Motif : '+esc(t.refusal)+'</p>':'',
-        '<p>Remettant : '+esc(t.from||'—')+'</p><p>Destinataire : '+esc(t.to||t.destination||'—')+'</p>'].join('');
-      return [esc(t.ref||'—'),day(t.at),st(t.status),mon(t.amount),mon(t.received),
-        '<details class="v44-cash-proof"><summary>Justificatif</summary>'+proof+'</details>'];
-    });
-    return panel('Espèces sous ma garde','<div class="grid v44-relay-balance">'+kpi('Vous détenez',mon(w.summary.held),'')+'</div>')+
-      panel('Mes remises et mouvements',tbl(['Référence','Date','État','Déclaré','Reçu','Détail'],movements))+
-      '<p class="muted v44-cash-proof">Une remise déclarée reste sous votre garde jusqu’à son acceptation.</p>';
-  }
   const ROLES = { agent_relais:'Agent relais', agent_hub:'Agent Hub', agent_transitaire:'Transitaire', market_operator:'Responsable de marché', finance:'Finance', admin:'Direction' };
   function holdersTable(w) {
     return tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(ROLES[h.role] || h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour']));
@@ -209,7 +196,7 @@
     'Journal & pièces': journal,
     'Détail PSP': (s, period) => (s.rights.central ? panel('Détail · transactions PSP', pspBody(s, period, components.simpleTable || simpleTableLocal, ['Capture', 'Devise', 'État', 'Montant Komerce EUR', 'Montant PSP EUR', 'Date'])) : panel('Détail · transactions PSP', np('réservées à la finance centrale.'))),
     'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
-    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="panel" data-v43-finance-legacy="custody"'+(s.v44Post&&['finance','agent_relais'].includes(s.role)?' open':'')+'><summary>'+(s.v44Post&&['finance','agent_relais'].includes(s.role)?'Remises de garde':'Autres actions — remises')+'</summary><div id="v43-custody-actions"><p class="muted">Ouvrez ce panneau pour lire les habilitations de garde.</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
+    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="v43-cash-post" data-v43-finance-legacy="custody" open><summary hidden>Remises</summary><div id="v43-custody-actions"><p class="muted">Lecture de la caisse…</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
     'Détail des rapprochements': rapprochements,
     'Gérer les remboursements': refundWorkspace,
     'Détail de la refacturation': factures,
@@ -399,17 +386,16 @@
     }
     if (shell && ['admin','market_operator'].includes(s.role)) return renderSupervision(el, s, tab, period, ref, heading.replace('<span class="pill">30 jours</span>', '').replace(/<\/div>\s*$/, ref.context() + '</div>'));
     const relayScopedCash=shell&&s.role==='agent_relais'&&s.workspace?.relayScoped===true&&s.market!=='ALL';
-    const body = relayScopedCash&&tab==='Garde cash' ? components.tabs(TABS,tab)+relayCustody(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
+    // Caisse du relais : une seule page, ce que je détiens, à qui je le remets, ce que j'ai remis.
+    const body = relayScopedCash&&tab==='Garde cash' ? components.tabs(TABS,tab)+DETAILS['Gérer les remises'](s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     const scopeNote=s.workspace?.relayScoped?'<p class="muted">Les espèces affichées sont celles que vous détenez.</p>':'';
     const context = post ? '<section class="panel" data-v44-finance-post><strong>' + esc(post.title) + ' · ' + esc(tab) + '</strong><p class="muted">' + esc(post.description) + '</p></section>' : '';
     const relayCashPost = shell && s.role === 'agent_relais';
-    const relayActions = relayCashPost && s.workspace?.relayScoped === true && s.market !== 'ALL'
-      ? '<nav class="tabs" aria-label="Actions de caisse relais"><button type="button" data-tab="Garde cash"'+(tab==='Garde cash'?' aria-current="page" class="on"':'')+'>Garde & mouvements</button><button type="button" data-tab="Gérer les remises"'+(tab==='Gérer les remises'?' aria-current="page" class="on"':'')+'>Gérer les remises</button></nav>' : '';
-    el.innerHTML = heading + ref.context() + scopeNote + (relayScopedCash?'':context) + relayActions + body;
+    el.innerHTML = heading + ref.context() + scopeNote + (relayScopedCash?'':context) + body;
     if(relayCashPost){
       const title=el.querySelector('h1');
       if(title){title.textContent='Caisse & dépôts';const subtitle=title.parentElement?.querySelector('.sub');if(subtitle)subtitle.textContent='Espèces et remises de ma session';}
-      const nativeTabs=relayActions?[...el.querySelectorAll(':scope > .tabs')].filter(n=>n.getAttribute('aria-label')!=='Actions de caisse relais'):[];
+      const nativeTabs=relayScopedCash?[...el.querySelectorAll(':scope > .tabs')]:[];
       // Synthèse, PSP et rapprochements concernent la direction : le poste du relais garde sa caisse et ses remises.
       for(const row of nativeTabs)row.remove();
     }
@@ -432,8 +418,8 @@
       }
     }
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
-    if (slot) slot.innerHTML = relayActions ? '' : other; else el.innerHTML += other;
+    if (slot) slot.innerHTML = relayScopedCash ? '' : other; else el.innerHTML += other;
   }
-  const api = { render, canOpenOrder, orderLink, relayCustody, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups, supervisionSections, guideFor, RUBRICS };
+  const api = { render, canOpenOrder, orderLink, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing, postContext, financePostGroups, supervisionSections, guideFor, RUBRICS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

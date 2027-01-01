@@ -38795,7 +38795,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 3,
+            "count": 4,
             "files": [
               {
                 "declared": "migrations/208_market_settlement_foundation.sql",
@@ -38810,6 +38810,11 @@
               {
                 "declared": "migrations/466_finance_operation_closures.sql",
                 "resolvedPath": "migrations/466_finance_operation_closures.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/526_settlement_paid_without_request.sql",
+                "resolvedPath": "migrations/526_settlement_paid_without_request.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -38890,7 +38895,7 @@
             ]
           }
         },
-        "totalFiles": 15,
+        "totalFiles": 16,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

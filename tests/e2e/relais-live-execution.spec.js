@@ -172,10 +172,10 @@ test('SAV physique : Chromium agent Relais confirme une reprise puis retrouve la
   expect((await response).status()).toBe(201);
   expect(observations).toEqual([{
     request_id:REQUEST,condition_code:'opened',storage_zone:'A',
-    observation:'Produit E2E reçu au comptoir ; emballage ouvert.',
+    observation:'Article repris au comptoir · Emballage ouvert · Produit E2E reçu au comptoir ; emballage ouvert.',
   }]);
   await expect(slot.locator('[data-relay-return-list]')).toContainText('Reçu · 1 unité(s) · zone A');
-  await expect(slot.locator('[data-relay-return-feedback]')).toContainText('Reprise attestée');
+  await expect(slot.locator('[data-relay-return-feedback]')).toContainText('Article repris et mis de côté');
   await page.reload();
   await expect(page.locator('[data-relay-return-list]')).toContainText('Reçu · 1 unité(s) · zone A');
   await expect(page.locator('[data-relay-return-intake]')).toBeHidden();

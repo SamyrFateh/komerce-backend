@@ -475,6 +475,29 @@
     });
   }
 
+  const readAmount = value => { const raw = String(value ?? '').replace(/[\s\u202f\u00a0]/g, '').replace(',', '.'); return /^\d+(\.\d{1,2})?$/.test(raw) ? Number(raw) : NaN; };
+  /** Le style des cartes d'argent vit avec celui des remboursements ; le poste qui ne l'a pas le charge une fois. */
+  function gestureStyle(doc) {
+    if (!doc.head || doc.querySelector('link[href="/css/refund-desk.css"]')) return;
+    const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = '/css/refund-desk.css'; doc.head.appendChild(link);
+  }
+  /** Un geste d'argent : une carte, ses champs, son bouton. Aucune fenêtre du navigateur ; un oubli se dit sur la carte. */
+  function gestureCard(doc, title) {
+    gestureStyle(doc);
+    const element = text(doc, 'div', 'kmc-cash-gesture', ''), note = text(doc, 'p', 'kmc-cash-gesture-note', '');
+    element.appendChild(text(doc, 'h3', '', title)); note.setAttribute('role', 'alert');
+    const field = (label, control) => { const box = text(doc, 'label', '', label); box.appendChild(control); element.appendChild(box); control.box = box; return control; };
+    const say = message => { note.textContent = message; return null; };
+    return {
+      element, say,
+      input(label, value = '', number = false) { const control = doc.createElement('input'); control.value = value == null ? '' : String(value); control.maxLength = 200; if (number) control.inputMode = 'decimal'; return field(label, control); },
+      select(label, options) { const control = doc.createElement('select'); for (const [value, name] of options) { const option = text(doc, 'option', '', name); option.value = value; control.appendChild(option); } control.value = options[0][0]; return field(label, control); },
+      button(label, action, run) { const button = makeButton(doc, label, action); button.addEventListener('click', () => { say(''); return run(button); }); element.appendChild(button); element.appendChild(note); return button; },
+      /** Refuser demande un motif : le champ n'apparaît qu'à ce moment. */
+      refuse(label, action, run) { const why = this.input('Pourquoi ?'); why.box.hidden = true; const button = this.button(label, action, target => { if (why.box.hidden) { why.box.hidden = false; why.focus?.(); return null; } const reason = String(why.value || '').trim(); return reason.length < 3 ? say('Dites pourquoi.') : run(target, reason); }); button.className += ' is-secondary'; return button; },
+    };
+  }
+
   function pickOne(context, label, options) {
     if (!options.length) return null;
     const lines = options.map((option, index) => `${index + 1}. ${option.label}`).join('\n');
@@ -490,36 +513,36 @@
     const isRecipient = (custody.recipients || []).some(row => String(row.user_id) === String(user.id));
     if (context.secureCash && !context.actions.declare) return;
     if (user.role !== 'agent_relais' && !isHolder && !isRecipient) return;
-    const slot = createSection(rootNode, ui, 'Remettre des espèces', 'Le remettant est la session authentifiée. La déclaration ne décharge personne : la garde ne change qu’à l’acceptation du destinataire ; seule une réception finale prouvée et contrôlée clôt.');
-    const button = makeButton(doc, 'Déclarer une remise', 'create-cash-deposit');
-    slot.appendChild(button);
-    button.addEventListener('click', async () => {
-      const recipients = (custody.recipients || []).filter(row => String(row.user_id) !== String(user.id))
-        .map(row => ({ label: `${row.full_name} (personne habilitée)`, body: { recipient_user_id: row.user_id } }));
-      const destinations = (custody.destinations || []).filter(row => row.status === 'ACTIVE')
-        .map(row => ({ label: `${row.label} · ${DESTINATION_KIND_LABELS[row.kind] || row.kind} (destination finale, ${row.currency})`, body: { destination_id: row.id }, currency: row.currency }));
-      const target = pickOne(context, 'À qui remettre ? (numéro)', [...recipients, ...destinations]);
-      if (!target) return;
-      const defaultCurrency = target.currency || 'XAF';
-      const currency = (context.prompt('Devise du montant', defaultCurrency) || '').trim().toUpperCase();
-      if (!currency) return;
-      const amount = context.prompt(`Montant annoncé (${currency})`);
-      if (!amount) return;
-      const reference = context.prompt('Référence du reçu / de la transaction (optionnel)', '') || '';
-      const legacyRef = context.prompt('Remise historique à régulariser (référence, optionnel)', '') || '';
-      await runAction(context, button, {
+    const solo = custody.solo === true, currency = payload.local_currency || payload.scope?.currency || 'KMF';
+    const targets = [
+      ...(custody.recipients || []).filter(row => String(row.user_id) !== String(user.id)).map(row => ({ label: row.full_name, body: { recipient_user_id: row.user_id }, currency })),
+      ...(custody.destinations || []).filter(row => row.status === 'ACTIVE').map(row => ({ label: `${row.label} · ${DESTINATION_KIND_LABELS[row.kind] || row.kind}`, body: { destination_id: row.id }, currency: row.currency || currency, final: true })),
+    ];
+    const slot = createSection(rootNode, ui, 'Remettre des espèces', 'L’argent reste sous votre responsabilité jusqu’à ce que le destinataire confirme l’avoir reçu.');
+    if (!targets.length) { slot.appendChild(text(doc, 'p', 'kmc-workspace-empty', 'Personne ne peut encore recevoir d’espèces sur ce marché. La direction doit désigner une personne ou un compte de dépôt.')); return; }
+    const legacy = custody.legacy_to_regularize || [], held = (withCurrency(payload).custody.holders || []).find(row => String(row.holder_id) === String(user.id));
+    if (!held) { slot.appendChild(text(doc, 'p', 'kmc-workspace-empty', 'Vous ne détenez pas d’espèces : rien à remettre.')); return; }
+    const form = gestureCard(doc, `Vous détenez ${cash(held, 'balance_kmf')}`);
+    const to = form.select('À qui', targets.map((target, index) => [String(index), target.label])), amount = form.input(`Somme remise (${currency})`, '', true);
+    const reference = form.input('N° du reçu ou du bordereau' + (solo && targets.some(target => target.final) ? '' : ' (facultatif)'));
+    const old = legacy.length ? form.select('Ancienne remise à régulariser', [['', 'Aucune'], ...legacy.map(row => [row.deposit_ref, row.deposit_ref])]) : null;
+    form.button('Je remets cette somme', 'create-cash-deposit', async button => {
+      const target = targets[Number(to.value || 0)], sum = readAmount(amount.value), paper = String(reference.value || '').trim();
+      if (!(sum > 0)) return form.say('Indiquez la somme remise.');
+      // « Seul », vers un compte : le bordereau suffit, la réception et le contrôle suivent sans second formulaire.
+      const alone = solo && target.final;
+      if (alone && paper.length < 3) return form.say('Indiquez le numéro du bordereau de dépôt.');
+      const sent = await runAction(context, button, {
         url: endpointFor(context.marketCode, 'deposits'),
-        body: {
-          ...target.body,
-          declared_amount: Number(amount),
-          declared_currency: currency,
-          reference: reference || undefined,
-          regularizes_deposit_ref: legacyRef || undefined,
-        },
-        confirmMessage: `Annoncer ${amount} ${currency} ? La garde ne change qu’à l’acceptation.`,
-        successMessage: 'Remise annoncée : en attente de la réponse du destinataire.',
+        body: { ...target.body, declared_amount: sum, declared_currency: target.currency, reference: paper || undefined, regularizes_deposit_ref: old?.value || undefined },
+        successMessage: alone ? 'Dépôt enregistré.' : 'Remise annoncée : en attente de la réponse du destinataire.',
       });
+      if (!alone || !context.secureCash || !sent?.deposit_ref) return;
+      const step = (verb, body, successMessage) => runAction(context, {}, { url: endpointFor(context.marketCode, `custody/${encodeURIComponent(sent.deposit_ref)}/${verb}`), body, successMessage });
+      const got = await step('receipt', { outcome: 'received', received_amount: sum, proof_ref: paper }, 'Dépôt enregistré.');
+      if (got?.received_kmf > 0) await step('control', { controlled_kmf: got.received_kmf }, 'Dépôt enregistré et clôturé.');
     });
+    slot.appendChild(form.element);
   }
 
   // Presentation of documented codes only. The original codes remain visible,
@@ -616,88 +639,54 @@
     CONTROL_REJECTED: 'Contrôle négatif — rien de clôturé',
   };
 
-  function showStatus(cell, message) {
-    let status = cell.querySelector('[role="alert"]');
-    if (!status) { status = text(cell.ownerDocument, 'div', 'kmc-workspace-error', ''); status.setAttribute('role', 'alert'); cell.appendChild(status); }
-    status.textContent = message;
-  }
-
-  function transferActions(doc, context, row) {
-    const cell = doc.createElement('td');
-    const user = context.user || {};
-    const act = (label, action, suffix, body, confirmMessage, successMessage) => {
-      const button = makeButton(doc, label, action);
-      button.addEventListener('click', () => runAction(context, button, {
-        url: endpointFor(context.marketCode, `custody/${encodeURIComponent(row.deposit_ref)}/${suffix}`),
-        body, confirmMessage, successMessage,
-      }));
-      cell.appendChild(button);
-    };
-    const prompt = context.prompt || (() => null);
-    const canReceive = row.state === 'DECLARED' && String(row.recipient_user_id) === String(user.id);
-    const canProve = row.state === 'AWAITING_PROOF' && String(row.remitter_id) !== String(user.id);
+  /** Ce que la personne connectée doit faire sur cette remise, sinon rien. */
+  function transferGesture(doc, context, row) {
+    const user = context.user || {}, solo = context.solo === true, mine = value => String(value) === String(user.id), other = value => solo || !mine(value);
+    const post = (button, verb, body, successMessage) => runAction(context, button, { url: endpointFor(context.marketCode, `custody/${encodeURIComponent(row.deposit_ref)}/${verb}`), body, successMessage });
+    const final = row.movement_kind === 'FINAL', where = row.destination_label || 'le compte';
+    const canReceive = row.state === 'DECLARED' && mine(row.recipient_user_id), canProve = row.state === 'AWAITING_PROOF' && other(row.remitter_id);
     if ((canReceive || canProve) && (!context.secureCash || context.actions.receive)) {
-      const receive = makeButton(doc, 'Enregistrer la réception', 'record-custody-receipt');
-      receive.addEventListener('click', () => {
-        const amount = prompt(`Montant réellement reçu (${row.declared_currency}) — annoncé : ${row.declared_amount}`, row.declared_amount);
-        if (!amount) return;
-        const proof = row.movement_kind === 'FINAL' ? prompt('Référence de la preuve (relevé, reçu bancaire, transaction)') : (prompt('Référence du reçu (optionnel)', '') || undefined);
-        if (row.movement_kind === 'FINAL' && !proof) return;
-        runAction(context, receive, {
-          url: endpointFor(context.marketCode, `custody/${encodeURIComponent(row.deposit_ref)}/receipt`),
-          body: { outcome: 'received', received_amount: Number(amount), proof_ref: proof },
-          confirmMessage: `Confirmer avoir reçu ${amount} ${row.declared_currency} ? La responsabilité vous est transférée à hauteur du montant reçu.`,
-          successMessage: 'Réception enregistrée.',
-        });
+      const card = gestureCard(doc, final ? `Vérifier le dépôt de ${row.remitter_name || 'l’agent'} sur ${where}` : `${row.remitter_name || 'Un collègue'} vous remet ${formatNumber(row.declared_amount)} ${row.declared_currency}`);
+      const amount = card.input(`Somme ${final ? 'arrivée' : 'reçue et comptée'} (${row.declared_currency})`, Number(row.declared_amount), true), proof = card.input(final ? 'N° du bordereau ou de la transaction' : 'N° du reçu (facultatif)');
+      card.button(final ? 'L’argent est arrivé' : 'J’ai reçu et compté', 'record-custody-receipt', button => {
+        const sum = readAmount(amount.value), paper = String(proof.value || '').trim();
+        if (!(sum > 0)) return card.say('Indiquez la somme reçue.');
+        if (final && !paper) return card.say('Indiquez le numéro du bordereau ou de la transaction.');
+        return post(button, 'receipt', { outcome: 'received', received_amount: sum, proof_ref: paper || undefined }, 'Réception enregistrée.');
       });
-      cell.appendChild(receive);
-      const refuse = makeButton(doc, 'Refuser', 'refuse-custody-receipt');
-      refuse.addEventListener('click', () => {
-        const reason = prompt(`Motif du refus pour ${row.deposit_ref}`);
-        if (!reason) return;
-        runAction(context, refuse, {
-          url: endpointFor(context.marketCode, `custody/${encodeURIComponent(row.deposit_ref)}/receipt`),
-          body: { outcome: 'refused', reason },
-          confirmMessage: `Refuser la remise ${row.deposit_ref} ?`,
-          successMessage: 'Remise refusée : la garde reste au remettant.',
-        });
-      });
-      cell.appendChild(refuse);
+      card.refuse(final ? 'Rien n’est arrivé' : 'Refuser', 'refuse-custody-receipt', (button, reason) => post(button, 'receipt', { outcome: 'refused', reason }, 'Remise refusée : l’argent reste sous la responsabilité de celui qui l’a remis.'));
+      return card.element;
     }
-    if (row.state === 'TO_CONTROL' && (!context.secureCash || context.actions.review) && (user.role === 'admin' || user.role === 'market_operator')
-        && String(row.remitter_id) !== String(user.id) && String(row.received_by) !== String(user.id)) {
-      const control = makeButton(doc, 'Contrôler et clôturer', 'control-final-reception');
-      control.addEventListener('click', () => {
-        // La personne compte des billets : elle saisit la devise de la remise. Le taux est celui figé à la déclaration.
-        const native = row.declared_currency && row.declared_currency !== 'KMF' && row.received_net_local != null;
-        const currency = native ? row.declared_currency : 'KMF', counted = native ? row.received_net_local : row.received_net_kmf;
-        const typed = prompt(`Montant contrôlé en ${currency} (reçu : ${counted}) — 0 pour rejeter`, counted);
-        if (typed == null || typed === '') return;
-        const amount = Number(String(typed).replace(/[\s\u202f\u00a0]/g, '').replace(',', '.'));
-        if (!Number.isFinite(amount) || amount < 0 || amount > counted) return void showStatus(cell, `Indiquez un montant entre 0 et ${formatNumber(counted)} ${currency}.`);
-        const reason = amount > 0 ? undefined : prompt('Motif du rejet');
-        if (amount <= 0 && !reason) return;
-        const controlledKmf = amount === Number(counted) ? row.received_net_kmf : native ? Math.round(amount * Number(row.fx_rate_to_kmf) * 100) / 100 : amount;
-        runAction(context, control, {
-          url: endpointFor(context.marketCode, `custody/${encodeURIComponent(row.deposit_ref)}/control`),
-          body: { controlled_kmf: controlledKmf, reason },
-          confirmMessage: `Clôturer ${formatNumber(amount)} ${currency} pour ${row.deposit_ref} ?`,
-          successMessage: amount > 0 ? 'Réception finale contrôlée : circuit clôturé.' : 'Contrôle négatif enregistré.',
-        });
+    if (row.state === 'TO_CONTROL' && (!context.secureCash || context.actions.review) && (user.role === 'admin' || user.role === 'market_operator') && other(row.remitter_id) && other(row.received_by)) {
+      // La personne lit un relevé dans la monnaie de la remise. Le taux est celui figé à la déclaration.
+      const native = row.declared_currency && row.declared_currency !== 'KMF' && row.received_net_local != null;
+      const currency = native ? row.declared_currency : 'KMF', counted = Number(native ? row.received_net_local : row.received_net_kmf);
+      const card = gestureCard(doc, `Contrôler ${formatNumber(counted)} ${currency} sur ${where}`), amount = card.input(`Somme vérifiée (${currency})`, counted, true);
+      card.button('C’est juste, clôturer', 'control-final-reception', button => {
+        const sum = readAmount(amount.value);
+        if (!(sum > 0) || sum > counted) return card.say(`Indiquez une somme entre 1 et ${formatNumber(counted)} ${currency}.`);
+        return post(button, 'control', { controlled_kmf: sum === counted ? Number(row.received_net_kmf) : native ? Math.round(sum * Number(row.fx_rate_to_kmf) * 100) / 100 : sum }, 'Réception finale contrôlée : remise clôturée.');
       });
-      cell.appendChild(control);
+      card.refuse('Ce n’est pas juste', 'reject-final-reception', (button, reason) => post(button, 'control', { controlled_kmf: 0, reason }, 'Contrôle négatif enregistré.'));
+      return card.element;
     }
-    return cell;
+    return null;
   }
 
-  function renderTransfers(slot, doc, context, rows) {
+  /** Ce qui attend la personne passe avant tout tableau. */
+  function renderTransferGestures(host, doc, context, custody) {
+    context.solo = custody?.solo === true;
+    for (const row of custody?.transfers || []) { const card = transferGesture(doc, context, row); if (card) host.appendChild(card); }
+  }
+
+  function renderTransfers(slot, doc, rows) {
     if (!rows.length) {
       slot.appendChild(text(doc, 'div', 'kmc-workspace-empty', 'Aucune remise de garde sur ce marché.'));
       return;
     }
     const table = doc.createElement('table');
     table.className = 'kmc-workspace-table';
-    table.innerHTML = '<thead><tr><th>Remise</th><th>De</th><th>Vers</th><th>Annoncé</th><th>Reçu</th><th>Écart</th><th>Contrôlé</th><th>Preuve</th><th>État</th><th></th></tr></thead>';
+    table.innerHTML = '<thead><tr><th>Remise</th><th>De</th><th>Vers</th><th>Annoncé</th><th>Reçu</th><th>Écart</th><th>Contrôlé</th><th>Preuve</th><th>État</th></tr></thead>';
     const tbody = doc.createElement('tbody');
     rows.forEach(row => {
       const tr = doc.createElement('tr');
@@ -716,7 +705,6 @@
         td.textContent = value || '—';
         tr.appendChild(td);
       });
-      tr.appendChild(transferActions(doc, context, row));
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
@@ -730,6 +718,8 @@
     payload = withCurrency(payload);
     const custody = payload.custody || {};
     const limits = custody.limits || {};
+    // L'agent relais lit ses propres remises ; les tableaux du marché ne sont pas les siens.
+    if (payload.scope?.relay_scoped) { renderTransfers(createSection(rootNode, ui, 'Mes remises', ''), doc, custody.transfers || []); return; }
     // DataTable.render vide son conteneur : un sous-conteneur par tableau, sinon seul le dernier survit.
     const slot = createSection(rootNode, ui, 'Garde des espèces',
       `Qui détient l’argent, depuis quand, à qui le remettre. Délai de garde : ${limits.market_max_days || '—'} jour(s) ; plafond central : ${cash(limits, 'max_holding_kmf')}. Une déclaration ne transfère rien ; aucun transfert intermédiaire ne clôture.`, 'accounting-custody');
@@ -749,7 +739,7 @@
       })),
       emptyText: 'Personne ne détient d’espèces non clôturées.',
     });
-    renderTransfers(slot, doc, context, custody.transfers || []);
+    renderTransfers(slot, doc, custody.transfers || []);
     if (context.user && context.user.role === 'admin' && (!context.secureCash || context.actions.loss) && (custody.holders || []).length) {
       const loss = makeButton(doc, 'Décider une perte (décision centrale)', 'decide-custody-loss');
       loss.addEventListener('click', async () => {
@@ -767,9 +757,9 @@
           successMessage: 'Perte décidée et tracée.',
         });
       });
-      slot.appendChild(loss);
+      loss.className += ' is-secondary'; slot.appendChild(loss);
     }
-    ui.DataTable.render(part(), {
+    if ((custody.legacy_to_regularize || []).length) ui.DataTable.render(part(), {
       columns: [
         { key: 'deposit_ref', label: 'Remise historique vérifiée' },
         { key: 'agent_name', label: 'Agent' },
@@ -909,6 +899,7 @@
     rootNode.appendChild(metrics);
     ui.MetricStrip.render(metrics, { items: metricItems(withCurrency(payload).summary) });
     renderReconciliation(rootNode, ui, doc, payload);
+    renderTransferGestures(rootNode, doc, context, payload.custody);
     renderDepositCreation(rootNode, ui, doc, payload, context);
     renderDeposits(rootNode, ui, doc, payload, context);
     renderCustody(rootNode, ui, doc, payload, context);
@@ -1044,18 +1035,19 @@
         if(transfers.length||deposits.length){
           const exact=doc.createElement('section');exact.className='panel';exact.setAttribute('data-recipe-deposit',targetDeposit);
           exact.appendChild(text(doc,'h2','','Dossier '+targetDeposit));root.appendChild(exact);
-          if(transfers.length)renderTransfers(exact,doc,context,transfers);
+          if(transfers.length){renderTransferGestures(exact,doc,context,{...payload.custody,transfers});renderTransfers(exact,doc,transfers);}
           else renderDeposits(exact,ui,doc,{...payload,deposits},context);
         }else root.appendChild(text(doc,'p','muted','Dossier indisponible dans la lecture autorisée.'));
       }else{
+        renderTransferGestures(root,doc,context,payload.custody);
         renderDepositCreation(root,ui,doc,payload,context);
-        renderDeposits(root,ui,doc,payload,context);
+        if((payload.deposits||[]).length)renderDeposits(root,ui,doc,payload,context);
         renderCustody(root,ui,doc,payload,context);
       }
       root.querySelectorAll('.kmc-workspace-table').forEach(n=>{n.className='table';});
       root.querySelectorAll('.kmc-workspace-table-wrap').forEach(n=>{n.className='sheet';});
       root.querySelectorAll('.kmc-workspace-empty').forEach(n=>{n.className='muted';});
-      controls().forEach(n=>{n.className='primary';n.disabled=context.pending||context.blocked;});
+      controls().forEach(n=>{n.className=String(n.className).includes('is-secondary')?'is-secondary':'primary';n.disabled=context.pending||context.blocked;});
       if(storageError)setFeedback(root,storageError+' · Aucune écriture de garde.','critical');
       else if(central)setFeedback(root,'Une décision centrale est en attente. Ouvrir Contre-écritures de garde pour la résoudre.','critical');
       else if(saved&&targetDeposit){setFeedback(root,'Une opération est déjà conservée. Revenez au poste Finance habituel pour la rapprocher avant toute nouvelle action.','critical');}

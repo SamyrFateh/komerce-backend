@@ -68,7 +68,7 @@ test('« Rien à traiter » se choisit sans phrase, seulement là où l’écran
 });
 
 test('le film d’une commande : étapes dans l’ordre, missions réelles, fichier servi et rien d’autre',()=>{
- expect(R.FILM.length).toBe(14);expect(R.FILM.map(f=>f[0])).toEqual([...R.FILM.map(f=>f[0])].sort((a,b)=>a-b));
+ expect(R.FILM.length).toBe(13);expect(R.FILM.map(f=>f[0])).toEqual([...R.FILM.map(f=>f[0])].sort((a,b)=>a-b));
  for(const [,id] of R.FILM)if(id)expect(R.MISSIONS.find(m=>m.id===id).chapter).toBe('parcours');
  expect(fs.statSync(path.join(root,'public/dashboards/v44/bridge/gestes/commande-complete.mp4')).size).toBeLessThan(6e6);
  const guard=read('middleware/internal-static-guard.js');expect(guard).toContain('commande-complete\\.mp4');expect(guard).not.toMatch(/\.\*\\\.mp4/);
