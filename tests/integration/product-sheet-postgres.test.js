@@ -327,6 +327,16 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     await expect(local.create(direction, { ...five(), supplier_name: `Souk ${tag}`, currency: 'AED' }, { photos: ['https://ik.imagekit.io/test/x.png'] })).rejects.toMatchObject({ status: 409 });
   });
 
+  test('la saisie fait foi : rayon et description gardés même si la douane est reconnue dès l’import ; le Hub n’est pas proposé comme vendeur', async () => {
+    const direction = { actorUserId: id.user, actorRole: 'admin' }, text = 'Ensemble brodé avec son voile. Se porte aux mariages, trois pièces';
+    await db.query('INSERT INTO customs_categories (key, label, default_weight_kg, classification_terms) VALUES ($1, $2, 0.5, $3::jsonb) ON CONFLICT (key) DO NOTHING', ['t-kazaka', 'Habits', '{"kazaka":20}']);
+    const made = await local.create(direction, { ...five(), name: `Kazaka ${tag}`, supplier_name: `Atelier kazaka ${tag}`, price: '40', currency: 'EUR', description: text }, { photos: [`https://ik.imagekit.io/test/${tag}-k.png`] });
+    expect(made.status).toBe('TO_APPROVE');
+    expect(await review.readProduct(made.product_ref)).toMatchObject({ name: `Kazaka ${tag}`, description: text, category: shelf.category, subcategory: shelf.subcategory });
+    const hub = await one("SELECT id FROM suppliers WHERE system_key = 'central_hub'");
+    expect((await local.readForm(direction)).suppliers.some(s => s.id === hub?.id)).toBe(false);
+  });
+
   test('rayon et dessins proposés depuis un nom français ; incohérences signalées, jamais décidées', async () => {
     const sheet = require('../../services/catalog-simple-sheet'); const rules = await sheet.loadRules(db);
     expect((await local.suggest((await one('SELECT name FROM products WHERE id=$1',[product.id])).name)).shelf).toMatchObject({ category: 't-local', subcategory: 't-paniers', origin: 'même nom déjà au Catalogue' });

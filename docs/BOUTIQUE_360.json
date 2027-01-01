@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2027-01-01T16:18:18.765Z",
+  "generatedAt": "2027-01-01T18:04:21.512Z",
   "summary": {
-    "modules": 117,
-    "withHeader": 117,
+    "modules": 118,
+    "withHeader": 118,
     "events": 27,
     "declaredActive": 44,
     "declaredDead": 9,
     "cssBundles": 7,
-    "endpoints": 72,
+    "endpoints": 73,
     "orphanEmit": 0,
     "orphanListen": 0,
     "undeclared": 0,
     "notFoundEndpoints": 0,
-    "unprovenEndpoints": 49,
+    "unprovenEndpoints": 50,
     "dynamicEndpoints": 27,
     "ownedEvents": 6,
     "ownershipRed": 0,
@@ -1992,6 +1992,51 @@
       "emitCalls": []
     },
     {
+      "file": "public/boutique/js/b-pdp-kit.js",
+      "id": "b-pdp-kit",
+      "hasHeader": true,
+      "role": "product-modal-kit",
+      "domain": "recommendations",
+      "layer": "ui-component",
+      "criticality": "high",
+      "doctrine": [
+        "suggestions_decouverte_non_intrusives",
+        "item_price_is_the_only_price",
+        "never_choose_a_variant_silently"
+      ],
+      "depends": [
+        "b-bus.js",
+        "b-store.js",
+        "b-utils.js",
+        "cart-public-api.js",
+        "b-market-price-format.js",
+        "product-store.js",
+        "modal-selection-model.js",
+        "modal-cart-product-model.js"
+      ],
+      "usedBy": [
+        "main.js"
+      ],
+      "emits": [],
+      "listens": [
+        "modal:detail-ready",
+        "modal:closed"
+      ],
+      "imports": [
+        "b-bus",
+        "b-store",
+        "b-utils",
+        "cart-public-api",
+        "b-market-price-format",
+        "product-store",
+        "modal-option-display",
+        "modal-selection-model",
+        "modal-cart-product-model"
+      ],
+      "bodyClasses": [],
+      "emitCalls": []
+    },
+    {
       "file": "public/boutique/js/b-phone.js",
       "id": "b-phone",
       "hasHeader": true,
@@ -3353,6 +3398,7 @@
         "b-product-open-contract",
         "b-cart-product-open-style",
         "b-pdp-curation-suggestions",
+        "b-pdp-kit",
         "b-home-premium-v1",
         "b-modal-product-detail-bootstrap",
         "local-stock-badge-mount",
@@ -4042,6 +4088,7 @@
         "b-modal-cart",
         "b-modal-product",
         "b-modal-suggestions",
+        "b-pdp-kit",
         "local-stock-badge-mount"
       ]
     },
@@ -4085,6 +4132,7 @@
         "b-modal-image-ux",
         "b-modal-product-detail-bootstrap",
         "b-modal-video",
+        "b-pdp-kit",
         "discovery-rail",
         "group-side-cart",
         "local-stock-badge-mount"
@@ -4183,6 +4231,7 @@
         "modal-product-polish",
         "modal-suggestion-filter",
         "modal-suggestion-card-polish",
+        "pdp-kit",
         "hero-cart-proxy",
         "shared-list-side-cart",
         "shared-list-side-cart-responsive",
@@ -4564,6 +4613,20 @@
       "raw": "/api/payments/paypal/capture/${encodeURIComponent(data.orderID)}",
       "dynamic": true,
       "contractStatus": "DYNAMIC"
+    },
+    {
+      "module": "b-pdp-kit",
+      "route": "/api/products",
+      "raw": "/api/products/",
+      "dynamic": true,
+      "contractStatus": "DYNAMIC"
+    },
+    {
+      "module": "b-pdp-kit",
+      "route": "/api/product-kits/public",
+      "raw": "/api/product-kits/public?market=",
+      "dynamic": false,
+      "contractStatus": "UNKNOWN"
     },
     {
       "module": "b-share-cart",
@@ -5130,7 +5193,8 @@
         "group-side-cart",
         "local-stock-badge-mount",
         "discovery-rail",
-        "b-modal-video"
+        "b-modal-video",
+        "b-pdp-kit"
       ],
       "modal:composition-synced": [
         "b-modal-desktop-enhancers",
@@ -5206,6 +5270,7 @@
       "/api/payments/stripe/intent",
       "/api/pickup/client-session/credential",
       "/api/pickup/client-session/relays",
+      "/api/product-kits/public",
       "/api/products",
       "/api/public/config",
       "/api/purchasing/suppliers",
@@ -5312,13 +5377,15 @@
         "group-side-cart",
         "local-stock-badge-mount",
         "discovery-rail",
-        "b-modal-video"
+        "b-modal-video",
+        "b-pdp-kit"
       ],
       "actualConsumers": [
         "b-modal-discovery-detail",
         "b-modal-image-ux",
         "b-modal-product-detail-bootstrap",
         "b-modal-video",
+        "b-pdp-kit",
         "discovery-rail",
         "group-side-cart",
         "local-stock-badge-mount"
@@ -5516,6 +5583,7 @@
     "/api/pickup/client-session/relays",
     "/api/pickup/customer-regenerate",
     "/api/pickup/reveal-once",
+    "/api/product-kits/public",
     "/api/products",
     "/api/products/{id}",
     "/api/products/{id}/detail{id}",

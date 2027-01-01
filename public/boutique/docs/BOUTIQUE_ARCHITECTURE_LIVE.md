@@ -10,7 +10,7 @@
 
 ## 1. Inventaire CSS
 
-49 fichier(s) source sur disque, 0 orphelin(s), 0 source(s) bundle manquante(s).
+50 fichier(s) source sur disque, 0 orphelin(s), 0 source(s) bundle manquante(s).
 
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
@@ -50,6 +50,7 @@
 | `notifications.css` | 51 | components.css |
 | `on-demand.css` | 80 | components.css |
 | `paypal.css` | 102 | components.css |
+| `pdp-kit.css` | 46 | components.css |
 | `product-image-loading.css` | 102 | components.css |
 | `products.css` | 1104 | components.css |
 | `reset.css` | 104 | base.css |
@@ -71,8 +72,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=309
  2. /boutique/css/dist/critical-home.css?v=21
- 3. /boutique/css/dist/components.css?v=773
- 4. /boutique/css/dist/components.css?v=773
+ 3. /boutique/css/dist/components.css?v=775
+ 4. /boutique/css/dist/components.css?v=775
  5. /boutique/css/dist/desktop.css?v=172
 ```
 
