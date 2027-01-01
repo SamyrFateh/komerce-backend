@@ -11,7 +11,7 @@ async function open(page, answer, { role = 'admin', width = 390 } = {}) {
   const sent = []; await page.setViewportSize({ width, height: 800 }); page.on('dialog', d => d.accept());
   await page.route(ORIGIN + '/**', async route => {
     const req = route.request(), url = new URL(req.url()).pathname, method = req.method();
-    if (url.startsWith('/api/')) { const body = req.postDataJSON?.(); if (method === 'POST') sent.push([url, body]); const out = url === '/api/auth/me' ? { user: { id: 'u', role } } : answer(method, url, body); return out === 'perdue' ? route.abort() : route.fulfill({ status: out?.status >= 400 ? out.status : 200, contentType: 'application/json', body: JSON.stringify(out) }); }
+    if (url.startsWith('/api/')) { const body = req.postDataJSON?.(); if (method === 'POST') sent.push([url, body]); const out = url === '/api/auth/me' ? { user: { id: 'u', role } } : answer(method, url, body); return out === 'perdue' ? route.abort() : route.fulfill({ status: Number.isInteger(out?.status) ? out.status : 200, contentType: 'application/json', body: JSON.stringify(out) }); }
     const file = url === '/' ? 'g8-remboursements.html' : url.slice(1); if (!fs.existsSync(path.join(__dirname, '../../public', file))) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ contentType: file.endsWith('.css') ? 'text/css' : file.endsWith('.js') ? 'text/javascript' : 'text/html', body: pub(file) });
   });
@@ -41,4 +41,13 @@ test('Mobile Money : l’envoi se réserve avant de partir, puis se confirme', a
   let state = 'mobile_send'; const sent = await open(page, (method, url) => { if (url.endsWith('/prepare-send')) state = 'mobile_confirm'; if (url.endsWith('/confirm-send')) { state = 'done'; return { state, receipt_issued: true }; } return url === '/api/refund-desk' ? { refunds: [row({ state, payment_mode: 'mobile_money' })], rails: {}, role: 'admin' } : row({ state, payment_mode: 'mobile_money' }); }, { width: 1280 });
   await page.getByRole('button', { name: 'Continuer' }).click(); const d = page.locator('.rd-dialog'); await d.locator('[name=number]').fill('+237 699 00 11 22'); await d.getByRole('button', { name: /^Je vais envoyer/ }).click(); await expect(d.getByText('L’argent est parti ?')).toBeVisible();
   await d.locator('[name=number]').fill('+237 699 00 11 22'); await d.locator('[name=transfer]').fill('OM2701011200'); await d.getByRole('button', { name: 'C’est envoyé' }).click(); await expect(page.locator('#g8-status')).toContainText('envoyés au client. Le reçu est prêt.'); expect(sent).toHaveLength(2);
+});
+test('N26a : le geste de la recette lit la somme, ne part qu’avec la somme approuvée, une seule fois', async ({ page }) => {
+  const { refundMissingByCard } = require('../../scripts/recette/g6-negative-n26a-psp-refund-chromium');
+  const card = { ...order, order: { ...order.order, payment_mode: 'stripe_eur', total: { amount: 15, currency: 'EUR' } }, items: [{ ...order.items[0], amounts: [{ amount: 4.5, currency: 'EUR' }], price: { amount: 4.5, currency: 'EUR' } }, order.items[1]] };
+  const sent = await open(page, (method, url) => url.startsWith('/api/refund-desk/order/') ? card : method === 'POST' ? { status: 201, id: ID, state: 'done' } : { refunds: [], rails: {}, role: 'admin' }, { width: 1280 });
+  const go = page.goto.bind(page); page.goto = (url, o) => go(url.replace('/g8-remboursements.html', '/'), o); page.removeAllListeners('dialog');
+  const ask = amount => refundMissingByCard(page, { orderId: ID, reference: 'CM-CM01-AAA100', amount });
+  expect(await ask(null)).toMatchObject({ sent: false, button: 'Rembourser 4,5 EUR', candidate: { incident_id: 'i', order_item_id: 'a' } }); await expect(ask('5 EUR')).rejects.toThrow('AMOUNT_NOT_THE_APPROVED_ONE'); expect(sent).toEqual([]);
+  expect(await ask('4,5 EUR')).toMatchObject({ sent: true, request: { order_id: ID, order_item_id: 'a', incident_id: 'i', quantity: 1 }, execution_response: { id: ID, state: 'done' } }); expect(sent).toHaveLength(1);
 });

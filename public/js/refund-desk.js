@@ -61,7 +61,7 @@
           const due = picked.amounts[quantity - 1], key = (picked.keys ||= {})[quantity] ||= uuid();
           if (!confirm('Rembourser ' + money(due.amount, due.currency) + ' pour « ' + picked.name + ' » ?')) { say(''); main.disabled = false; return; }
           const out = await call(API, { order_id: o.id, order_item_id: picked.id, incident_id: picked.incident_id, quantity, operation_key: key }); await load();
-          if (out.state === 'due') return step(out.id); close(); say(out.state === 'done' ? 'Remboursement envoyé sur le moyen de paiement du client.' : out.state === 'failed' ? 'La banque a refusé ce remboursement. Rien n’est parti.' : 'La banque n’a pas encore confirmé. Ne recommencez pas : Komerce vérifie.', out.state === 'failed');
+          if (out.state === 'due') return step(out.id); busy = false; close(); say(out.state === 'done' ? 'Remboursement envoyé sur le moyen de paiement du client.' : out.state === 'failed' ? 'La banque a refusé ce remboursement. Rien n’est parti.' : 'La banque n’a pas encore confirmé. Ne recommencez pas : Komerce vérifie.', out.state === 'failed');
         }), 'is-primary');
         const label = () => { main.hidden = !picked; if (picked) { const due = picked.amounts[quantity - 1]; main.textContent = 'Rembourser ' + money(due.amount, due.currency); } };
         if (view.items.length) {

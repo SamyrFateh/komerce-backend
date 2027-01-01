@@ -14,7 +14,17 @@ on:
         required: false
         default: KPR-000165
       order_id:
-        description: 'Reprendre une commande du client de recette (identifiant), sinon vide'
+        description: 'Reprendre une commande du client de recette (référence ou identifiant), sinon vide'
+        required: false
+        default: ''
+      scenario:
+        description: 'complete, ou N26a (commande déjà payée par carte de test, une pièce manque, remboursement partiel)'
+        required: true
+        type: choice
+        default: complete
+        options: [complete, N26a]
+      refund_amount:
+        description: 'N26a : somme approuvée, telle qu affichée (ex. 4,5 EUR). Vide : rien ne part, la somme est seulement lue'
         required: false
         default: ''
 
@@ -58,6 +68,8 @@ jobs:
       E2E_AGENT_RELAIS_CG_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_CG_PASSWORD }}
       E2E_MARKET_OPERATOR_CG_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_CG_EMAIL }}
       E2E_MARKET_OPERATOR_CG_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_CG_PASSWORD }}
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
       E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
       E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
       STRIPE_SECRET_KEY: sk_test_certification_placeholder
@@ -90,6 +102,8 @@ jobs:
           RECETTE_MARKET: ${{ inputs.market }}
           RECETTE_PRODUCTS: ${{ inputs.products }}
           RECETTE_ORDER_ID: ${{ inputs.order_id }}
+          RECETTE_SCENARIO: ${{ inputs.scenario }}
+          RECETTE_REFUND_AMOUNT: ${{ inputs.refund_amount }}
           RECETTE_OTP: '424242'
         run: node scripts/recette/v44-commande-complete-staging-chromium.js
       - uses: actions/upload-artifact@v4

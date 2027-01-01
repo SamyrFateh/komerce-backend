@@ -5,10 +5,17 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## N26a : remboursement partiel par carte sur le nouvel écran — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/n26a-nouvel-ecran`.** Accord du propriétaire le 01/01/2027.
+**Constat :** le graphe G6 de N26a partait d'une commande en espèces, sans manque : il ne pouvait jamais réussir. N26a se joue maintenant dans `v44-commande-complete-staging.yml`, scénario « N26a » : le propriétaire paie la commande par carte de test, le robot mène l'import, déclare une pièce manquante au relais et lit la somme. Rien ne part sans la somme approuvée en entrée.
+**Oracle inchangé sur le fond :** capture d'origine, un seul remboursement, quantité et reçu. **Corrigé au passage :** la fenêtre ne se fermait pas après un remboursement par carte.
+**Prochaine action :** commande de 2 articles payée par carte sur le site de recette, puis lancement. **État : NOT_PROVEN.**
+
 ## Retrait des anciennes recettes de remboursement — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/retrait-recettes-remboursement`.** Accord du propriétaire le 01/01/2027. Retirés : recettes G8 et G6d, leurs préparations, configurations et trois workflows manuels ; elles pilotaient l'ancien écran ou exigeaient des remboursements désactivés. Ils restent dans l'historique Git.
-**Gardés :** N26a et N27, qui font partie des 46 scénarios de certification. **À faire :** réaligner N26a (`scripts/recette/g6-negative-n26a-psp-refund-chromium.js`) sur le nouvel écran ; c'est aussi la preuve manquante du remboursement partiel par carte.
+**Gardés :** N26a et N27, qui font partie des 46 scénarios de certification.
 **Site de recette :** les trois interrupteurs `FABLE_LOCAL_*` sont activés depuis le 01/01/2027 (accord du propriétaire).
 
 ## Film « Une commande complète » refait — 01/01/2027 (Claude)
