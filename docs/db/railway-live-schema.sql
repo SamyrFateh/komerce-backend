@@ -1548,7 +1548,7 @@ BEGIN
        OR NEW.received_by IS NOT NULL OR NEW.received_at IS NOT NULL OR NEW.receipt_note IS NOT NULL THEN
       RAISE EXCEPTION 'market_settlement_requested_stage_invalid';
     END IF;
-  ELSIF OLD.status = 'REQUESTED' AND NEW.status = 'PAID' THEN
+  ELSIF OLD.status IN ('READY','REQUESTED') AND NEW.status = 'PAID' THEN
     IF NEW.requested_by IS DISTINCT FROM OLD.requested_by
        OR NEW.requested_at IS DISTINCT FROM OLD.requested_at
        OR NEW.paid_by IS NULL OR NEW.paid_at IS NULL OR NULLIF(BTRIM(NEW.payment_reference), '') IS NULL
@@ -10544,10 +10544,10 @@ CREATE TABLE public.market_settlements (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT market_settlements_amount_check CHECK ((amount > (0)::numeric)),
     CONSTRAINT market_settlements_check CHECK (((period_start IS NULL) OR (period_end IS NULL) OR (period_end >= period_start))),
-    CONSTRAINT market_settlements_check1 CHECK (((status = 'READY'::text) OR ((requested_by IS NOT NULL) AND (requested_at IS NOT NULL)))),
     CONSTRAINT market_settlements_check2 CHECK (((status <> ALL (ARRAY['PAID'::text, 'RECEIVED'::text])) OR ((paid_by IS NOT NULL) AND (paid_at IS NOT NULL) AND (NULLIF(btrim(payment_reference), ''::text) IS NOT NULL)))),
     CONSTRAINT market_settlements_check3 CHECK (((status <> 'RECEIVED'::text) OR ((received_by IS NOT NULL) AND (received_at IS NOT NULL)))),
     CONSTRAINT market_settlements_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT market_settlements_request_complete CHECK ((((requested_by IS NULL) = (requested_at IS NULL)) AND ((status <> 'REQUESTED'::text) OR (requested_by IS NOT NULL)))),
     CONSTRAINT market_settlements_source_check CHECK ((source = 'CENTRAL_ATTESTATION'::text)),
     CONSTRAINT market_settlements_status_check CHECK ((status = ANY (ARRAY['READY'::text, 'REQUESTED'::text, 'PAID'::text, 'RECEIVED'::text])))
 );
@@ -12937,6 +12937,43 @@ CREATE SEQUENCE public.product_ref_seq
     NO MINVALUE
     NO MAXVALUE
     CACHE 1;
+
+
+--
+-- Name: product_sheet_draft_files; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_sheet_draft_files (
+    draft_id uuid NOT NULL,
+    file_key text NOT NULL,
+    file_name text NOT NULL,
+    mime_type text NOT NULL,
+    content bytea,
+    storage_url text,
+    storage_file_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT product_sheet_draft_files_check CHECK (((content IS NULL) <> (storage_url IS NULL))),
+    CONSTRAINT product_sheet_draft_files_content_check CHECK (((content IS NULL) OR ((octet_length(content) >= 1) AND (octet_length(content) <= 5242880)))),
+    CONSTRAINT product_sheet_draft_files_file_key_check CHECK ((file_key ~ '^(n[0-9]{1,6}|p[0-9]{1,2}|video)$'::text))
+);
+
+
+--
+-- Name: product_sheet_drafts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_sheet_drafts (
+    id uuid NOT NULL,
+    destination_market_id uuid,
+    payload jsonb NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    created_by uuid NOT NULL,
+    updated_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT product_sheet_drafts_payload_check CHECK (((jsonb_typeof(payload) = 'object'::text) AND (octet_length((payload)::text) <= 262144))),
+    CONSTRAINT product_sheet_drafts_revision_check CHECK ((revision > 0))
+);
 
 
 --
@@ -19044,6 +19081,22 @@ ALTER TABLE ONLY public.product_market_price_drafts
 
 
 --
+-- Name: product_sheet_draft_files product_sheet_draft_files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_draft_files
+    ADD CONSTRAINT product_sheet_draft_files_pkey PRIMARY KEY (draft_id, file_key);
+
+
+--
+-- Name: product_sheet_drafts product_sheet_drafts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_drafts
+    ADD CONSTRAINT product_sheet_drafts_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: product_sku_media product_sku_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -23624,6 +23677,20 @@ CREATE UNIQUE INDEX one_draft_per_order ON public.parcels USING btree (order_id)
 --
 
 CREATE UNIQUE INDEX order_items_shared_cart_item_id_unique ON public.order_items USING btree (shared_cart_item_id);
+
+
+--
+-- Name: product_sheet_drafts_destination; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_sheet_drafts_destination ON public.product_sheet_drafts USING btree (destination_market_id, updated_at DESC);
+
+
+--
+-- Name: product_sheet_drafts_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_sheet_drafts_owner ON public.product_sheet_drafts USING btree (created_by, updated_at DESC);
 
 
 --
@@ -30244,6 +30311,38 @@ ALTER TABLE ONLY public.product_market_price_drafts
 
 ALTER TABLE ONLY public.product_market_price_drafts
     ADD CONSTRAINT product_market_price_drafts_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_sheet_draft_files product_sheet_draft_files_draft_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_draft_files
+    ADD CONSTRAINT product_sheet_draft_files_draft_id_fkey FOREIGN KEY (draft_id) REFERENCES public.product_sheet_drafts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_sheet_drafts product_sheet_drafts_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_drafts
+    ADD CONSTRAINT product_sheet_drafts_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+
+--
+-- Name: product_sheet_drafts product_sheet_drafts_destination_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_drafts
+    ADD CONSTRAINT product_sheet_drafts_destination_market_id_fkey FOREIGN KEY (destination_market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: product_sheet_drafts product_sheet_drafts_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_drafts
+    ADD CONSTRAINT product_sheet_drafts_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id);
 
 
 --
