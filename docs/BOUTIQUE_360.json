@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T18:01:19.685Z",
+  "generatedAt": "2027-01-01T18:04:21.512Z",
   "summary": {
     "modules": 118,
     "withHeader": 118,
@@ -16,7 +16,7 @@
     "dynamicEndpoints": 27,
     "ownedEvents": 6,
     "ownershipRed": 0,
-    "ownershipOrange": 1
+    "ownershipOrange": 0
   },
   "modules": [
     {
@@ -5193,7 +5193,8 @@
         "group-side-cart",
         "local-stock-badge-mount",
         "discovery-rail",
-        "b-modal-video"
+        "b-modal-video",
+        "b-pdp-kit"
       ],
       "modal:composition-synced": [
         "b-modal-desktop-enhancers",
@@ -5314,9 +5315,7 @@
       "/api/shares"
     ],
     "ownershipRed": [],
-    "ownershipOrange": [
-      "modal:closed"
-    ]
+    "ownershipOrange": []
   },
   "ownership": {
     "modal:opened": {
@@ -5378,7 +5377,8 @@
         "group-side-cart",
         "local-stock-badge-mount",
         "discovery-rail",
-        "b-modal-video"
+        "b-modal-video",
+        "b-pdp-kit"
       ],
       "actualConsumers": [
         "b-modal-discovery-detail",
@@ -5390,9 +5390,7 @@
         "group-side-cart",
         "local-stock-badge-mount"
       ],
-      "consumerUndeclared": [
-        "b-pdp-kit"
-      ],
+      "consumerUndeclared": [],
       "payload": "none",
       "payloadMismatches": []
     },
@@ -5465,8 +5463,8 @@
       "msg": "propriété saine"
     },
     "modal:closed": {
-      "level": "orange",
-      "msg": "consommateur non déclaré : b-pdp-kit"
+      "level": "green",
+      "msg": "propriété saine"
     },
     "modal:composition-synced": {
       "level": "green",
