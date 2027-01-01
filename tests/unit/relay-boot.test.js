@@ -81,22 +81,22 @@ test('consultation d\'un sac : expédition hors liste ou d\'un autre marché ref
   expect(ok.lookup).toHaveBeenCalledWith(expect.any(Function), {}, 'KB', { market: 'KB', code: 'KB', shipment: 'EXP-1' });
 });
 
-function gesture({proof=true,note='preuve',ref='CMD1',tab='tri',active=false}={}){
+function gesture({ref='CMD1',tab='tri',active=false}={}){
  const rows=[{id:'o1',ref:'CMD1'}];
  const state={_relay:{marketCodes:['KM'],workspace:{markets:{KM:{localReceiptPending:rows}}}}};
  const writer={receiveLocalOrder:jest.fn((id,note)=>({id,note}))};
  const start=src.indexOf("      'relay-local-receipt':"),end=src.indexOf("      'relay-finish':",start);
  const fn=new Function('state','currentTab','SES','W0','return ({'+src.slice(start,end)+'})["relay-local-receipt"];')(state,()=>tab,{active:()=>active},()=>writer);
- const card={dataset:{v44LocalReceipt:ref},querySelector:s=>s==='[data-local-proof]'?{checked:proof}:{value:note}};
+ const card={dataset:{v44LocalReceipt:ref}};
  return {run:()=>fn({},ref,{closest:()=>card}),rows,writer,state};
 }
-test('réception locale : attestation, référence et relecture obligatoire',()=>{
+test('réception locale : un seul geste, relecture obligatoire',()=>{
  const x=gesture();const g=x.run();
- expect(g.req).toEqual({id:'o1',note:'preuve'});expect(g.verify()).toBe(false);
+ expect(g.req).toEqual({id:'o1',note:'RECU ET CONTROLE AU RELAIS'});expect(g.verify()).toBe(false);
  x.rows.length=0;expect(g.verify()).toBe(true);
  x.state._relay.workspace.markets.KM.localReceiptPending=null;expect(g.verify()).toBe(false);
 });
-test.each([{proof:false},{note:''},{note:'a'.repeat(501)},{ref:'HORS'},{tab:'cash'},{active:true}])('refus avant mutation %j',opts=>{
+test.each([{ref:'HORS'},{tab:'cash'},{active:true}])('refus avant mutation %j',opts=>{
  const x=gesture(opts);expect(x.run).toThrow();expect(x.writer.receiveLocalOrder).not.toHaveBeenCalled();
 });
 
@@ -154,13 +154,13 @@ test('écritures autorisées du poste : réception locale et cash, chacune suivi
  expect(x.r.gestures.has('delete-order')).toBe(false);
  await x.run('delete-order');expect(x.send).not.toHaveBeenCalled();
  await x.expectWrite(()=>x.run('relay-local-receipt'),'/api/orders/'+x.orderId+'/local-relay-receipt');
- expect(JSON.parse(x.send.mock.calls[0][1].body)).toEqual({physical_received:true,note:'PROOF'});
+ expect(JSON.parse(x.send.mock.calls[0][1].body)).toEqual({physical_received:true,note:'RECU ET CONTROLE AU RELAIS'});
  await x.expectWrite(()=>x.run('v43-confirm-cash'),'/api/admin/workspaces/operations/market/KM/orders/CMD1/confirm-cash');
 });
 test('réception KOMBOX attestée : un writer canonique suivi de la relecture',async()=>{
  const x=await operational({draft:true});
  await x.expectWrite(()=>x.run('relay-finish','BOX1'),'/api/admin/workspaces/operations/market/KM/relay-shipments/EXP1/receive');
- expect(JSON.parse(x.send.mock.calls[0][1].body)).toEqual({scanned_labels:['LABEL1'],proof_ref:'PROOF'});
+ expect(JSON.parse(x.send.mock.calls[0][1].body)).toEqual({scanned_labels:['LABEL1'],proof_ref:'SCAN DES ARTICLES 1 SUR 1'});
 });
 test('remise agent : open, scan, confirm et cancel relus ; préparer ne mute pas',async()=>{
  const x=await operational({tab:'pickup'});

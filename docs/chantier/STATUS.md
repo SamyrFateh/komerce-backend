@@ -5,9 +5,17 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Comptoir relais : encaisser et recevoir sans détour — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/relais-simples`.** Même accord du propriétaire.
+**Encaisser :** un bouton, « J'ai reçu et compté 15 000 XAF ». **Stock local :** un bouton, « J'ai reçu et contrôlé les 2 articles ».
+**KomBox :** la scanner, scanner chaque article, « C'est reçu ». Le scan est la preuve. Un manque se déclare en clair ; sans cela, le bouton reste fermé tant qu'une pièce n'est pas scannée.
+**Disparu au relais :** « Prendre en charge » / « Libérer » (encaissement, KomBox, retours), cases de confirmation, référence de preuve à inventer, « Activer le scanner » à l'ordinateur, compteur de scans toujours à zéro.
+**Inchangé :** une seule personne à la fois par dossier (réservation automatique, l'autre voit qui traite), remise au client avec code et scan, ouverture d'un incident sur manque.
+
 ## Transitaire et douane : un geste à la fois — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/transit-douane-simples`.** Même accord du propriétaire (« continue tranquillement et merge tes parcours »).
+**Responsable : Claude. Branche `claude/transit-douane-simples` (#6030, fusionnée, servie sur le site de recette).** Même accord du propriétaire (« continue tranquillement et merge tes parcours »).
 **Transitaire :** recevoir (un scan par KomBox), charger (un scan par KomBox) puis noter le départ, annoncer l'arrivée. La dernière KomBox scannée fait avancer l'expédition. Au téléphone, la caméra vaut scan quand l'appareil sait lire un QR.
 **Douane :** « C'est dédouané » en une fois (valeur, droits, quittance, bon à enlever) puis « C'est parti au relais ». Si le bon à enlever arrive plus tard, les droits s'enregistrent seuls.
 **Disparu :** « Prendre en charge » sur ces deux postes (la réservation se prend et se rend toute seule), les justificatifs à inventer, la saisie en KMF pour un marché en XAF. Le montant saisi reste dans la trace ; le grand livre garde des KMF, convertis par l'autorité de change.
@@ -16,7 +24,7 @@
 
 ## Remboursements : une référence, un article, l'argent rendu — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/remboursements-simples` (#6029). Migration 525.** Maquette montrée le 01/01/2027, accord du propriétaire (« continue tranquillement et merge tes parcours »).
+**Responsable : Claude. Branche `claude/remboursements-simples` (#6029, fusionnée, servie sur le site de recette). Migration 525.** Maquette montrée le 01/01/2027, accord du propriétaire (« continue tranquillement et merge tes parcours »).
 **Avant :** cinq outils, identifiants et « empreinte SHA-256 » à saisir, trois preuves à rédiger. **Maintenant :** rechercher la commande, choisir l'article, rendre l'argent par le moyen utilisé pour payer. Une seule liste, sur la page Argent et pour l'agent relais.
 **Corrigé :** le remboursement en espèces n'existait qu'en KMF ; il se fait dans la monnaie du marché, au montant payé d'origine. Un article déclaré manquant par le relais restait « en route » dans l'outil de reliquat, donc sans issue.
 **Inchangé :** les écritures existantes, la preuve du manquant, la caisse jamais négative, une seule sortie, l'interrupteur de chaque moyen de paiement, le PSP réservé au bac à sable.

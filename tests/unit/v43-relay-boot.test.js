@@ -119,7 +119,7 @@ test('C19 scanner : manifeste exact, étiquette hors boîte ou doublon refusés,
   await scan('L1');await scan('alias');expect(t.tells.at(-1)[0]).toContain('déjà scannée');
   await t.gestures.run('relay-finish','KB1',null,t.c);expect(t.calls).toEqual([]);expect(t.tells.at(-1)[0]).toContain('Scan incomplet');
   await scan('L2');const p=t.gestures.run('relay-finish','KB1',null,t.c);await flush();
-  expect(t.W.receiveShipment).toHaveBeenCalledWith('KM','EXP',{scanned_labels:['L1','L2'],close_with_gap:false,proof_ref:'BORD-1'});
+  expect(t.W.receiveShipment).toHaveBeenCalledWith('KM','EXP',{scanned_labels:['L1','L2'],close_with_gap:false,proof_ref:'SCAN DES ARTICLES 2 SUR 2'});
   t.finish({ok:false,code:'REFUS',message:'Attestation refusée'});await p;
   const again=t.gestures.run('relay-finish','KB1',null,t.c);await flush();expect(t.W.receiveShipment).toHaveBeenCalledTimes(2);t.finish({ok:true});await again;
   expect(t.calls).toEqual(['receive','receive']);

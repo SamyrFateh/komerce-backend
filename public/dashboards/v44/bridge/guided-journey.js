@@ -12,12 +12,11 @@
  const all=(n,total)=>total>0&&n>=total;
  const PAY={paid:'payée',pending:'en attente de paiement',unpaid:'non payée'};
  const LEAD=['market_operator','admin'],HUBS=['agent_hub'],RELAIS=['agent_relais'];
- const TAKE='« Prendre en charge ».';
  const PRE=[
   step('relais','pre','Vérifier le relais','Responsable de marché',LEAD,'markets','Vérifiez qu’un relais est actif sur votre marché.',['Rubrique « Réseau », puis « Organisation du marché ».','Contrôlez le nom, l’adresse et l’état du relais.'],'Au moins un relais peut recevoir des commandes.',f=>f.relays===null?null:f.relays>0,f=>f.relays===null?'Relais non lisibles avec votre compte.':count(f.relays,'relais actif','relais actifs')+'.'),
   step('prix','pre','Fixer le prix et publier','Responsable de marché',LEAD,'catalog','Donnez un prix au produit et mettez-le en vente.',['Rubrique « Produits », onglet « À publier » : ouvrez la fiche.','Fixez votre prix : ce qu’il vous reste par pièce s’affiche.','« Publier ».'],'Un produit est en vente à un prix décidé pour votre marché.',f=>f.products===null?null:f.products>0,f=>f.products===null?'Catalogue non lisible.':count(f.products,'produit en vente','produits en vente')+'.'),
   step('boutique','pre','Passer la commande','Client',['client'],'boutique','Commandez dans la boutique avec un compte client, puis indiquez ici la référence obtenue.',['Ouvrez le produit, puis « Ajouter ».','Dans le panier, « Commander ».','Vérifiez le relais et le paiement « Cash », puis « Confirmer la commande ».'],'La commande existe sur votre marché.',f=>Boolean(f.reference),f=>f.reference?'Commande '+f.reference+'.':'Aucune commande associée.'),
-  step('encaisser','pre','Encaisser','Agent relais',RELAIS,'relay','Recevez les espèces et confirmez l’encaissement.',['« Comptoir client » : recherchez la référence, puis « Encaisser ».',TAKE,'Cochez « Espèces reçues et comptées ».','« Confirmer l’encaissement ».'],'La commande est payée une seule fois.',f=>f.paid,f=>'Commande '+(PAY[f.payment]||'au paiement « '+(f.payment||'non fourni')+' »')+'.'),
+  step('encaisser','pre','Encaisser','Agent relais',RELAIS,'relay','Recevez et comptez les espèces.',['« Comptoir client » : recherchez la référence, puis « Encaisser ».','Comptez, puis « J’ai reçu et compté … ».'],'La commande est payée une seule fois.',f=>f.paid,f=>'Commande '+(PAY[f.payment]||'au paiement « '+(f.payment||'non fourni')+' »')+'.'),
  ];
  const HUB=[
   step('achats','import','Commander au fournisseur','Direction Hub',HUBS,'hub','Passez une commande par fournisseur.',['Bureau du Hub, onglet « Achats » : « Commandes payées à acheter ».','« Commander » : vérifiez les articles, choisissez le moyen, indiquez le devis.','Validez. Recommencez pour chaque fournisseur.'],'Chaque achat est commandé et autorisé.',f=>f.pos>0&&all(f.committed,f.pos),f=>f.pos?of(f.committed,f.pos,'Commandes passées'):'Aucune commande fournisseur.'),
@@ -31,8 +30,8 @@
  ];
  const STAGE={hub_ready:'prêt au Hub',handed_over:'remis au transitaire',forwarder_received:'reçu par le transitaire',in_transit:'en route',arrived:'arrivé',customs_released:'dédouané',local_delivery:'en livraison locale',relay_received:'reçu au relais'};
  const STAGES=Object.keys(STAGE);
- const LOCAL=step('preparation','local','Réceptionner le stock local','Agent relais',RELAIS,'relay','Confirmez que les articles du stock local sont au relais.',['« Réception & tri » : retrouvez la commande.','Cochez la présence des articles et indiquez une référence.','« Attester la réception ».'],'Les articles locaux sont au relais.',f=>all(f.localIn,f.locals),f=>of(f.localIn,f.locals,'Articles locaux au relais'));
- const RELAY=step('relais-reception','import','Réceptionner au relais','Agent relais',RELAIS,'relay','Scannez la KOMBOX et confirmez les articles reçus.',['« Réception & tri », puis « Activer le scanner ».','Scannez la KOMBOX, puis '+TAKE,'Scannez chaque article.','Indiquez la preuve, puis « Confirmer le contrôle de cette KOMBOX ».'],'Tous les articles importés sont au relais.',f=>all(f.importIn,f.imports),f=>of(f.importIn,f.imports,'Articles importés au relais'));
+ const LOCAL=step('preparation','local','Réceptionner le stock local','Agent relais',RELAIS,'relay','Confirmez que les articles du stock local sont au relais.',['« Réception & tri » : retrouvez la commande.','Contrôlez les articles, puis « J’ai reçu et contrôlé … ».'],'Les articles locaux sont au relais.',f=>all(f.localIn,f.locals),f=>of(f.localIn,f.locals,'Articles locaux au relais'));
+ const RELAY=step('relais-reception','import','Réceptionner au relais','Agent relais',RELAIS,'relay','Scannez la KOMBOX et confirmez les articles reçus.',['« Réception & tri » : scannez la KOMBOX.','Scannez chaque article, rangez-le à sa lettre.','« C’est reçu ». S’il manque une pièce, cochez « Il manque quelque chose » et dites quoi.'],'Tous les articles importés sont au relais.',f=>all(f.importIn,f.imports),f=>of(f.importIn,f.imports,'Articles importés au relais'));
  const END=step('remise','end','Remettre au client','Agent relais et client',RELAIS,'relay','Vérifiez le code du client, scannez chaque article et confirmez la remise.',['Le client ouvre « Mes Commandes », puis « Afficher mon QR et mon code ».','« Comptoir client », « À remettre », puis « Préparer la remise ».','Saisissez le code, « Vérifier le code », puis scannez chaque article.','« Confirmer la remise ».'],'La commande est remise en une seule fois.',f=>f.collected,f=>f.collected?'Commande remise.':'Commande pas encore remise.');
  // Ce qui vient d'être constaté, et ce que cela débloque. Le circuit décide de la suite quand elle diffère.
  const STORY={
@@ -59,7 +58,7 @@
   'prix':[["prix-1", "Le responsable fixe son prix, voit ce qu’il lui reste, puis publie"]],
   'boutique':[["boutique-1", "Le client ouvre le produit et l’ajoute au panier"], ["boutique-2", "Il vérifie son panier, puis commande"]],
   'encaisser':[["encaisser-1", "L’agent retrouve la commande à encaisser"], ["encaisser-2", "Il compte les espèces, puis confirme"]],
-  'preparation':[["preparation-1", "L’agent contrôle les articles locaux, puis atteste leur présence"]],
+  'preparation':[["preparation-1", "L’agent contrôle les articles locaux, puis le confirme"]],
   'achats':[["achats-1", "Le bureau montre ce qui est payé et reste à acheter"], ["achats-2", "Articles, moyen et devis sur un seul écran : la commande part"]],
   'fournisseur':[["fournisseur-2", "La réponse du fournisseur est confirmée (simulée en recette)"]],
   'reglement':[["reglement-1", "Le montant est vérifié, puis le règlement autorisé"]],
@@ -68,7 +67,7 @@
   'depart':[["depart-1", "L’agent charge les KomBox en les scannant"], ["depart-2", "Le transitaire présente son badge"]],
   'transport':[["transport-1", "Le transitaire scanne la KomBox reçue"], ["transport-2", "Il note le suivi et le départ"], ["transport-3", "Il annonce l’arrivée"]],
   'douane':[["douane-1", "Le responsable dédouane en une seule fois"], ["douane-2", "Il envoie les KomBox au relais"]],
-  'relais-reception':[["relais-reception-1", "L’agent scanne la KomBox arrivée"], ["relais-reception-2", "Il scanne chaque article, puis confirme le contrôle"]],
+  'relais-reception':[["relais-reception-1", "L’agent scanne la KomBox arrivée"], ["relais-reception-2", "Il scanne chaque article, puis « C’est reçu »"]],
   'remise':[["remise-1", "Le client affiche son code de retrait"], ["remise-2", "L’agent vérifie ce code"], ["remise-3", "Chaque article est scanné, puis la remise confirmée"]],
  };
  /** Écran réel de la personne qui agit, pris sur une commande fictive : ce qu'elle voit et où elle appuie. */

@@ -368,8 +368,8 @@ test('C19 physique : scanner KOMBOX puis articles, conserver le refus, attester 
   await scan('ALIAS1');await expect(page.locator('#toast')).toContainText('déjà scannée');
   await page.locator('#v43ReceiptProof').fill('BORD-1');await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toContainText('Scan incomplet');expect(writes).toHaveLength(0);
   await scan('L2');await expect(page.locator('#app')).toContainText('2 / 2 scanné(s)');
-  await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toContainText('RECEIPT_REFUSED');await expect(page.locator('#v43ReceiptProof')).toHaveValue('BORD-1');
+  await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toContainText('RECEIPT_REFUSED');
   await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-  expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive',body:{scanned_labels:['L1','L2'],proof_ref:'BORD-1'}});
+  expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive',body:{scanned_labels:['L1','L2'],proof_ref:'SCAN DES ARTICLES 2 SUR 2'}});
   await expect(page.locator('#app')).toContainText('Réception attestée');await expect(page.locator('#app')).toContainText('KB-TEST-2');await expect(page.locator('#app [data-receipt-draft]')).toHaveCount(0);
 });
