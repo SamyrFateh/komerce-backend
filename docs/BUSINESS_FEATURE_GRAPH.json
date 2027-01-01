@@ -50175,6 +50175,10 @@
                 "targetFile": "services/fx-authority.js"
               },
               {
+                "sourceFileId": "services/financial-journal-reporting.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/pricing-parameters-status.js",
                 "targetFile": "services/fx-authority.js"
               },
@@ -50201,6 +50205,10 @@
               {
                 "sourceFileId": "routes/admin-finance-config.js",
                 "targetFile": "services/fx-observation-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/financial-journal-reporting.test.js",
+                "targetFile": "services/fx-authority.js"
               },
               {
                 "sourceFileId": "tests/integration/economic-cost-center-api-postgres.test.js",

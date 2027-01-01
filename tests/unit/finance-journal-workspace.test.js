@@ -31,3 +31,16 @@ test('B4 : poste réservé à Finance, écrit uniquement le fait via la route au
   expect(fetch.mock.calls[1][0]).toBe('/api/purchasing/supplier-payments/p1/finance-settlements');
   expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({kind:'payment',currency:'USD',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1',idempotency_key:'finance-ui:BANK-1'});
 });
+
+test('rapprochement : un montant non projetable en monnaie locale affiche « — », jamais la base', async () => {
+  const make = tag => ({ tag, children: [], style: {}, listeners: {}, textContent: '', appendChild(n) { this.children.push(n); return n; }, replaceChildren() { this.children = []; }, setAttribute() {}, addEventListener(k, f) { this.listeners[k] = f; } });
+  const root = make('div'), doc = { createElement: make };
+  const fetch = jest.fn(async url => ({ ok: true, json: async () => (url.includes('reconciliation')
+    ? { ok: false, checks: [{ label: 'Encaissements (XAF)', journal: null, source: null, ok: false }] } : { lines: [], journal_empty: true }) }));
+  await ws.mount({ root, document: doc, fetch, ui: { UIState: { render() {} } }, adminContext: {}, requestedMarket: 'CG', contextContract: { resolveMarketView: () => ({ marketCode: 'CG' }) } });
+  const walk = n => [n, ...(n.children || []).flatMap(walk)];
+  await walk(root).find(n => n.textContent === 'Rapprochements').listeners.click();
+  await new Promise(resolve => setImmediate(resolve));
+  const cells = walk(root).filter(n => n.tag === 'td').map(n => n.textContent);
+  expect(cells).toEqual(['Encaissements (XAF)', '—', '—', 'ÉCART']);
+});

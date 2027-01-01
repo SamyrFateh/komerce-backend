@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2643,
-    "edges": 12835,
+    "edges": 12836,
     "dbTables": 301,
     "doctrines": 953,
     "impactAreas": 221,
@@ -22647,7 +22647,8 @@
         "source_reconciliation"
       ],
       "depends": [
-        "services/financial-journal.js"
+        "services/financial-journal.js",
+        "services/fx-authority.js"
       ],
       "usedBy": [
         "routes/admin-finance-accounting-workspace.js",
@@ -92123,6 +92124,12 @@
       "label": "services/financial-journal.js"
     },
     {
+      "from": "services/financial-journal-reporting.js",
+      "to": "services/fx-authority.js",
+      "type": "depends",
+      "label": "services/fx-authority.js"
+    },
+    {
       "from": "routes/admin-finance-accounting-workspace.js",
       "to": "services/financial-journal-reporting.js",
       "type": "uses",
@@ -156393,7 +156400,8 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
-        "services/financial-journal.js"
+        "services/financial-journal.js",
+        "services/fx-authority.js"
       ],
       "directUsedBy": [
         "routes/admin-finance-accounting-workspace.js",
@@ -156447,6 +156455,7 @@
         "services/dashboard-commerce.js",
         "services/dashboard-finance-canonical.js",
         "services/financial-journal.js",
+        "services/fx-authority.js",
         "services/signal-service.js"
       ]
     },
@@ -156566,6 +156575,7 @@
         "services/economic-cost-center-read-model.js",
         "services/economic-cost-commitment-service.js",
         "services/economic-cost-post-actual-service.js",
+        "services/financial-journal-reporting.js",
         "services/financial-journal.js",
         "services/fx-chain-service.js",
         "services/fx-engine-rates.js",
