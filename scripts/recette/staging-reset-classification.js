@@ -70,7 +70,7 @@ const ENTRIES = [
   R('catalog_product_quality_notes', 'observations SAV et qualité historisées, purgées avec les produits de recette'),
   V('catalog_sheet_revisions', 'historique et brouillons des fiches, enfants des produits de recette, conservés en activity'),
   V('catalog_sheet_revision_media', 'médias privés des révisions catalogue, conservés en activity'),
-  V('product_sheet_drafts', 'fiches produit commencées, conservées en activity avec le catalogue'),
+  R('product_sheet_drafts', 'fiches produit commencées, conservées en activity avec le catalogue'),
   V('product_sheet_draft_files', 'photos et justificatifs privés des fiches commencées, conservés en activity'),
   V('economic_sku_rail_selection_events', 'retraits versionnes des variantes de recette, purges avec leurs SKU hors mode activity'),
   R('catalog_product_sale_holds', 'gel qualité de produits de recette, purgé sans toucher les référentiels globaux'),
