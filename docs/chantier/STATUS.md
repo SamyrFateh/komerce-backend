@@ -5,9 +5,19 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Remboursements : une référence, un article, l'argent rendu — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/remboursements-simples`. Migration 525.** Maquette montrée le 01/01/2027, accord du propriétaire (« continue tranquillement et merge tes parcours »).
+**Avant :** cinq outils, identifiants et « empreinte SHA-256 » à saisir, trois preuves à rédiger. **Maintenant :** rechercher la commande, choisir l'article, rendre l'argent par le moyen utilisé pour payer. Une seule liste, sur la page Argent et pour l'agent relais.
+**Corrigé :** le remboursement en espèces n'existait qu'en KMF ; il se fait dans la monnaie du marché, au montant payé d'origine. Un article déclaré manquant par le relais restait « en route » dans l'outil de reliquat, donc sans issue.
+**Inchangé :** les écritures existantes, la preuve du manquant, la caisse jamais négative, une seule sortie, l'interrupteur de chaque moyen de paiement, le PSP réservé au bac à sable.
+**Prouvé, PostgreSQL réel :** espèces et Mobile Money, seul et en équipe, sommes fausses et secondes sorties refusées. **Joué, Chromium, banc :** 10 000 KMF (direction puis agent) et 15 000 XAF (direction seule).
+**Non prouvé :** carte et PayPal par ce nouvel écran ; site de recette tant que les interrupteurs `FABLE_LOCAL_*` n'y sont pas confirmés.
+**À reprendre ou retirer avec le propriétaire :** anciennes recettes manuelles `tests/staging-clicks/g8-*`, `tests/local-chromium/g6d-*`, `scripts/recette/g6-negative-n26a*`, qui visent l'ancien écran.
+
 ## Réglage « Seul » ou « En équipe » par marché — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/seul-ou-equipe`. Migration 524.** Décision du propriétaire le 01/01/2027 : petite entreprise, chaque processus doit pouvoir être mené par une seule personne et rester prêt pour une équipe.
+**Responsable : Claude. Branche `claude/seul-ou-equipe` (#6026, fusionnée, servie sur le site de recette). Migration 524.** Décision du propriétaire le 01/01/2027 : petite entreprise, chaque processus doit pouvoir être mené par une seule personne et rester prêt pour une équipe.
 **Réglage :** page Marchés, direction seulement, historique conservé. Sans choix, « En équipe » : rien ne change.
 **« Seul » lève la deuxième personne sur cinq gestes :** remboursement en espèces, remboursement Mobile Money, réception et contrôle d'un dépôt d'espèces, activation d'un compte de dépôt, remise Hub vers transitaire. Montants, preuves, soldes et ordre des étapes restent tenus en base.
 **À relire :** `v_solo_operations` lit les faits ; une relecture s'ajoute, rien ne s'efface.

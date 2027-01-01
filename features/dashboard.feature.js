@@ -1332,7 +1332,6 @@ module.exports = {
       'tests/unit/v43-custody-terminal-closure.test.js',
       'tests/unit/v43-psp-market-scope.test.js',
       'tests/unit/v43-refund-export-boundaries.test.js',
-      'tests/unit/v43-g8-shared-mount.test.js',
       'tests/unit/v43-supplier-settlement-persistence.test.js',
       'tests/unit/dashboard-cache.test.js',
       'tests/unit/dashboard-clients-route.test.js',

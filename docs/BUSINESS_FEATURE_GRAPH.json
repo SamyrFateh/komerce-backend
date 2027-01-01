@@ -10988,13 +10988,6 @@
       {
         "feature": "dashboard",
         "category": "tests",
-        "declared": "tests/unit/v43-g8-shared-mount.test.js",
-        "resolvedPath": "tests/unit/v43-g8-shared-mount.test.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "dashboard",
-        "category": "tests",
         "declared": "tests/unit/v43-supplier-settlement-persistence.test.js",
         "resolvedPath": "tests/unit/v43-supplier-settlement-persistence.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -20088,6 +20081,13 @@
       {
         "feature": "market-control-plane",
         "category": "tests",
+        "declared": "tests/unit/market-team-mode-service.test.js",
+        "resolvedPath": "tests/unit/market-team-mode-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
+        "category": "tests",
         "declared": "tests/unit/dj-canonical-activation.test.js",
         "resolvedPath": "tests/unit/dj-canonical-activation.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -25415,8 +25415,15 @@
       {
         "feature": "refunds",
         "category": "utils",
-        "declared": "public/js/g8-remboursements.js",
-        "resolvedPath": "public/js/g8-remboursements.js",
+        "declared": "public/js/refund-desk.js",
+        "resolvedPath": "public/js/refund-desk.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "refunds",
+        "category": "utils",
+        "declared": "public/css/refund-desk.css",
+        "resolvedPath": "public/css/refund-desk.css",
         "status": "resolved-on-disk-no-header"
       },
       {
@@ -25456,9 +25463,23 @@
       },
       {
         "feature": "refunds",
+        "category": "migrations",
+        "declared": "migrations/525_cash_refund_market_currency.sql",
+        "resolvedPath": "migrations/525_cash_refund_market_currency.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
         "category": "services",
         "declared": "services/refund-service.js",
         "resolvedPath": "services/refund-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "refunds",
+        "category": "services",
+        "declared": "services/refund-desk-service.js",
+        "resolvedPath": "services/refund-desk-service.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -25547,6 +25568,13 @@
       },
       {
         "feature": "refunds",
+        "category": "routes",
+        "declared": "routes/refund-desk.js",
+        "resolvedPath": "routes/refund-desk.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "refunds",
         "category": "tests",
         "declared": "tests/unit/local-mobile-refund-handoff.test.js",
         "resolvedPath": "tests/unit/local-mobile-refund-handoff.test.js",
@@ -25613,6 +25641,27 @@
         "category": "tests",
         "declared": "tests/unit/g8-remboursements.test.js",
         "resolvedPath": "tests/unit/g8-remboursements.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
+        "declared": "tests/unit/refund-desk-service.test.js",
+        "resolvedPath": "tests/unit/refund-desk-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
+        "declared": "tests/integration/refund-desk-postgres.test.js",
+        "resolvedPath": "tests/integration/refund-desk-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
+        "declared": "tests/e2e/refund-desk.spec.js",
+        "resolvedPath": "tests/e2e/refund-desk.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -39812,6 +39861,12 @@
       },
       {
         "from": "refunds",
+        "to": "auth",
+        "raw": "auth (garde de route et contexte identité du poste de remboursement)",
+        "resolved": true
+      },
+      {
+        "from": "refunds",
         "to": "market",
         "raw": "market (prorata SAV dans les devises figées via fx-authority)",
         "resolved": true
@@ -51419,6 +51474,22 @@
       },
       {
         "from": "infrastructure",
+        "to": "refunds",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/refund-desk.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
+      },
+      {
+        "from": "infrastructure",
         "to": "settlement",
         "channels": [
           {
@@ -54533,6 +54604,10 @@
               {
                 "sourceFileId": "routes/admin-market-control-plane.js",
                 "targetFile": "services/management-preparation-fence.js"
+              },
+              {
+                "sourceFileId": "tests/unit/market-team-mode-service.test.js",
+                "targetFile": "services/market-delegation-service.js"
               },
               {
                 "sourceFileId": "tests/unit/central-authority.test.js",
@@ -61027,13 +61102,17 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "routes/refund-desk.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
                 "sourceFileId": "tests/e2e-api/refunds.no-double-application.e2e.test.js",
                 "targetFile": "utils/auth-session.js"
               }
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "refunds",
@@ -61163,6 +61242,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/refund-desk-service.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/item-refund-reservation-service.js",
                 "targetFile": "db.js"
               },
@@ -61216,6 +61299,10 @@
               },
               {
                 "sourceFileId": "tests/integration/fable-cash-refund-handoff-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/refund-desk-postgres.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -61279,11 +61366,23 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/refund-desk-service.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
                 "sourceFileId": "services/local-mobile-refund-handoff.js",
                 "targetFile": "services/market-team-mode-service.js"
               },
               {
                 "sourceFileId": "services/local-cash-refund-handoff.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/refund-desk-service.test.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/refund-desk-postgres.test.js",
                 "targetFile": "services/market-team-mode-service.js"
               }
             ]
@@ -63551,7 +63650,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2907
+        "filesObserved": 2912
       },
       "boutique": {
         "filesObserved": 234,
@@ -63586,8 +63685,8 @@
     ],
     "familySummary": {
       "PROJECTION": 0,
-      "COMPOSITION_ROOT_WIRING": 15,
-      "NON_RUNTIME_TEST": 22,
+      "COMPOSITION_ROOT_WIRING": 16,
+      "NON_RUNTIME_TEST": 21,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
       "CROSS_FEATURE_DIRECT_IMPORT": 0,
@@ -63768,6 +63867,21 @@
         "evidenceRole": "RUNTIME_AND_TEST",
         "consumerKind": "technical-foundation",
         "providerKind": "business-feature",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "business-file-import",
+        "policy": "application-wiring-not-consumption",
+        "exceptionRequired": false,
+        "exceptionReasons": []
+      },
+      {
+        "from": "infrastructure",
+        "to": "refunds",
+        "family": "COMPOSITION_ROOT_WIRING",
+        "evidenceRole": "RUNTIME_ONLY",
+        "consumerKind": "technical-foundation",
+        "providerKind": "business-transversal",
         "channels": [
           "static-code"
         ],
@@ -64062,21 +64176,6 @@
         "exceptionReasons": []
       },
       {
-        "from": "refunds",
-        "to": "auth",
-        "family": "NON_RUNTIME_TEST",
-        "evidenceRole": "TEST_ONLY",
-        "consumerKind": "business-transversal",
-        "providerKind": "technical-transversal",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "technical-primitive",
-        "policy": "non-runtime-evidence",
-        "exceptionRequired": false,
-        "exceptionReasons": []
-      },
-      {
         "from": "sourcing",
         "to": "decision-signals",
         "family": "NON_RUNTIME_TEST",
@@ -64159,7 +64258,7 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-feature|business-file-import": 4,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|import-mixed": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|piloting-capability|business-file-import": 1,
-      "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 2,
+      "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 3,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 8,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 5,
@@ -64168,7 +64267,6 @@
       "NON_RUNTIME_TEST|TEST_ONLY|technical-transversal|business-feature|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|business-file-import": 1,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|technical-transversal|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|integration-adapter|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|technical-primitive": 1
@@ -68425,8 +68523,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 812,
-        "technicalNodesOwned": 812,
+        "technicalNodesTotal": 814,
+        "technicalNodesOwned": 814,
         "technicalOrphans": 0
       },
       "dash": {
@@ -68600,6 +68698,11 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "infrastructure -> refunds",
+        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"refunds\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "infrastructure -> unsold-resolution",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"unsold-resolution\""
       },
@@ -68692,11 +68795,6 @@
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "purchasing -> refunds",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"purchasing\" vers \"refunds\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "refunds -> auth",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"refunds\" vers \"auth\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",

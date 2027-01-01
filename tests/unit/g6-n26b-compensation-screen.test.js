@@ -12,7 +12,7 @@ describe('G6 N26b admin decision surface', () => {
   const html = fs.readFileSync(path.resolve('public/g6-sav-compensation.html'), 'utf8');
   const js = fs.readFileSync(path.resolve('public/js/g6-sav-compensation.js'), 'utf8');
   const financeHtml = fs.readFileSync(path.resolve('public/g8-remboursements.html'), 'utf8');
-  const financeJs = fs.readFileSync(path.resolve('public/js/g8-remboursements.js'), 'utf8');
+  const financeJs = fs.readFileSync(path.resolve('public/js/refund-desk.js'), 'utf8');
   test('separates read-only proposal from explicit financial decision', () => {
     expect(html).toContain('sav-lookup');
     expect(html).toContain('sav-decision');
@@ -21,8 +21,7 @@ describe('G6 N26b admin decision surface', () => {
     expect(js).toContain("actor.role !== 'admin'");
     expect(js).toContain('window.confirm(warning');
     expect(financeHtml).toContain('data-g6-sav-compensation-entry');
-    expect(financeJs).toContain("userRole === 'admin'");
-    expect(financeJs).toContain('compensationEntry.hidden = false');
+    expect(financeJs).toMatch(/if \(role === 'admin'\) \{[^}]*data-g6-sav-compensation-entry[^}]*sav\.hidden = false/);
   });
   test('does not bypass financial authority or manipulate database/PSP', () => {
     expect(js).not.toMatch(/wallet-service|stripe\.refunds|paypal\.refunds|INSERT INTO|UPDATE wallet/);
@@ -30,7 +29,6 @@ describe('G6 N26b admin decision surface', () => {
     expect(js).toContain("out.refund_status");
     expect(js).toContain("button.disabled = true");
     expect(financeJs).toContain("['admin', 'agent_relais']");
-    expect(financeJs).toContain("userRole === 'admin'");
   });
   test('G6 N26b follows the visible link, clicks once, and checks persisted wallet/document effects', () => {
     expect(stage).toContain("'/g8-remboursements.html'");

@@ -56,7 +56,7 @@
     "healthy": 40,
     "attention": 0,
     "blocked": 0,
-    "businessDependencies": 389,
+    "businessDependencies": 390,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -879,6 +879,13 @@
         },
         {
           "consumer": "purchasing",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "consumer": "refunds",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
@@ -9978,7 +9985,7 @@
             ]
           },
           "tests": {
-            "count": 313,
+            "count": 312,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -11416,11 +11423,6 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/v43-g8-shared-mount.test.js",
-                "resolvedPath": "tests/unit/v43-g8-shared-mount.test.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
                 "declared": "tests/unit/v43-hub-adapter.test.js",
                 "resolvedPath": "tests/unit/v43-hub-adapter.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -11548,7 +11550,7 @@
             ]
           }
         },
-        "totalFiles": 786,
+        "totalFiles": 785,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -20495,7 +20497,7 @@
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
         "testOnlyRelations": 0,
-        "compositionRootRelations": 10,
+        "compositionRootRelations": 11,
         "details": [
           {
             "to": "auth-passkey",
@@ -20531,6 +20533,10 @@
           },
           {
             "to": "providers-services",
+            "family": "COMPOSITION_ROOT_WIRING"
+          },
+          {
+            "to": "refunds",
             "family": "COMPOSITION_ROOT_WIRING"
           },
           {
@@ -26772,7 +26778,7 @@
             ]
           },
           "tests": {
-            "count": 15,
+            "count": 16,
             "files": [
               {
                 "declared": "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js",
@@ -26845,6 +26851,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/market-team-mode-service.test.js",
+                "resolvedPath": "tests/unit/market-team-mode-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/order-checkout-delivery-proof.test.js",
                 "resolvedPath": "tests/unit/order-checkout-delivery-proof.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -26852,7 +26863,7 @@
             ]
           }
         },
-        "totalFiles": 25,
+        "totalFiles": 26,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -37912,7 +37923,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 3,
+            "count": 4,
             "files": [
               {
                 "declared": "migrations/416_fable_local_item_refund_reservations.sql",
@@ -37928,11 +37939,26 @@
                 "declared": "migrations/418_fable_manual_mobile_money_refund.sql",
                 "resolvedPath": "migrations/418_fable_manual_mobile_money_refund.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/525_cash_refund_market_currency.sql",
+                "resolvedPath": "migrations/525_cash_refund_market_currency.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              }
+            ]
+          },
+          "routes": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "routes/refund-desk.js",
+                "resolvedPath": "routes/refund-desk.js",
+                "status": "resolved-in-technical-graph"
               }
             ]
           },
           "services": {
-            "count": 13,
+            "count": 14,
             "files": [
               {
                 "declared": "services/item-refund-psp-orchestrator.js",
@@ -37970,6 +37996,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/refund-desk-service.js",
+                "resolvedPath": "services/refund-desk-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/refund-evidence-verifier.js",
                 "resolvedPath": "services/refund-evidence-verifier.js",
                 "status": "resolved-in-technical-graph"
@@ -38002,7 +38033,7 @@
             ]
           },
           "tests": {
-            "count": 30,
+            "count": 33,
             "files": [
               {
                 "declared": "tests/e2e-api/refunds.credits-cash-numeric.e2e.test.js",
@@ -38055,8 +38086,18 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/e2e/refund-desk.spec.js",
+                "resolvedPath": "tests/e2e/refund-desk.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/integration/fable-cash-refund-handoff-postgres.test.js",
                 "resolvedPath": "tests/integration/fable-cash-refund-handoff-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/refund-desk-postgres.test.js",
+                "resolvedPath": "tests/integration/refund-desk-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -38115,6 +38156,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/refund-desk-service.test.js",
+                "resolvedPath": "tests/unit/refund-desk-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/refund-evidence-verifier.test.js",
                 "resolvedPath": "tests/unit/refund-evidence-verifier.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -38157,11 +38203,16 @@
             ]
           },
           "utils": {
-            "count": 5,
+            "count": 6,
             "files": [
               {
                 "declared": "public/css/g8-remboursements.css",
                 "resolvedPath": "public/css/g8-remboursements.css",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "public/css/refund-desk.css",
+                "resolvedPath": "public/css/refund-desk.css",
                 "status": "resolved-on-disk-no-header"
               },
               {
@@ -38180,14 +38231,14 @@
                 "status": "resolved-on-disk-no-header"
               },
               {
-                "declared": "public/js/g8-remboursements.js",
-                "resolvedPath": "public/js/g8-remboursements.js",
+                "declared": "public/js/refund-desk.js",
+                "resolvedPath": "public/js/refund-desk.js",
                 "status": "resolved-on-disk-no-header"
               }
             ]
           }
         },
-        "totalFiles": 51,
+        "totalFiles": 58,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -38444,6 +38495,13 @@
       },
       "businessDependencies": [
         {
+          "provider": "auth",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "provider": "catalog",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -38587,14 +38645,9 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 1,
+        "testOnlyRelations": 0,
         "compositionRootRelations": 0,
-        "details": [
-          {
-            "to": "auth",
-            "family": "NON_RUNTIME_TEST"
-          }
-        ]
+        "details": []
       },
       "boundaryHealth": {
         "status": "HEALTHY",

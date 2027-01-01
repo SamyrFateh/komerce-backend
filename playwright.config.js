@@ -57,7 +57,7 @@ const DASHBOARD_SPECS = [
   'v43-eco',
   'v44-rm06-pricing',
   'v44-rm-case-structure',
-  'v44-rm-partners-cash',
+  'v44-rm-partners-cash', 'refund-desk',
   'v43-finance',
   // B5
   'v43-b5',

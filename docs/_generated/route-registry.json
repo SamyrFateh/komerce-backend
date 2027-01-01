@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-01T11:41:36.521Z",
+  "generatedAt": "2027-01-01T12:43:55.172Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1114,
+  "count": 1122,
   "routes": [
     {
       "method": "GET",
@@ -10105,6 +10105,86 @@
       "mountPrefix": "/api/purchasing",
       "localPath": "/suppliers/:id/map",
       "routeFile": "routes/purchasing.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/refund-desk",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/refund-desk/:id",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk/:id/assign",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id/assign",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk/:id/confirm-send",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id/confirm-send",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk/:id/give",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id/give",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk/:id/prepare-send",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id/prepare-send",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/refund-desk/order/:reference",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/order/:reference",
+      "routeFile": "routes/refund-desk.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

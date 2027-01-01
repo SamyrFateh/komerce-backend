@@ -65,11 +65,20 @@ async function sourceForPaidLocalOrder(client, order) {
     );
     if (rows.length !== 1 || String(rows[0].relais_id) !== String(order.relais_id))
       fail('LOCAL_REFUND_CASH_COLLECTION_UNVERIFIED', 'Encaissement cash unique et relais non vérifiés');
-    const market = await client.query('SELECT currency FROM markets WHERE id=$1', [order.market_id]);
-    if (market.rows[0]?.currency !== 'KMF')
-      fail('LOCAL_REFUND_CASH_NATIVE_NOT_CERTIFIED', 'Remboursement cash hors KMF non certifié');
+    const { rows: [market] } = await client.query('SELECT currency, minor_unit FROM markets WHERE id=$1', [order.market_id]);
+    if (!market?.currency) fail('LOCAL_REFUND_CASH_NATIVE_NOT_CERTIFIED', 'Monnaie du marché inconnue');
     if (decimalMinor(rows[0].amount_kmf, 2) !== decimalMinor(order.total_kmf, 2))
       fail('LOCAL_REFUND_CASH_AMOUNT_MISMATCH', 'Encaissement cash différent de la commande');
+    if (market.currency !== 'KMF') {
+      // Somme rendue dans la monnaie du client, celle figée au paiement : aucun taux du jour.
+      const snap = (typeof order.fx_snapshot === 'string' ? JSON.parse(order.fx_snapshot) : order.fx_snapshot)?.market;
+      const minorUnit = Number(market.minor_unit);
+      if (!snap || snap.market_id && String(snap.market_id) !== String(order.market_id)
+          || String(snap.currency) !== market.currency || Number(snap.minor_unit) !== minorUnit)
+        fail('LOCAL_REFUND_CASH_SNAPSHOT_MISMATCH', 'Montant payé dans la monnaie du marché non retrouvé');
+      return { paymentMode: 'cash_relais', captureRef: String(rows[0].id), currency: market.currency, minorUnit,
+        paidMinor: decimalMinor(snap.amount_text ?? snap.amount, minorUnit) };
+    }
     const paidMinor = decimalMinor(rows[0].amount_kmf, 0);
     return { paymentMode: 'cash_relais', captureRef: String(rows[0].id),
       currency: 'KMF', minorUnit: 0, paidMinor };
@@ -278,5 +287,5 @@ async function reserveLocalShortage({
 }
 
 module.exports = {
-  LocalItemRefundError, decimalMinor, localShare, reserveLocalShortage
+  LocalItemRefundError, decimalMinor, localShare, sourceForPaidLocalOrder, reserveLocalShortage
 };

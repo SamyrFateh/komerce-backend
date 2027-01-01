@@ -97,7 +97,7 @@
       const refundLink=document.createElement('a');
       refundLink.href='/g8-remboursements.html';refundLink.target='_top';
       refundLink.className='kmc-link-primary';refundLink.dataset.g8RefundLink='true';
-      refundLink.textContent='Remboursements espèces autorisés';
+      refundLink.textContent='Rendre l’argent d’un remboursement';
       refundLink.addEventListener('click',event=>{if(savWritePending){event.preventDefault();tell('Terminez le geste SAV en cours.',true);}});
       const actions=document.createElement('div');actions.className='v44-sav-actions';actions.append(refundLink);
       const returnHost=document.createElement('div');slot.append(actions,returnHost);

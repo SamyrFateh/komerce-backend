@@ -33,7 +33,7 @@ describeE2E('F1/F2 native shortage obligation — real PostgreSQL isolation', ({
       await primary.query('SET search_path TO ' + schema + ',public');
       for (const create of [
         'CREATE TABLE users (id uuid PRIMARY KEY)',
-        'CREATE TABLE markets (id uuid PRIMARY KEY, currency text)',
+        'CREATE TABLE markets (id uuid PRIMARY KEY, currency text, minor_unit int)',
         'CREATE TABLE orders (id uuid PRIMARY KEY,user_id uuid,market_id uuid,relais_id uuid,payment_mode text,payment_status text,total_kmf numeric(14,2),fx_snapshot jsonb)',
         'CREATE TABLE order_items (id uuid PRIMARY KEY,order_id uuid,quantity int,qty_collected int DEFAULT 0,qty_refunded int DEFAULT 0,price_kmf numeric(14,2))',
         'CREATE TABLE incidents (id uuid PRIMARY KEY,order_id uuid,order_item_id uuid,incident_type text,details jsonb)',
@@ -78,7 +78,7 @@ describeE2E('F1/F2 native shortage obligation — real PostgreSQL isolation', ({
       + 'mobile_money_transactions,cash_collections,incidents,order_items,orders,markets,users CASCADE'
     );
     await primary.query('INSERT INTO users(id) VALUES($1)', [adminId]);
-    await primary.query("INSERT INTO markets(id,currency) VALUES($1,'KMF')", [marketId]);
+    await primary.query("INSERT INTO markets(id,currency,minor_unit) VALUES($1,'KMF',0)", [marketId]);
     await primary.query(
       `INSERT INTO orders(id,user_id,market_id,relais_id,payment_mode,payment_status,total_kmf)
        VALUES($1,$2,$3,$4,'cash_relais','paid',10000)`,

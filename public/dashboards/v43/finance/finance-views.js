@@ -150,13 +150,13 @@
       (s.role==='admin'||s.role==='agent_relais'&&s.workspace?.relayScoped===true);
   }
   function refundActions(s) {
-    return refundEligible(s)?panel('Opérations de remboursement','<p class="muted">'+(s.role==='admin'?'Parcours administrateur global, tous marchés.':'Remises d’espèces affectées à votre identité au relais.')+' Les actes restent soumis aux habilitations et activations serveur.</p><button class="primary" data-tab="Gérer les remboursements">Ouvrir les opérations de remboursement</button>'):'';
+    return refundEligible(s)?panel('Opérations de remboursement','<p class="muted">'+(s.role==='admin'?'Rembourser un client et suivre ce qui reste à rendre, tous marchés.':'L’argent que la direction vous a demandé de rendre.')+'</p><button class="primary" data-tab="Gérer les remboursements">Ouvrir les remboursements</button>'):'';
   }
   function refundWorkspace(s){
     if(!refundEligible(s))return panel('Remboursements',np('accès au parcours de remboursement non autorisé.'));
-    return '<section class="panel" id="v43-refund-actions"><h2>Opérations de remboursement · '+(s.role==='admin'?'groupe':'mon relais')+'</h2><p class="muted">Les réservations, décisions et règlements sont distincts. Aucune relance aveugle après une réponse incertaine. Le virement Mobile Money se réalise dans le portail officiel.</p><p id="g8-env" class="muted">Vérification…</p><p id="g8-status" role="status">Chargement de la session…</p>'+
-      (s.role==='admin'?'<a data-g6-sav-compensation-entry hidden href="/g6-sav-compensation.html" target="_top">Décisions SAV après reprise</a>':'')+
-      '<div class="toolbar"><h3 id="g8-title">Obligations en attente</h3><button id="g8-refresh" type="button">Actualiser</button></div><div id="g8-list" aria-label="Remboursements disponibles"></div></section>';
+    return '<section class="panel rd" id="v43-refund-actions"><p id="g8-env" hidden></p><div class="rd-head"><h2 id="g8-title">Remboursements</h2><button id="g8-refresh" type="button">Actualiser</button></div>'+
+      '<p id="g8-status" role="status">Lecture…</p><div id="g8-list" aria-label="Remboursements"></div>'+
+      (s.role==='admin'?'<p><a data-g6-sav-compensation-entry hidden href="/g6-sav-compensation.html" target="_top">Retours repris : décider avoir ou remboursement</a></p>':'')+'</section>';
   }
   function closing(s, now = new Date()) {
     if (!s.rights.journal || s.market === 'ALL') return panel('Clôtures & exports', np('journal non accessible pour ce périmètre.'));
@@ -318,7 +318,7 @@
     'À valider':['Valider','Vérifiez le montant et la preuve avant tout geste.',['Comparez déclaré et reçu.','Ouvrez « Remises et dépôts » pour agir.']],
     'Gérer les remises':['Remises et dépôts','Le geste se fait ici, avec sa preuve.',['Choisissez la remise.','Indiquez le montant réellement reçu.','Joignez la référence de preuve.']],
     'Gérer les règlements marché':['Règlements marché','La consignation constate un paiement déjà fait. Elle ne paie rien.'],
-    'Gérer les remboursements':['Remboursements','Décision et règlement sont deux étapes distinctes.'],
+    'Gérer les remboursements':['Remboursements','Une référence, un article, puis l’argent rendu par le moyen utilisé pour payer.'],
     'PSP':['Paiements en ligne','Comparez le montant de la commande à celui du prestataire, mois par mois.'],
     'Factures internes Hub':['Relevé Hub','Lecture du mois en cours.'],
     'Gérer les factures Hub':['Factures Hub','L’émission fige le relevé du mois. Vérifiez sa couverture avant.'],
@@ -392,6 +392,7 @@
       el.innerHTML = heading + ref.context() + ref.kpi()
         + (eur == null ? '' : '<p class="muted">Équivalent groupe : ' + esc(mon({ amount: String(eur), currency: 'EUR' })) + (s.customerCash.partial ? ', partiel : certains taux manquent' : '') + '.</p>')
         + panel('Par pays · 30 jours', table(['Pays', 'Encaissements nets', 'Remboursements terminés'], (s.byMarket || []).map(m => [m.code, cash(m.cash), m.refunds ? String(m.refunds.count) : NP])))
+        + (refundEligible(s) ? refundWorkspace(s) : '')
         + '<p class="note">Garde des espèces, rapprochements, factures et clôtures se traitent pays par pays : choisissez un pays en haut de l’écran.</p>';
       el.ownerDocument?.getElementById('other-actions')?.replaceChildren();
       return;
