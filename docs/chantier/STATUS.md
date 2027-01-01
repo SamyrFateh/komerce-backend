@@ -48,7 +48,7 @@
 
 ## Demandes clientes : le poste agent (lot 2) — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/poste-agent-demandes`. Migration 528.** Maquette PC V3 validée par le propriétaire (#5427), même écran pour tous les besoins, à la place de l'ancien, dans Clients.
+**Responsable : Claude. Branche `claude/poste-agent-demandes`. Migration 530.** Maquette PC V3 validée par le propriétaire (#5427), même écran pour tous les besoins, à la place de l'ancien, dans Clients.
 **Gestes :** dire si les éléments suffisent ou demander un complément ; traiter soi-même ou transmettre à un fournisseur du marché ; noter sa réponse (article, photo, coût, poids, délai, durée de l'offre, sécurité).
 **Tenu en base :** une réponse notée ne se modifie plus ; coût et fournisseur ne sortent jamais vers le client ; un marché ne voit que ses fournisseurs.
 **Komerce n'envoie rien au fournisseur :** l'agent copie le texte, enregistre les photos, ouvre WhatsApp, puis confirme.
