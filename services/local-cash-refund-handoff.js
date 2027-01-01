@@ -8,7 +8,7 @@
  * @outputs       independent approval, nonrepeatable handoff, atomic custody outflow / refunds / qty / receipt
  * @depends       db, services/documents/refund-receipt.js, migrations/417_fable_cash_refund_custody_handoff.sql
  * @used-by       routes/admin/orders.js
- * @db-read       orders, local_item_refund_reservations, cash_collections, users, relais, local_cash_refund_authorizations, local_cash_refund_payouts, refunds, cash_custody_movements
+ * @db-read       orders, local_item_refund_reservations, cash_collections, users, relais, local_cash_refund_authorizations, local_cash_refund_payouts, refunds, cash_custody_movements, markets
  * @db-write      local_cash_refund_authorizations, local_cash_refund_payouts
  * @db-write-via:local-cash-refund-payout-trigger order_items, refunds
  * @db-txn        order lock, approval lock, cash_custody_lock, balance nonnegative, receipt before COMMIT

@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2633,
-    "edges": 12794,
+    "edges": 12795,
     "dbTables": 299,
     "doctrines": 948,
     "impactAreas": 221,
@@ -26047,7 +26047,8 @@
         "local_cash_refund_authorizations",
         "local_cash_refund_payouts",
         "refunds",
-        "cash_custody_movements"
+        "cash_custody_movements",
+        "markets"
       ],
       "dbWrite": [
         "local_cash_refund_authorizations",
@@ -98602,6 +98603,12 @@
     },
     {
       "from": "services/local-cash-refund-handoff.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/local-cash-refund-handoff.js",
       "to": "db:local_cash_refund_authorizations",
       "type": "db-write",
       "label": "local_cash_refund_authorizations"
@@ -159690,7 +159697,8 @@
         "local_cash_refund_authorizations",
         "local_cash_refund_payouts",
         "refunds",
-        "cash_custody_movements"
+        "cash_custody_movements",
+        "markets"
       ],
       "dbWrite": [
         "local_cash_refund_authorizations",
@@ -159724,6 +159732,7 @@
         "db:local_cash_refund_authorizations",
         "db:local_cash_refund_payouts",
         "db:local_item_refund_reservations",
+        "db:markets",
         "db:order_items",
         "db:orders",
         "db:refunds",
