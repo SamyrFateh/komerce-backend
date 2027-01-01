@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2027-01-01T12:46:45.231Z",
+  "generatedAt": "2027-01-01T15:21:01.140Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1119,
-    "protected": 1062,
+    "total": 1124,
+    "protected": 1067,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -4588,9 +4588,7 @@
       "key": "GET /api/client-requests",
       "level": "PROTECTED",
       "roles": [
-        "client",
-        "admin",
-        "agent_hub"
+        "client"
       ]
     },
     {
@@ -6069,12 +6067,22 @@
       "roles": []
     },
     {
+      "key": "GET /api/markets/{code}/client-request-suppliers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "GET /api/markets/{code}/client-requests/{ref}/attachments/{id}",
       "level": "PROTECTED",
       "roles": []
     },
     {
       "key": "POST /api/markets/{code}/client-requests/{ref}/close",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/forward",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6094,7 +6102,22 @@
       "roles": []
     },
     {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/qualification",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/markets/{code}/client-requests/{ref}/reopen",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/supplier-reply",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/take",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6107,9 +6130,7 @@
       "key": "GET /api/markets/{code}/client-requests",
       "level": "PROTECTED",
       "roles": [
-        "client",
-        "admin",
-        "agent_hub"
+        "client"
       ]
     },
     {

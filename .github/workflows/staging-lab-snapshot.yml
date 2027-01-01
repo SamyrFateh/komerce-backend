@@ -62,7 +62,7 @@ jobs:
       - name: Dump staging (read-only transaction, secret tables data excluded)
         run: |
           $PG pg_dump "$DATABASE_URL" -Fc --no-owner --no-privileges -f /out/raw.dump \
-            $(for t in otp_codes sms_log notification_log client_notifications conversation_attachments conversation_messages \
+            $(for t in otp_codes sms_log notification_log client_notifications client_request_consultations conversation_attachments conversation_messages \
                        credential_action_tokens market_team_invitations pickup_client_session_items pickup_client_sessions \
                        pickup_print_tokens pickup_verify_attempts revoked_tokens webauthn_credentials supplier_oauth_connections \
                        paypal_events_processed stripe_events_processed; do printf -- '--exclude-table-data=public.%s ' "$t"; done)
