@@ -167,9 +167,11 @@ router.post('/collect/:orderId', authenticate, requireRelaisOrAdmin, async (req,
       log.error({ err: e }, '[CASH-COLLECT-POSTCOMMIT] Non-fatal hook error');
     }
 
+    const money = await require('../services/fx-authority').marketMoney(db, { orderId: result.collection?.order_id }, [result.amount_kmf]);
+
     res.status(201).json({
       success: true,
-      message: `Cash confirmé : ${result.amount_kmf.toLocaleString('fr-FR')} KMF`,
+      message: `Cash confirmé : ${money(result.amount_kmf)}`,
       collection: result.collection,
       payment_cycle: { noop: result.noop },
       cash_control: result.cash_control || { required_approvals: 1, second_approval: false },
@@ -258,7 +260,8 @@ router.post('/deposit', authenticate, requireRelaisOrAdmin, async (req, res, nex
     const deposit = await cashDeposits.createDeposit({ agentId: req.user.id, payload: req.body || {} });
     return res.status(201).json({
       success: true,
-      message: `Dépôt de ${Number(deposit.amount_kmf).toLocaleString('fr-FR')} KMF enregistré`,
+      // La déclaration porte déjà la somme et la devise que la personne a saisies.
+      message: `Dépôt de ${Number(deposit.declared_currency ? deposit.declared_amount : deposit.amount_kmf).toLocaleString('fr-FR')} ${deposit.declared_currency || 'KMF'} enregistré`,
       deposit,
     });
   } catch (err) {

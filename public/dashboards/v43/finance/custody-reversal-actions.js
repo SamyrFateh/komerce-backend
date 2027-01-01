@@ -62,12 +62,19 @@
          !Array.isArray(data.targets)||data.targets.length>200||typeof data.truncated!=='boolean'||
          !data.targets.every(targetValid)||new Set(data.targets.map(t=>t.target_id)).size!==data.targets.length)throw Error('Autorité ou lecture des cibles incohérente.');
       actor=data.actor_id;key='komerce:v43:custody-reversal:'+actor+':'+market;
+      local=data.local_currency_projection||null;
       const workspace=await request(base(market));
       if(workspace?.scope?.code!==market||!Array.isArray(workspace.custody?.holders))throw Error('Détenteurs de garde non disponible.');
       const holders=workspace.custody.holders.filter(h=>id(h.holder_id)&&h.holder_id!==actor&&money(h.balance_kmf)!==null);
       if(new Set(holders.map(h=>h.holder_id)).size!==holders.length)throw Error('Détenteurs de garde ambigus.');
       return {...data,holders};
     }
+    let local=null;
+    const unit=()=>local?local.currency:'KMF';
+    const shown=kmf=>!local?String(kmf):local.kmf_per_unit>0?String(Math.round(Number(kmf)/local.kmf_per_unit)):'—';
+    const sum=kmf=>shown(kmf)+' '+unit();
+    /** Saisie en monnaie du marché -> montant KMF ; la totalité affichée reprend le montant exact. */
+    const toKmf=(typed,max)=>!local?typed:!(local.kmf_per_unit>0)||!/^\d+(?:\.\d{1,2})?$/.test(typed)?'':typed===shown(max)?String(max):(Math.round(Number(typed)*local.kmf_per_unit*100)/100).toFixed(2);
     function declarationPending(){return storage.getItem('komerce:v43:custody-declaration:'+actor+':'+market)!==null;}
     function load(){
       const raw=storage.getItem(key);
@@ -107,11 +114,11 @@
       if(blocked||!list)return;
       if(declarationPending()){host.appendChild(make('p','Une déclaration de remise doit être résolue dans Gérer les remises.','muted'));return;}
       if(op){
-        host.appendChild(make('p','Correction conservée : '+op.kind+' · '+(op.depositRef||op.target)+' · '+op.amount+' KMF · '+op.reason));
+        host.appendChild(make('p','Correction conservée : '+op.kind+' · '+(op.depositRef||op.target)+' · '+sum(op.amount)+' · '+op.reason));
         const displayed=JSON.stringify(op);
         host.appendChild(button(op.reversalId?'Relire la contre-écriture':'Reprendre la même correction',async()=>{
           if(!op||JSON.stringify(op)!==displayed){list=await read();draw('Correction modifiée depuis un autre onglet. Relire le geste affiché.');return;}
-          if(!op.reversalId&&!confirm('Reprendre exactement '+op.amount+' KMF sur '+(op.depositRef||op.target)+' · '+op.reason+' ?'))return;
+          if(!op.reversalId&&!confirm('Reprendre exactement '+sum(op.amount)+' sur '+(op.depositRef||op.target)+' · '+op.reason+' ?'))return;
           await submit();
         }));
         if(!op.reversalId){
@@ -124,10 +131,10 @@
       for(const h of list.holders){
         const p=make('section',null,'panel');
         p.appendChild(make('h3','Déclarer une perte · '+(h.full_name||h.holder_id)));
-        p.appendChild(make('p','Détenteur : '+h.holder_id+' · Garde actuelle : '+h.balance_kmf+' KMF'));
-        const form=make('div',null,'v4-form'),amount=input(form,'Montant de perte (KMF)'),reason=input(form,'Motif détaillé (10 caractères minimum)');
+        p.appendChild(make('p','Détenteur : '+h.holder_id+' · Garde actuelle : '+sum(h.balance_kmf)));
+        const form=make('div',null,'v4-form'),amount=input(form,'Montant de perte ('+unit()+')'),reason=input(form,'Motif détaillé (10 caractères minimum)');
         amount.setAttribute('inputmode','decimal');reason.setAttribute('maxlength','2000');
-        form.appendChild(button('Enregistrer la perte',()=>startLoss(h,amount.value.trim(),reason.value.trim())));
+        form.appendChild(button('Enregistrer la perte',()=>startLoss(h,toKmf(amount.value.trim(),h.balance_kmf),reason.value.trim())));
         p.appendChild(form);host.appendChild(p);
       }
       if(list.truncated)host.appendChild(make('p','Liste limitée aux 200 cibles récentes. Les autres ne sont pas représentées ici.','muted'));
@@ -136,11 +143,11 @@
         const p=make('section',null,'panel');
         const kind={RECEIVED:'Réception',CONTROL:'Contrôle final',LOSS:'Perte'}[t.kind];
         p.appendChild(make('h3',kind+' · '+(t.deposit_ref||t.holder_name||t.target_id)));
-        p.appendChild(make('p','ID : '+t.target_id+' · Initial : '+t.amount_kmf+' KMF · Restant : '+t.remaining_kmf+' KMF'));
+        p.appendChild(make('p','ID : '+t.target_id+' · Initial : '+sum(t.amount_kmf)+' · Restant : '+sum(t.remaining_kmf)));
         p.appendChild(make('p','Date : '+(t.created_at||'—')+' · Preuve : '+(t.proof_ref||'—')+' · Motif : '+(t.reason||'—'),'muted'));
-        const form=make('div',null,'v4-form'),amount=input(form,'Montant à contre-passer (KMF)'),reason=input(form,'Motif détaillé');
+        const form=make('div',null,'v4-form'),amount=input(form,'Montant à contre-passer ('+unit()+')'),reason=input(form,'Motif détaillé');
         amount.setAttribute('inputmode','decimal');reason.setAttribute('maxlength','2000');
-        form.appendChild(button('Enregistrer la contre-écriture',()=>start(t,amount.value.trim(),reason.value.trim())));
+        form.appendChild(button('Enregistrer la contre-écriture',()=>start(t,toKmf(amount.value.trim(),t.remaining_kmf),reason.value.trim())));
         p.appendChild(form);host.appendChild(p);
       }
     }
@@ -152,7 +159,7 @@
       if(!actual||money(actual.balance_kmf)!==money(h.balance_kmf)){draw('La garde a changé. Relire avant de préparer la perte.');return;}
       const next={actor,market,kind:'DECLARE_LOSS',target:h.holder_id,depositRef:null,amount:money(amount),reason,key:uuid(),reversalId:null};
       if(!validOperation(next,actor,market))throw Error('Décision invalide.');
-      if(!confirm('Constater '+next.amount+' KMF de perte pour '+(h.full_name||h.holder_id)+' ?'))return;
+      if(!confirm('Constater '+sum(next.amount)+' de perte pour '+(h.full_name||h.holder_id)+' ?'))return;
       if(!current())return;
       save(next);await submit();
     }
@@ -168,7 +175,7 @@
       const next={actor,market,kind:t.kind,target:t.target_id,depositRef:t.kind==='LOSS'?null:t.deposit_ref,
         amount:money(amount),reason,key:uuid(),reversalId:null};
       if(!validOperation(next,actor,market))throw Error('Correction invalide.');
-      if(!confirm('Contre-passer '+next.amount+' KMF sur '+(next.depositRef||next.target)+' ?'))return;
+      if(!confirm('Contre-passer '+sum(next.amount)+' sur '+(next.depositRef||next.target)+' ?'))return;
       if(!current())return;
       save(next);
       await submit();

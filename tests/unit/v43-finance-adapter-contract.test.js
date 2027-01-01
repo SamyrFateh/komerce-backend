@@ -55,6 +55,8 @@ const FIN = union(WSK, JK, SK);
 for (const [, field] of src('services/finance-accounting-workspace.js').matchAll(/\b(\w+_local|local_currency)\b/g)) FIN.add(field);
 const CASH = allKeys('services/financial-journal-reporting.js');
 const VARS = { $fin: serverKeys('services/dashboard-finance-canonical.js', ['buildFinance']), $net: CASH, $nn: CASH, $caps: serverKeys('services/session-capabilities-service.js', ['getSessionCapabilities']), $mk: new Set(['market_code', 'capabilities']), $b: STATEMENT, $v: STATEMENT, $t: union(FIN, STATEMENT), $p: PSPK, $tx: PSPK };
+// Projection en monnaie du marché posée par les routes (fx-authority).
+for (const field of ['local_currency_projection', 'currency', 'amounts', 'kmf_per_unit']) { FIN.add(field); STATEMENT.add(field); }
 for (const v of ['$w', '$s', '$r', '$cu', '$h', '$d', '$c', '$u', '$i', '$l', '$n', '$m', '$x']) VARS[v] = FIN;
 
 describe('contrat de l\'adaptateur Finance V43', () => {

@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2656,
-    "edges": 12901,
+    "edges": 12904,
     "dbTables": 305,
     "doctrines": 958,
     "impactAreas": 221,
@@ -22933,7 +22933,9 @@
         "currency_parities",
         "fx_pegs",
         "fx_rate_observations",
-        "fx_public_reference_quotes"
+        "fx_public_reference_quotes",
+        "markets",
+        "orders"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -31267,7 +31269,9 @@
       "usedBy": [
         "services/order-checkout-service.js"
       ],
-      "dbRead": [],
+      "dbRead": [
+        "markets"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "dbTxn": [],
@@ -92906,6 +92910,18 @@
     },
     {
       "from": "services/fx-authority.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/fx-authority.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/fx-authority.js",
       "to": "doctrine:eur_is_the_pivot",
       "type": "doctrine",
       "label": "eur_is_the_pivot"
@@ -108372,6 +108388,12 @@
       "to": "services/order-post-commit-hooks.js",
       "type": "uses",
       "label": "services/order-checkout-service.js"
+    },
+    {
+      "from": "services/order-post-commit-hooks.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
     },
     {
       "from": "services/order-post-commit-hooks.js",
@@ -157371,7 +157393,9 @@
         "currency_parities",
         "fx_pegs",
         "fx_rate_observations",
-        "fx_public_reference_quotes"
+        "fx_public_reference_quotes",
+        "markets",
+        "orders"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -157395,6 +157419,8 @@
         "db:fx_pegs",
         "db:fx_public_reference_quotes",
         "db:fx_rate_observations",
+        "db:markets",
+        "db:orders",
         "doctrine:eur_is_the_pivot",
         "doctrine:fail_closed",
         "doctrine:no_float_arithmetic",
@@ -166375,7 +166401,9 @@
         "services/order-checkout-service.js"
       ],
       "ownedFiles": [],
-      "dbRead": [],
+      "dbRead": [
+        "markets"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "doctrines": [],
@@ -166386,6 +166414,7 @@
         "loyalty"
       ],
       "mustCheck": [
+        "db:markets",
         "impact:checkout",
         "impact:loyalty",
         "impact:notifications",

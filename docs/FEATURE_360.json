@@ -56,7 +56,7 @@
     "healthy": 40,
     "attention": 0,
     "blocked": 0,
-    "businessDependencies": 390,
+    "businessDependencies": 391,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -26114,6 +26114,13 @@
           ]
         },
         {
+          "consumer": "unsold-resolution",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "consumer": "wallet",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -42514,6 +42521,13 @@
         },
         {
           "provider": "infrastructure",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "provider": "market",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"

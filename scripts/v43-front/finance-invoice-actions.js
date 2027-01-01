@@ -15,6 +15,8 @@
   const isoDay=v=>typeof v==='string'?v.slice(0,10):'';
   function invoiceMatches(i,p){return i&&nonempty(i.id)&&isoDay(i.period_from)===p.from&&isoDay(i.period_to)===p.to&&amount(i.amount_kmf)&&['ISSUED','PAID'].includes(i.status)&&digest(i.evidence_hash);}
   function previewValid(v,p){return v&&typeof v.can_issue==='boolean'&&(v.invoice?invoiceMatches(v.invoice,p)&&v.can_issue===false:v.can_issue?digest(v.evidence_hash)&&amount(v.statement?.total_kmf):true);}
+  /** Monnaie du marché (projection serveur) ; le fait enregistré reste le montant KMF exact. */
+  const sum=(local,kmf)=>{if(!local)return kmf+' KMF';const v=local.amounts?.[String(kmf)]??(local.kmf_per_unit>0&&Number.isFinite(Number(kmf))?Math.round(Number(kmf)/local.kmf_per_unit):'—');return v+' '+local.currency;};
   function receiptMatches(i,op){
     if(!invoiceMatches(i,op.period))return false;
     if(op.kind==='issue')return i.issued_by===op.actor&&i.evidence_hash===op.body.evidence_hash&&i.amount_kmf===op.amount;
@@ -39,6 +41,7 @@
     const identity={};host.__hubInvoiceIdentity=identity;
     const current=()=>host.__hubInvoiceIdentity===identity&&host.isConnected!==false;
     let p=bounds(now),review=null,pending=false,operation=null,receipt=null,actor=null,key=null,blocked=false;
+    let local=null;
     const make=(tag,cls,label)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(label!=null)n.textContent=String(label);return n;};
     const request=async(url,body)=>{
       const r=await fetchFn(url,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json','X-Finance-Actor':actor,...(operation?.operationKey?{'Idempotency-Key':operation.operationKey}:{})}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -86,32 +89,32 @@
       },!!operation||blocked));host.appendChild(filter);
       if(blocked)return;
       if(review){
-        const i=review.invoice,s=review.statement;
+        const i=review.invoice,s=review.statement;local=review.local_currency_projection||local;
         const table=make('div','panel');
         if(i){
-          table.appendChild(make('p','','Facture '+i.id+' · '+i.status+' · '+i.amount_kmf+' KMF'));
+          table.appendChild(make('p','','Facture '+i.id+' · '+i.status+' · '+sum(local,i.amount_kmf)));
           table.appendChild(make('p','muted','Référence de règlement : '+(i.payment_reference||'—')));
-          if(i.balance?.hub_receivable_kmf!=null)table.appendChild(make('p','','Reste dû : '+i.balance.hub_receivable_kmf+' KMF'));
-          if(review.adjustment_required===true)table.appendChild(make('p','muted','Régularisation à examiner · '+(review.adjustment?.status||'Non disponible')+' · '+(review.adjustment?.delta_kmf??'Non disponible')+' KMF. Facture initiale inchangée.'));
+          if(i.balance?.hub_receivable_kmf!=null)table.appendChild(make('p','','Reste dû : '+sum(local,i.balance.hub_receivable_kmf)));
+          if(review.adjustment_required===true)table.appendChild(make('p','muted','Régularisation à examiner · '+(review.adjustment?.status||'Non disponible')+' · '+(review.adjustment?.delta_kmf==null?'Non disponible':sum(local,review.adjustment.delta_kmf))+'. Facture initiale inchangée.'));
           if(i.status==='ISSUED'&&!operation){
             const form=make('div','v4-form'),ref=field(form,'Référence du paiement reçu','text','');
             form.appendChild(button('Consigner le règlement',async()=>{
               if(operation)return;
               const reference=ref.value.trim();
               if(reference.length<3||reference.length>200){draw('Référence de règlement invalide.');return;}
-              if(!confirm('Consigner le paiement déjà reçu de '+i.amount_kmf+' KMF pour cette facture ?'))return;
+              if(!confirm('Consigner le paiement déjà reçu de '+sum(local,i.amount_kmf)+' pour cette facture ?'))return;
               save({kind:'payment',operationKey:uuidFactory(),actor,market:state.market,id:i.id,period:{...p},body:{amount_kmf:i.amount_kmf,reference},receipt:null});
               await submit();
             }));table.appendChild(form);
           }
         }else{
-          table.appendChild(make('p','','Total du relevé : '+(s?.total_kmf??'Non disponible')+' KMF'));
+          table.appendChild(make('p','','Total du relevé : '+(s?.total_kmf==null?'Non disponible':sum(local,s.total_kmf))));
           table.appendChild(make('p','muted','Couverture : '+(s?.coverage?.status||'Non disponible')));
           for(const c of ['EUR','XAF'])if(s?.informational_totals?.[c]?.amount!=null)table.appendChild(make('p','muted','Équivalent informatif '+c+' : '+s.informational_totals[c].amount));
           if(review.overlapping_invoice_id)table.appendChild(make('p','muted','Période chevauchante : '+review.overlapping_invoice_id));
           if(review.can_issue===true&&!operation){
             table.appendChild(button('Émettre la facture',async()=>{
-              if(operation||!confirm('Émettre la facture sur le relevé vérifié de '+s.total_kmf+' KMF ?'))return;
+              if(operation||!confirm('Émettre la facture sur le relevé vérifié de '+sum(local,s.total_kmf)+' ?'))return;
               save({kind:'issue',operationKey:uuidFactory(),actor,market:state.market,period:{...p},amount:s.total_kmf,body:{from:p.from,to:p.to,evidence_hash:review.evidence_hash},receipt:null});
               await submit();
             }));
@@ -120,7 +123,7 @@
         host.appendChild(table);
       }
       if(operation){
-        const desc=operation.kind+' · '+operation.period.from+' → '+operation.period.to+' · '+(operation.amount||operation.body.amount_kmf)+' KMF · '+(operation.body.reference||operation.body.evidence_hash);
+        const desc=operation.kind+' · '+operation.period.from+' → '+operation.period.to+' · '+sum(local,operation.amount||operation.body.amount_kmf)+' · '+(operation.body.reference||operation.body.evidence_hash);
         host.appendChild(make('p','muted','Opération conservée : '+desc));
         host.appendChild(make('p','muted',receipt?'Accusé exact reçu : '+receipt.id:'Opération non confirmée. Seule la reprise de la même opération est proposée.'));
         host.appendChild(button(receipt?'Relire la facture':'Confirmer la même opération',async()=>{if(receipt)await finish();else if(confirm('Reprendre exactement cette opération ? '+desc))await submit();}));

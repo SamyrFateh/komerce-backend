@@ -45,11 +45,6 @@ function fmtDate(d) {
   return dt.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-// ── Helper: format price ──
-function fmtPrice(n) {
-  return (n || 0).toLocaleString('fr-FR') + ' KMF';
-}
-
 // ── GET /:ref/label ──────────────────────────────────────────
 router.get('/:ref/label', ...labelAuth, async (req, res, next) => {
   const { ref } = req.params;
@@ -73,7 +68,7 @@ router.get('/:ref/label', ...labelAuth, async (req, res, next) => {
     // 2. Fetch clients + orders via parcel_items → order_items → orders
     //    FIX: parcel_items has order_item_id, NOT order_id
     const oRes = await db.query(`
-      SELECT DISTINCT o.id, o.reference, o.status, o.total_kmf, o.payment_mode, o.payment_status,
+      SELECT DISTINCT o.id, o.reference, o.status, o.total_kmf, o.market_id, o.payment_mode, o.payment_status,
              u.full_name AS client_name, u.phone AS client_phone
       FROM parcel_items pi
       JOIN order_items oi ON oi.id = pi.order_item_id
@@ -88,7 +83,7 @@ router.get('/:ref/label', ...labelAuth, async (req, res, next) => {
     // Fallback: if no parcel_items, use parcels.order_id (1:1 legacy)
     if (orders.length === 0) {
       const fallback = await db.query(`
-        SELECT o.id, o.reference, o.status, o.total_kmf, o.payment_mode, o.payment_status,
+        SELECT o.id, o.reference, o.status, o.total_kmf, o.market_id, o.payment_mode, o.payment_status,
                u.full_name AS client_name, u.phone AS client_phone
         FROM parcels p2
         JOIN orders o ON o.id = p2.order_id
@@ -139,13 +134,16 @@ router.get('/:ref/label', ...labelAuth, async (req, res, next) => {
     const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(trackingUrl);
 
     // 6. Build orders HTML
+    // Montants dans la devise du marché des commandes du colis.
+    const money = await require('../services/fx-authority').marketMoney(db, { marketId: orders[0]?.market_id },
+      [totalKmf, ...orders.flatMap(o => [o.total_kmf, ...(o.items || []).map(it => it.unit_price)])]);
     let ordersHtml = '';
     for (let o of orders) {
       ordersHtml += '<div class="order-block">';
-      ordersHtml += '<div class="order-ref">' + o.reference + ' &middot; ' + fmtPrice(o.total_kmf) + '</div>';
+      ordersHtml += '<div class="order-ref">' + o.reference + ' &middot; ' + money(o.total_kmf) + '</div>';
       for (let it of (o.items || [])) {
         ordersHtml += '<div class="item-line">' + (it.product_name || 'Article') + ' x' + (it.quantity || 1);
-        if (it.unit_price) ordersHtml += ' &middot; ' + fmtPrice(it.unit_price);
+        if (it.unit_price) ordersHtml += ' &middot; ' + money(it.unit_price);
         ordersHtml += '</div>';
       }
       ordersHtml += '</div>';
@@ -254,7 +252,7 @@ router.get('/:ref/label', ...labelAuth, async (req, res, next) => {
 
   <div class="summary">
     <span>TOTAL</span>
-    <span>${fmtPrice(totalKmf)}</span>
+    <span>${money(totalKmf)}</span>
   </div>
 
   <div class="footer">

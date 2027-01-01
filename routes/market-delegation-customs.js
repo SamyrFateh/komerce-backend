@@ -19,6 +19,7 @@
 'use strict';
 
 const express = require('express');
+const { withLocalAmounts } = require('../services/fx-authority');
 const router = express.Router();
 const db = require('../db');
 const { authenticate } = require('../middleware/auth');
@@ -33,13 +34,13 @@ function sendKnownError(res, error) {
 // Lecture seule : un opérateur ne modifie rien ici : la gestion des envois reste centrale.
 router.get('/markets/:marketCode/customs-shipments', authenticate, async (req, res, next) => {
   try {
-    res.json(await listMarketCustomsShipments(db, {
+    res.json(await withLocalAmounts(db, req.params.marketCode, await listMarketCustomsShipments(db, {
       marketCode: req.params.marketCode,
       actorUserId: req.user.id,
       ...(req.user.role === 'admin' ? { actorRole: req.user.role } : {}),
       from: req.query.from || null,
       to: req.query.to || null,
-    }));
+    })));
   } catch (error) {
     if (sendKnownError(res, error)) return;
     next(error);
