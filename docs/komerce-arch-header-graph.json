@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2643,
-    "edges": 12834,
+    "edges": 12835,
     "dbTables": 301,
     "doctrines": 953,
     "impactAreas": 221,
@@ -9714,6 +9714,7 @@
       "dbRead": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ],
@@ -70651,6 +70652,12 @@
       "to": "db:cash_deposits",
       "type": "db-read",
       "label": "cash_deposits"
+    },
+    {
+      "from": "routes/cash.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
     },
     {
       "from": "routes/cash.js",
@@ -142796,6 +142803,7 @@
       "dbRead": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ],
@@ -142814,6 +142822,7 @@
         "db.js",
         "db:cash_collections",
         "db:cash_deposits",
+        "db:markets",
         "db:orders",
         "db:users",
         "doctrine:resolve_before_behavior_change",
