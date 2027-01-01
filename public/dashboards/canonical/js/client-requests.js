@@ -114,7 +114,7 @@
       async function mutate(suffix,method,body){
         if(busy)return;busy=true;try{await request(detailPath(ref)+suffix,method,body);if(alive(g)){await load(true);await loadList()}}catch(err){if(alive(g))msg.textContent=err.message}finally{busy=false}
       }
-      composer.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const photos=[...files.files];if(!input.value.trim()&&!photos.length){msg.textContent='Écrivez un message ou ajoutez une photo.';return}if(photos.length>3||photos.some(f=>f.size>5*1024*1024)){msg.textContent='Maximum 3 photos de 5 Mo.';return}
+      composer.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const photos=[...files.files];if(!input.value.trim()&&!photos.length){msg.textContent='Écrivez un message ou ajoutez une photo.';return}if(photos.length>6||photos.some(f=>f.size>5*1024*1024)){msg.textContent='Maximum 6 photos de 5 Mo.';return}
         const body=new global.FormData();body.append('body',input.value);body.append('visibility',channel);for(const file of photos)body.append('photos',file);
         busy=true;send.disabled=true;try{await request(detailPath(ref)+'/messages','POST',body);if(alive(g)){input.value='';files.value='';await load(true);await loadList()}}catch(err){if(alive(g))msg.textContent=err.message}finally{busy=false;send.disabled=false}
       });

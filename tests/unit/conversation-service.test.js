@@ -10,10 +10,10 @@ describe('conversation channel policy',()=>{
   test.each([['client','client'],['hub','internal'],['market','client'],['market','internal']])('permits authorized scope %s on %s',(scope,visibility)=>{
     expect(svc.prepare({scope,visibility,body:'message'})).toMatchObject({body:'message',visibility});
   });
-  test('rejects empty message, fourth file and oversized text',()=>{
+  test('accepts six photos per message and rejects empty message, seventh file and oversized text',()=>{
     expect(()=>svc.prepare({scope:'client',visibility:'client',body:' '})).toThrow('CONVERSATION_MESSAGE_EMPTY');
     expect(()=>svc.prepare({scope:'client',visibility:'client',body:'a'.repeat(2001)})).toThrow('CONVERSATION_TEXT_INVALID');
-    expect(()=>svc.prepare({scope:'client',visibility:'client',files:[{},{},{},{}]})).toThrow('CONVERSATION_TOO_MANY_PHOTOS');
+    expect(()=>svc.prepare({scope:'client',visibility:'client',files:Array(7).fill({})})).toThrow('CONVERSATION_TOO_MANY_PHOTOS');
   });
   test('closed dossier fails before any write',async()=>{
     const q={query:jest.fn()};
