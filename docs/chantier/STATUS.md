@@ -25,7 +25,8 @@
 **Responsable** : Claude. Branche `claude/devise-par-marche`. Périmètre : affichage boutique et libellé de devise de la fiche client.
 **Règle (propriétaire)** : KMF aux Comores seulement, XAF au Cameroun et au Congo. Les noms internes `*_kmf` et la base de calcul du moteur ne changent pas.
 **Fait** : panier réduit, rail « Près de vous », Mon Komerce (crédit, documents, choix de devise), aucun montant tant que les taux ne sont pas chargés, fiche client 360.
-**Reste** : écrans agents et Finance qui affichent des montants de base en KMF (`v43/relay`, `v43/finance`, écrans prix canoniques) — ils demandent les montants en monnaie locale côté serveur ; anciens documents sans montant natif.
+**Lot 2 (relais)** : encaissements et remises en monnaie locale (`/api/cash/collections` et `/deposits`).
+**Reste** : écrans Finance et prix qui affichent des montants de base en KMF (`v43/finance`, écrans prix canoniques) — ils demandent les montants en monnaie locale côté serveur ; anciens documents sans montant natif.
 
 ## Stripe et PayPal au Cameroun et au Congo — 01/01/2027 (Claude)
 

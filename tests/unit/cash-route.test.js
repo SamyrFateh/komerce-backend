@@ -612,3 +612,17 @@ describe('cash — GET /uncollected', () => {
     expect(res.status).toBe(500);
   });
 });
+
+describe('cash — montants en monnaie locale', () => {
+  it.each([['/api/cash/collections'], ['/api/cash/deposits']])('%s projette local_amount et local_currency du marché', async (url) => {
+    mockState.user = { id: 'admin-1', role: 'admin' };
+    db.query.mockReset();
+    db.query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ cnt: '0' }] });
+    const res = await request(app).get(url);
+    expect(res.status).toBe(200);
+    const sql = db.query.mock.calls[0][0];
+    expect(sql).toContain('AS local_currency');
+    expect(sql).toContain('END AS local_amount');
+    expect(sql).toContain('LEFT JOIN markets m');
+  });
+});
