@@ -28,3 +28,11 @@ test('accès contextuel au parcours canonique seulement admin ; pas de formulair
  expect(html.includes('<form')).toBe(false);expect(html.includes('/g8-remboursements.html')).toBe(false);expect(views.refundWorkspace(state())).toContain('id="g8-list"');expect(views.refundActions(state(base,'market_operator'))).toBe('');
  expect(views.refundActions({...state(),caps:{role:'finance',destinations:['cash']}})).toBe('');
 });
+
+test('marché CFA : le rapport affiche la projection serveur en XAF, sans conversion ni base KMF dans le front',()=>{
+ const shown=(values)=>({currency:'XAF',values});
+ const finance={...base,refunds:{count:1,total_kmf:750,display_amounts:shown({total_kmf:'1000'}),recent:[{order_reference:'K1',amount_kmf:750,refund_method:'stripe',completed_at:'2026-12-01T10:00:00Z',display_amounts:shown({amount_kmf:'1000'})}]}};
+ const s=state(finance);expect(s.refunds.total).toEqual({amount:'1000',currency:'XAF'});expect(s.refunds.rows[0].amount).toEqual({amount:'1000',currency:'XAF'});
+ const html=views.refundHistory(s);expect(html).toContain('XAF');expect(html).not.toContain('KMF');
+ const missing=state({...finance,refunds:{...finance.refunds,display_amounts:shown({total_kmf:null})}});expect(missing.refunds.currency).toBe('KMF');
+});

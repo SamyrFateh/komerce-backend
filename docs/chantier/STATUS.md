@@ -27,7 +27,8 @@
 **Fait** : panier réduit, rail « Près de vous », Mon Komerce (crédit, documents, choix de devise), aucun montant tant que les taux ne sont pas chargés, fiche client 360.
 **Lot 2 (relais)** : encaissements et remises en monnaie locale (`/api/cash/collections` et `/deposits`).
 **Lot 3 (Finance)** : factures en monnaie locale ; le reste de l'écran marché l'était déjà.
-**Reste** : gestes de correction centraux (pertes, contre-passations, factures internes Hub), rapport des remboursements et écrans prix qui affichent des montants de base en KMF (`v43/finance`, écrans prix canoniques) — ils demandent les montants en monnaie locale côté serveur ; anciens documents sans montant natif.
+**Lot 5** : rapport des remboursements finalisés en monnaie du marché.
+**Reste** : gestes de correction centraux (pertes, contre-passations, factures internes Hub) et écrans prix qui affichent des montants de base en KMF (`v43/finance`, écrans prix canoniques) — ils demandent les montants en monnaie locale côté serveur ; anciens documents sans montant natif.
 
 ## Stripe et PayPal au Cameroun et au Congo — 01/01/2027 (Claude)
 

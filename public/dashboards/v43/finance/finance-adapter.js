@@ -93,8 +93,12 @@
       !Array.isArray(r.recent) || r.recent.length > 20 || r.recent.length > r.count ||
       r.recent.some(x => !x || typeof x.order_reference !== 'string' || !validMoney(x.amount_kmf) ||
         typeof x.refund_method !== 'string' || typeof x.completed_at !== 'string')) return null;
-    return { count: r.count, total: money(r.total_kmf, 'KMF'), from: p.from, to: p.to, timezone: p.timezone || null,
-      rows: r.recent.map(x => ({ order: x.order_reference, amount: money(x.amount_kmf, 'KMF'), method: x.refund_method, at: x.completed_at })) };
+    // Monnaie du marché telle que projetée par le serveur (`display_amounts`) ; à défaut la base, annoncée comme telle.
+    const currency = fin.scope.market.currency, shown = (node, key) => node.display_amounts?.currency === currency ? node.display_amounts.values?.[key] : null;
+    const local = !!currency && currency !== 'KMF' && shown(r, 'total_kmf') != null && r.recent.every(x => shown(x, 'amount_kmf') != null);
+    const amount = (node, key) => local ? money(shown(node, key), currency) : money(node[key], 'KMF');
+    return { count: r.count, currency: local ? currency : 'KMF', total: amount(r, 'total_kmf'), from: p.from, to: p.to, timezone: p.timezone || null,
+      rows: r.recent.map(x => ({ order: x.order_reference, amount: amount(x, 'amount_kmf'), method: x.refund_method, at: x.completed_at })) };
   }
   function economicClosing(fin, market) {
     if (fin?.scope?.mode !== 'market' || fin.scope.market?.code !== market || fin.data_quality?.scope_enforced !== true) return null;
