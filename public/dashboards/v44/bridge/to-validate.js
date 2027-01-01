@@ -331,7 +331,7 @@
   const exit=exits.find(x=>x.key===resume?.destination)||home;
   try{const form=exit===home?ctx.form:exit.can_finish?await ctx.call(exit.base+'/form'):{shelves:ctx.form.shelves,suppliers:[],currencies:exit.currencies};
    drawNewSheet(ctx.body,{...ctx,store,form,exit,exits,resume,base:exit.can_finish?exit.base:ctx.base,local:exit.key!=='HUB',submitUrl:exit.base,reviewUrl:exit.review_base,onExit:record=>openSheet(ctx,record),
-    onDone:exit===home?ctx.onDone:async()=>{ctx.onBack();ctx.say('Fiche créée · '+exit.label+'.');}});
+    onDone:exit===home?ctx.onDone:async()=>{if(exit.key!=='HUB'&&ctx.onCountry){await ctx.onCountry(exit,'review');return;}ctx.onBack();ctx.say('Fiche créée · '+exit.label+'.');}});
   }catch(error){ctx.onBack();ctx.say(error.message,true);}
  }
  /** Bandeau au-dessus de la liste : reprendre ou supprimer une fiche commencée. */
@@ -518,7 +518,7 @@
    if(onBack&&!market)btn('Retour au catalogue',group,onBack);
    for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+(queue?.counts?.[key]===0?'':' · '+(queue?.counts?.[key]??'…')),group,()=>{tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
    const create=resume=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
-    void openSheet({...sheetCtx,form,local:false,submitUrl:API+'/product-sheet',reviewUrl:API+'/to-validate',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
+    void openSheet({...sheetCtx,form,local:false,onCountry:openCountry,submitUrl:API+'/product-sheet',reviewUrl:API+'/to-validate',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
      say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}},resume);};
    started.hidden=true;if(form&&!market){btn(['+ Nouvelle fiche','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(tab==='new'));if(tab==='todo')void drawStarted(started,sheetCtx,create);}
    if(!market)btn('Catalogue complet',group,()=>{++revision;tab='catalogue';drawBar();body.replaceChildren();status.textContent='';onCatalogue(true);}).setAttribute('aria-pressed',String(tab==='catalogue'));
@@ -528,7 +528,12 @@
    const mine=++revision;onCatalogue(false);drawBar();body.replaceChildren(el('p','Chargement…'));
    try{queue=await call(reviewBase+'?view='+tab);}catch(error){if(mine!==revision)return false;body.replaceChildren(el('p',error.message));return false;}
    if(mine!==revision)return false;drawBar();
-   list();return true;
+   list();if(tab==='local'&&!market)void drawCountries(mine);return true;
+  }
+  /** La Direction ouvre l'écran complet d'un pays : valider, recevoir, fixer le prix et vendre. Les droits sont revus par le serveur. */
+  async function openCountry(exit,start=false){
+   ++revision;onCatalogue(false);started.hidden=true;status.textContent='';bar.replaceChildren();btn('← Tous les produits',bar,()=>{tab='todo';void load();});el('strong',exit.label,bar);
+   body.replaceChildren();const own=el('div',null,body);await mountMarket(own,{market:exit.key,win,start,onCatalogue});
   }
   function list(){
    const items=queue.items.filter(i=>tab!=='todo'||!skipped.includes(i.product_ref));
@@ -536,6 +541,7 @@
    if(tab==='todo'&&!items.length)el('p',queue.items.length?'Les autres sont gardés pour plus tard':'Tout est traité',body,'tv-note');
    if(tab==='todo'&&skipped.length)btn('Les reprendre',body,()=>{skipped=[];list();});
   }
+  async function drawCountries(mine){const countries=(await shelfOf(sheetCtx).exits()).filter(x=>x.key!=='HUB'&&x.can_finish);if(mine!==revision||tab!=='local'||!countries.length)return;const line=el('div',null,null,'tv-tabs');body.prepend(line);for(const x of countries)btn('Gérer · '+x.label,line,()=>void openCountry(x));}
   function leaveRegistry(technical=false){
    const entry=registryEntry;if(!entry)return;registryEntry=null;++revision;tab='catalogue';body.replaceChildren();drawBar();say('');onCatalogue(true);
    if(technical)entry.onTechnical?.();else entry.onReturn?.();
@@ -788,7 +794,7 @@
   return {tone:'is-good',text:left};
  }
  // Responsable de marché : la fiche est déjà faite. Un prix, puis publier ; ou pas dans son pays.
- async function mountMarket(host,{market,win=root,onCatalogue=()=>{}}={}){
+ async function mountMarket(host,{market,win=root,onCatalogue=()=>{},start=false}={}){
   const {el,btn,icon,call}=kit(host,win),MARKET='/api/market-delegation/markets/'+encodeURIComponent(market)+'/catalog/exposure';
   const LOCAL='/api/market-delegation/markets/'+encodeURIComponent(market)+'/local-products';
   let data=null,form=null,skipped=[],full=false,revision=0,listed=false,started=null;const state={query:'',scroll:0},counts={};
@@ -889,9 +895,10 @@
   }
   const newSheet=(resume=null)=>openSheet({...sheetCtx,form,local:true,submitUrl:LOCAL,reviewUrl:LOCAL+'/review',say,onBack:()=>{full=false;void load();},onDone:async out=>{
    form=await call(LOCAL+'/form').catch(()=>form);full=false;await load();
-   if(out.status==='TO_APPROVE'){full='review';drawBar();body.replaceChildren();await mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}},resume);say(out.draft_only?'Brouillon enregistré. Complétez la fiche et l’offre locale.':'Fiche créée. Validez-la ici, sans Direction.');}else say('Fiche à compléter : '+out.reason,true);}});
+   if(out.status==='TO_APPROVE'){full='review';drawBar();body.replaceChildren();await mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});say(out.draft_only?'Brouillon enregistré. Complétez la fiche et l’offre locale.':'Fiche créée. Validez-la ici, sans Direction.');}else say('Fiche à compléter : '+out.reason,true);}},resume);
   form=await call(LOCAL+'/form').catch(()=>null);
   const ready=await load();
+  if(start==='review'&&form){full='review';drawBar();body.replaceChildren();await mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});say('Fiche créée. Validez-la ici.');}
   return ready;
  }
  async function mountHub(host,{win=root}={}){

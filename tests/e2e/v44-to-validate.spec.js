@@ -248,9 +248,11 @@ test('Atelier partagé : brouillon repris sur un autre appareil, sortie Hub ou L
     const m = path.match(/^\/api\/product-sheet-drafts(?:\/([^/]+))?(?:\/(?:files\/)?([^/]+))?$/);
     if (path === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><main><div id="host"></div></main>' });
     if (path.startsWith('/js/')) return r.fulfill({ path: join(base, path.slice(4)) });
-    if (path.endsWith('/form')) return json(form);
+    if (path.endsWith('/form')) return json(path.includes('/markets/') ? { ...form, currencies: ['XAF'], suppliers: [] } : form);
+    if (path.endsWith('/catalog/exposure')) return json({ ready_to_sell: { items: [], pagination: { total: 0 } } });
     if (path.endsWith('/suggest')) return json({ facts: [] });
-    if (path.endsWith('/to-validate')) return json({ counts: { todo: 0, done: 0 }, items: [] });
+    if (path.endsWith('/local-products')) { store.created.push('CG'); return json({ result: { status: 'TO_APPROVE', product_ref: 'KPR-CG' } }, 201); }
+    if (path.endsWith('/to-validate') || path.endsWith('/review')) return json({ counts: { todo: 0, done: 0 }, items: [] });
     if (path.endsWith('/product-sheet')) { store.created.push(q.postData().includes('name="price"')); return json({ result: { status: 'TO_APPROVE', product_ref: 'KPR-1' } }, 201); }
     if (!m) return json({});
     const [, id, file] = m;
@@ -265,7 +267,7 @@ test('Atelier partagé : brouillon repris sur un autre appareil, sortie Hub ou L
     store.drafts[id] = { id, destination, payload, revision: (revision || 0) + 1 };
     return json({ id, revision: store.drafts[id].revision });
   });
-  const visit = async () => { await page.goto('http://fiche.test/'); await page.addStyleTag({ content: readFileSync(join(base, 'transaction-forms.css'), 'utf8').replace(/@import[^;]+;/g, '') }); await page.addScriptTag({ url: '/js/to-validate.js' }); await page.evaluate(() => window.V44ToValidate.mount(document.querySelector('#host'), {})); };
+  const visit = async (how = 'mount', options = {}) => { await page.goto('http://fiche.test/'); await page.addStyleTag({ content: readFileSync(join(base, 'transaction-forms.css'), 'utf8').replace(/@import[^;]+;/g, '') }); await page.addScriptTag({ url: '/js/to-validate.js' }); await page.evaluate(([how, options]) => window.V44ToValidate[how](document.querySelector('#host'), options), [how, options]); };
   const wipe = () => page.evaluate(() => new Promise(ok => { const q = indexedDB.deleteDatabase('komerce-fiches'); q.onsuccess = q.onerror = q.onblocked = () => ok(); }));
   const only = () => Object.values(store.drafts)[0];
   await visit();
@@ -306,6 +308,27 @@ test('Atelier partagé : brouillon repris sur un autre appareil, sortie Hub ou L
   await page.getByRole('button', { name: 'Créer la fiche' }).click();
   await expect(page.getByText(/Brouillon enregistré. Complétez|Fiche créée/).first()).toBeVisible();
   expect([store.created.length, Object.keys(store.drafts).length]).toEqual([1, 0]);
+  // Le responsable du pays reprend la fiche en entier.
+  const id = '11111111-2222-4333-8444-555555555555';
+  store.drafts[id] = { id, destination: 'CG', revision: 1, payload: { fields: { name: 'Tenue', shelf: 'maison|deco', supplier_name: 'Atelier', price: '9000', quantity: '1', proof: 'R-2' }, variants: { axis: null, sized: false, rows: [], sizes: [], data: {} }, photos: [{ id: 'n1', key: 'k', original: 'a.png', hand: null }], proofs: [], clip: false } };
+  store.files[id] = { n1: PNG };
+  await visit('mountMarket', { market: 'CG' });
+  await page.getByRole('button', { name: 'Reprendre Tenue' }).click();
+  await expect(page.getByLabel('Nom commercial')).toHaveValue('Tenue');
+  await page.locator('.tv-sheet-dialog .tv-back').click();
+  // La Direction, qui en a le droit, finit elle-même la fiche locale puis arrive sur l'écran du pays.
+  exits[1].can_finish = true; exits[1].review_base = exits[1].base + '/review';
+  await visit();
+  await page.getByRole('button', { name: 'Reprendre Tenue' }).click();
+  await expect(page.getByLabel('Publier par')).toHaveValue('CG');
+  await page.getByRole('button', { name: 'Créer le produit local' }).click();
+  await expect(page.getByText('Fiche créée. Validez-la ici.').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'À valider localement' })).toBeVisible();
+  expect([store.created.at(-1), Object.keys(store.drafts)]).toEqual(['CG', []]);
+  await page.getByRole('button', { name: '← Tous les produits' }).click();
+  await page.getByRole('button', { name: /Supervision locale/ }).click();
+  await page.getByRole('button', { name: 'Gérer · Local · Congo' }).click();
+  await expect(page.getByRole('button', { name: '+ Nouvelle fiche' })).toBeVisible();
 });
 
 test('Brouillon local : même fiche, sans achat ni facture', async ({page})=>{
