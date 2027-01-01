@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 935
-- Files with full headers: 842
+- Scanned code files: 938
+- Files with full headers: 845
 - Files with lite headers: 93
-- Files with any headers: 935
+- Files with any headers: 938
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2643
-- Edges: 12836
-- DB tables: 301
-- Doctrines: 953
+- Graph nodes: 2653
+- Edges: 12880
+- DB tables: 304
+- Doctrines: 957
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 26
 - business-rules: 1
-- catalog: 160
+- catalog: 162
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -64,7 +64,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - providers-services: 7
 - purchasing: 64
 - recette: 1
-- recommendations: 6
+- recommendations: 7
 - refunds: 15
 - settlement: 3
 - shared: 1
@@ -95,10 +95,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 31
 - presenter: 1
-- route: 149
+- route: 150
 - route-manifest: 1
 - schema: 1
-- service: 581
+- service: 582
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -106,7 +106,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-behavior: 1
 - ui-bootstrap: 4
 - ui-boundary: 2
-- ui-component: 44
+- ui-component: 45
 - ui-controller: 3
 - ui-enhancer: 4
 - ui-helper: 1
@@ -304,6 +304,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/b-passkey-login.js — boutique-passkey-login (auth-passkey, high, full)
 - public/boutique/js/b-passkey-security.js — boutique-passkey-security (auth-passkey, high, full)
 - public/boutique/js/b-passkey-step-up.js — boutique-passkey-step-up (auth-passkey, high, full)
+- public/boutique/js/b-pdp-kit.js — product-modal-kit (recommendations, high, full)
 - public/boutique/js/b-phone.js — phone-normalization-ui (auth, high, full)
 - public/boutique/js/b-scroll-owner.js — boutique-scroll-owner (boutique, high, full)
 - public/boutique/js/b-subcat.js — boutique-subcategory-navigation (catalog, high, full)
