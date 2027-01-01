@@ -98,14 +98,19 @@ function ensureShell() {
     </header>
     <div class="k-kmc-page-grid">
       <div class="k-kmc-col-primary">
-        <section id="k-kmc-documents-block" class="k-kmc-block" aria-label="Mes documents"></section>
+        <section id="k-kmc-requests-block" class="k-kmc-block k-kmc-requests" aria-label="Mes demandes">
+          <svg class="k-kmc-requests-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><path d="M12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg>
+          <div><strong>Mes demandes</strong><p>Montrez-nous en photo ce que vous cherchez.</p></div>
+          <button type="button" class="k-kmc-action-btn" data-on-demand="new">Déposer une demande</button>
+          <button type="button" class="k-kmc-action-btn k-kmc-action-btn--secondary" data-on-demand>Voir mes demandes</button>
+        </section>
         <section id="k-kmc-wallet-block" class="k-kmc-block k-kmc-block--compact" aria-label="Mon crédit"></section>
-        <section id="k-kmc-requests-block" class="k-kmc-block" aria-label="Mes demandes"><strong>Votre conseiller Komerce</strong><p>Retrouvez vos demandes et vos échanges.</p><button type="button" class="k-kmc-action-btn" data-on-demand>Mes conversations</button></section>
-        <section class="k-kmc-block" aria-label="Aide et informations"><strong>Aide et informations</strong><p>Comment ça marche, points de retrait et questions fréquentes.</p><button type="button" class="k-kmc-action-btn" data-help="how">Ouvrir l’aide</button></section>
+        <details class="k-kmc-fold"><summary>Mes documents</summary><section id="k-kmc-documents-block" class="k-kmc-block" aria-label="Mes documents"></section></details>
       </div>
       <div class="k-kmc-col-secondary">
-        <section id="k-kmc-profile-block" class="k-kmc-block" aria-label="Mon profil"></section>
-        <section id="k-kmc-security-block" class="k-kmc-block" aria-label="Retrait et sécurité"></section>
+        <details class="k-kmc-fold"><summary>Mon profil</summary><section id="k-kmc-profile-block" class="k-kmc-block" aria-label="Mon profil"></section></details>
+        <details class="k-kmc-fold"><summary>Retrait et sécurité</summary><section id="k-kmc-security-block" class="k-kmc-block" aria-label="Retrait et sécurité"></section></details>
+        <button type="button" class="k-kmc-help" data-help="how">Aide et informations</button>
       </div>
     </div>
   `;
@@ -117,6 +122,13 @@ function ensureShell() {
   else document.body.appendChild(el);
 
   return el;
+}
+
+// Sans session, seule l'invitation à s'identifier reste visible : les rubriques n'ont rien à montrer.
+function setGate(on) {
+  document.getElementById('k-komerce-view')?.classList.toggle('is-gated', on);
+  const fold = document.getElementById('k-kmc-documents-block')?.closest('details');
+  if (fold) fold.open = on;
 }
 
 // ── États partagés ────────────────────────────────────────────────────────────
@@ -146,6 +158,7 @@ function renderBlockError(block, err, onRetry) {
 }
 
 function renderSessionExpired() {
+  setGate(true);
   const walletBlock  = document.getElementById('k-kmc-wallet-block');
   const documentsBlock = document.getElementById('k-kmc-documents-block');
   const profileBlock = document.getElementById('k-kmc-profile-block');
@@ -179,6 +192,7 @@ function focusRequestedBlock(focus) {
 }
 
 function renderIdentityRequired({ focus = null } = {}) {
+  setGate(true);
   const documentsBlock = document.getElementById('k-kmc-documents-block');
   const walletBlock  = document.getElementById('k-kmc-wallet-block');
   const profileBlock = document.getElementById('k-kmc-profile-block');
@@ -222,7 +236,11 @@ function renderIdentityRequired({ focus = null } = {}) {
 // ── Bloc wallet compact ───────────────────────────────────────────────────────
 
 function renderWalletBlock(block, wallet) {
-  const balance = Number(wallet?.balance_kmf ?? 0);
+  // Un solde par monnaie : un crédit en XAF ne doit jamais s'afficher « 0 KMF ».
+  const credits = (Array.isArray(wallet?.balances) ? wallet.balances : [])
+    .map(({ currency, balance: value }) => ({ currency, value: Number(value) }))
+    .filter(({ value }) => value > 0);
+  const balance = Number(wallet?.balance_kmf ?? 0) || credits[0]?.value || 0;
   const expiry = fmtDateFr(wallet?.expires_at);
   block.replaceChildren();
 
@@ -234,7 +252,9 @@ function renderWalletBlock(block, wallet) {
   const summary = document.createElement('div');
   summary.className = 'k-kmc-wallet-summary';
   const amount = document.createElement('strong');
-  amount.textContent = `${balance.toLocaleString('fr-FR')} KMF`;
+  amount.textContent = credits.length
+    ? credits.map(({ currency, value }) => `${value.toLocaleString('fr-FR')} ${currency}`).join(' · ')
+    : (balance > 0 ? `${balance.toLocaleString('fr-FR')} KMF` : '0');
   const detail = document.createElement('span');
   detail.textContent = balance > 0
     ? (expiry ? `Utilisable jusqu’au ${expiry}` : 'Solde disponible')
@@ -614,6 +634,7 @@ async function _loadAndRender(seq) {
   const profileBlock = document.getElementById('k-kmc-profile-block');
   const secBlock     = document.getElementById('k-kmc-security-block');
   if (!walletBlock || !documentsBlock || !profileBlock || !secBlock) return;
+  setGate(false);
 
   [walletBlock, documentsBlock, profileBlock, secBlock].forEach((block) => { block.hidden = false; });
 

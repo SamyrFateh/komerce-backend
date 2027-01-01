@@ -206,7 +206,7 @@ export function setupOnDemand(){
  if(installed)return;installed=true;
  keepFabClear();
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-on-demand]');if(!b)return;e.preventDefault();
-  let seed=b.dataset.onDemand==='search'?{motif:'other',body:document.getElementById('k-search-input')?.value?.trim()||''}:null;
+  let seed=b.dataset.onDemand==='new'?{motif:'other'}:b.dataset.onDemand==='search'?{motif:'other',body:document.getElementById('k-search-input')?.value?.trim()||''}:null;
   if(b.dataset.onDemand==='product'&&state.modalOpen&&state.modalProduct?.id){const p=state.modalProduct;seed={motif:'express',body:p.name||'',productId:String(p.id),skuId:state.modalSelection?.selected_sku_id||null}}
   if(b.dataset.onDemand==='search')document.getElementById('k-search-dropdown')?.classList.remove('open');
   openOnDemand(null,b,seed).catch(()=>{})

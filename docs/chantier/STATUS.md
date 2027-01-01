@@ -27,9 +27,16 @@
 **Inchangé :** la garde ne change qu'à la réception, plafonds, contrôle par une autre personne « En équipe », reprise sans double écriture, référence de paiement obligatoire, réception confirmée par le marché.
 **Joué, Chromium, banc :** remise agent vers responsable, dépôt seul clôturé, règlement complet de 12 500 XAF. **PostgreSQL réel :** cycle du règlement 21/21. **À rejouer sur environnement isolé :** `tests/e2e-cash/cash-custody-multiuser.spec.js`, réaligné, non exécuté.
 
+## Page Komerce : mes demandes d'abord, le reste replié — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/page-komerce`.** Demande du propriétaire : pas de nouvel onglet, optimiser la page existante.
+**Maintenant :** « Mes demandes » en tête (déposer, voir), le crédit en clair, puis documents, profil, retrait et sécurité repliés, et l'aide.
+**Corrigé :** un crédit en XAF s'affichait « 0 KMF » ; chaque solde se lit dans sa monnaie.
+**Inchangé :** onglets, bulle du conseiller, formulaires et contrôles de sécurité. **Non prouvé :** vrai téléphone, site de recette.
+
 ## Demandes clientes : montrer, envoyer, échanger (lot 1) — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/demande-cliente-photos`.** Maquette mobile V2 validée par le propriétaire (#5427), un seul parcours pour tous les besoins, pièces auto et moto en premier usage.
+**Responsable : Claude. Branche `claude/demande-cliente-photos` (#6032, fusionnée, servie sur le site de recette ; écran validé par le propriétaire).** Maquette mobile V2 validée par le propriétaire (#5427), un seul parcours pour tous les besoins, pièces auto et moto en premier usage.
 **Avant :** trois étapes, choix d'un sujet, questions. **Maintenant :** un écran ; une photo suffit, six au plus, commentaire facultatif, puis la conversation, avec « Appelez-moi ».
 **Corrigé :** une photo de téléphone pouvait arriver couchée, le serveur retirant son orientation. Elle est désormais redressée et réduite à 2560 px avant l'envoi.
 **Prouvé :** six photos sur PostgreSQL réel, septième refusée. Écran joué dans Chromium avec réponses simulées. **Non prouvé :** vrai téléphone, site de recette.
