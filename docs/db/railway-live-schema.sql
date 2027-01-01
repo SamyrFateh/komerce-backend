@@ -12831,6 +12831,53 @@ COMMENT ON COLUMN public.product_content_sections.content_json IS 'Forme dépend
 
 
 --
+-- Name: product_kit_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_kit_items (
+    kit_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    quantity integer DEFAULT 1 NOT NULL,
+    included boolean DEFAULT true NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT product_kit_items_quantity_check CHECK (((quantity >= 1) AND (quantity <= 99)))
+);
+
+
+--
+-- Name: product_kit_markets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_kit_markets (
+    kit_id uuid NOT NULL,
+    market_id uuid NOT NULL,
+    published_by uuid NOT NULL,
+    published_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: product_kits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_kits (
+    id uuid NOT NULL,
+    kit_ref text NOT NULL,
+    owner_market_id uuid,
+    name text DEFAULT ''::text NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    created_by uuid NOT NULL,
+    updated_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT product_kits_description_check CHECK ((char_length(description) <= 1000)),
+    CONSTRAINT product_kits_name_check CHECK ((char_length(name) <= 120)),
+    CONSTRAINT product_kits_revision_check CHECK ((revision > 0))
+);
+
+
+--
 -- Name: product_market_exposure; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -19041,6 +19088,38 @@ ALTER TABLE ONLY public.product_content_sections
 
 
 --
+-- Name: product_kit_items product_kit_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_items
+    ADD CONSTRAINT product_kit_items_pkey PRIMARY KEY (kit_id, product_id);
+
+
+--
+-- Name: product_kit_markets product_kit_markets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_markets
+    ADD CONSTRAINT product_kit_markets_pkey PRIMARY KEY (kit_id, market_id);
+
+
+--
+-- Name: product_kits product_kits_kit_ref_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_kit_ref_key UNIQUE (kit_ref);
+
+
+--
+-- Name: product_kits product_kits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: product_market_exposure product_market_exposure_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -23677,6 +23756,20 @@ CREATE UNIQUE INDEX one_draft_per_order ON public.parcels USING btree (order_id)
 --
 
 CREATE UNIQUE INDEX order_items_shared_cart_item_id_unique ON public.order_items USING btree (shared_cart_item_id);
+
+
+--
+-- Name: product_kit_items_product; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_kit_items_product ON public.product_kit_items USING btree (product_id);
+
+
+--
+-- Name: product_kit_markets_market; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_kit_markets_market ON public.product_kit_markets USING btree (market_id);
 
 
 --
@@ -30239,6 +30332,70 @@ ALTER TABLE ONLY public.product_content_profile
 
 ALTER TABLE ONLY public.product_content_sections
     ADD CONSTRAINT product_content_sections_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_kit_items product_kit_items_kit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_items
+    ADD CONSTRAINT product_kit_items_kit_id_fkey FOREIGN KEY (kit_id) REFERENCES public.product_kits(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_kit_items product_kit_items_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_items
+    ADD CONSTRAINT product_kit_items_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_kit_markets product_kit_markets_kit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_markets
+    ADD CONSTRAINT product_kit_markets_kit_id_fkey FOREIGN KEY (kit_id) REFERENCES public.product_kits(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_kit_markets product_kit_markets_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_markets
+    ADD CONSTRAINT product_kit_markets_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: product_kit_markets product_kit_markets_published_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_markets
+    ADD CONSTRAINT product_kit_markets_published_by_fkey FOREIGN KEY (published_by) REFERENCES public.users(id);
+
+
+--
+-- Name: product_kits product_kits_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+
+--
+-- Name: product_kits product_kits_owner_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_owner_market_id_fkey FOREIGN KEY (owner_market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: product_kits product_kits_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id);
 
 
 --
