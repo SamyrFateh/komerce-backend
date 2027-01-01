@@ -279,6 +279,26 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     expect(rows).toEqual([{ label: '38', n: 2 }, { label: '39', n: 5 }]);
   });
 
+  test('couleurs et tailles : seules les variantes disponibles existent, chaque couleur garde ses photos, le prix suit la bonne variante', async () => {
+    const combo = (Couleur, Taille, quantity, price) => ({ label: 'ignoré', options: { Taille, Couleur }, quantity, price });
+    const variants = [combo('Bordeaux', 'S', 3), combo('Bordeaux', 'M', 5), combo('Bleu nuit', 'M', 2, 4500)];
+    const photos = ['bordeaux', 'bleu', 'commune'].map(x => `https://ik.imagekit.io/test/${tag}-${x}.png`);
+    const body = { ...five(), name: `Kasaka ${tag}`, supplier_name: `Couture ${tag}` };
+    for (const bad of [[{ options: { Couleur: 'Vert' }, quantity: 1 }, combo('Vert', 'S', 1)], [{ options: { Couleur: 'Vert', Modèle: 'Long' }, quantity: 1 }], [{ options: { Autre: 'x' }, quantity: 1 }], [combo('Vert', 'S', 1), combo('vert', 's', 1)]])
+      await expect(local.create(actor('CG'), { ...body, variants: JSON.stringify(bad) }, { photos })).rejects.toMatchObject({ status: 422 });
+    const made = await local.create(actor('CG'), { ...body, variants: JSON.stringify(variants), photo_variants: '["Bordeaux","Bleu nuit",""]' }, { photos });
+    expect(made.status).toBe('TO_APPROVE');
+    const { rows } = await db.query(`SELECT k.variant_combo AS combo, o.quantity_available AS n, o.unit_price::float8 AS price, (SELECT array_agg(m.url) FROM product_sku_media x JOIN catalog_media m ON m.id = x.media_id WHERE x.sku_id = k.id) AS photos
+      FROM supplier_local_offers o JOIN product_skus k ON k.id = o.sku_id JOIN products p ON p.id = o.product_id WHERE p.product_ref = $1 ORDER BY k.variant_combo->>'Couleur', k.variant_combo->>'Taille'`, [made.product_ref]);
+    expect(rows).toEqual([
+      { combo: { Couleur: 'Bleu nuit', Taille: 'M' }, n: 2, price: 4500, photos: [photos[1]] },
+      { combo: { Couleur: 'Bordeaux', Taille: 'M' }, n: 5, price: 4000, photos: [photos[0]] },
+      { combo: { Couleur: 'Bordeaux', Taille: 'S' }, n: 3, price: 4000, photos: [photos[0]] }]);
+    const sheetView = await review.readProduct(made.product_ref, actor('CG'));
+    expect(Object.fromEntries(sheetView.choices.map(c => [c.axis, [...c.values].sort()]))).toEqual({ Couleur: ['Bleu nuit', 'Bordeaux'], Taille: ['M', 'S'] });
+    expect(sheetView.photos).toHaveLength(3);
+  });
+
   test('la Direction utilise la même fiche : fournisseur créé dans le registre, stock annoncé, poids demandé mais jamais inventé', async () => {
     const direction = { actorUserId: id.user, actorRole: 'admin' };
     const made = await local.create(direction, { ...five(), name: `Lanterne ${tag}`, supplier_name: `Souk ${tag}`, price: '12', currency: 'AED' }, { photos: [`https://ik.imagekit.io/test/${tag}-4.png`] });

@@ -20081,6 +20081,13 @@
       {
         "feature": "market-control-plane",
         "category": "tests",
+        "declared": "tests/unit/market-team-mode-service.test.js",
+        "resolvedPath": "tests/unit/market-team-mode-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
+        "category": "tests",
         "declared": "tests/unit/dj-canonical-activation.test.js",
         "resolvedPath": "tests/unit/dj-canonical-activation.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -25634,6 +25641,13 @@
         "category": "tests",
         "declared": "tests/unit/g8-remboursements.test.js",
         "resolvedPath": "tests/unit/g8-remboursements.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
+        "declared": "tests/unit/refund-desk-service.test.js",
+        "resolvedPath": "tests/unit/refund-desk-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -54592,6 +54606,10 @@
                 "targetFile": "services/management-preparation-fence.js"
               },
               {
+                "sourceFileId": "tests/unit/market-team-mode-service.test.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
+              {
                 "sourceFileId": "tests/unit/central-authority.test.js",
                 "targetFile": "config/market-delegation-capabilities.js"
               },
@@ -61360,6 +61378,10 @@
                 "targetFile": "services/market-team-mode-service.js"
               },
               {
+                "sourceFileId": "tests/unit/refund-desk-service.test.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
                 "sourceFileId": "tests/integration/refund-desk-postgres.test.js",
                 "targetFile": "services/market-team-mode-service.js"
               }
@@ -63628,7 +63650,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2910
+        "filesObserved": 2912
       },
       "boutique": {
         "filesObserved": 234,

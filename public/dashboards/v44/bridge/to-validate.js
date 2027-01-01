@@ -3,7 +3,7 @@
  // « À valider » : une fiche simple à la fois, un geste. Le prix reste la décision de chaque responsable de marché.
  const API='/api/admin/workspaces/catalog',PRICE='/api/admin/workspaces/pricing/market/';
  const TABS=[['todo','À valider'],['done','Validés'],['rejected','Écartés'],['local','Supervision locale']];
- const FACT_MAX=3;
+ const FACT_MAX=3,PHOTO_MAX=30;
  const STATUS={REAL:'Réel',ESTIMATED:'Estimé',COMPUTED:'Calculé',MISSING:'Manquant',NOT_NEEDED:'Non nécessaire'};
  const amountOf=text=>{const n=Number(String(text||'').replace(/[\s\u202f\u00a0]/g,'').replace(',','.'));return n>0?n:null;};
  // Outils communs aux deux fiches : Direction et responsable de marché.
@@ -50,7 +50,7 @@
  // Le poste Direction est un poste ordinateur ; le responsable, lui, crée et publie au téléphone.
  function markFiche(sheet,el,{mobile=false}={}){sheet.dialog.dataset.ficheV3a='';if(mobile){sheet.dialog.dataset.ficheMobile='';return;}const gate=el('p','La fiche universelle est disponible dans le back-office sur ordinateur.',sheet.dialog,'tv-v3a-desktop-only');gate.setAttribute('role','status');sheet.dialog.insertBefore(gate,sheet.content);}
  function focusSheet(card,win){win.requestAnimationFrame(()=>{const dialog=card.closest('.tv-sheet-dialog');if(!dialog?.isConnected)return;if(!dialog.open)dialog.showModal();dialog.querySelector('.tv-sheet-content').scrollTop=0;dialog.querySelector('.tv-back').focus({preventScroll:true});});}
- function mirrorStatus(body,status,text,bad){status.textContent=text;status.classList.toggle('is-error',bad);const n=body.querySelector('.tv-sheet-dialog .tv-status');if(n){n.textContent=text;n.classList.toggle('is-error',bad);}}
+ function mirrorStatus(body,status,text,bad){status.textContent=text;status.classList.toggle('is-error',bad);const n=body.querySelector('.tv-sheet-dialog .tv-sheet-footer .tv-status');if(n){n.textContent=text;n.classList.toggle('is-error',bad);}}
  // Rubriques de la saisie : une à la fois, sans dépliant. Un bloc '*' reste toujours visible.
  const RUBRIQUES={produit:['Produit','fiche.rubrique-produit'],photos:['Photos','fiche.rubrique-photos'],variantes:['Variantes','fiche.rubrique-variantes'],prix:['Prix','fiche.rubrique-prix'],fournisseur:['Fournisseur','fiche.rubrique-fournisseur'],logistique:['Logistique','fiche.rubrique-logistique']};
  function rubriques(editor,{el,btn}){
@@ -146,7 +146,7 @@
   const expand=btn('Voir en taille réelle',toolbar,()=>{full=!full;host.dataset.fullscreen=String(full);expand.textContent=full?'Réduire':'Voir en taille réelle';expand.setAttribute('aria-pressed',String(full));fit();});
   expand.setAttribute('aria-pressed','false');
   host.addEventListener('keydown',e=>{if(full&&e.key==='Escape'){e.preventDefault();e.stopPropagation();expand.click();expand.focus();}},true);
-  function paint(){if(!host.isConnected||!ready||failed)return;const data=read(),key=JSON.stringify(data);if(last===key)return;try{frame.contentWindow.KomercePdpDraftPreview.render(data);last=key;}catch(e){fail(e);}}
+  function paint(){if(!host.isConnected||!ready||failed)return;const data=read(),key=JSON.stringify(data,(k,v)=>typeof v==='string'&&v.startsWith('data:')?v.length+v.slice(-48):v);if(last===key)return;try{frame.contentWindow.KomercePdpDraftPreview.render(data);last=key;}catch(e){fail(e);}}
   function fail(e){failed=true;ready=false;frame?.remove();stage.style.height='auto';notice.hidden=false;notice.textContent='Moteur PDP indisponible : aperçu non certifiable.';win.console.warn('[Fiche V3b]',e);}
   if(!boutiqueTemplate)boutiqueTemplate=win.fetch('/boutique/',{credentials:'same-origin',cache:'no-store'}).then(async r=>{
    if(!r.ok)throw Error('PDP HTTP');const parsed=new win.DOMParser().parseFromString(await r.text(),'text/html'),modal=parsed.querySelector('#k-modal');if(!modal?.querySelector('#k-modal-carousel-track')||!modal.querySelector('#k-modal-variants'))throw Error('PDP canonique absent');
@@ -181,13 +181,140 @@
   paint.choose=(axis,value)=>{selected=null;if(ready)frame.contentWindow.KomercePdpDraftPreview.choose(axis,value);};
   return paint;
  }
+ /** Couleurs reconnues à la saisie ; un mot inconnu reste accepté, sans pastille. */
+ const TINTS={blanc:'#fff',noir:'#1b1b1b',rouge:'#c62828',bleu:'#2159b5','bleu nuit':'#182447','bleu marine':'#182447','bleu ciel':'#8cc3ea',vert:'#2e7d44',jaune:'#f2c230',orange:'#ef7d22',rose:'#e889a8',violet:'#73419b',marron:'#6d4630',gris:'#8d8d8d',beige:'#dcc7a2',creme:'#f5ecd7',dore:'#c79a3b',argente:'#bfc3c8',turquoise:'#25a8a4',bordeaux:'#741526',kaki:'#77754a',multicolore:'linear-gradient(135deg,#c62828,#f2c230,#2159b5)',black:'#1b1b1b',white:'#fff',red:'#c62828',blue:'#2159b5',green:'#2e7d44',pink:'#e889a8',grey:'#8d8d8d'};
+ const SIZES=['XXS','XS','S','M','L','XL','XXL','XXXL'],SHADES=/ (?:nuit|marine|ciel|roi|clair|fonce|pastel)$/;
+ const SIZE_SETS={'S à XL':['S','M','L','XL'],'XS à XXL':['XS','S','M','L','XL','XXL'],'36 à 44':['36','38','40','42','44'],'2 à 12 ans':['2 ans','4 ans','6 ans','8 ans','10 ans','12 ans']};
+ const plain=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const tintOf=x=>{const k=plain(x);for(const c of [k,k.replace(SHADES,'')])for(const v of [c,c.replace(/e$/,''),c.replace(/che$/,'c'),c.replace(/te$/,'t')])if(TINTS[v])return TINTS[v];return null;};
+ const isSize=x=>SIZES.includes(x.trim().toUpperCase())||/^(?:taille unique|\d+(?:[.,]\d+)? ?(?:ans|mois|cm|m))$/i.test(x.trim());
+ const isNumber=x=>/^\d+(?:[.,]\d+)?$/.test(x);
+ const tidy=x=>{const t=String(x||'').trim().replace(/\s+/g,' ').slice(0,40);return SIZES.includes(t.toUpperCase())?t.toUpperCase():t.charAt(0).toUpperCase()+t.slice(1);};
+ /**
+  * Lit une liste tapée ou collée (texte, réponse d'un assistant, lignes de tableur) et la range dans `model`.
+  * Rien n'est inventé : un mot inconnu devient une couleur ou un modèle selon ce que la personne a choisi.
+  */
+ function readVariantList(model,source){
+  const cells=[];
+  const addRow=(name,axis)=>{const t=tidy(name);if(!t)return null;if(!model.axis)model.axis=axis;const old=model.rows.find(x=>plain(x.name)===plain(t));if(old)return old;const row={name:t,off:[]};model.rows.push(row);return row;};
+  const addSize=name=>{const t=tidy(name);if(!t)return null;model.sized=true;const old=model.sizes.find(x=>plain(x)===plain(t));if(old)return old;model.sizes.push(t);if(model.sizes.every(x=>SIZES.includes(x)))model.sizes.sort((a,b)=>SIZES.indexOf(a)-SIZES.indexOf(b));return t;};
+  for(let line of String(source||'').split(/\r?\n/)){
+   line=line.replace(/^[\s*•-]+/,'').trim();if(!line)continue;let forced=null;
+   const head=line.match(/^(couleurs?|tailles?|pointures?|mod[eè]les?)\s*:\s*(.*)$/i);
+   if(head){forced=/^c/i.test(head[1])?'Couleur':/^m/i.test(head[1])?'Modèle':'Taille';line=head[2];}
+   if(/à préciser/i.test(line))continue;
+   if(!forced||forced==='Taille'){const range=line.match(/^(\w+)\s*(?:à|a|-|→)\s*(\w+)$/i);if(range){const a=SIZES.indexOf(range[1].toUpperCase()),b=SIZES.indexOf(range[2].toUpperCase()),x=Number(range[1]),y=Number(range[2]);
+    if(a>=0&&b>a){SIZES.slice(a,b+1).forEach(addSize);continue;}
+    if(x>0&&y>x&&y-x<=24){for(let i=x;i<=y;i+=x%2===0&&y%2===0?2:1)addSize(String(i));continue;}}}
+   let parts=line.split(line.includes('\t')?/\t/:/[;|,/]+/).map(x=>x.trim()).filter(Boolean);
+   // « Rouge 38 4 » : découpé aux espaces seulement si chaque mot est reconnu.
+   if(parts.length===1&&!forced&&!tintOf(line)&&!isSize(line)){const words=line.split(/\s+/),out=[];for(let i=0;i<words.length;i++)out.push(words[i+1]&&tintOf(words[i])&&SHADES.test(' '+plain(words[i+1]))?words[i]+' '+words[++i]:words[i]);if(out.every(x=>tintOf(x)||isSize(x)||isNumber(x)))parts=out;}
+   if(forced){for(const x of parts)if(forced==='Taille')addSize(x);else {model.axis||=forced;addRow(x,forced);}continue;}
+   const tints=parts.filter(tintOf),sizes=parts.filter(isSize),numbers=parts.filter(isNumber),words=parts.filter(x=>!tintOf(x)&&!isSize(x)&&!isNumber(x)&&!/^(couleurs?|tailles?|modeles?|pieces?|quantites?|prix)$/.test(plain(x)));
+   const names=[...tints,...words];
+   // Une ligne de tableur : un choix, une taille, puis pièces et prix d'achat.
+   if(numbers.length&&names.length<=1&&sizes.length<=1&&names.length+sizes.length>0){if(names.length&&!sizes.length&&numbers.length>1)sizes.push(numbers.shift());
+    const row=names[0]?addRow(names[0],tints.length?'Couleur':'Modèle'):null,size=sizes[0]?addSize(sizes[0]):null;cells.push({row,size,pieces:numbers[0],price:numbers[1]});continue;}
+   for(const x of parts)if(tints.includes(x))addRow(x,'Couleur');else if(sizes.includes(x))addSize(x);else if(words.includes(x))addRow(x,'Modèle');else if(isNumber(x))addSize(x);
+  }
+  for(const row of new Set(cells.map(c=>c.row).filter(Boolean))){const mine=cells.filter(c=>c.row===row&&c.size);if(mine.length)row.off=model.sizes.filter(x=>!mine.some(c=>c.size===x));}
+  for(const c of cells)model.data[variantKey(c.row?.name,c.size)]={...(model.data[variantKey(c.row?.name,c.size)]||{}),pieces:c.pieces,...(c.price?{price:c.price}:{})};
+  return model;
+ }
+ const variantKey=(name,size)=>(name||'')+'|'+(size||'');
+ /** Variantes réellement disponibles : chaque couleur (ou modèle) avec ses seules tailles cochées. */
+ function variantCombos(model){
+  const rows=model.axis&&model.rows.length?model.rows:[null],sizes=model.sized&&model.sizes.length?model.sizes:[null];
+  return rows.flatMap(row=>sizes.filter(size=>!size||!row||!row.off.includes(size)).map(size=>({key:variantKey(row?.name,size),label:[row?.name,size].filter(Boolean).join(' · '),options:{...(row?{[model.axis]:row.name}:{}),...(size?{Taille:size}:{})}}))).filter(x=>x.label);
+ }
+ /** Saisie des variantes : on dit ce qui existe, on colle la liste, on touche les tailles disponibles. L'aperçu client suit. */
+ function variantEditor(host,{el,btn,win,media,onChange,onSelect,productName}){
+  let model={axis:null,sized:false,rows:[],sizes:[],data:{}},moving=null,detailed=false;const past=[],byHand=new Map(),autos=new Map();
+  const doc=host.ownerDocument,box=el('div',null,host,'tv-var'),choices=el('div',null,box,'tv-var-kinds');
+  const row=el('div',null,box,'tv-var-paste'),label=el('label','Ajouter ou coller',row),input=el('textarea',null,label);input.rows=2;input.placeholder='Bordeaux, Vert, Bleu nuit\nS à XL';
+  const tools=el('div',null,box,'tv-v3a-row'),body=el('div',null,box,'tv-var-body');
+  const keep=()=>{past.push(JSON.stringify(model));if(past.length>30)past.shift();};
+  const photoOf=entry=>{const name=byHand.has(entry)?byHand.get(entry):autos.get(entry)||'';return model.axis&&model.rows.some(x=>x.name===name)?name:'';};
+  // Une photo se range seule quand son nom de fichier contient la couleur ; le nom le plus long gagne (« bleu nuit » avant « bleu »).
+  const sortPhotos=()=>{const names=model.rows.map(x=>x.name).sort((a,b)=>b.length-a.length);for(const entry of media.photos()){const name=names.find(x=>(' '+plain(entry.original)+' ').includes(' '+plain(x)+' '));if(name)autos.set(entry,name);else autos.delete(entry);}};
+  const change=()=>{sortPhotos();paint();onChange();};
+  const range=()=>{if(!input.value.trim())return;keep();readVariantList(model,input.value);input.value='';change();const last=model.rows[model.rows.length-1];if(last)onSelect(model.axis,last.name);};
+  btn('Ranger',tools,range);const undo=btn('Annuler',tools,()=>{if(past.length){model=JSON.parse(past.pop());change();}});
+  btn('Copier la demande pour GPT',tools,async e=>{const ask='Pour le produit « '+(productName()||'à préciser')+' », prépare les variantes et les photos.\n1. Réponds seulement avec ces lignes :\nCouleurs : couleur 1, couleur 2\nTailles : S, M, L\nSi les tailles diffèrent selon la couleur, ou si tu connais les quantités, ajoute une ligne par variante : couleur, taille, nombre de pièces\n2. Nomme chaque photo avec sa couleur, par exemple : produit-bordeaux-face.webp\nN’invente ni couleur, ni taille, ni quantité : écris « à préciser ».';
+   try{await win.navigator.clipboard.writeText(ask);status.textContent='Demande copiée. Collez ensuite la réponse ici.';}catch{input.value=ask;input.select();status.textContent='Copiez ce texte pour GPT, puis collez sa réponse ici.';}});
+  const status=el('p','',box,'tv-note');status.setAttribute('role','status');tools.after(status);
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();range();}});
+  // Un texte collé est rangé tout de suite ; des fichiers collés suivent le chemin des photos.
+  input.addEventListener('paste',e=>{if(!e.clipboardData?.files?.length)win.setTimeout(range);});
+  const place=(entry,name)=>{byHand.set(entry,name);moving=null;change();if(name)onSelect(model.axis,name);};
+  const thumb=(entry,parent)=>{const b=btn(null,parent,()=>{moving=moving===entry?null:entry;paint();},'tv-var-photo');b.setAttribute('aria-label','Déplacer '+entry.original);b.setAttribute('aria-pressed',String(moving===entry));const img=el('img',null,b);img.src=media.url(entry);img.alt='';b.draggable=true;b.addEventListener('dragstart',e=>{moving=entry;e.dataTransfer.setData('text/plain',entry.original);});return b;};
+  const target=(node,name)=>{node.addEventListener('dragover',e=>{e.preventDefault();node.classList.add('is-dragover');});node.addEventListener('dragleave',()=>node.classList.remove('is-dragover'));node.addEventListener('drop',e=>{e.preventDefault();node.classList.remove('is-dragover');const files=[...e.dataTransfer.files];if(files.length)void media.add(files,name);else if(moving)place(moving,name);});};
+  function paint(){
+   choices.replaceChildren();undo.disabled=!past.length;
+   for(const [key,text] of [['Couleur','Couleurs'],['Modèle','Modèles'],['Taille','Tailles']]){const on=key==='Taille'?model.sized:model.axis===key;const b=btn(text,choices,()=>{keep();if(key==='Taille'){model.sized=!on;if(on){model.sizes=[];for(const x of model.rows)x.off=[];}}else if(on){model.axis=null;model.rows=[];}else model.axis=key;model.data=on?{}:model.data;change();input.focus();});b.setAttribute('aria-pressed',String(on));}
+   body.replaceChildren();
+   if(model.sized){const line=el('div',null,body,'tv-v3a-row');el('h3','Tailles',line);if(model.sizes.length)for(const size of model.sizes){const b=btn(size+' ×',line,()=>{keep();model.sizes=model.sizes.filter(x=>x!==size);for(const x of model.rows)x.off=x.off.filter(o=>o!==size);change();});b.setAttribute('aria-label','Retirer la taille '+size);}
+    else for(const name of Object.keys(SIZE_SETS))btn(name,line,()=>{keep();model.sizes=[...SIZE_SETS[name]];change();});}
+   if(model.axis){
+    if(!model.rows.length)el('small',model.axis==='Couleur'?'Écrivez les couleurs ci-dessus.':'Écrivez les modèles ci-dessus.',body,'tv-note');
+    for(const item of model.rows){const card=el('div',null,body,'tv-var-row');card.dataset.variantRow=item.name;target(card,item.name);const top=el('div',null,card,'tv-v3a-row');
+     const pick=btn(null,top,()=>onSelect(model.axis,item.name),'tv-var-name');pick.dataset.pdpChoiceAxis=model.axis;pick.dataset.pdpChoiceValue=item.name;const tint=model.axis==='Couleur'&&tintOf(item.name);if(tint)el('span',null,pick,'tv-var-dot').style.background=tint;el('span',item.name,pick);
+     if(moving)btn('Placer ici',top,()=>place(moving,item.name)).setAttribute('aria-label','Placer la photo sur '+item.name);else{for(const entry of media.photos())if(photoOf(entry)===item.name)thumb(entry,top);btn('+ Photo',top,()=>media.choose(item.name)).setAttribute('aria-label','Ajouter des photos à '+item.name);}
+     btn('×',top,()=>{keep();model.rows=model.rows.filter(x=>x!==item);change();}).setAttribute('aria-label','Retirer '+item.name);
+     if(model.sized&&model.sizes.length){const sizes=el('div',null,card,'tv-var-sizes');sizes.setAttribute('role','group');sizes.setAttribute('aria-label','Tailles disponibles en '+item.name);for(const size of model.sizes){const on=!item.off.includes(size);const b=btn(size,sizes,()=>{keep();item.off=on?[...item.off,size]:item.off.filter(x=>x!==size);change();onSelect(model.axis,item.name);});b.setAttribute('aria-pressed',String(on));}if(item.off.length===model.sizes.length)el('small','Aucune taille disponible : ce choix ne sera pas enregistré.',card,'tv-note');}
+    }
+    const common=media.photos().filter(x=>!photoOf(x));if(model.rows.length&&media.photos().length){const tray=el('div',null,body,'tv-var-row is-common');target(tray,'');const line=el('div',null,tray,'tv-v3a-row');el('h3','Photos communes',line);if(moving)btn('Placer ici',line,()=>place(moving,'')).setAttribute('aria-label','Placer la photo dans les photos communes');else for(const entry of common)thumb(entry,line);el('small',moving?'Choisissez où placer cette photo.':'Glissez une photo sur sa couleur, ou touchez-la puis « Placer ici ».',tray,'tv-note');}
+   }
+   const combos=variantCombos(model);if(!combos.length)return;
+   const sheet=el('div',null,body,'tv-var-stock'),head=el('div',null,sheet,'tv-v3a-row');el('h3',combos.length+(combos.length>1?' variantes':' variante'),head);el('small','Pièces : facultatif pour un brouillon.',head,'tv-note');
+   if(combos.length>60)el('p','60 variantes au plus : retirez-en '+(combos.length-60)+'.',sheet,'tv-note is-error');
+   const cell=(parent,c,field,aria,numeric)=>{const i=el('input',null,parent);i.value=model.data[c.key]?.[field]||'';if(numeric)i.inputMode='decimal';else i.maxLength=120;i.setAttribute('aria-label',aria+' '+c.label);i.addEventListener('input',()=>{(model.data[c.key]||={})[field]=i.value.trim();});return i;};
+   const table=el('table',null,sheet),top=el('tr',null,el('thead',null,table)),rows=el('tbody',null,table),grid=!detailed&&model.axis&&model.rows.length&&model.sized&&model.sizes.length;
+   for(const text of grid?['',...model.sizes]:detailed?['Variante','Pièces','Prix d’achat','Référence']:['Variante','Pièces'])el('th',text,top);
+   if(grid)for(const item of model.rows){const line=el('tr',null,rows);el('th',item.name,line);for(const size of model.sizes){const c=combos.find(x=>x.key===variantKey(item.name,size)),td=el('td',null,line);if(c)cell(td,c,'pieces','Pièces',true);else el('span','—',td);}}
+   else for(const c of combos){const line=el('tr',null,rows);el('th',c.label,line);cell(el('td',null,line),c,'pieces','Pièces',true);if(detailed){cell(el('td',null,line),c,'price','Prix d’achat',true);cell(el('td',null,line),c,'reference','Référence fournisseur');}}
+   btn(detailed?'Masquer prix et références':'Prix ou référence par variante',sheet,()=>{detailed=!detailed;paint();});
+  }
+  paint();
+  return {repaint:change,hand:(entry,name)=>byHand.set(entry,name),handOf:entry=>byHand.has(entry)?byHand.get(entry):null,state:()=>JSON.parse(JSON.stringify(model)),load:saved=>{model=saved;change();},
+   list:()=>variantCombos(model).map(c=>({...c,...(model.data[c.key]||{})})),
+   photo:entry=>{const name=photoOf(entry);return name&&variantCombos(model).some(c=>c.options[model.axis]===name)?name:'';},
+   preview:images=>{const combos=variantCombos(model),axes=[...new Set(combos.flatMap(c=>Object.keys(c.options)))];
+    return {choices:axes.map(axis=>({axis,values:[...new Set(combos.map(c=>c.options[axis]))]})),combinations:combos.map(c=>({option_values:c.options,media_ids:images.filter(x=>x.choice&&x.choice===c.options[model.axis]).map(x=>x.id)})),
+     images:images.map(x=>({...x,...(x.choice?{option_values:{[model.axis]:x.choice}}:{})}))};}};
+ }
+ /**
+  * Fiches commencées, gardées dans ce navigateur : textes, variantes, photos, justificatifs et vidéo.
+  * Rien n'est exigé pour garder ; rien ne part au serveur avant que la personne enregistre.
+  */
+ const drafts={
+  open(win){return new Promise((ok,no)=>{if(!win.indexedDB)return no(Error('stockage indisponible'));const q=win.indexedDB.open('komerce-fiches',1);q.onupgradeneeded=()=>{q.result.createObjectStore('fiches',{keyPath:'id'});q.result.createObjectStore('fichiers',{keyPath:'cle'});};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});},
+  async run(win,mode,work){const db=await this.open(win);try{return await new Promise((ok,no)=>{const t=db.transaction(['fiches','fichiers'],mode),out=work(t.objectStore('fiches'),t.objectStore('fichiers'));t.oncomplete=()=>ok(out&&'result' in out?out.result:undefined);t.onerror=t.onabort=()=>no(t.error||Error('enregistrement refusé'));});}finally{db.close();}},
+  // Un fichier n'est écrit qu'une fois : la frappe ne recopie ni photos ni vidéo.
+  async save(win,record,files,written){const fresh=files.filter(x=>written.get(x.cle)!==x.file),keep=new Set(files.map(x=>x.cle)),gone=[...written.keys()].filter(k=>!keep.has(k));
+   await this.run(win,'readwrite',(a,b)=>{for(const x of fresh)b.put({cle:record.id+'/'+x.cle,file:x.file});for(const k of gone)b.delete(record.id+'/'+k);a.put(record);});
+   for(const x of fresh)written.set(x.cle,x.file);for(const k of gone)written.delete(k);},
+  async list(win,base){return ((await this.run(win,'readonly',a=>a.getAll()))||[]).filter(x=>x.base===base).sort((a,b)=>b.at-a.at);},
+  range:(win,id)=>win.IDBKeyRange.bound(id+'/',id+'/\uffff'),
+  async files(win,id){return new Map(((await this.run(win,'readonly',(a,b)=>b.getAll(this.range(win,id))))||[]).map(x=>[x.cle.slice(id.length+1),x.file]));},
+  remove(win,id){return this.run(win,'readwrite',(a,b)=>{a.delete(id);b.delete(this.range(win,id));});}
+ };
+ /** Bandeau au-dessus de la liste : reprendre ou supprimer une fiche commencée. */
+ async function drawStarted(box,base,resume,{el,btn,win}){
+  const found=await drafts.list(win,base).catch(()=>[]);box.replaceChildren();box.hidden=!found.length;box.className='tv-started';if(!found.length)return;
+  el('strong',found.length>1?'Fiches commencées':'Fiche commencée',box);
+  for(const x of found){const line=el('div',null,box,'tv-started-row');el('span',(x.fields?.name||'Sans nom')+' · '+new Date(x.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(x.photos?.length?' · '+x.photos.length+(x.photos.length>1?' photos':' photo'):''),line);
+   btn('Reprendre',line,async()=>{try{resume({...x,files:await drafts.files(win,x.id)});}catch{el('small','Cette fiche ne peut pas être relue.',line);}},'is-primary').setAttribute('aria-label','Reprendre '+(x.fields?.name||'la fiche sans nom'));
+   btn('Supprimer',line,async()=>{if(!win.confirm('Supprimer définitivement cette fiche commencée ?'))return;await drafts.remove(win,x.id).catch(()=>{});void drawStarted(box,base,resume,{el,btn,win});}).setAttribute('aria-label','Supprimer '+(x.fields?.name||'la fiche sans nom'));}
+  el('small','Gardées dans ce navigateur, sur cet ordinateur.',box,'tv-note');
+ }
  /**
   * Nouvelle fiche, la même pour la Direction et le responsable : seulement ce que la personne est seule à savoir.
   * Référence, codes SKU, langue, description, douane et poids sont remplis ou laissés inconnus par le serveur.
   */
- function drawNewSheet(body,{el,btn,icon,call,win,form,base,local,submitUrl,say,onDone,onBack}){
+ function drawNewSheet(body,{el,btn,icon,call,win,form,base,local,submitUrl,reviewUrl,say,onDone,onBack,resume=null}){
   body.replaceChildren();let send,refreshPreview=()=>{},processing=0,dirty=false,disposed=false;
-  const sheet=sheetHeader(body,local?'Nouveau produit local':'Nouveau produit Hub','',()=>{if(!send?.disabled&&(!dirty||win.confirm('Fermer la fiche non enregistrée ?')))onBack?.();},{el,btn});
+  const sheet=sheetHeader(body,local?'Nouveau produit local':'Nouveau produit Hub','',()=>{if(!send?.disabled)void leave();},{el,btn});
   const card=el('form',null,sheet.content,'tv-card tv-fiche-v3a');card.id='tv-new-sheet-form';card.noValidate=true;markFiche(sheet,el,{mobile:local});
   const editor=el('section',null,card,'tv-sheet tv-v3a-editor'),preview=el('section',null,card,'tv-photos tv-v3a-preview');
   editor.dataset.fichePane='editor';preview.dataset.fichePane='preview';
@@ -199,14 +326,12 @@
   const groups={};for(const x of form.shelves){const g=groups[x.category]||(groups[x.category]=Object.assign(el('optgroup',null,shelf),{label:x.category_label}));el('option',x.label,g).value=x.category+'|'+x.subcategory;}
   const description=el('textarea',null,el('label','Description',editor));description.name='description';description.rows=3;description.maxLength=4000;
   const characteristic=section('Caractéristiques'),drawn=el('div',null,characteristic.s,'tv-facts');el('small','Suggestions Komerce ; sélection manuelle lors de la validation de la fiche.',characteristic.s,'tv-note');
-  let chosen=false,turn=0,timer=null,shelfHint=()=>{};let currentFacts=[];shelf.addEventListener('change',()=>{chosen=true;shelfNote.hidden=true;});
+  let clip=null,chosen=false,turn=0,timer=null,shelfHint=()=>{};let currentFacts=[];shelf.addEventListener('change',()=>{chosen=true;shelfNote.hidden=true;});
   const suggest=async()=>{const mine=++turn,text=name.value.trim();let out=null;try{if(text.length>=3)out=await call(base+'/suggest?name='+encodeURIComponent(text));}catch{}if(mine!==turn||!card.isConnected)return;currentFacts=out?.facts||[];drawn.replaceChildren();for(const f of currentFacts){const n=el('div',null,drawn);icon(f.icon,n);el('span',f.label,n);}if(!chosen){shelf.value=out?.shelf?out.shelf.category+'|'+out.shelf.subcategory:'';if(shelf.selectedIndex<0)shelf.value='';shelfNote.hidden=!shelf.value;shelfNote.textContent=shelf.value?'Rayon proposé par Komerce ('+out.shelf.origin+'). Changez-le s’il est faux.':'';shelfHint();}refreshPreview();};
   name.addEventListener('input',()=>{turn++;win.clearTimeout(timer);timer=win.setTimeout(suggest,400);});
   parts.take('produit');
-  const variant=section('Variantes'),list=el('div',null,variant.s,'tv-variants'),variants=[];let count=null;
-  const syncVariants=()=>{if(count)count.parentNode.hidden=variants.length>0;refreshPreview();};
-  btn('+ Variante',variant.row,()=>{const row=el('div',null,list,'tv-v3a-variant');const label=field(row,'Taille, couleur ou modèle','',{max:40,hint:'Ex. Rouge'}),extra=el('div',null,row,'tv-two');const pieces=field(extra,'Pièces','',{number:true}),unitPrice=field(extra,'Prix d’achat variante','',{number:true}),unitRef=field(extra,'Référence fournisseur variante','',{max:120}),item={label,pieces,unitPrice,unitRef};for(const i of [label,pieces,unitPrice,unitRef])i.removeAttribute('name');btn('Retirer',row,()=>{variants.splice(variants.indexOf(item),1);row.remove();syncVariants();});variants.push(item);syncVariants();label.focus();});
-  el('small','Un axe déduit par le serveur (taille, couleur ou modèle).',variant.s,'tv-note');
+  const variant=section('Variantes');let variants=null,count=null;
+  const syncVariants=()=>{if(count)count.parentNode.hidden=Boolean(variants?.list().length);refreshPreview();};
   parts.take('variantes');
   const media=section('Photos et vidéos');let serial=0;
   const photoStatus=el('p','',media.s,'tv-status');photoStatus.setAttribute('role','status');
@@ -215,17 +340,24 @@
   const loadImage=async file=>{const im=new win.Image();im.src=await urlFor(file);await im.decode();return im;};
   const encode=async (canvas,filename)=>{const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.86));if(!blob||blob.type!=='image/webp')throw Error('Optimisation WebP indisponible.');return new win.File([blob],filename,{type:'image/webp'});};
   const optimize=async f=>{const im=await loadImage(f),scale=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight));const c=doc.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));c.getContext('2d').drawImage(im,0,0,c.width,c.height);return encode(c,'photo-'+(++serial)+'.webp');};
-  const photos=[],proofs=[],imageUrls=new Map(),origKeys=new Set(),photoChoices=new Map();let gallery,drop,photoMore;
+  const photos=[],proofs=[],imageUrls=new Map(),origKeys=new Set();let gallery,drop,photoMore,photoTarget=null;
   const busy=(d)=>{processing+=d;if(send)send.disabled=processing>0;};
   const crop=async entry=>{let im;try{im=await loadImage(entry.file);}catch(e){say('Photo illisible.',true);return;}if(!card.isConnected)return;const d=el('dialog',null,doc.body,'tv-v3a-crop'),canvas=el('canvas',null,d),h=el('h2','Recadrer la photo',d);d.prepend(h);let angle=0;canvas.width=canvas.height=600;const range=(t,min,max,step,v)=>{const i=el('input',null,el('label',t,d));i.type='range';i.min=min;i.max=max;i.step=step;i.value=v;return i;};const zoom=range('Zoom',1,3,.05,1),cx=range('Horizontal',0,1,.01,.5),cy=range('Vertical',0,1,.01,.5);
    const draw=(dst=canvas)=>{const w=im.naturalWidth,h=im.naturalHeight,c=doc.createElement('canvas'),rot=angle%180!==0;c.width=rot?h:w;c.height=rot?w:h;const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(im,-w/2,-h/2);const size=Math.min(c.width,c.height)/Number(zoom.value),x=(c.width-size)*Number(cx.value),y=(c.height-size)*Number(cy.value);dst.getContext('2d').clearRect(0,0,dst.width,dst.height);dst.getContext('2d').drawImage(c,x,y,size,size,0,0,dst.width,dst.height);};for(const i of [zoom,cx,cy])i.addEventListener('input',()=>draw());const row=el('div',null,d,'tv-v3a-row');btn('Pivoter 90°',row,()=>{angle=(angle+90)%360;draw();});btn('Annuler',row,()=>d.close());const apply=btn('Appliquer',row,async()=>{apply.disabled=true;busy(1);try{const out=doc.createElement('canvas');out.width=out.height=Math.min(1200,Math.max(im.naturalWidth,im.naturalHeight));draw(out);const f=await encode(out,entry.file.name);if(f.size>5*1024*1024)throw Error('Photo optimisée trop lourde.');if(!photos.includes(entry)||!card.isConnected)return;const previewUrl=await urlFor(f);if(!photos.includes(entry)||!card.isConnected)return;entry.file=f;imageUrls.set(entry,previewUrl);dirty=true;paintPhotos();d.close();}catch(e){say(e.message,true);apply.disabled=false;}finally{busy(-1);}} ,'is-primary');d.addEventListener('close',()=>d.remove(),{once:true});draw();d.showModal();};
-  const paintPhotos=()=>{gallery.replaceChildren();drop.hidden=photos.length>0;photoMore.hidden=photos.length===0||photos.length>=5;for(const [i,entry] of photos.entries()){const tile=el('div',null,gallery,'tv-v3a-tile');tile.classList.toggle('is-cover',i===0);const im=el('img',null,tile);im.src=imageUrls.get(entry);im.alt=entry.original;const view=btn('Agrandir',tile,()=>{refreshPreview.select?.(im.src);showMedia(tile,{kind:'photo',url:im.src,label:entry.original},{el,btn,win});});view.setAttribute('aria-label','Agrandir '+entry.original);if(i===0)el('small','Principale',tile);else btn('Principale',tile,()=>{photos.unshift(photos.splice(i,1)[0]);dirty=true;paintPhotos();});btn('Recadrer',tile,()=>void crop(entry));if(i>0)btn('↑',tile,()=>{[photos[i-1],photos[i]]=[photos[i],photos[i-1]];dirty=true;paintPhotos();});if(i<photos.length-1)btn('↓',tile,()=>{[photos[i+1],photos[i]]=[photos[i],photos[i+1]];dirty=true;paintPhotos();});btn('Retirer',tile,()=>{photos.splice(i,1);origKeys.delete(entry.key);photoChoices.delete(entry);imageUrls.delete(entry);dirty=true;paintPhotos();}).setAttribute('aria-label','Retirer '+entry.original);}refreshPreview();};
-  drop=el('div',null,media.s,'tv-v3a-drop');icon('M3 3h18v18H3z M3 17l6-6 4 4 4-4 4 4',drop);const photoFile=el('input',null,media.s);photoFile.type='file';photoFile.accept='image/jpeg,image/png,image/webp';photoFile.multiple=true;photoFile.hidden=true;photoFile.dataset.files='photos';btn(['Ajouter des photos','fiche.photos'],drop,()=>photoFile.click());el('small','Glisser-déposer ou parcourir les fichiers',drop,'tv-note');el('small','JPEG, PNG, WebP · optimisation WebP, maximum 1200 px · 5 photos',drop,'tv-note');photoMore=btn('+ Ajouter des photos',media.s,()=>photoFile.click());photoMore.hidden=true;gallery=el('div',null,media.s,'tv-v3a-gallery');gallery.dataset.previewFiles='photos';
+  const paintPhotos=()=>{gallery.replaceChildren();drop.hidden=photos.length>0;photoMore.hidden=photos.length===0||photos.length>=PHOTO_MAX;for(const [i,entry] of photos.entries()){const tile=el('div',null,gallery,'tv-v3a-tile');tile.classList.toggle('is-cover',i===0);const im=el('img',null,tile);im.src=imageUrls.get(entry);im.alt=entry.original;const view=btn('Agrandir',tile,()=>{refreshPreview.select?.(im.src);showMedia(tile,{kind:'photo',url:im.src,label:entry.original},{el,btn,win});});view.setAttribute('aria-label','Agrandir '+entry.original);if(i===0)el('small','Principale',tile);else btn('Principale',tile,()=>{photos.unshift(photos.splice(i,1)[0]);dirty=true;paintPhotos();});btn('Recadrer',tile,()=>void crop(entry));if(i>0)btn('↑',tile,()=>{[photos[i-1],photos[i]]=[photos[i],photos[i-1]];dirty=true;paintPhotos();});if(i<photos.length-1)btn('↓',tile,()=>{[photos[i+1],photos[i]]=[photos[i],photos[i+1]];dirty=true;paintPhotos();});btn('Retirer',tile,()=>{photos.splice(i,1);origKeys.delete(entry.key);imageUrls.delete(entry);dirty=true;paintPhotos();}).setAttribute('aria-label','Retirer '+entry.original);}if(variants)variants.repaint();else refreshPreview();};
+  drop=el('div',null,media.s,'tv-v3a-drop');icon('M3 3h18v18H3z M3 17l6-6 4 4 4-4 4 4',drop);const photoFile=el('input',null,media.s);photoFile.type='file';photoFile.accept='image/jpeg,image/png,image/webp';photoFile.multiple=true;photoFile.hidden=true;photoFile.dataset.files='photos';btn(['Ajouter des photos','fiche.photos'],drop,()=>{photoTarget=null;photoFile.click();});el('small','Glisser-déposer ou parcourir les fichiers',drop,'tv-note');el('small','JPEG, PNG, WebP · optimisation WebP, maximum 1200 px · '+PHOTO_MAX+' photos',drop,'tv-note');photoMore=btn('+ Ajouter des photos',media.s,()=>{photoTarget=null;photoFile.click();});photoMore.hidden=true;gallery=el('div',null,media.s,'tv-v3a-gallery');gallery.dataset.previewFiles='photos';
   // Une photo choisie pendant l'optimisation des précédentes attend son tour : elle n'est jamais perdue en silence.
-  let queued=Promise.resolve();const add=incoming=>(queued=queued.then(()=>addNow(incoming)));
-  const addNow=async incoming=>{if(disposed)return;busy(1);try{const rejected=[];for(const f of incoming){const key=f.name+'|'+f.size+'|'+f.lastModified;if(photos.length>=5){rejected.push(f.name+' : limite de 5 photos');continue;}if(!['image/jpeg','image/png','image/webp'].includes(f.type)){rejected.push(f.name+' : format non accepté ('+(f.type||'inconnu')+')');continue;}if(f.size>20*1024*1024){rejected.push(f.name+' : plus de 20 Mo');continue;}if(origKeys.has(key))continue;try{const file=await optimize(f);if(file.size>5*1024*1024)throw Error('photo optimisée supérieure à 5 Mo');const previewUrl=await urlFor(file);if(!card.isConnected||disposed)return;const entry={file,key,original:f.name};photos.push(entry);origKeys.add(key);imageUrls.set(entry,previewUrl);dirty=true;}catch(error){rejected.push(f.name+' : '+(error?.message||'photo illisible'));}}photoStatus.textContent=rejected.length?rejected.join(' · '):'';paintPhotos();sync();}finally{busy(-1);}};
-  photoFile.addEventListener('change',()=>{const incoming=[...photoFile.files];photoFile.value='';void add(incoming);});drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('is-dragover');});drop.addEventListener('dragleave',()=>drop.classList.remove('is-dragover'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('is-dragover');void add([...e.dataTransfer.files]);});
-  el('h3','Vidéo du produit',media.s);const videoActions=el('div',null,media.s,'tv-v3a-row');const videoImport=btn('Importer une vidéo',videoActions,()=>{});videoImport.disabled=true;videoImport.title='Service d’import vidéo non disponible';const link=btn('Lien externe',videoActions,()=>video.focus());const video=field(media.s,'Lien vidéo HTTPS','video_url',{hint:'https://…'});video.type='url';const watch=btn('Visionner la vidéo',media.s,()=>showMedia(media.s,{kind:'video',url:video.value.trim()},{el,btn,win}));watch.hidden=true;video.addEventListener('input',()=>{watch.hidden=!/^https:\/\//i.test(video.value.trim())||!safeMediaUrl(video.value.trim(),win);});el('small','Import direct non raccordé ; le lien HTTPS est enregistré par le serveur.',media.s,'tv-note');
+  let queued=Promise.resolve();const add=(incoming,choice=null)=>(queued=queued.then(()=>addNow([...incoming].filter(f=>f.type.startsWith('video/')?(reviewUrl&&setVideo(f),false):true),choice)));
+  const addNow=async (incoming,choice)=>{if(disposed)return;busy(1);try{const rejected=[];for(const f of incoming){const key=f.name+'|'+f.size+'|'+f.lastModified;if(photos.length>=PHOTO_MAX){rejected.push(f.name+' : limite de '+PHOTO_MAX+' photos');continue;}if(!['image/jpeg','image/png','image/webp'].includes(f.type)){rejected.push(f.name+' : format non accepté ('+(f.type||'inconnu')+')');continue;}if(f.size>20*1024*1024){rejected.push(f.name+' : plus de 20 Mo');continue;}if(origKeys.has(key))continue;try{const file=await optimize(f);if(file.size>5*1024*1024)throw Error('photo optimisée supérieure à 5 Mo');const previewUrl=await urlFor(file);if(!card.isConnected||disposed)return;const entry={id:'n'+serial,file,key,original:f.name};if(choice!==null)variants.hand(entry,choice);photos.push(entry);origKeys.add(key);imageUrls.set(entry,previewUrl);dirty=true;}catch(error){rejected.push(f.name+' : '+(error?.message||'photo illisible'));}}photoStatus.textContent=rejected.length?rejected.join(' · '):'';paintPhotos();sync();}finally{busy(-1);}};
+  photoFile.addEventListener('change',()=>{const incoming=[...photoFile.files];photoFile.value='';const to=photoTarget;photoTarget=null;void add(incoming,to);});drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('is-dragover');});drop.addEventListener('dragleave',()=>drop.classList.remove('is-dragover'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('is-dragover');void add([...e.dataTransfer.files]);});
+  el('h3','Vidéo du produit',media.s);const videoActions=el('div',null,media.s,'tv-v3a-row');const videoFile=el('input',null,media.s),videoNote=el('p','',media.s,'tv-note');videoFile.type='file';videoFile.accept='video/mp4,video/webm,video/quicktime';videoFile.hidden=true;videoFile.dataset.files='video';videoNote.setAttribute('role','status');
+  const videoPick=btn('Importer une vidéo',videoActions,()=>videoFile.click()),videoDrop=btn('Retirer la vidéo',videoActions,()=>setVideo(null));
+  // Même dépôt que sur une fiche enregistrée : le fichier part juste après le brouillon, puis la vidéo se regarde et se valide.
+  function setVideo(f){if(f&&(!/^video\/(mp4|webm|quicktime)$/.test(f.type)||f.size>40*1024*1024)){videoNote.textContent=f.name+' : vidéo MP4, WebM ou MOV, 40 Mo au plus.';return;}clip=f;dirty=true;videoDrop.hidden=!f;videoPick.textContent=f?'Changer la vidéo':'Importer une vidéo';videoNote.textContent=f?'Vidéo prête : '+f.name+' ('+Math.max(1,Math.round(f.size/1048576))+' Mo). Vous la regarderez et la validerez juste après l’enregistrement.':'MP4, WebM ou MOV, 40 Mo au plus.';video.parentNode.hidden=Boolean(f);if(f)video.value='';}
+  videoFile.addEventListener('change',()=>{const f=videoFile.files[0];videoFile.value='';if(f)setVideo(f);});
+  const video=field(media.s,'Lien vidéo HTTPS','video_url',{hint:'https://…'});video.type='url';const watch=btn('Visionner la vidéo',media.s,()=>showMedia(media.s,{kind:'video',url:video.value.trim()},{el,btn,win}));watch.hidden=true;video.addEventListener('input',()=>{watch.hidden=!/^https:\/\//i.test(video.value.trim())||!safeMediaUrl(video.value.trim(),win);});setVideo(null);dirty=false;
+  // Poste Hub : le dépôt de fichier appartient à la validation ; le lien reste possible ici.
+  if(!reviewUrl){videoActions.hidden=true;videoNote.textContent='Le fichier vidéo s’ajoute ensuite, dans « À valider ».';}
   parts.take('photos');
   const checks=el('p','',editor,'tv-note tv-reste');checks.setAttribute('role','status');parts.take('*');heading.after(checks);
   const vendorBloc=bloc(editor,'fournisseur',{el});vendorBloc.grid.remove();const supplier={s:vendorBloc.s};const seller=form.suppliers.length?field(supplier.s,'Acheté à','supplier_id',{options:[...form.suppliers.map(x=>[x.id,x.name]),['','+ Nouveau vendeur…']]}):null;
@@ -245,23 +377,51 @@
   else{logistic.grid.remove();const weight=field(logistic.s,'Poids d’une pièce, en grammes','weight_g',{number:true}),estimate=el('small','',logistic.s,'tv-note'),dims=el('div',null,logistic.s,'tv-two');for(const [k,l] of [['l_cm','Longueur (cm)'],['w_cm','Largeur (cm)'],['h_cm','Hauteur (cm)']])field(dims,l,k,{number:true});
    // Une moyenne reste une estimation : elle s'affiche en indication, jamais comme une valeur saisie.
    const hint=()=>{const x=form.shelves.find(v=>v.category+'|'+v.subcategory===shelf.value),grams=Math.round(Number(x?.estimated_weight_kg||0)*1000);weight.placeholder=grams?'Estimé : '+grams:'';estimate.textContent=!x?'Choisissez le rayon : Komerce propose le poids moyen et la douane.':[grams?'Laissé vide, le poids sera estimé à '+grams+' g':null,x.customs_label?'Douane proposée : '+x.customs_label:'Douane à choisir à la validation'].filter(Boolean).join(' · ');};shelfHint=hint;shelf.addEventListener('change',hint);hint();}
-  const photoMap=el('div',null,variant.s);btn('Associer les photos aux variantes',photoMap,()=>{photoMap.querySelectorAll('label').forEach(x=>x.remove());for(const entry of photos){const pick=el('select',null,el('label',entry.original,photoMap));el('option','Toutes les variantes',pick).value='';for(const v of variants)if(v.label.value.trim())el('option',v.label.value.trim(),pick).value=v.label.value.trim();pick.value=photoChoices.get(entry)||'';pick.addEventListener('change',()=>{photoChoices.set(entry,pick.value);refreshPreview();});}});
+  variants=variantEditor(variant.s,{el,btn,win,productName:()=>name.value.trim(),media:{photos:()=>photos,url:entry=>imageUrls.get(entry),add,choose:to=>{photoTarget=to;photoFile.click();}},onChange:()=>{dirty=true;syncVariants();},onSelect:(axis,value)=>refreshPreview.choose?.(axis,value)});
+  dirty=false;
+  // Coller des images ou une vidéo n'importe où dans la fiche, comme on les glisse.
+  card.addEventListener('paste',e=>{const files=[...(e.clipboardData?.files||[])];if(files.length){e.preventDefault();void add(files);}});
   parts.take('logistique');parts.ready(checks);
-  refreshPreview=previewSheet(preview,()=>({name:name.value,description:description.value,category:shelf.value?shelf.selectedOptions[0]?.textContent:'',images:photos.map(x=>({url:imageUrls.get(x),choice:photoChoices.get(x)||''})),choices:variants.length?[{axis:'',values:variants.map(v=>v.label.value.trim()).filter(Boolean)}]:[],facts:currentFacts,video:video.value.trim()}),{el,btn,win});
-  const purchaseEntered=()=>Boolean(buy.value.trim()||(!variants.length&&count.value.trim())||variants.some(v=>v.pieces.value.trim()||v.unitPrice.value.trim())||ref.value.trim()||proofs.length);
-  const actions=el('div',null,sheet.footer,'tv-actions');send=el('button','Enregistrer le brouillon',actions,'is-primary');send.type='submit';send.dataset.geste='fiche.creer-enregistrer';send.setAttribute('form',card.id);
-  const sync=()=>{send.textContent=purchaseEntered()?(local?'Créer le produit local':'Créer la fiche'):'Enregistrer le brouillon';checks.textContent=[!name.value.trim()?'Nom commercial manquant':null,!shelf.value?'Rayon manquant':null,!photos.length?'Photo manquante':null,!(seller?.value||vendor.value.trim())?'Fournisseur manquant':null].filter(Boolean).join(' · ')||'Informations principales renseignées. Contrôles serveur à l’enregistrement.';refreshPreview();};
-  card.addEventListener('input',()=>{dirty=true;sync();});card.addEventListener('change',()=>{dirty=true;sync();});card.addEventListener('click',()=>win.queueMicrotask(sync));sync();focusSheet(card,win);
-  const removal=new win.MutationObserver(()=>{if(!card.isConnected){disposed=true;removal.disconnect();win.clearTimeout(timer);imageUrls.clear();photoChoices.clear();photos.length=0;}});removal.observe(doc.body,{childList:true,subtree:true});
-  card.addEventListener('submit',async event=>{event.preventDefault();if(send.disabled||processing||(!local&&!win.matchMedia('(min-width:980px)').matches))return;send.disabled=true;say('Envoi…');try{
+  refreshPreview=previewSheet(preview,()=>({name:name.value,description:description.value,category:shelf.value?shelf.selectedOptions[0]?.textContent:'',...variants.preview(photos.map(x=>({id:x.id,url:imageUrls.get(x),choice:variants.photo(x)}))),facts:currentFacts,video:video.value.trim()}),{el,btn,win});
+  const purchaseEntered=()=>Boolean(buy.value.trim()||(!variants.list().length&&count.value.trim())||variants.list().some(v=>v.pieces||v.price)||ref.value.trim()||proofs.length);
+  const actions=el('div',null,sheet.footer,'tv-actions'),later=btn(['Enregistrer le brouillon','fiche.garder-brouillon'],actions,async()=>{if(later.disabled||saving)return;later.disabled=true;try{await queued;}finally{later.disabled=false;}
+   // Essentiel présent et aucun achat commencé : brouillon sur le serveur. Sinon, tout est gardé ici, tel quel.
+   if(!purchaseEntered()&&!lacking().length)card.requestSubmit();else await leave();});let saving=false;send=el('button','Créer la fiche',actions,'is-primary');send.type='submit';send.dataset.geste='fiche.creer-enregistrer';send.setAttribute('form',card.id);
+  // Ce qui manque, avec l'endroit où le saisir. Le serveur refait ses propres contrôles.
+  const lacking=()=>{const buying=purchaseEntered(),lines=variants.list();return [[name.value.trim().length>=2,'le nom commercial','produit',name],[shelf.value,'le rayon','produit',shelf],[photos.length,'une photo','photos',photoMore],[seller?.value||vendor.value.trim(),'le fournisseur','fournisseur',seller||vendor],
+   ...(buying?[[amountOf(buy.value),'le prix d’achat','fournisseur',buy],[lines.length?lines.every(v=>/^\d+$/.test(v.pieces||'')):/^\d+$/.test(count.value.trim()),lines.length?'les pièces de chaque variante':'le nombre de pièces',lines.length?'variantes':'fournisseur',lines.length?null:count],[ref.value.trim()||proofs.length,'la facture ou le reçu','fournisseur',ref]]:[])].filter(([ok])=>!ok);};
+  const sync=()=>{const buying=purchaseEntered(),gaps=lacking();send.textContent=local?'Créer le produit local':'Créer la fiche';send.hidden=!buying;later.classList.toggle('is-primary',!buying);checks.textContent=gaps.length?'À compléter : '+gaps.map(x=>x[1]).join(', ')+'.':'Informations principales renseignées. Contrôles serveur à l’enregistrement.';refreshPreview();keepSoon();};
+  const draftId=resume?.id||'fiche-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),written=new Map(resume?[...resume.files]:[]);let keepTimer=null,finished=false,keeping=Promise.resolve(true);
+  const snapshot=()=>{const fields={};for(const i of card.elements)if(i.name&&i.type!=='file')fields[i.name]=i.value;
+   return [{id:draftId,base,at:Date.now(),fields,variants:variants.state(),photos:photos.map(x=>({id:x.id,key:x.key,original:x.original,hand:variants.handOf(x)})),proofs:proofs.map((f,n)=>'p'+n),clip:Boolean(clip)},
+    [...photos.map(x=>({cle:x.id,file:x.file})),...proofs.map((file,n)=>({cle:'p'+n,file})),...(clip?[{cle:'video',file:clip}]:[])]];};
+  const keepNow=()=>{win.clearTimeout(keepTimer);keepTimer=null;if(finished||!dirty)return keeping;const [record,files]=snapshot();return keeping=keeping.then(()=>drafts.save(win,record,files,written)).then(()=>true,()=>false);};
+  const keepSoon=()=>{if(finished||!dirty||!card.isConnected)return;win.clearTimeout(keepTimer);keepTimer=win.setTimeout(keepNow,700);};
+  async function leave(){const kept=await keepNow();if(dirty&&!kept&&!win.confirm('Ce navigateur ne peut pas garder la fiche. Fermer et perdre la saisie ?'))return;const worth=dirty||resume;finished=true;onBack?.();if(worth&&kept)say('Brouillon gardé sur cet ordinateur. Touchez « Reprendre » pour finir.');}
+  card.addEventListener('input',()=>{dirty=true;sync();});card.addEventListener('change',()=>{dirty=true;sync();});card.addEventListener('click',()=>win.queueMicrotask(sync));if(resume)void restore();else sync();focusSheet(card,win);
+  async function restore(){busy(1);try{
+   for(const i of card.elements)if(i.name&&i.type!=='file'&&resume.fields[i.name]!=null){i.value=resume.fields[i.name];if(i.tagName==='SELECT'&&i.selectedIndex<0)i.value='';}
+   chosen=Boolean(shelf.value);moneyTouched=Boolean(money?.value);swap();shelfHint();
+   for(const x of resume.photos||[]){const file=resume.files.get(x.id);if(!file)continue;const url=await urlFor(file),entry={id:x.id,file,key:x.key,original:x.original};serial=Math.max(serial,Number(x.id.slice(1))||0);photos.push(entry);origKeys.add(x.key);imageUrls.set(entry,url);if(x.hand!==null)variants.hand(entry,x.hand);}
+   for(const k of resume.proofs||[])if(resume.files.get(k))proofs.push(resume.files.get(k));paintProof();if(resume.clip&&resume.files.get('video'))setVideo(resume.files.get('video'));
+   variants.load(resume.variants);paintPhotos();void suggest();
+  }catch(e){say('Une partie de la fiche n’a pas pu être relue : '+e.message,true);}finally{busy(-1);dirty=false;sync();}}
+  // Quitter la page autrement que par la croix garde aussi la saisie.
+  const removal=new win.MutationObserver(()=>{if(!card.isConnected){if(!finished)void keepNow();disposed=true;removal.disconnect();win.clearTimeout(timer);imageUrls.clear();photos.length=0;}});removal.observe(doc.body,{childList:true,subtree:true});
+  card.addEventListener('submit',async event=>{event.preventDefault();if(send.disabled||processing||(!local&&!win.matchMedia('(min-width:980px)').matches))return;
+   const gaps=lacking();if(gaps.length){say('Il manque : '+gaps.map(x=>x[1]).join(', ')+'. Votre saisie est gardée.',true);parts.show(gaps[0][2]);gaps[0][3]?.focus();void keepNow();return;}
+   saving=true;send.disabled=true;say('Envoi…');try{
     const [category,subcategory]=shelf.value.split('|'),out=new win.FormData(),put=(k,v)=>{if(v!==''&&v!=null)out.set(k,String(v));};
     if(!purchaseEntered())put('draft_only','true');put('video_url',video.value.trim());put('description',description.value.trim());put('reference',supplierRef.value.trim());put('name',name.value.trim());put('category',category);put('subcategory',subcategory);put('price',amountOf(buy.value));put('currency',money?.value||form.currencies[0]);put('proof',ref.value.trim());
-    if(variants.length)put('variants',JSON.stringify(variants.map(v=>({label:v.label.value.trim(),quantity:v.pieces.value.trim()===''?null:Number(v.pieces.value),price:amountOf(v.unitPrice.value),reference:v.unitRef.value.trim()}))));else put('quantity',count.value.trim()===''?null:Number(count.value));
+    const lines=variants.list();if(lines.length)put('variants',JSON.stringify(lines.map(v=>({label:v.label,options:v.options,quantity:v.pieces?Number(v.pieces):null,price:amountOf(v.price),reference:v.reference||''}))));else put('quantity',count.value.trim()===''?null:Number(count.value));
     if(seller&&seller.value)put('supplier_id',seller.value);else{put('supplier_name',vendor.value.trim());put('supplier_phone',phone.value.trim());}
-    const weight=card.elements.weight_g;if(weight)put('weight_g',amountOf(weight.value));for(const k of ['l_cm','w_cm','h_cm'])if(card.elements[k])put(k,amountOf(card.elements[k].value));put('photo_variants',JSON.stringify(photos.map(f=>{const v=photoChoices.get(f)||'';return variants.some(x=>x.label.value.trim()===v)?v:'';})));
+    const weight=card.elements.weight_g;if(weight)put('weight_g',amountOf(weight.value));for(const k of ['l_cm','w_cm','h_cm'])if(card.elements[k])put(k,amountOf(card.elements[k].value));put('photo_variants',JSON.stringify(photos.map(f=>variants.photo(f))));
     for(const f of photos)out.append('photos',f.file);for(const f of proofs)out.append('proofs',f);
-    const res=await win.fetch(submitUrl,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:out}),answer=await res.json().catch(()=>null);if(!res.ok)throw Error(answer?.error||'Envoi refusé ('+res.status+').');await onDone(answer.result);
-   }catch(error){say(error.message,true);send.disabled=false;}});
+    const res=await win.fetch(submitUrl,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:out}),answer=await res.json().catch(()=>null);if(!res.ok)throw Error(answer?.error||'Envoi refusé ('+res.status+').');
+    let refusal='';if(clip&&answer.result?.product_ref){say('Envoi de la vidéo…');const form=new win.FormData();form.set('video',clip);try{const sent=await win.fetch(reviewUrl+'/'+encodeURIComponent(answer.result.product_ref)+'/video',{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:form});if(!sent.ok)throw Error((await sent.json().catch(()=>null))?.error||'refusée ('+sent.status+')');}catch(e){refusal=e.message;}}
+    else if(clip)refusal='la fiche reste à compléter';
+    await keepNow();finished=true;await drafts.remove(win,draftId).catch(()=>{});await onDone(answer.result);if(refusal)say('Produit enregistré, mais la vidéo n’est pas passée : '+refusal+'. Ajoutez-la depuis la fiche.',true);
+   }catch(error){say(error.message+' Votre saisie est gardée.',true);send.disabled=false;saving=false;}});
  }
  // Shared compact queue; no business writes from the list.
  function scrollOwner(node){
@@ -301,16 +461,17 @@
   const {el,btn,icon,call}=kit(host,win);
   let tab='todo',queue=null,form=null,skipped=[],revision=0,registryEntry=null;const states={todo:{query:'',scroll:0},done:{query:'',scroll:0},rejected:{query:'',scroll:0},local:{query:'',scroll:0}};
   const say=(text,bad=false)=>mirrorStatus(body,status,text,bad);
-  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),body=el('div',null,host);
-  status.setAttribute('role','status');
+  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),started=el('div',null,host),body=el('div',null,host);
+  status.setAttribute('role','status');started.hidden=true;
   function drawBar(){
    // Dans le Catalogue d'un marché, le titre et le retour sont déjà au-dessus.
    bar.replaceChildren();el('h2',market?'À valider localement':'Produits',bar);const group=el('div',null,bar,'tv-tabs');
    if(onBack&&!market)btn('Retour au catalogue',group,onBack);
    for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+(queue?.counts?.[key]===0?'':' · '+(queue?.counts?.[key]??'…')),group,()=>{tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
-   if(form&&!market)btn(['+ Produit Hub','fiche.creer'],group,()=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
-    drawNewSheet(body,{el,btn,icon,call,win,form,base:API+'/product-sheet',local:false,submitUrl:API+'/product-sheet',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
-     say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}});},'is-create').setAttribute('aria-pressed',String(tab==='new'));
+   const create=resume=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
+    drawNewSheet(body,{resume,el,btn,icon,call,win,form,base:API+'/product-sheet',local:false,submitUrl:API+'/product-sheet',reviewUrl:API+'/to-validate',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
+     say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}});};
+   started.hidden=true;if(form&&!market){btn(['+ Produit Hub','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(tab==='new'));if(tab==='todo')void drawStarted(started,API+'/product-sheet',create,{el,btn,win});}
    if(!market)btn('Catalogue complet',group,()=>{++revision;tab='catalogue';drawBar();body.replaceChildren();status.textContent='';onCatalogue(true);}).setAttribute('aria-pressed',String(tab==='catalogue'));
   }
   async function load(){
@@ -581,10 +742,10 @@
  async function mountMarket(host,{market,win=root,onCatalogue=()=>{}}={}){
   const {el,btn,icon,call}=kit(host,win),MARKET='/api/market-delegation/markets/'+encodeURIComponent(market)+'/catalog/exposure';
   const LOCAL='/api/market-delegation/markets/'+encodeURIComponent(market)+'/local-products';
-  let data=null,form=null,skipped=[],full=false,revision=0,listed=false;const state={query:'',scroll:0},counts={};
+  let data=null,form=null,skipped=[],full=false,revision=0,listed=false,started=null;const state={query:'',scroll:0},counts={};
   // full : false = à publier, 'sale' = en vente, 'review' = à valider, null = création, true = catalogue complet.
   const onSale=()=>full==='sale';
-  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),body=el('div',null,host);status.setAttribute('role','status');
+  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status');started=el('div',null,host);started.hidden=true;const body=el('div',null,host);status.setAttribute('role','status');
   const say=(text,bad=false)=>mirrorStatus(body,status,text,bad);
   function drawBar(){
    bar.replaceChildren();el('h2','Produits',bar);const group=el('div',null,bar,'tv-tabs');
@@ -592,7 +753,8 @@
    btn('À publier'+(counts.undecided===0?'':' · '+(counts.undecided??'…')),group,open(false)).setAttribute('aria-pressed',String(full===false));
    btn('En vente'+(counts.decided?' · '+counts.decided:''),group,open('sale')).setAttribute('aria-pressed',String(onSale()));
    if(form)btn('À valider localement',group,()=>{++revision;full='review';drawBar();body.replaceChildren();void mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});});
-   if(form)btn(['+ Produit local','fiche.creer'],group,()=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet();},'is-create').setAttribute('aria-pressed',String(full===null));
+   const create=resume=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet(resume);};started.hidden=true;if(form&&full!==null)void drawStarted(started,LOCAL,create,{el,btn,win});
+   if(form)btn(['+ Produit local','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(full===null));
    btn('Catalogue complet',group,()=>{++revision;full=true;drawBar();body.replaceChildren();say('');onCatalogue(true);}).setAttribute('aria-pressed',String(full));
   }
   /** Première page aussitôt affichée ; les suivantes complètent la liste sans fermer une fiche ouverte. */
@@ -675,7 +837,7 @@
    void local();
    if(item.decision_state.key==='BLOCKED'){price.disabled=true;publish.disabled=true;answer.textContent='Ce produit ne peut pas encore recevoir de prix.';answer.classList.add('is-bad');}else void check();
   }
-  const newSheet=()=>drawNewSheet(body,{el,btn,icon,call,win,form,base:LOCAL,local:true,submitUrl:LOCAL,say,onBack:()=>{full=false;void load();},onDone:async out=>{
+  const newSheet=(resume=null)=>drawNewSheet(body,{resume,el,btn,icon,call,win,form,base:LOCAL,local:true,submitUrl:LOCAL,reviewUrl:LOCAL+'/review',say,onBack:()=>{full=false;void load();},onDone:async out=>{
    form=await call(LOCAL+'/form').catch(()=>form);full=false;await load();
    if(out.status==='TO_APPROVE'){full='review';drawBar();body.replaceChildren();await mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});say(out.draft_only?'Brouillon enregistré. Complétez la fiche et l’offre locale.':'Fiche créée. Validez-la ici, sans Direction.');}else say('Fiche à compléter : '+out.reason,true);}});
   form=await call(LOCAL+'/form').catch(()=>null);
@@ -684,7 +846,7 @@
  }
  async function mountHub(host,{win=root}={}){
   const {el,btn,icon,call}=kit(host,win),base='/api/hub-station/product-sheet',form=await call(base+'/form').catch(()=>null);if(!form)return false;
-  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),body=el('div',null,host);status.setAttribute('role','status');
+  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),started=el('div',null,host),body=el('div',null,host);status.setAttribute('role','status');started.hidden=true;
   const say=(t,bad=false)=>mirrorStatus(body,status,t,bad);
   let busy=false,revision=0;const state={query:'',scroll:0};
   const run=async work=>{if(busy)return;busy=true;try{await work();}catch(e){say(e.message,true);}finally{busy=false;}};
@@ -700,10 +862,12 @@
    drawPurchase(sheet.content,{el,btn,call,url:base+'/'+encodeURIComponent(item.product_ref)+'/purchase',run,say});
    focusSheet(sheet.content,win);
   }
-  btn(['+ Produit Hub','fiche.creer'],bar,()=>{if(busy)return;++revision;drawNewSheet(body,{el,btn,icon,call,win,form,base,local:false,submitUrl:base,say,onBack:()=>{body.replaceChildren();say('');},onDone:async out=>{
+  const create=(resume=null)=>{if(busy)return;++revision;started.hidden=true;drawNewSheet(body,{resume,el,btn,icon,call,win,form,base,local:false,submitUrl:base,say,onBack:()=>{body.replaceChildren();say('');void drawStarted(started,base,create,{el,btn,win});},onDone:async out=>{
+   void drawStarted(started,base,create,{el,btn,win});
    if(out.status==='TO_APPROVE'&&out.draft_only){state.query='';state.ref=out.product_ref;openPurchase({product_ref:out.product_ref});say('Brouillon enregistré. Vous pouvez compléter l’offre maintenant ou plus tard.');return;}
    body.replaceChildren();say(out.status==='TO_APPROVE'?'Fiche transmise à la Direction : '+out.product_ref:'Fiche à compléter : '+out.reason,out.status!=='TO_APPROVE');
-  }});});
+  }});};
+  btn(['+ Produit Hub','fiche.creer'],bar,()=>create());void drawStarted(started,base,create,{el,btn,win});
   btn('Offres à compléter',bar,()=>void loadPurchases());void loadPurchases();return true;
  }
  const api={mount,mountMarket,mountHub,amountOf,verdict};

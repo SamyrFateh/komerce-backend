@@ -75,11 +75,11 @@ suite('À valider : une fiche, un geste (PostgreSQL)', () => {
       expect(sent).toHaveLength(1);
     });
 
-    test('même photo refusée avant tout envoi, et vingt photos au plus', async () => {
+    test('même photo refusée avant tout envoi, et trente photos au plus', async () => {
       const p = await seed(); await service.addDraftPhoto(p.product_ref, png('a'));
       await expect(service.addDraftPhoto(p.product_ref, png('a'))).rejects.toMatchObject({ code: 'sheet_photo_duplicate' });
       expect(sent).toHaveLength(1);
-      for (let n = 4; n <= 20; n += 1) await db.query("INSERT INTO catalog_media (product_id, source_media_id, url, role, display_order) VALUES ($1,$2,$3,'PRODUCT',$4)", [p.id, `x-${n}-${p.id}`, `https://img.test/x-${n}-${p.id}.jpg`, n]);
+      for (let n = 4; n <= 30; n += 1) await db.query("INSERT INTO catalog_media (product_id, source_media_id, url, role, display_order) VALUES ($1,$2,$3,'PRODUCT',$4)", [p.id, `x-${n}-${p.id}`, `https://img.test/x-${n}-${p.id}.jpg`, n]);
       await expect(service.addDraftPhoto(p.product_ref, png('z'))).rejects.toMatchObject({ code: 'sheet_photo_limit' });
       expect(sent).toHaveLength(1);
     });

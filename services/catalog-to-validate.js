@@ -513,7 +513,7 @@ async function writeSheetRevision(productRef,body={},actor,marketActor=null,appl
  * Photo ou vidéo déposée sur une fiche à valider. Le produit est encore inactif : rien n'est visible des clients,
  * et la validation demande toujours le contrôle humain. Un refus après l'envoi efface le fichier stocké.
  */
-const DRAFT_PHOTO_MAX=20;
+const DRAFT_PHOTO_MAX=30;
 async function assertDraftMediaAccess(productRef,marketActor=null){await loadPending(productRef,marketActor);}
 async function addDraftPhoto(productRef,file,marketActor=null){
   const row=await loadPending(productRef,marketActor),sourceId='manual-sheet:'+createHash('sha256').update(file.buffer).digest('hex');
