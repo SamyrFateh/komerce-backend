@@ -1270,8 +1270,8 @@
         ]
       },
       "tests": {
-        "declared": 32,
-        "proofs": 32,
+        "declared": 33,
+        "proofs": 33,
         "byCategory": {
           "unit": [
             "tests/unit/local-mobile-refund-handoff.test.js",
@@ -1280,6 +1280,7 @@
             "tests/unit/item-refund-reservation-service.test.js",
             "tests/unit/local-item-refund-reservation.test.js",
             "tests/unit/g8-remboursements.test.js",
+            "tests/unit/refund-desk-service.test.js",
             "tests/unit/n27-remnant-cancellation-service.test.js",
             "tests/unit/g6-negative-scenarios.test.js",
             "tests/unit/g6-n26b-compensation-screen.test.js",
@@ -2899,12 +2900,13 @@
         "tests": []
       },
       "tests": {
-        "declared": 15,
-        "proofs": 15,
+        "declared": 16,
+        "proofs": 16,
         "byCategory": {
           "unit": [
             "tests/unit/central-market-operation-service.test.js",
             "tests/unit/market-team-mode-panel.test.js",
+            "tests/unit/market-team-mode-service.test.js",
             "tests/unit/dj-canonical-activation.test.js",
             "tests/unit/market-control-plane-service.test.js",
             "tests/unit/admin-market-control-plane-routes.test.js",

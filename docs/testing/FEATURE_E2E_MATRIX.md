@@ -42,7 +42,7 @@ E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 | `logistics` | feature / feature | production | 104 | 20/32 | autre:6 e2e-api:6 integration:22 unit:108 | `PROVEN` | 12/32 invariant(s) non exécutable(s). |
 | `loyalty` | feature / feature | production | 12 | 0/2 | integration:1 unit:5 | `PARTIAL` | Aucun E2E fonctionnel possédé. 2/2 invariant(s) non exécutable(s). |
 | `purchasing` | feature / feature | production | 45 | 48/54 | e2e-api:2 integration:19 unit:89 | `PROVEN` | 6/54 invariant(s) non exécutable(s). |
-| `refunds` | feature / feature | production | 0 | 17/19 | autre:2 e2e-api:10 integration:2 unit:18 | `PROVEN` | 2/19 invariant(s) non exécutable(s). |
+| `refunds` | feature / feature | production | 0 | 17/19 | autre:2 e2e-api:10 integration:2 unit:19 | `PROVEN` | 2/19 invariant(s) non exécutable(s). |
 | `unsold-resolution` | feature / feature | production | 7 | 2/4 | autre:1 e2e-api:1 unit:2 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 2/4 invariant(s) non exécutable(s). |
 | `wallet` | feature / feature | production | 9 | 1/2 | e2e-api:2 integration:1 invariant:1 unit:3 | `PROVEN` | 1/2 invariant(s) non exécutable(s). |
 
@@ -76,7 +76,7 @@ E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 | `local-stock` | feature / feature | staging | 2 | 12/12 | unit:5 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). |
 | `market` | feature / feature | production | 0 | 0/30 | e2e-api:1 integration:11 unit:20 | `PROVEN` | 30/30 invariant(s) non exécutable(s). |
 | `market-autonomy` | feature / feature | staging | 0 | 10/10 | autre:1 integration:2 unit:8 | `PROVEN` | Aucun E2E fonctionnel possédé. |
-| `market-control-plane` | feature / feature | staging | 14 | 0/6 | e2e-api:1 integration:1 unit:13 | `PROVEN` | 6/6 invariant(s) non exécutable(s). |
+| `market-control-plane` | feature / feature | staging | 14 | 0/6 | e2e-api:1 integration:1 unit:14 | `PROVEN` | 6/6 invariant(s) non exécutable(s). |
 | `market-operator-dashboard` | feature / feature | staging | 0 | 0/15 | unit:3 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 15/15 invariant(s) non exécutable(s). |
 | `providers-services` | feature / feature | staging | 3 | 9/9 | boutique-unit:1 unit:7 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). |
 | `settlement` | feature / feature | staging | 9 | 0/8 | e2e-api:1 unit:8 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 8/8 invariant(s) non exécutable(s). |

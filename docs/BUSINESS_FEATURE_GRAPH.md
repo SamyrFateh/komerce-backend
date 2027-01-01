@@ -458,7 +458,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 6
 - routes: 1
 - migrations: 1
-- tests: 15
+- tests: 16
 - tables owned (lifecycle): 3 — `market_delivery_attestations`, `market_team_modes`, `solo_operation_reviews`
 - tables written: 3
 - interfaces exposed: 14
@@ -639,7 +639,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 4
 - services: 14
 - routes: 1
-- tests: 32
+- tests: 33
 - tables owned (lifecycle): 7 — `refunds`, `refund_execution_intents`, `order_item_refund_reservations`, `local_item_refund_reservations`, `local_cash_refund_authorizations`, `local_cash_refund_payouts`, `local_mobile_refund_handoffs`
 - tables written: 7
 - interfaces exposed: 0
@@ -2805,7 +2805,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2910 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2912 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 234 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -3051,7 +3051,7 @@ Meta Graph monté : oui.
 | market-control-plane | logistics | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | market | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | market-autonomy | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| market-control-plane | market-delegation | static-code, data-read | 19 | **DECLARED_AND_OBSERVED** |
+| market-control-plane | market-delegation | static-code, data-read | 20 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | orders | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | payments | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | refunds | static-code | 2 | **OBSERVED_UNDECLARED** |
@@ -3192,7 +3192,7 @@ Meta Graph monté : oui.
 | refunds | infrastructure | static-code | 19 | **DECLARED_AND_OBSERVED** |
 | refunds | logistics | data-read | 3 | **DECLARED_AND_OBSERVED** |
 | refunds | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| refunds | market-control-plane | static-code | 4 | **DECLARED_AND_OBSERVED** |
+| refunds | market-control-plane | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | refunds | notifications | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | refunds | orders | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
 | refunds | payments | static-code | 3 | **DECLARED_AND_OBSERVED** |

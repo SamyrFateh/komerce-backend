@@ -1558,12 +1558,12 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 25 fichier(s) déclaré(s)
+**Implementation** : 26 fichier(s) déclaré(s)
   - migrations : 1
   - routes : 1
   - scripts : 2
   - services : 6
-  - tests : 15
+  - tests : 16
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="market-control-plane"]_
 
@@ -2432,11 +2432,11 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 57 fichier(s) déclaré(s)
+**Implementation** : 58 fichier(s) déclaré(s)
   - migrations : 4
   - routes : 1
   - services : 14
-  - tests : 32
+  - tests : 33
   - utils : 6
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="refunds"]_

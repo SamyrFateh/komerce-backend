@@ -26778,7 +26778,7 @@
             ]
           },
           "tests": {
-            "count": 15,
+            "count": 16,
             "files": [
               {
                 "declared": "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js",
@@ -26851,6 +26851,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/market-team-mode-service.test.js",
+                "resolvedPath": "tests/unit/market-team-mode-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/order-checkout-delivery-proof.test.js",
                 "resolvedPath": "tests/unit/order-checkout-delivery-proof.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -26858,7 +26863,7 @@
             ]
           }
         },
-        "totalFiles": 25,
+        "totalFiles": 26,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -38028,7 +38033,7 @@
             ]
           },
           "tests": {
-            "count": 32,
+            "count": 33,
             "files": [
               {
                 "declared": "tests/e2e-api/refunds.credits-cash-numeric.e2e.test.js",
@@ -38151,6 +38156,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/refund-desk-service.test.js",
+                "resolvedPath": "tests/unit/refund-desk-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/refund-evidence-verifier.test.js",
                 "resolvedPath": "tests/unit/refund-evidence-verifier.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -38228,7 +38238,7 @@
             ]
           }
         },
-        "totalFiles": 57,
+        "totalFiles": 58,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
