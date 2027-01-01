@@ -54,6 +54,7 @@ jest.mock('../../js/b-cart-product-open-style.js', () => ({
 jest.mock('../../js/b-pdp-curation-suggestions.js', () => ({
   setupPdpCurationSuggestions: mockSetupPdpCurationSuggestions,
 }));
+jest.mock('../../js/b-pdp-kit.js', () => ({ setupPdpKit: jest.fn() }));
 jest.mock('../../js/b-home-premium-v1.js', () => ({
   setupHomePremiumV1: mockSetupHomePremiumV1,
 }));

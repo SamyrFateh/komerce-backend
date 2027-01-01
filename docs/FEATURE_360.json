@@ -3460,7 +3460,7 @@
             ]
           },
           "migrations": {
-            "count": 31,
+            "count": 32,
             "files": [
               {
                 "declared": "migrations/098_catalog_refinery_foundation.sql",
@@ -3615,6 +3615,11 @@
               {
                 "declared": "migrations/527_product_sheet_drafts.sql",
                 "resolvedPath": "migrations/527_product_sheet_drafts.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/529_product_kits.sql",
+                "resolvedPath": "migrations/529_product_kits.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -3870,7 +3875,7 @@
             ]
           },
           "services": {
-            "count": 101,
+            "count": 103,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -3885,6 +3890,11 @@
               {
                 "declared": "middleware/product-video-upload.js",
                 "resolvedPath": "middleware/product-video-upload.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "routes/product-kits.js",
+                "resolvedPath": "routes/product-kits.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4165,6 +4175,11 @@
               {
                 "declared": "services/product-admin-service.js",
                 "resolvedPath": "services/product-admin-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/product-kit-service.js",
+                "resolvedPath": "services/product-kit-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5535,7 +5550,7 @@
             ]
           }
         },
-        "totalFiles": 562,
+        "totalFiles": 565,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,
@@ -5878,6 +5893,18 @@
             "resolution": "single-writer"
           },
           {
+            "table": "product_kit_items",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_kit_markets",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_kits",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_market_exposure",
             "resolution": "declared-table-owner"
           },
@@ -6039,6 +6066,24 @@
           },
           {
             "table": "product_content_sections",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kit_items",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kit_markets",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kits",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -6232,6 +6277,18 @@
             "resolution": "single-writer"
           },
           {
+            "table": "product_kit_items",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_kit_markets",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_kits",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_market_exposure",
             "resolution": "declared-table-owner"
           },
@@ -6393,6 +6450,24 @@
           },
           {
             "table": "product_content_sections",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kit_items",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kit_markets",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kits",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -7720,7 +7795,7 @@
             ]
           },
           "dash": {
-            "count": 379,
+            "count": 381,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9488,6 +9563,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v44/bridge/kits.js",
+                "resolvedPath": "public/dashboards/v44/bridge/kits.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v44/bridge/logistics-presentation.js",
                 "resolvedPath": "public/dashboards/v44/bridge/logistics-presentation.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9525,6 +9605,11 @@
               {
                 "declared": "dashboards/v44/bridge/relay.js",
                 "resolvedPath": "public/dashboards/v44/bridge/relay.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/sell-now.js",
+                "resolvedPath": "public/dashboards/v44/bridge/sell-now.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11615,7 +11700,7 @@
             ]
           }
         },
-        "totalFiles": 787,
+        "totalFiles": 789,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -37642,7 +37727,7 @@
         "totalFiles": 10,
         "boutiqueManifest": "recommendations",
         "boutiqueFiles": {
-          "count": 6,
+          "count": 9,
           "files": [
             {
               "declared": "../css/modal-product-polish.css",
@@ -37666,6 +37751,13 @@
               "status": "resolved-on-disk"
             },
             {
+              "declared": "../css/pdp-kit.css",
+              "resolvedPath": "public/boutique/css/pdp-kit.css",
+              "category": "css",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
               "declared": "../js/b-modal-suggestions.js",
               "resolvedPath": "public/boutique/js/b-modal-suggestions.js",
               "category": "js",
@@ -37680,8 +37772,22 @@
               "status": "resolved-on-disk"
             },
             {
+              "declared": "../js/b-pdp-kit.js",
+              "resolvedPath": "public/boutique/js/b-pdp-kit.js",
+              "category": "js",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
               "declared": "../tests/unit/b-modal-suggestions.test.js",
               "resolvedPath": "public/boutique/tests/unit/b-modal-suggestions.test.js",
+              "category": "tests",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../tests/unit/b-pdp-kit.test.js",
+              "resolvedPath": "public/boutique/tests/unit/b-pdp-kit.test.js",
               "category": "tests",
               "exists": true,
               "status": "resolved-on-disk"

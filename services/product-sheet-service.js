@@ -39,7 +39,7 @@ const isLocal = actor => Boolean(actor.marketCode);
 async function readForm(actor) {
   return db.withTransaction(async client => {
     const owned = isLocal(actor) ? (await suppliers.list(client, actor)).filter(s => s.editable && s.is_active)
-      : (await registry.listSuppliers(client)).filter(s => s.is_active && ['local', 'whatsapp'].includes(s.platform) && !s.managed_by_market  && s.recipe !== true);
+      : (await registry.listSuppliers(client)).filter(s => s.is_active && ['local', 'whatsapp'].includes(s.platform) && !s.managed_by_market && !s.system && s.recipe !== true);
     const { rows: [market] } = isLocal(actor) ? await client.query('SELECT currency FROM markets WHERE code = $1', [String(actor.marketCode).toUpperCase()]) : { rows: [null] };
     const { rows: shelves } = await client.query(
       `SELECT c.key AS category, c.label AS category_label, s.key AS subcategory, s.label AS label, cus.label AS customs_label, cus.default_weight_kg::float8 AS estimated_weight_kg
@@ -52,7 +52,10 @@ async function readForm(actor) {
          FROM sourcing_candidates WHERE supplier_id = ANY($1::uuid[]) GROUP BY supplier_id`, [owned.map(s => s.supplier_id)]) : { rows: [] };
     const past = new Map(used.map(r => [r.supplier_id, r])), age = s => Number(past.get(s.supplier_id)?.last_at || 0);
     const currencies = market ? [market.currency] : CENTRAL_CURRENCIES;
-    return { currencies, shelves, suppliers: [...owned].sort((a, b) => age(b) - age(a)).map(s => {
+    // Pour mettre en vente depuis la fiche : le relais où sont les pièces (local), la douane quand le rayon n'en propose pas (Hub).
+    const extra = market ? { relais: (await client.query('SELECT r.id, r.name FROM relais r JOIN markets m ON m.id = r.market_id WHERE m.code = $1 AND r.is_active = TRUE ORDER BY r.name', [String(actor.marketCode).toUpperCase()])).rows }
+      : { customs: (await client.query('SELECT key, label FROM customs_categories WHERE is_active = TRUE ORDER BY display_order, label')).rows };
+    return { ...extra, currencies, shelves, suppliers: [...owned].sort((a, b) => age(b) - age(a)).map(s => {
       const last = past.get(s.supplier_id);
       return { id: s.supplier_id, name: s.name, phone: s.contact_phone || null, used: Boolean(last), currency: currencies.includes(last?.currency) ? last.currency : null };
     }) };

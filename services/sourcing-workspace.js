@@ -10,6 +10,7 @@
  * @used-by       routes/admin-sourcing-workspace.js
  * @db-read       products, sourcing_candidates, supplier_catalog_imports, suppliers, sourcing_sources, sourcing_captures, boutique_categories, boutique_subcategories
  * @db-write-via:sourcing-mutations products
+ * @db-write-via:catalog-product-mutation-service products
  * @db-write-via:sourcing-candidate-actions sourcing_candidates, sourcing_candidate_events, products, catalog_media, product_variants, product_skus, product_sku_media
  * @db-write-via:catalog-import-orchestrator supplier_catalog_imports, sourcing_candidates
  * @db-write-via:sourcing-source-autopilot sourcing_sources, sourcing_captures
@@ -35,6 +36,7 @@ const providerPolicy = require('./sourcing-provider-control-policy');
 const catalogImport = require('./suppliers/catalog-import-orchestrator');
 const supplierRegistry = require('./supplier-registry-service');
 const fxAuthority = require('./fx-authority');
+const productMutation = require('./catalog-product-mutation-service');
 const pricingEngine = require('./pricing-engine');
 const categoryClassifier = require('./customs-dynamic-category-classifier');
 const commercialMapping = require('./supplier-commercial-category-mapping');
@@ -453,7 +455,13 @@ async function createSupplierProduct(supplierId, body, photoUrls, actor, { marke
     if (!error?.status || error.status >= 500) throw error;
     return { supplier_id: supplier.id, status: 'TO_REFINE', candidate_ref: candidate.candidate_ref, reason: error.message };
   }
-  return { supplier_id: supplier.id, status: 'TO_APPROVE', candidate_ref: candidate.candidate_ref, product_ref: candidate.product_ref };
+  // Une catégorie de douane reconnue crée le produit dès l'import, sans le rayon choisi par la personne : il fait foi.
+  const productId = await db.withTransaction(async client => {
+    const { rows: [product] } = await client.query('SELECT id, boutique_category_key, boutique_subcategory_key FROM products WHERE product_ref = $1 FOR UPDATE', [candidate.product_ref]);
+    if (product.boutique_category_key !== category || product.boutique_subcategory_key !== subcategory) await productMutation.assignBoutiqueTaxonomy(client, product.id, category, subcategory);
+    return product.id;
+  });
+  return { supplier_id: supplier.id, status: 'TO_APPROVE', candidate_ref: candidate.candidate_ref, product_ref: candidate.product_ref, product_id: productId };
 }
 
 async function replayImport(body, actor) {

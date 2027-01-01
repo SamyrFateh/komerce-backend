@@ -48,11 +48,11 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 298 | Vérifié sur le dump live Railway. |
+| Tables | 301 | Vérifié sur le dump live Railway. |
 | Vues | 22 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 596 | Performance + contraintes uniques |
-| Foreign keys | 680 | Cohérence relationnelle |
+| Index | 598 | Performance + contraintes uniques |
+| Foreign keys | 688 | Cohérence relationnelle |
 | Fonctions | 188 | Fonctions présentes dans le dump live Railway. |
 | Triggers | 261 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
@@ -1278,6 +1278,27 @@ Colonnes ajoutées au glossaire Catalogue (migration 517, intended_migration_sch
 ### Fichiers des fiches commencees (intended_migration_schema)
 
 `product_sheet_draft_files` garde photos et justificatifs en base, prives ; la video va au stockage media.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_kits (migration 529) -->
+### Kits (intended_migration_schema)
+
+`product_kits` garde le nom, la description, la version et l auteur d un assemblage de produits (`owner_market_id` NULL = Direction). Ni stock ni prix propre.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_kit_items (migration 529) -->
+### Articles des kits (intended_migration_schema)
+
+`product_kit_items` liste les produits du kit, leur quantite et s ils sont coches d avance.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_kit_markets (migration 529) -->
+### Marches de vente des kits (intended_migration_schema)
+
+`product_kit_markets` une ligne = kit en vente dans ce marche, avec son auteur.
 
 <!-- /schema-pending -->
 

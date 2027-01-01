@@ -23,6 +23,7 @@ import { setupCartProductOpenStyle } from './b-cart-product-open-style.js';
 // D-P1 (T-016 pt.2) : Approche-C hybride désactivée sur PDP — plus importée
 // ici. Module conservé (dormant) pour un usage hors PDP éventuel.
 import { setupPdpCurationSuggestions } from './b-pdp-curation-suggestions.js';
+import { setupPdpKit } from './b-pdp-kit.js';
 import { setupHomePremiumV1 } from './b-home-premium-v1.js';
 import { setupProductDetailModal } from './b-modal-product-detail-bootstrap.js';
 import { setupLocalStockBadgeMount } from './local-stock-badge-mount.js';
@@ -45,6 +46,7 @@ function setupBoutiqueRuntime() {
   setupModalDesktopEnhancers();
   setupDesktopUpgrade();
   setupPdpCurationSuggestions();
+  setupPdpKit();
   setupHomePremiumV1();
   setupProductDetailModal();
   // Vague 2 D6 — écoute le même cycle de vie que setupProductDetailModal(),

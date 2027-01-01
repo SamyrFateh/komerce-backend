@@ -327,6 +327,42 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     await expect(local.create(direction, { ...five(), supplier_name: `Souk ${tag}`, currency: 'AED' }, { photos: ['https://ik.imagekit.io/test/x.png'] })).rejects.toMatchObject({ status: 409 });
   });
 
+  test('la saisie fait foi : rayon et description gardés même si la douane est reconnue dès l’import ; le Hub n’est pas proposé comme vendeur', async () => {
+    const direction = { actorUserId: id.user, actorRole: 'admin' }, text = 'Ensemble brodé avec son voile. Se porte aux mariages, trois pièces';
+    await db.query('INSERT INTO customs_categories (key, label, default_weight_kg, classification_terms) VALUES ($1, $2, 0.5, $3::jsonb) ON CONFLICT (key) DO NOTHING', ['t-kazaka', 'Habits', '{"kazaka":20}']);
+    const made = await local.create(direction, { ...five(), name: `Kazaka ${tag}`, supplier_name: `Atelier kazaka ${tag}`, price: '40', currency: 'EUR', description: text }, { photos: [`https://ik.imagekit.io/test/${tag}-k.png`] });
+    expect(made.status).toBe('TO_APPROVE');
+    expect(await review.readProduct(made.product_ref)).toMatchObject({ name: `Kazaka ${tag}`, description: text, category: shelf.category, subcategory: shelf.subcategory });
+    const hub = await one("SELECT id FROM suppliers WHERE system_key = 'central_hub'");
+    expect((await local.readForm(direction)).suppliers.some(s => s.id === hub?.id)).toBe(false);
+  });
+
+  test('mettre en vente : une seule suite mène de la fiche au prix actif, achat local comme achat Hub', async () => {
+    const { run } = require('../../public/dashboards/v44/bridge/sell-now.js');
+    const corridor = require('../../services/pricing-market-corridor'), draft = require('../../services/market-commercial-price-service'), activation = require('../../services/market-local-price-activation-service');
+    const market = await one("SELECT * FROM markets WHERE code='CG'"), who = { id: id.user, role: 'admin' };
+    const form = await local.readForm(actor('CG')), hubForm = await local.readForm({ actorUserId: id.user, actorRole: 'admin' });
+    expect(form.relais).toContainEqual({ id: id.relaisCG, name: `R${tag}CG` });
+    expect(hubForm.customs).toContainEqual({ key: 't-vannerie', label: 'Vannerie' });
+    for (const where of ['CG', null]) {
+      const a = where ? actor(where) : { actorUserId: id.user, actorRole: 'admin' };
+      const made = await local.create(a, { ...five(), name: `Vente ${where || 'Hub'} ${tag}`, supplier_name: `Vente ${where || 'Hub'} ${tag}`, price: where ? '4000' : '20', currency: 'AED' }, { photos: [`https://res.cloudinary.com/x/${tag}-vente-${where || 'hub'}.webp`] });
+      expect(made.product_id).toBe((await one('SELECT id FROM products WHERE product_ref=$1', [made.product_ref])).id);
+      const call = async (url, body) => {
+        if (url.endsWith('/validate')) return review.validateProduct(made.product_ref, body, who, where ? a : null);
+        if (url.startsWith('/r/')) return review.readProduct(made.product_ref, where ? a : null);
+        if (url.startsWith('/l/')) return local.read(a, made.product_id);
+        if (url.endsWith('price-preview')) return corridor.previewMarketPrice({ market, productRef: made.product_ref, amount: body.amount });
+        if (url.endsWith('/activate')) return activation.activateLocalPrice({ market, productRef: made.product_ref, actorId: id.user, reason: body.reason });
+        return draft.setMarketPriceDraft({ market, productRef: made.product_ref, amount: body.amount, reason: body.reason, actorId: id.user });
+      };
+      const out = await run({ call, send: (url, body, key) => local.receive(a, made.product_id, body, key), key: `vente-${tag}-${where}`, reviewUrl: '/r', localBase: where ? '/l' : null, priceBase: '/p/', verdict: v => ({ text: JSON.stringify(v) }) },
+        { ref: made.product_ref, productId: made.product_id, name: `Vente ${where || 'Hub'} ${tag}`, description: '', category: shelf.category, subcategory: shelf.subcategory, relais: id.relaisCG, prices: [{ market: 'CG', name: 'Congo', currency: 'XAF', amount: 60000 }] });
+      expect(out).toMatchObject({ stage: null, reason: null, held: [], sold: [{ market: 'CG', amount: 60000 }] });
+      expect(await one('SELECT is_active, lifecycle_status FROM products WHERE id=$1', [made.product_id])).toMatchObject({ is_active: true, lifecycle_status: 'active' });
+    }
+  });
+
   test('rayon et dessins proposés depuis un nom français ; incohérences signalées, jamais décidées', async () => {
     const sheet = require('../../services/catalog-simple-sheet'); const rules = await sheet.loadRules(db);
     expect((await local.suggest((await one('SELECT name FROM products WHERE id=$1',[product.id])).name)).shelf).toMatchObject({ category: 't-local', subcategory: 't-paniers', origin: 'même nom déjà au Catalogue' });
