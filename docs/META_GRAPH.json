@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-01T18:16:10.648Z",
+  "generatedAt": "2027-01-01T18:42:15.878Z",
   "sources": {
     "backend": {
-      "nodes": 2643
+      "nodes": 2646
     },
     "boutique": {
       "modules": 117,
@@ -11,14 +11,14 @@
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 397
+      "canonicalEdges": 399
     },
     "contract": {
-      "endpoints": 1013
+      "endpoints": 1034
     }
   },
   "summary": {
-    "endpointsConsumed": 215,
+    "endpointsConsumed": 216,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -367,6 +367,7 @@
       "routeFile": "routes/client-requests.js",
       "services": [
         "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
         "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
@@ -2334,6 +2335,19 @@
       "tables": [
         "catalog_global_access_grants"
       ]
+    },
+    "/api/markets/{id}/client-request-suppliers": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/client-requests.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-local-stock.js",
+      "services": [
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "tables": []
     },
     "/api/orders/{id}/status": {
       "boutique": [],

@@ -48,6 +48,14 @@
 **Gardés :** N26a et N27, qui font partie des 46 scénarios de certification.
 **Site de recette :** les trois interrupteurs `FABLE_LOCAL_*` sont activés depuis le 01/01/2027 (accord du propriétaire).
 
+## Demandes clientes : le poste agent (lot 2) — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/poste-agent-demandes`. Migration 530.** Maquette PC V3 validée par le propriétaire (#5427), même écran pour tous les besoins, à la place de l'ancien, dans Clients.
+**Gestes :** dire si les éléments suffisent ou demander un complément ; traiter soi-même ou transmettre à un fournisseur du marché ; noter sa réponse (article, photo, coût, poids, délai, durée de l'offre, sécurité).
+**Tenu en base :** une réponse notée ne se modifie plus ; coût et fournisseur ne sortent jamais vers le client ; un marché ne voit que ses fournisseurs.
+**Komerce n'envoie rien au fournisseur :** l'agent copie le texte, enregistre les photos, ouvre WhatsApp, puis confirme.
+**Prouvé :** PostgreSQL réel (droits, refus, isolement) ; parcours agent dans Chromium sur vraies routes et vraie base, connexion simulée. **Non prouvé :** site de recette, vrai fournisseur.
+**Suite :** lot 3, proposition au client avec prix du moteur économique ; lot 4, passage en commande.
 ## Film « Une commande complète » refait — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/retours-simples` (#6034, qui contient #6033).** Le film montrait l'ancien achat, l'ancienne douane et l'ancien relais. Il a été refilmé sur le banc (commande mixte, Comores, données fictives) : 13 étapes, 6 minutes, chapitres recalés.
@@ -78,7 +86,7 @@
 
 ## Page Komerce : mes demandes d'abord, le reste replié — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/page-komerce`.** Demande du propriétaire : pas de nouvel onglet, optimiser la page existante.
+**Responsable : Claude. Branche `claude/page-komerce` (#6035, fusionnée).** Demande du propriétaire : pas de nouvel onglet, optimiser la page existante.
 **Maintenant :** « Mes demandes » en tête (déposer, voir), le crédit en clair, puis documents, profil, retrait et sécurité repliés, et l'aide.
 **Corrigé :** un crédit en XAF s'affichait « 0 KMF » ; chaque solde se lit dans sa monnaie.
 **Inchangé :** onglets, bulle du conseiller, formulaires et contrôles de sécurité. **Non prouvé :** vrai téléphone, site de recette.

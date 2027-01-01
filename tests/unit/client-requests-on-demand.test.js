@@ -48,7 +48,7 @@ test('dashboard uses server-scoped endpoints, channel separation and bounded pho
   const js=fs.readFileSync(path.join(dir,'js/client-requests.js'),'utf8');
   const css=fs.readFileSync(path.join(dir,'css/client-requests.css'),'utf8');
   expect(js).toContain("hub?'/api/hub/client-requests':'/api/markets/'");
-  expect(js).toContain("if(m.visibility!==channel)continue");
+  expect(js).toContain("if(m.visibility!==channel&&!step)continue");
   expect(js).toContain("credentials:'include',cache:'no-store'");
   expect(js).toContain("composer.hidden=!canWrite||r.status==='closed'");
   expect(css).toContain('.kmc-client-request-compose[hidden]{display:none}');

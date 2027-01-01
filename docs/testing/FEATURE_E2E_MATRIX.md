@@ -66,7 +66,7 @@ E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 
 | Feature | Nature | Cycle | Routes | Invariants (exéc./décl.) | Preuves exécutables | Couverture | Gap |
 |---|---|---|---|---|---|---|---|
-| `market-delegation` | feature / feature | staging | 73 | 46/46 | e2e-api:9 integration:2 unit:58 | `PROVEN` |  |
+| `market-delegation` | feature / feature | staging | 78 | 46/46 | e2e-api:9 integration:3 unit:58 | `PROVEN` |  |
 
 ## Hors lot
 
