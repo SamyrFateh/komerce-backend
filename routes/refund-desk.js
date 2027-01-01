@@ -19,7 +19,8 @@
 const router = require('express').Router();
 const { authenticate, requireRole } = require('../middleware/auth');
 const desk = require('../services/refund-desk-service');
-const chief = [authenticate, requireRole(['admin'])], both = [authenticate, requireRole(['admin', 'agent_relais'])];
+const chief = [authenticate, requireRole(['admin'])];
+const both = [authenticate, requireRole(['admin', 'agent_relais'])];
 const handle = (work, ok = 200) => async (req, res, next) => {
   try { res.set('Cache-Control', 'private, no-store'); res.status(ok).json(await work(req)); }
   catch (error) { if (error?.status && error.code) return res.status(error.status).json({ error: error.message, code: error.code }); return next(error); }
