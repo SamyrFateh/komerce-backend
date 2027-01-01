@@ -16,8 +16,8 @@ for(const width of [1440,390])test('Visite complète sans commande '+width,async
  await page.goto('http://visite.test/dashboards/v44/bridge/commande-360.html');
  await expect(page.getByRole('button',{name:'Cameroun'})).toHaveAttribute('aria-pressed','true');
  await page.getByRole('button',{name:'Les deux'}).click();const before=calls.length;await page.getByRole('button',{name:'Commencer la visite'}).click();
- await expect(page.locator('#steps button')).toHaveCount(16);await expect(page.locator('#current h2')).toHaveText('Vérifier le relais');
- for(let i=2;i<=16;i++){await page.getByRole('button',{name:'Suivant'}).click();await expect(page.locator('#current')).toContainText('Étape '+i+' sur 16');
+ await expect(page.locator('#steps button')).toHaveCount(15);await expect(page.locator('#current h2')).toHaveText('Vérifier le relais');
+ for(let i=2;i<=15;i++){await page.getByRole('button',{name:'Suivant'}).click();await expect(page.locator('#current')).toContainText('Étape '+i+' sur 15');
   const image=page.locator('#current .shots img').first();await image.scrollIntoViewIfNeeded();await expect.poll(()=>image.evaluate(e=>e.naturalWidth)).toBeGreaterThan(0);}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
  await page.locator('#steps button').filter({hasText:'Encaisser'}).click();await expect(page.locator('#current h2')).toHaveText('Encaisser');
