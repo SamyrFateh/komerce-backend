@@ -2071,3 +2071,4 @@ html[data-v44-physical-post="relay"] #app :is(input:not([type="hidden"], [type="
 [data-v44-to-validate] .tv-rubriques>button[data-manque]::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:#d9860b;vertical-align:middle}
 [data-v44-to-validate] .tv-v3a-editor [aria-invalid="true"]{border-color:#d9860b}
 @media (max-width:899px){[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-needs>button{min-height:44px}}
+[data-v44-to-validate] .tv-to-price{align-items:center;margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#fff8ea;color:#6b4300}
