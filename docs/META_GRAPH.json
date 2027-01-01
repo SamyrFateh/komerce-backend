@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T15:56:18.394Z",
+  "generatedAt": "2027-01-01T18:16:10.648Z",
   "sources": {
     "backend": {
       "nodes": 2643
@@ -1014,6 +1014,7 @@
       "tables": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ]
@@ -1040,6 +1041,7 @@
       "tables": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ]
@@ -4733,6 +4735,7 @@
         "routes/admin/demo-order-flow.js",
         "routes/admin/orders.js",
         "routes/admin/partners.js",
+        "routes/cash.js",
         "routes/hub-dashboard.js",
         "routes/hub.js",
         "routes/local-stock.js",
@@ -4755,8 +4758,11 @@
         "market-hydration"
       ],
       "dashboards": [
+        "AccountingView",
         "CostingView",
         "CustomsView",
+        "InvoicesView",
+        "SanteView",
         "SuppliersView",
         "TransitaireView",
         "canonical/js/action-center.js",

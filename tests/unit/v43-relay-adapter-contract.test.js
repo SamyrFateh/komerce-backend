@@ -111,7 +111,7 @@ describe('adaptateur relais : session = autorité, lectures seules, Non disponib
     expect(s.units).toEqual([]); expect(s.boxes).toEqual([]);
   });
   test('encaissements hors périmètre écartés ; garde refusée = null', () => {
-    const s = adapter.build({ caps: caps('agent_relais'), orders: { orders: [order()] }, collections: { collections: [{ id: 'abcdef12-0', order_reference: 'K1', amount_kmf: 100, confirmed_at: 't', agent_name: 'A' }, { id: 'x', order_reference: 'ZZ', amount_kmf: 5, confirmed_at: 't' }] },
+    const s = adapter.build({ caps: caps('agent_relais'), orders: { orders: [order()] }, collections: { collections: [{ id: 'abcdef12-0', order_reference: 'K1', amount_kmf: 100, local_amount: 100, local_currency: 'KMF', confirmed_at: 't', agent_name: 'A' }, { id: 'x', order_reference: 'ZZ', amount_kmf: 5, confirmed_at: 't' }] },
       custody: { KM: null } });
     expect(s.v43.cash.map(c => c.ref)).toEqual(['K1']);
     expect(s.v43.cash[0].amount).toEqual({ amount: 100, currency: 'KMF' });
@@ -287,3 +287,10 @@ test('administrateur : une commande neuve à payer au relais est lue, et il peut
   expect(relay.orders.filter(o=>o.cashPending).map(o=>o.ref)).toEqual(['KM-RM01-NEUVE00']);expect(relay.exec).toEqual({receive:['KM'],cash:['KM'],collect:['KM']});
   expect(urls).toContain('/api/relay/orders?limit=100&status=pending&market=KM');
 });
+
+test('relais hors Comores : encaissements et remises en monnaie locale, jamais le montant de base KMF', () => {
+  const route = require('fs').readFileSync(require('path').join(__dirname, '../../routes/cash.js'), 'utf8');
+  expect(route).toContain('o.display_currency = m.currency AND cc.amount_kmf = o.total_kmf THEN o.display_total_amount');
+  expect(route).toContain('WHEN cd.declared_currency IS NOT NULL THEN cd.declared_amount');
+});
+
