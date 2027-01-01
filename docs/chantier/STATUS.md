@@ -5,6 +5,28 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Petites demandes du propriétaire — tenue à jour à chaque nouvelle demande
+
+| Demande | Statut au 01/01/2027 |
+|---|---|
+| KMF aux Comores seulement ; XAF au Cameroun et au Congo | En cours (entrée ci-dessous) |
+| Total des commandes payées bloquées, par marché | À faire (l'écran dit le calcul indisponible) |
+| Preuve que les messages du relais arrivent au client | À faire |
+| Demandes d'assistance : statut, échéance, affectation | À faire (recouvrement possible avec #6045) |
+| Onglets compacts | En cours (#6042) |
+| Kits | En cours (#5427, branche `opus/kits`) |
+| Promo datée et séries limitées | Décrites dans #5427, sans PR |
+| Autorisation d'un test PayPal pour la recette client KM | Attend le propriétaire |
+| Sauvegarde de la base (offre Railway) | Attend le propriétaire |
+| Brouillon de fiche produit, page « Mon Komerce », alerte achat bloqué à 96 h, commentaires Hub | Fait |
+
+## Devise par marché : plus de KMF hors Comores — 01/01/2027 (Claude)
+
+**Responsable** : Claude. Branche `claude/devise-par-marche`. Périmètre : affichage boutique et libellé de devise de la fiche client.
+**Règle (propriétaire)** : KMF aux Comores seulement, XAF au Cameroun et au Congo. Les noms internes `*_kmf` et la base de calcul du moteur ne changent pas.
+**Fait** : panier réduit, rail « Près de vous », Mon Komerce (crédit, documents, choix de devise), aucun montant tant que les taux ne sont pas chargés, fiche client 360.
+**Reste** : écrans agents et Finance qui affichent des montants de base en KMF (`v43/relay`, `v43/finance`, écrans prix canoniques) — ils demandent les montants en monnaie locale côté serveur ; anciens documents sans montant natif.
+
 ## Stripe et PayPal au Cameroun et au Congo — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/paiement-en-ligne-marches`.** Décision du propriétaire le 01/01/2027 : les pays paient par Stripe et PayPal comme les Comores.

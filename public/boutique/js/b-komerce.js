@@ -34,7 +34,7 @@
  */
 
 import { forgetGuest } from './session-hint.js';
-import { apiGet, apiPut, apiDelete, apiDownload } from './b-utils.js';
+import { apiGet, apiPut, apiDelete, apiDownload, fmt, marketCurrency } from './b-utils.js';
 import { getCurrentIdentity, requireIdentity, restoreIdentity } from './b-identity.js';
 import { bus } from './b-bus.js';
 import { loadPasskeySecurity } from './b-passkey-security.js';
@@ -273,7 +273,7 @@ function renderWalletBlock(block, wallet) {
   const amount = document.createElement('strong');
   amount.textContent = credits.length
     ? credits.map(({ currency, value }) => `${value.toLocaleString('fr-FR')} ${currency}`).join(' · ')
-    : (balance > 0 ? `${balance.toLocaleString('fr-FR')} KMF` : '0');
+    : (balance > 0 ? fmt(balance, 'KMF') : '0');
   const detail = document.createElement('span');
   detail.textContent = balance > 0
     ? (expiry ? `Utilisable jusqu’au ${expiry}` : 'Solde disponible')
@@ -335,7 +335,7 @@ function renderDocumentsBlock(block, documents) {
     const meta = document.createElement('small');
     const parts = [fmtDateFr(documentRow.issued_at)];
     if (documentRow.amount_kmf != null) {
-      parts.push(`${Number(documentRow.amount_kmf).toLocaleString('fr-FR')} KMF`);
+      parts.push(fmt(documentRow.amount_kmf, 'KMF'));
     }
     meta.textContent = parts.filter(Boolean).join(' · ');
     info.append(name, reference, meta);
@@ -395,10 +395,18 @@ async function loadDocumentsBlock(block) {
 
 // ── Bloc profil (nom + devise + email lecture seule + WhatsApp du compte) ──────
 
+const LOCAL_CURRENCY_LABELS = {
+  KMF: 'Franc comorien (KMF)',
+  XAF: 'Franc CFA (XAF)',
+  DJF: 'Franc djiboutien (DJF)',
+};
+
 function renderProfileBlock(block, me) {
   const phone     = maskPhone(me?.phone);
   const fullName0 = me?.full_name || '';
-  const currency0 = me?.currency_pref === 'EUR' ? 'EUR' : 'KMF';
+  // La valeur enregistrée 'KMF' signifie « monnaie locale » : seul son libellé dépend du marché.
+  const local = marketCurrency();
+  const currency0 = me?.currency_pref === 'EUR' || local === 'EUR' ? 'EUR' : 'KMF';
 
   staticHtml(block)`
     <form class="k-kmc-form" id="k-kmc-profile-form" novalidate>
@@ -419,7 +427,7 @@ function renderProfileBlock(block, me) {
       <label class="k-kmc-field">
         <span>Devise d’affichage</span>
         <select id="k-kmc-currency">
-          <option value="KMF">Franc comorien (KMF)</option>
+          <option value="KMF"></option>
           <option value="EUR">Euro (EUR)</option>
         </select>
       </label>
@@ -441,6 +449,9 @@ function renderProfileBlock(block, me) {
   if (emailField) emailField.hidden = !me?.email;
   if (emailInput) emailInput.value = String(me?.email || '');
   if (phoneInput) phoneInput.value = phone || '—';
+  const localOption = curSelect.querySelector('option[value="KMF"]');
+  if (local === 'EUR') localOption.remove();
+  else localOption.textContent = LOCAL_CURRENCY_LABELS[local] || local;
   curSelect.value = currency0;
 
   let pendingSubmit = false;

@@ -287,7 +287,7 @@
         columns: [{ key: 'champ', label: 'Champ' }, { key: 'valeur', label: 'Valeur' }],
         rows: [
           { champ: 'Rôle', valeur: account.role },
-          { champ: 'Préférence devise', valeur: account.currency_pref },
+          { champ: 'Préférence devise', valeur: account.currency_pref === 'KMF' ? 'Monnaie locale' : account.currency_pref },
           { champ: 'Dernière connexion', valeur: formatDate(account.last_login_at) },
         ],
         emptyText: 'Aucune information d’authentification.',
