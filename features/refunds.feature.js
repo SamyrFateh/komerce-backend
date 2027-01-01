@@ -113,7 +113,6 @@ module.exports = {
       'tests/unit/n27-remnant-cancellation-service.test.js',
       'tests/unit/g6-negative-scenarios.test.js',
       'tests/unit/g6-n26b-compensation-screen.test.js',
-      'tests/staging-canonical/g8-refunds-readonly.spec.js',
       'tests/unit/item-refund-psp-orchestrator.test.js',
       'tests/e2e-api/refunds.item-partial-physical.e2e.test.js',
       'tests/unit/refund-intent-ledger.test.js',

@@ -5,10 +5,16 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Retrait des anciennes recettes de remboursement — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/retrait-recettes-remboursement`.** Accord du propriétaire le 01/01/2027. Retirés : recettes G8 et G6d, leurs préparations, configurations et trois workflows manuels ; elles pilotaient l'ancien écran ou exigeaient des remboursements désactivés. Ils restent dans l'historique Git.
+**Gardés :** N26a et N27, qui font partie des 46 scénarios de certification. **À faire :** réaligner N26a (`scripts/recette/g6-negative-n26a-psp-refund-chromium.js`) sur le nouvel écran ; c'est aussi la preuve manquante du remboursement partiel par carte.
+**Site de recette :** les trois interrupteurs `FABLE_LOCAL_*` sont activés depuis le 01/01/2027 (accord du propriétaire).
+
 ## Film « Une commande complète » refait — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/retours-simples` (#6034, qui contient #6033).** Le film montrait l'ancien achat, l'ancienne douane et l'ancien relais. Il a été refilmé sur le banc (commande mixte, Comores, données fictives) : 13 étapes, 6 minutes, chapitres recalés.
-**Simplification des processus : lots terminés.** Reste au propriétaire : interrupteurs `FABLE_LOCAL_*` des remboursements sur le site de recette, et sort des anciennes recettes manuelles.
+**Simplification des processus : lots terminés.** 
 
 ## Retour client au comptoir : une fiche — 01/01/2027 (Claude)
 
@@ -73,7 +79,6 @@
 **Inchangé :** les écritures existantes, la preuve du manquant, la caisse jamais négative, une seule sortie, l'interrupteur de chaque moyen de paiement, le PSP réservé au bac à sable.
 **Prouvé, PostgreSQL réel :** espèces et Mobile Money, seul et en équipe, sommes fausses et secondes sorties refusées. **Joué, Chromium, banc :** 10 000 KMF (direction puis agent) et 15 000 XAF (direction seule).
 **Non prouvé :** carte et PayPal par ce nouvel écran ; site de recette tant que les interrupteurs `FABLE_LOCAL_*` n'y sont pas confirmés.
-**À reprendre ou retirer avec le propriétaire :** anciennes recettes manuelles `tests/staging-clicks/g8-*`, `tests/local-chromium/g6d-*`, `scripts/recette/g6-negative-n26a*`, qui visent l'ancien écran.
 
 ## Réglage « Seul » ou « En équipe » par marché — 01/01/2027 (Claude)
 

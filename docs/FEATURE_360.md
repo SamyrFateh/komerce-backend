@@ -1276,9 +1276,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 309 fichier(s) déclaré(s)
+**Implementation** : 306 fichier(s) déclaré(s)
   - boutique : 2
-  - ci : 37
+  - ci : 34
   - dash : 5
   - docs : 8
   - middleware : 1
@@ -2432,11 +2432,11 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 58 fichier(s) déclaré(s)
+**Implementation** : 57 fichier(s) déclaré(s)
   - migrations : 4
   - routes : 1
   - services : 14
-  - tests : 33
+  - tests : 32
   - utils : 6
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="refunds"]_

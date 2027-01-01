@@ -1270,8 +1270,8 @@
         ]
       },
       "tests": {
-        "declared": 33,
-        "proofs": 33,
+        "declared": 32,
+        "proofs": 32,
         "byCategory": {
           "unit": [
             "tests/unit/local-mobile-refund-handoff.test.js",
@@ -1311,8 +1311,7 @@
             "tests/integration/refund-desk-postgres.test.js"
           ],
           "autre": [
-            "tests/e2e/refund-desk.spec.js",
-            "tests/staging-canonical/g8-refunds-readonly.spec.js"
+            "tests/e2e/refund-desk.spec.js"
           ]
         },
         "missingFiles": []
