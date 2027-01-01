@@ -81,6 +81,8 @@
       "local_stock_economic_lots",
       "loyalty_tiers",
       "market_cash_control_policies",
+      "market_team_modes",
+      "solo_operation_reviews",
       "market_cash_destinations",
       "market_central_collection_modes",
       "market_delegation_audit",

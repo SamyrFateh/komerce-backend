@@ -28,7 +28,7 @@ const sheet = require('./catalog-simple-sheet');
 const ICONS = require('../config/catalog-fact-icons');
 
 const CENTRAL_CURRENCIES = ['AED', 'EUR', 'USD', 'KMF', 'PLN'];
-const VARIANTS_MAX = 20;
+const VARIANTS_MAX = 60;
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const text = value => String(value || '').replace(/\s+/g, ' ').trim();
 const inClient = async work => { const client = await db.getClient(); try { return await work(client); } finally { client.release(); } };
@@ -70,12 +70,29 @@ const COLOUR = /^(?:blanc|blanche|noir|noire|rouge|bleu|bleue|vert|verte|jaune|o
 /** Ce que le client choisit : une taille, une couleur, sinon un modèle. */
 const axisOf = labels => (labels.every(l => SIZE.test(l)) ? 'Taille' : labels.every(l => COLOUR.test(l)) ? 'Couleur' : 'Modèle');
 
+/** Couleur ou modèle d'abord, taille ensuite : le même ordre à la saisie, sur la fiche et à l'achat. */
+const AXES = ['Couleur', 'Modèle', 'Taille'];
+const comboLabel = combo => Object.entries(combo || {}).sort(([a], [b]) => AXES.indexOf(a) - AXES.indexOf(b)).map(([, value]) => value).join(' · ');
+const sameCombo = (a, b) => { const keys = Object.keys(a || {}); return keys.length === Object.keys(b || {}).length && keys.every(k => a[k] === b[k]); };
+/** Choix nommés par la personne (couleur, taille…) ; null si la ligne vient de l'ancien format à un seul nom. */
+function readOptions(raw) {
+  if (raw == null) return null;
+  const invalid = () => fail(422, 'Choix de variante invalides.', 'product_sheet_variants_invalid');
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw invalid();
+  const keys = Object.keys(raw);
+  if (!keys.length || keys.length > 2 || keys.some(k => !AXES.includes(k) || typeof raw[k] !== 'string' || !text(raw[k]) || text(raw[k]).length > 40) || (keys.length === 2 && !keys.includes('Taille'))) throw invalid();
+  return Object.fromEntries(AXES.filter(k => keys.includes(k)).map(k => [k, text(raw[k])]));
+}
+
 const supplied = v => v != null && String(v).trim() !== '';
 function readVariants(body, draftOnly = false) {
   let rows = body.variants;
   if (typeof rows === 'string') { try { rows = JSON.parse(rows || '[]'); } catch { throw fail(422, 'Variantes illisibles.', 'product_sheet_variants_invalid'); } }
   if (draftOnly && Array.isArray(rows) && rows.some(v => supplied(v?.quantity) || supplied(v?.price))) throw fail(422, 'Pour un brouillon sans achat, laissez prix et quantités vides.', 'product_sheet_draft_purchase_fields');
-  rows = (Array.isArray(rows) ? rows : []).map(v => ({ label: text(v?.label), quantity: v?.quantity == null || v.quantity === '' ? (draftOnly ? null : NaN) : Number(v.quantity), price: v?.price == null || v.price === '' ? null : Number(v.price), reference: text(v?.reference) })).filter(v => v.label);
+  rows = (Array.isArray(rows) ? rows : []).map(v => { const options = readOptions(v?.options); return { label: options ? comboLabel(options) : text(v?.label), options, quantity: v?.quantity == null || v.quantity === '' ? (draftOnly ? null : NaN) : Number(v.quantity), price: v?.price == null || v.price === '' ? null : Number(v.price), reference: text(v?.reference) }; }).filter(v => v.label);
+  const axes = v => Object.keys(v.options || {}).join('|');
+  if (rows.some(v => axes(v) !== axes(rows[0]))) throw fail(422, 'Chaque variante doit avoir les mêmes choix.', 'product_sheet_variants_invalid');
+  if (rows.length && !rows[0].options) { const axis = axisOf(rows.map(v => v.label)); rows = rows.map(v => ({ ...v, options: { [axis]: v.label } })); }
   if (rows.length > VARIANTS_MAX) throw fail(422, `${VARIANTS_MAX} variantes au plus.`, 'product_sheet_variants_invalid');
   if (new Set(rows.filter(v=>v.reference).map(v=>v.reference.toLocaleLowerCase('fr'))).size !== rows.filter(v=>v.reference).length) throw fail(422,'Deux références fournisseur identiques.','product_sheet_variants_duplicate');
   if (new Set(rows.map(v => v.label.toLocaleLowerCase('fr'))).size !== rows.length) throw fail(422, 'Deux variantes portent le même nom.', 'product_sheet_variants_duplicate');
@@ -121,10 +138,10 @@ async function create(actor, body = {}, { photos = [], proofs = [] } = {}) {
   }
   let photoVariants=[];
   if (body.photo_variants) { try { photoVariants=JSON.parse(body.photo_variants); } catch { throw fail(422,'Photos de variantes invalides','product_sheet_photo_variants_invalid'); } }
-  if (!Array.isArray(photoVariants)||photoVariants.length>photos.length||photoVariants.some(v=>v&&!variants.some(x=>x.label===v))) throw fail(422,'Photos de variantes invalides','product_sheet_photo_variants_invalid');
+  if (!Array.isArray(photoVariants)||photoVariants.length>photos.length||photoVariants.some(v=>v&&!variants.some(x=>Object.values(x.options)[0]===v))) throw fail(422,'Photos de variantes invalides','product_sheet_photo_variants_invalid');
   // Champs techniques : référence, codes, langue et description ne sont jamais demandés. Le poids inconnu reste inconnu.
   const created = await require('./sourcing-workspace').createSupplierProduct(supplierId, {
-    name, category: body.category, subcategory: body.subcategory, price, currency, stock: quantity, units: variants, axis: axisOf(variants.map(v => v.label)), weight_g: body.weight_g, dimensions, photoVariants,
+    name, category: body.category, subcategory: body.subcategory, price, currency, stock: quantity, units: variants, weight_g: body.weight_g, dimensions, photoVariants,
     reference: text(body.reference) || `${local ? String(actor.marketCode).toUpperCase() : 'DIR'}-${randomBytes(5).toString('hex').toUpperCase()}`, description,
   }, photos, { id: actor.actorUserId }, { marketId, prefilled: true, draftOnly });
   const proofRef = proof || `${proofs.length} justificatif${proofs.length > 1 ? 's' : ''} joint${proofs.length > 1 ? 's' : ''}`;
@@ -140,9 +157,9 @@ async function create(actor, body = {}, { photos = [], proofs = [] } = {}) {
       `SELECT o.id, k.variant_combo FROM supplier_local_offers o JOIN products p ON p.id = o.product_id JOIN product_skus k ON k.id = o.sku_id
         WHERE p.product_ref = $1 AND o.market_id = $2 AND o.supplier_id = $3`, [created.product_ref, marketId, supplierId]);
     for (const offer of rows) {
-      const label = Object.values(offer.variant_combo || {})[0];
-      const announced = variants.length ? variants.find(v => v.label === label)?.quantity ?? 0 : quantity;
-      await suppliers.confirm(client, actor, offer.id, { unit_price: variants.find(v => v.label === label)?.price ?? price, currency, quantity_available: announced, proof_ref: proofRef });
+      const variant = variants.find(v => sameCombo(v.options, offer.variant_combo));
+      const announced = variants.length ? variant?.quantity ?? 0 : quantity;
+      await suppliers.confirm(client, actor, offer.id, { unit_price: variant?.price ?? price, currency, quantity_available: announced, proof_ref: proofRef });
       // Prix, quantité et preuve viennent du responsable lui-même : ses deux gestes habituels en un seul, chacun tracé.
       await suppliers.approve(client, actor, offer.id);
     }
@@ -171,7 +188,7 @@ async function loadLocalDraftPurchase(client,actor,ref,lock=false) {
     throw fail(409,'Les offres ou les variantes du brouillon ont changé.','local_draft_purchase_drift');
   return {candidate,offers};
 }
-async function readDraftPurchase(actor,ref){return inClient(async client=>{const {candidate,offers}=await loadLocalDraftPurchase(client,actor,ref);return {currency:candidate.market_currency,offers:offers.map(o=>({id:o.id,label:Object.values(o.variant_combo||{}).join(' · ')||'Modèle unique'}))};});}
+async function readDraftPurchase(actor,ref){return inClient(async client=>{const {candidate,offers}=await loadLocalDraftPurchase(client,actor,ref);return {currency:candidate.market_currency,offers:offers.map(o=>({id:o.id,label:comboLabel(o.variant_combo)||'Modèle unique'}))};});}
 async function completeDraftPurchase(actor,ref,body={}){
   const price=Number(body.price),proof=text(body.proof),lines=body.offers;
   if(!Number.isFinite(price)||price<=0||price>1e10||!proof||proof.length>200||!Array.isArray(lines)||!lines.length||lines.length>VARIANTS_MAX||new Set(lines.map(x=>x?.id)).size!==lines.length)throw fail(422,'Indiquez le prix, le justificatif et chaque variante.','local_draft_purchase_invalid');
@@ -218,7 +235,7 @@ async function loadHubDraftPurchase(client,actor,ref,lock=false){
   if(!Array.isArray(units)||!units.length||skus.length!==units.length||new Set(skus.map(k=>k.supplier_sku)).size!==skus.length||skus.some(k=>k.source!=='SUPPLIER'||!k.is_active||Number(k.stock)!==0||units.filter(u=>u.supplier_sku===k.supplier_sku&&u.supplier_unit_ref===k.supplier_unit_ref&&u.is_active!==false&&u.purchase_price==null&&u.stock_available==null&&u.supplier_order_identity?.provider===candidate.supplier_platform&&u.supplier_order_identity?.payload?.supplier_id===candidate.supplier_id).length!==1))throw fail(409,'Variantes ou identités modifiées.','hub_draft_purchase_drift');
   return {candidate,skus};
 }
-async function readHubDraftPurchase(actor,ref){return inClient(async client=>{const {candidate,skus}=await loadHubDraftPurchase(client,actor,ref);return {currencies:CENTRAL_CURRENCIES,currency:candidate.currency,offers:skus.map(k=>({id:k.id,label:Object.values(k.variant_combo||{}).join(' · ')||'Modèle unique'}))};});}
+async function readHubDraftPurchase(actor,ref){return inClient(async client=>{const {candidate,skus}=await loadHubDraftPurchase(client,actor,ref);return {currencies:CENTRAL_CURRENCIES,currency:candidate.currency,offers:skus.map(k=>({id:k.id,label:comboLabel(k.variant_combo)||'Modèle unique'}))};});}
 async function completeHubDraftPurchase(actor,ref,body={}){
   const price=Number(body.price),currency=text(body.currency).toUpperCase(),proof=text(body.proof),lines=body.offers;
   if(!CENTRAL_CURRENCIES.includes(currency)||!Number.isFinite(price)||price<=0||price>1e7||!proof||proof.length>200||!Array.isArray(lines)||!lines.length||lines.length>VARIANTS_MAX||new Set(lines.map(x=>x?.id)).size!==lines.length)throw fail(422,'Indiquez le prix, la devise, le justificatif et chaque variante.','hub_draft_purchase_invalid');
@@ -242,7 +259,7 @@ async function read(actor, productId) {
         WHERE o.market_id = $1 AND o.product_id = $2::uuid AND o.status <> 'TO_CONFIRM' AND k.is_active=TRUE ORDER BY k.created_at, k.id`, [authz.market_id, productId]);
     const { rows: relais } = await client.query('SELECT id, name FROM relais WHERE market_id = $1 AND is_active = TRUE ORDER BY name', [authz.market_id]);
     const { rows: [stock] } = await client.query('SELECT qty_physical, commercial_exposure FROM local_stock WHERE market_id = $1 AND product_id = $2::uuid LIMIT 1', [authz.market_id, productId]);
-    return { offers: offers.map(({ variant_combo: combo, ...o }) => ({ ...o, label: Object.values(combo || {}).join(' · ') || null })), relais,
+    return { offers: offers.map(({ variant_combo: combo, ...o }) => ({ ...o, label: comboLabel(combo) || null })), relais,
       stock: stock ? { quantity: Number(stock.qty_physical), exposed: stock.commercial_exposure === 'ENABLED' } : null };
   });
 }
