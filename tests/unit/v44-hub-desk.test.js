@@ -10,7 +10,7 @@ const po = more => ({ id: 'a1b2c3d4-0000', market: 'KM', supplier: 'Deira', stat
 test('un achat n’a qu’une prochaine étape, dans l’ordre du service d’achat', () => {
   const c = { amount: 40, currency: 'AED' };
   expect([po(), po({ commitment_decision: c }), po({ commitment_decision: c, status: 'notified' }), po({ status: 'notified', sent_at: ago(1) }), po({ status: 'confirmed' }), po({ status: 'confirmed', payment_decision: c }), po({ status: 'hub_received' }), po({ status: 'cancelled' })].map(p => nextStep(p).key))
-    .toEqual(['autoriser', 'lancer', 'envoyer', 'confirmer', 'regler', 'attendre', 'fini', 'fini']);
+    .toEqual(['commander', 'commander', 'envoyer', 'confirmer', 'regler', 'attendre', 'fini', 'fini']);
   expect(poRef('a1b2c3d4')).toBe('PO-A1B2');
 });
 test('à acheter : seulement les lignes payées, regroupables et sans achat, du marché choisi', () => {

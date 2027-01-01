@@ -61,6 +61,8 @@ module.exports=function gestures({open,fresh,db,gate}){
  const bureau=async(c,k)=>{const p=await go(c.market,'direction_hub');await click(p,'[data-hd-tab="achats"]',800);
   const po=(await one('SELECT l.purchase_order_id id FROM purchase_lines l JOIN suppliers s ON s.id=l.supplier_id WHERE s.name=$1 AND l.cancelled_at IS NULL AND ($2::uuid IS NULL OR l.order_item_id IN (SELECT id FROM order_items WHERE order_id=$2)) ORDER BY l.created_at DESC LIMIT 1',[k.supplier,c.orderId||null]))?.id;
   await click(p,f=>f.locator('.hd tr').filter({hasText:po?'PO-'+po.slice(0,4).toUpperCase():k.supplier}).getByRole('button'),2500);return p;};
+ /** Commander : moyen, devis, un bouton. Une commande de recette est envoyée en simulation par l'écran lui-même. */
+ const commander=async p=>{await(await find(p,'.hd-dialog .hd-choice label:has([value="other"])')).click();await(await find(p,'.hd-dialog [name="proof"]')).fill('RECETTE');await click(p,'[data-geste="hub.commander"]',6000);};
  const atelier=async(c,k,poste)=>{const p=await go(c.market,'hub','/admin?hub=ancien');await btn(p,poste,2500);await click(p,f=>f.locator('[data-v44-agent-workshop] button').filter({hasText:k.tag}),2500);await claim(p);return p;};
  const codes=c=>O.codes(db,c.orderId);
  /** Fiche d'un produit du pays : « À publier » s'il n'est pas décidé, « En vente » sinon. */
@@ -105,9 +107,10 @@ module.exports=function gestures({open,fresh,db,gate}){
    const ok=p.locator('#btn-confirm-order');await(c.double?ok.dblclick():ok.click());await p.waitForTimeout(3500);},
   RELAY_CASH:async c=>{const p=await go(c.market,'relais');await(await find(p,f=>f.getByPlaceholder('Référence commande ou article'))).fill(c.ref);await btn(p,'Rechercher',2500);await click(p,f=>f.locator('button[data-counter-order="'+c.ref+'"]'),2500);await claim(p);await click(p,'#v43CashConfirmed',500);await btn(p,/^Confirmer l’encaissement/,4000);},
   LOCAL_RELAY_AVAILABLE:async c=>{const p=await go(c.market,'relais');await unfold(p,p.getByRole('button',{name:'Réception & tri',includeHidden:true}).first());const card=await find(p,'[data-v44-local-receipt="'+c.ref+'"]');await card.locator('[data-local-proof]').check();await card.locator('[data-local-note]').fill('RECETTE');await card.locator('[data-do="relay-local-receipt"]').click();await p.waitForTimeout(4000);},
-  PO_PREPARE:async c=>{for(const k of imports(c)){if((await doing(c,k)).po)continue;const p=await bureau(c,k);await click(p,'[data-geste="hub.preparer-valider"]',4000);}},
-  COMMITMENT:async c=>{for(const k of imports(c)){if((await doing(c,k)).c)continue;const p=await bureau(c,k);await(await find(p,'.hd-dialog [name="proof"]')).fill('RECETTE');await click(p,'[data-geste="hub.autoriser"]',4000);}},
-  CJ_NATIVE_PAYMENT_SIMULATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).x)continue;const p=await bureau(c,k);if(await has(p,'[data-geste="hub.lancer"]',4))await click(p,'[data-geste="hub.lancer"]',4000);for(const b of ['Attester l’envoi fournisseur simulé','Confirmer l’achat fournisseur simulé'])if(b.startsWith('Confirmer')||await has(p,f=>f.getByRole('button',{name:b}),8))await btn(p,b,4000);}},
+  // Un seul geste : articles, moyen, devis. COMMITMENT ne fait que reprendre une commande interrompue.
+  PO_PREPARE:async c=>{for(const k of imports(c)){if((await doing(c,k)).po)continue;const p=await bureau(c,k);if(c.cut)await p.route('**/authorize-commitment',r=>r.abort());await commander(p);if(c.cut)await p.unroute('**/authorize-commitment');}},
+  COMMITMENT:async c=>{for(const k of imports(c)){if((await doing(c,k)).c)continue;await commander(await bureau(c,k));}},
+  CJ_NATIVE_PAYMENT_SIMULATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).x)continue;const p=await bureau(c,k);await btn(p,'Confirmer l’achat fournisseur simulé',4000);}},
   SUPPLIER_PAYMENT_AUTHORIZATION:async c=>{for(const k of imports(c)){if((await doing(c,k)).p)continue;const p=await bureau(c,k);await(await find(p,'.hd-dialog [name="amount"]')).fill(String(k.cost));await(await find(p,'.hd-dialog [name="proof"]')).fill('RECETTE');await click(p,'[data-geste="hub.regler"]',4000);}},
   // Hub à la douchette : poste Tri (réception et rangement), poste Fermeture, poste Départ. Le responsable Hub ouvre postes, KomBox et expédition.
   RECEIVING:async c=>{const code=await station(c,'SORT'),p=await post(c,code);

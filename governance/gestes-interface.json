@@ -87,14 +87,12 @@
     "hub.anomalie",
     "hub.anomalie-suite",
     "hub.anomalie-valider",
-    "hub.autoriser",
     "hub.commande",
     "hub.commande-complete",
+    "hub.commander",
     "hub.envoyer",
-    "hub.lancer",
     "hub.note",
     "hub.preparer",
-    "hub.preparer-valider",
     "hub.regler",
     "hub.simuler"
   ]

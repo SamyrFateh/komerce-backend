@@ -91,7 +91,7 @@ describe('refund-receipt', () => {
       stripe_refund_id: 're_001', reason: 'annulation', completed_at: '2026-06-01T00:00:00Z',
       order_payment_mode: 'card',
     };
-    const doc = { id: 'doc-001', reference: 'REM-2026-000042' };
+    const doc = { id: 'doc-001', reference: `REM-${new Date().getFullYear()}-000042` };
     pool.query
       .mockResolvedValueOnce({ rows: [refund] })
       .mockResolvedValueOnce({ rows: [{ seq: 42 }] });
@@ -106,7 +106,7 @@ describe('refund-receipt', () => {
       orderId: 'order-001',
       refundId: 'refund-001',
       ownerUserId: 'user-001',
-      reference: 'REM-2026-000042',
+      reference: `REM-${new Date().getFullYear()}-000042`,
       issuedBy: 'admin-001',
       metadata: expect.objectContaining({ order_reference: 'CMD-001', amount_kmf: 5000, refund_method: 'stripe' }),
     }));
