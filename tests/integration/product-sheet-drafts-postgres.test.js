@@ -1,6 +1,11 @@
 'use strict';
 
-// Fiches commencées : incomplètes, partagées selon la sortie, jamais un produit.
+/**
+ * @test-kind integration
+ * @test-runner jest
+ * @test-requires postgres
+ * @brief Fiches commencées : incomplètes, partagées selon la sortie, jamais un produit.
+ */
 jest.mock('../../services/product-media-storage', () => ({ uploadProductImage: jest.fn(), uploadProductVideo: jest.fn(async () => ({ url: 'https://ik.imagekit.io/t/v.mp4', fileId: 'vid-1' })), deleteProductImage: jest.fn(async () => {}) }));
 const mockAccess = {};
 jest.mock('../../middleware/require-sourcing-global-authority', () => ({ hasSourcingGlobalAuthority: async id => mockAccess[id] === 'HUB' }));
