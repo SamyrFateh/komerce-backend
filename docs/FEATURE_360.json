@@ -7795,7 +7795,7 @@
             ]
           },
           "dash": {
-            "count": 380,
+            "count": 381,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9605,6 +9605,11 @@
               {
                 "declared": "dashboards/v44/bridge/relay.js",
                 "resolvedPath": "public/dashboards/v44/bridge/relay.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/sell-now.js",
+                "resolvedPath": "public/dashboards/v44/bridge/sell-now.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11695,7 +11700,7 @@
             ]
           }
         },
-        "totalFiles": 788,
+        "totalFiles": 789,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
