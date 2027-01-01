@@ -77,9 +77,6 @@ module.exports = {
       // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
       '.github/workflows/g3-isolated-local-chromium-relay.yml',
       '.github/workflows/g6-cleanup-hub-offline.yml',
-      '.github/workflows/g8-isolated-positive.yml',
-      '.github/workflows/g8-staging-positive.yml',
-      '.github/workflows/g8-staging-readonly-browser.yml',
       '.github/workflows/hub-domain-chromium.yml',
       '.github/workflows/hub-h1h9-closure-sonnet.yml',
       '.github/workflows/hub-scan-first-staging.yml',
