@@ -301,6 +301,43 @@ test('Tableau du responsable : ses fiches, ses validations, ses prix ; une colon
   await expect(col('Mise en vente').locator('article')).toHaveCount(1);
 });
 
+test('Kits : on part d’un article, on ajoute ce qui va avec, on choisit les pays', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const prix = (CM, CG) => ({ ...(CM ? { CM: { amount: CM, currency: 'XAF' } } : {}), ...(CG ? { CG: { amount: CG, currency: 'XAF' } } : {}) });
+  const marches = [{ code: 'CM', name: 'Cameroun', currency: 'XAF' }, { code: 'CG', name: 'Congo', currency: 'XAF' }];
+  const robe = { product_id: 'r', product_ref: 'KPR-R', name: 'Robe brodée', image_url: null, prices: prix(31000, 30000) }, voile = { product_id: 'v', product_ref: 'KPR-V', name: 'Voile', image_url: null, prices: prix(0, 10000) };
+  await open(page, {
+    '/product-sheet/form': formulaire, '/to-validate?view': { counts: { todo: 0 }, items: [] },
+    '/api/product-kits': { kits: [{ id: 'k0', kit_ref: 'KIT-A', name: 'Dot', items: 3, markets: ['CG'], mine: true }], markets: marches },
+    '/api/product-kits/products': { products: [robe] }, '/api/product-kits/together': { products: [{ ...voile, orders: 4 }] },
+    'POST /api/product-kits': { published: ['CG'] },
+  }, 'mount');
+  await page.addScriptTag({ path: join(base, 'kits.js') });
+  await page.evaluate(() => { crypto.randomUUID ||= () => 'nouveau'; });
+  await page.getByRole('button', { name: 'Kits', exact: true }).click();
+  await expect(page.locator('.tv-compact-row')).toContainText('En vente : CG');
+  await page.locator('[data-geste="kit.creer"]').click();
+  await page.getByRole('searchbox', { name: 'Partir d’un article' }).fill('robe');
+  await page.getByRole('button', { name: 'Ajouter Robe brodée' }).click();
+  // Ce que les clients prennent déjà avec cet article.
+  await expect(page.getByText('4 commandes')).toBeVisible();
+  await page.getByRole('button', { name: 'Ajouter Voile' }).click();
+  await page.getByRole('button', { name: 'Une unité de plus : Voile' }).click();
+  await expect(page.getByLabel(/Cameroun/)).toBeDisabled();
+  await expect(page.locator('.tv-kit fieldset')).toContainText(/Congo · 50\s000 XAF/);
+  await page.getByLabel('Nom du kit').fill('Mariage');
+  await page.getByLabel(/Congo/).check();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-kit.png') });
+  await page.getByRole('button', { name: 'Enregistrer et mettre en vente' }).click();
+  await expect(page.getByText('Kit en vente : CG.')).toBeVisible();
+  const [[, url, body]] = await page.evaluate(() => window.writes);
+  expect(url).toMatch(/^product-kits\//);
+  expect(body).toEqual({ revision: 0, name: 'Mariage', description: '', published: ['CG'], items: [{ product_id: 'r', quantity: 1, included: true }, { product_id: 'v', quantity: 2, included: true }] });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[data-geste="kit.creer"]').click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('Atelier partagé : brouillon repris sur un autre appareil, sortie Hub ou Local choisie à la fin, rien d’écrasé', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const store = { drafts: {}, files: {}, created: [], fail: false };

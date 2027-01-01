@@ -40,6 +40,7 @@ const LAYERS = [
   { id: 'order', isOpen: () => Boolean(dom.orderModal?.classList.contains('open')), close: () => press('.ck-modal-back-btn--header', '#k-order-close') },
   { id: 'relay', isOpen: () => Boolean($('.ck-relais-overlay.is-open')), close: () => press('.ck-relais-overlay.is-open .ck-relais-sheet-x') },
   { id: 'help', isOpen: () => Boolean($('dialog.k-help[open]')), close: () => $('dialog.k-help[open]').close() },
+  { id: 'kit', isOpen: () => Boolean($('dialog.k-kit-dialog[open]')), close: () => $('dialog.k-kit-dialog[open]').close() },
   { id: 'advisor', isOpen: () => Boolean($('dialog.k-on-demand[open]')), close: () => $('dialog.k-on-demand[open]').close() },
   { id: 'identity', isOpen: () => Boolean($('.k-id-overlay:not(.k-id-overlay--out)')), close: () => press('.k-id-overlay:not(.k-id-overlay--out) .k-id-close') },
 ];

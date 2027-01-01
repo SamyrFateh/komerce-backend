@@ -1281,6 +1281,27 @@ Colonnes ajoutées au glossaire Catalogue (migration 517, intended_migration_sch
 
 <!-- /schema-pending -->
 
+<!-- schema-pending: product_kits (migration 528) -->
+### Kits (intended_migration_schema)
+
+`product_kits` garde le nom, la description, la version et l auteur d un assemblage de produits (`owner_market_id` NULL = Direction). Ni stock ni prix propre.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_kit_items (migration 528) -->
+### Articles des kits (intended_migration_schema)
+
+`product_kit_items` liste les produits du kit, leur quantite et s ils sont coches d avance.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_kit_markets (migration 528) -->
+### Marches de vente des kits (intended_migration_schema)
+
+`product_kit_markets` une ligne = kit en vente dans ce marche, avec son auteur.
+
+<!-- /schema-pending -->
+
 Migrations 518 a 521 : verification PostgreSQL en CI puis staging. Appliquer avant activation du code dependant. Rollback applicatif sans suppression automatique des donnees.
 
 <!-- schema-pending: markets.legal_seller, invoices.seller_snapshot (migration 522, intended_migration_schema; not yet live) -->

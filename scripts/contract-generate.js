@@ -722,6 +722,12 @@ const KNOWN_RESPONSES = {
   '/api/markets/{code}/client-requests': {"get":{"fields":["requests"],"source":"route-read"}},
   '/api/markets/{code}/client-requests/{ref}': {"get":{"fields":["request","messages"],"source":"service-read"}},
   '/api/markets/{code}/client-requests/{ref}/messages': {"post":{"fields":["request","message"],"source":"route-read"}},
+  // Kits : formes lues dans services/product-kit-service.js.
+  '/api/product-kits/public': { get: { fields: ['kits'], source: 'service-read' } },
+  '/api/product-kits': { get: { fields: ['kits','markets'], source: 'service-read' } },
+  '/api/product-kits/products': { get: { fields: ['products'], source: 'service-read' } },
+  '/api/product-kits/together': { get: { fields: ['products'], source: 'service-read' } },
+  '/api/product-kits/{id}': { get: { fields: ['id','kit_ref','name','description','revision','items','published','markets'], source: 'service-read' }, post: { fields: ['id','kit_ref','revision','published'], source: 'service-read' }, delete: { fields: ['ok'], source: 'service-read' } },
   // Fiches produit commencées : formes lues dans services/product-sheet-draft-service.js.
   '/api/product-sheet-drafts': { get: { fields: ['drafts'], source: 'service-read' } },
   '/api/product-sheet-drafts/destinations': { get: { fields: ['destinations'], source: 'service-read' } },
