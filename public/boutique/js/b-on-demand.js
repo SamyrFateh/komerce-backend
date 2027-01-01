@@ -13,7 +13,7 @@ import {bus} from './b-bus.js';
 import {state} from './b-store.js';
 const BASE='/api/client-requests';
 const STATUS={new:'Nouvelle',in_progress:'En cours',closed:'Clôturée'};
-let installed=false,dialog=null,session=0,timer=null,opening=false;
+let recentHost=null,installed=false,dialog=null,session=0,timer=null,opening=false;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 async function request(path,method='GET',body){
   const res=await fetch(path,{method,body,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
@@ -24,7 +24,7 @@ async function request(path,method='GET',body){
 function path(ref){return BASE+'/'+encodeURIComponent(ref)}
 function marketCode(){return window.KomerceMarket?.get()?.code||null}
 function stop(){if(timer)clearInterval(timer);timer=null}
-function shell(){if(dialog)return dialog;dialog=node('dialog',null,'k-on-demand');dialog.setAttribute('aria-labelledby','k-on-demand-title');dialog.addEventListener('close',()=>{session++;stop();dispose();dialog.replaceChildren();if(trigger?.isConnected)trigger.focus();trigger=null});dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();dialog.close()}});document.body.append(dialog);return dialog}
+function shell(){if(dialog)return dialog;dialog=node('dialog',null,'k-on-demand');dialog.setAttribute('aria-labelledby','k-on-demand-title');dialog.addEventListener('close',()=>{session++;stop();dispose();dialog.replaceChildren();if(trigger?.isConnected)trigger.focus();trigger=null;if(recentHost?.isConnected)void renderRecentRequests(recentHost)});dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();dialog.close()}});document.body.append(dialog);return dialog}
 
 // Un seul parcours pour tous les besoins : photos, commentaire facultatif, conversation.
 const MAX=5*1024*1024,MAX_PHOTOS=6,CALL_ME='Je souhaite être rappelé.';
@@ -163,6 +163,15 @@ async function thread(ref){
   focusTitle();const form=compose({submit:async data=>{await request(path(ref)+'/messages','POST',data);if(active(s))await load(true)}});controls.append(form);
   async function load(force=false){if(loading)return;loading=true;try{const data=await request(path(ref));if(!active(s))return;const r=data.request;state.textContent=requestTitle(r)+' · '+(STATUS[r.status]||r.status);form.hidden=call.hidden=r.status==='closed';const messages=data.messages||[];if(!older)earlier.hidden=messages.length<100;const signature=JSON.stringify(messages.map(m=>[m.id,m.attachments?.map(a=>a.id)]));if(force||signature!==last){if(!older||force){renderMessages(log,ref,messages);older=false}else{const known=new Set([...log.children].map(e=>e.dataset.messageId));for(const m of messages.filter(m=>!known.has(m.id))){const temp=node('div');renderMessages(temp,ref,[m]);log.append(...temp.children)}}last=signature}msg.textContent=''}catch(err){if(active(s)){msg.textContent=err.message;if([401,403,404].includes(err.status)){stop();form.hidden=true;log.replaceChildren()}}}finally{loading=false}}
   await load();if(active(s))timer=setInterval(()=>{if(document.visibilityState==='visible')load()},30000);
+}
+
+/** Les dernières demandes, lisibles d'un coup d'œil dans Mon Komerce ; un appui ouvre la conversation. */
+export async function renderRecentRequests(host){
+ if(!host)return;recentHost=host;
+ try{
+  const rows=(await request(BASE)).requests||[];
+  host.replaceChildren(...rows.slice(0,10).map(r=>{const b=button('',()=>{openOnDemand(r.reference,b).catch(()=>{})},'conversation');b.append(node('strong',requestTitle(r)),node('small',STATUS[r.status]||r.status),node('span','›'));return b}));
+ }catch{host.replaceChildren()} // « Voir mes demandes » reste disponible et dira l'erreur.
 }
 
 export async function openOnDemand(ref=null,origin=null,seed=null){

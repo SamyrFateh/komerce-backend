@@ -27,6 +27,12 @@
 **Inchangé :** la garde ne change qu'à la réception, plafonds, contrôle par une autre personne « En équipe », reprise sans double écriture, référence de paiement obligatoire, réception confirmée par le marché.
 **Joué, Chromium, banc :** remise agent vers responsable, dépôt seul clôturé, règlement complet de 12 500 XAF. **PostgreSQL réel :** cycle du règlement 21/21. **À rejouer sur environnement isolé :** `tests/e2e-cash/cash-custody-multiuser.spec.js`, réaligné, non exécuté.
 
+## Mon Komerce sur téléphone : deux espaces — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/komerce-deux-espaces`.** Proposition du propriétaire.
+**« Mes demandes »** s'ouvre en premier et ne montre que les demandes : en déposer une, et les dernières avec leur état. **« Mon compte »** réunit crédit, documents, profil, retrait et sécurité, aide.
+**Sur ordinateur :** rien ne change, tout reste côte à côte. **Non prouvé :** vrai téléphone, site de recette.
+
 ## Page Komerce : mes demandes d'abord, le reste replié — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/page-komerce`.** Demande du propriétaire : pas de nouvel onglet, optimiser la page existante.

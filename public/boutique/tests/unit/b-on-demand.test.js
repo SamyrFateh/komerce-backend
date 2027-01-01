@@ -3,7 +3,7 @@
 const mockIdentity=jest.fn(),mockBus={on:jest.fn()};
 jest.mock('../../js/b-identity.js',()=>({requireIdentity:mockIdentity}));
 jest.mock('../../js/b-bus.js',()=>({bus:mockBus}));
-const {openOnDemand,setupOnDemand}=require('../../js/b-on-demand.js');
+const {openOnDemand,setupOnDemand,renderRecentRequests}=require('../../js/b-on-demand.js');
 const flush=()=>new Promise(resolve=>setTimeout(resolve,0));
 const dialog=()=>document.querySelector('dialog.k-on-demand');
 const click=(label)=>[...dialog().querySelectorAll('button')].find(b=>b.textContent===label).click();
@@ -79,4 +79,13 @@ test('the account page button opens the deposit screen directly',async()=>{
  document.body.insertAdjacentHTML('beforeend','<button data-on-demand="new">x</button>');
  document.querySelector('[data-on-demand="new"]').click();for(let i=0;i<5;i++)await flush();
  expect(dialog().querySelector('h2').textContent).toBe('Déposer une demande');
+});
+test('recent requests open their own conversation, and an error leaves the page usable',async()=>{
+ mockIdentity.mockResolvedValue({id:'c',role:'client'});const host=document.createElement('div');
+ fetch.mockResolvedValueOnce({ok:true,json:async()=>({requests:[{reference:'D-7',status:'in_progress',created_at:'2027-01-01T10:00:00Z'}]})});
+ await renderRecentRequests(host);expect(host.textContent).toContain('1 janvier');expect(host.textContent).toContain('En cours');
+ fetch.mockResolvedValueOnce({ok:true,json:async()=>({request:{status:'in_progress'},messages:[]})});
+ host.querySelector('button').click();await flush();await flush();
+ expect(fetch).toHaveBeenLastCalledWith('/api/client-requests/D-7',expect.objectContaining({method:'GET'}));
+ fetch.mockRejectedValueOnce(Error('coupure'));await renderRecentRequests(host);expect(host.children).toHaveLength(0);
 });

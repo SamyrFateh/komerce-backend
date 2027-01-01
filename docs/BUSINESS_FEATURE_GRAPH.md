@@ -2837,7 +2837,7 @@ Meta Graph monté : oui.
 | auth-identity | infrastructure | static-code | 23 | **DECLARED_AND_OBSERVED** |
 | auth-identity | logistics | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | auth-identity | loyalty | data-read | 1 | **DECLARED_AND_OBSERVED** |
-| auth-identity | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
+| auth-identity | notifications | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | auth-identity | orders | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | auth-identity | platform-ops | static-code | 8 | **DECLARED_AND_OBSERVED** |
 | auth-identity | wallet | interface | 1 | **DECLARED_AND_OBSERVED** |

@@ -14178,6 +14178,20 @@ body.k-id-scroll-lock { overflow: hidden; }
 .k-kmc-requests > button { grid-column: 1 / -1; min-height: 46px; margin: 0; }
 .k-kmc-requests-icon { width: 40px; height: 40px; fill: none; stroke: var(--green-dark-text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
+/* ── Deux espaces sur téléphone ─────────────────────────────────── */
+.k-kmc-spaces { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 14px; padding: 4px; border-radius: 14px; background: var(--sage-bg); }
+.k-kmc-spaces button { min-height: 44px; border: 0; border-radius: 11px; background: transparent; font-family: var(--font); font-size: .9rem; font-weight: 600; color: var(--text-muted); cursor: pointer; }
+.k-kmc-spaces button[aria-pressed="true"] { background: var(--white); color: var(--green-dark-text); font-weight: 700; box-shadow: var(--shadow-sm); }
+.k-kmc-requests-list { grid-column: 1 / -1; display: grid; gap: 8px; }
+.k-kmc-requests-list:empty,
+.k-kmc-requests:has(.k-kmc-requests-list > :first-child):not(:has(.k-kmc-requests-list > :nth-child(10))) > [data-on-demand=""] { display: none; }
+@media (max-width: 899px) {
+  .k-komerce-view[data-space="requests"] .k-kmc-page-grid > .k-kmc-col-secondary,
+  .k-komerce-view[data-space="requests"] .k-kmc-col-primary > :not(.k-kmc-requests),
+  .k-komerce-view[data-space="account"] .k-kmc-requests { display: none; }
+}
+@media (min-width: 900px) { .k-kmc-spaces { display: none; } }
+
 /* ── Rubriques repliées ─────────────────────────────────────────── */
 .k-kmc-fold,
 .k-kmc-help { background: var(--white); border: 1.5px solid var(--sand-dark); border-radius: 16px; }

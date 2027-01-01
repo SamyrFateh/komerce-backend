@@ -43750,6 +43750,14 @@
               {
                 "sourceFileId": "tests/unit/auth-step-up-otp-route.test.js",
                 "targetFile": "services/notification-service.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-komerce.js",
+                "targetFile": "public/boutique/js/b-on-demand.js"
+              },
+              {
+                "sourceFileId": "public/boutique/tests/unit/b-komerce.test.js",
+                "targetFile": "public/boutique/js/b-on-demand.js"
               }
             ]
           }

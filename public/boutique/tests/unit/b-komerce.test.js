@@ -52,6 +52,7 @@ jest.mock('../../js/b-identity.js', () => ({
   getCurrentIdentity: jest.fn(),
   restoreIdentity:     jest.fn(),
 }));
+jest.mock('../../js/b-on-demand.js', () => ({ renderRecentRequests: jest.fn() }));
 jest.mock('../../js/b-bus.js', () => {
   const listeners = {};
   return {
@@ -249,6 +250,21 @@ describe('openMonKomerce — documents privés', () => {
     const folds = [...document.querySelectorAll('.k-kmc-fold')];
     expect(folds.map((f) => f.querySelector('summary').textContent)).toEqual(['Mes documents', 'Mon profil', 'Retrait et sécurité']);
     expect(folds.every((f) => !f.open)).toBe(true);
+  });
+
+  it('deux espaces : les demandes seules d’abord, le compte ensuite, le crédit ouvre le compte', async () => {
+    await openMonKomerce();
+    await flush();
+    const view = document.getElementById('k-komerce-view');
+    expect([...view.querySelectorAll('[data-kmc-space]')].map((b) => b.textContent)).toEqual(['Mes demandes', 'Mon compte']);
+    expect(view.dataset.space).toBe('requests');
+    expect(require('../../js/b-on-demand.js').renderRecentRequests).toHaveBeenCalledWith(document.getElementById('k-kmc-requests-list'));
+    view.querySelector('[data-kmc-space="account"]').click();
+    expect(view.dataset.space).toBe('account');
+    expect(view.querySelector('[data-kmc-space="account"]').getAttribute('aria-pressed')).toBe('true');
+    view.querySelector('[data-kmc-space="requests"]').click();
+    await openMonKomerce({ focus: 'wallet' });
+    expect(view.dataset.space).toBe('account');
   });
 
   it('sans session, l’invitation à s’identifier n’est jamais repliée', async () => {
