@@ -1532,7 +1532,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Owns** : `market_delivery_attestations`, `market_team_modes`, `solo_operation_reviews`
 
-**Exposes** : 11 internal API(s), 17 HTTP interface(s)
+**Exposes** : 11 internal API(s), 14 HTTP interface(s)
   - `central()`  — documented-signature-no-file
   - `completeMarketTimezone()`  — documented-signature-no-file
   - `computeGaps()`  — documented-signature-no-file

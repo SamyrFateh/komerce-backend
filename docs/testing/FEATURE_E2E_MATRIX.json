@@ -2891,7 +2891,7 @@
       "domain": "market-control-plane",
       "lifecycle": "staging",
       "lot": null,
-      "exposedRoutes": 17,
+      "exposedRoutes": 14,
       "invariants": {
         "declared": 6,
         "executable": 0,

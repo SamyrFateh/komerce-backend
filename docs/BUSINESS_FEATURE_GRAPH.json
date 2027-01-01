@@ -33526,30 +33526,6 @@
       },
       {
         "feature": "market-control-plane",
-        "entry": "GET /api/admin/markets/team-modes",
-        "method": "GET",
-        "path": "/api/admin/markets/team-modes",
-        "routeFile": null,
-        "status": "not-in-openapi-contract"
-      },
-      {
-        "feature": "market-control-plane",
-        "entry": "PUT /api/admin/markets/:marketCode/team-mode",
-        "method": "PUT",
-        "path": "/api/admin/markets/{id}/team-mode",
-        "routeFile": null,
-        "status": "not-in-openapi-contract"
-      },
-      {
-        "feature": "market-control-plane",
-        "entry": "POST /api/admin/markets/solo-operations/review",
-        "method": "POST",
-        "path": "/api/admin/markets/solo-operations/review",
-        "routeFile": null,
-        "status": "not-in-openapi-contract"
-      },
-      {
-        "feature": "market-control-plane",
         "entry": "POST /api/admin/markets",
         "method": "POST",
         "path": "/api/admin/markets",
@@ -68549,40 +68525,8 @@
   },
   "drifts": {
     "error": [],
-    "warn": [
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-control-plane / GET /api/admin/markets/team-modes",
-        "msg": "\"GET /api/admin/markets/team-modes\" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-control-plane / POST /api/admin/markets/solo-operations/review",
-        "msg": "\"POST /api/admin/markets/solo-operations/review\" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-control-plane / PUT /api/admin/markets/{id}/team-mode",
-        "msg": "\"PUT /api/admin/markets/{id}/team-mode\" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      }
-    ],
-    "debt": [
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-control-plane / GET /api/admin/markets/team-modes",
-        "msg": "\"GET /api/admin/markets/team-modes\" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-control-plane / POST /api/admin/markets/solo-operations/review",
-        "msg": "\"POST /api/admin/markets/solo-operations/review\" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-control-plane / PUT /api/admin/markets/{id}/team-mode",
-        "msg": "\"PUT /api/admin/markets/{id}/team-mode\" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      }
-    ],
+    "warn": [],
+    "debt": [],
     "expectedTopology": [
       {
         "type": "DASH-MANIFEST-DUPLICATE-COPY",
@@ -68873,11 +68817,11 @@
       }
     ],
     "summary": {
-      "signals": 3,
-      "debt": 3,
+      "signals": 0,
+      "debt": 0,
       "expectedTopology": 48,
       "generatorLimitations": 9,
-      "classifiedCandidates": 60
+      "classifiedCandidates": 57
     }
   }
 }

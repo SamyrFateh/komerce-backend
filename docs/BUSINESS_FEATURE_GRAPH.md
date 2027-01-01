@@ -461,7 +461,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tests: 15
 - tables owned (lifecycle): 3 — `market_delivery_attestations`, `market_team_modes`, `solo_operation_reviews`
 - tables written: 3
-- interfaces exposed: 17
+- interfaces exposed: 14
 - internal APIs: 11
 - dependencies (consumes): 14 — orders, market, market-delegation, payments, logistics, dashboard, catalog, decision-signals, market-autonomy, economic-engine, sourcing, auth-identity, auth, infrastructure
 - consumers: 6 — dashboard, economic-engine, logistics, market-delegation, payments, refunds
@@ -1697,9 +1697,6 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/admin/markets/{id}/exit-readiness` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `GET /api/admin/markets/{id}/transport-sale-rates` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `PUT /api/admin/markets/{id}/transport-sale-rates/{id}` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
-| `GET /api/admin/markets/team-modes` | market-control-plane | — (not-in-openapi-contract) |
-| `PUT /api/admin/markets/{id}/team-mode` | market-control-plane | — (not-in-openapi-contract) |
-| `POST /api/admin/markets/solo-operations/review` | market-control-plane | — (not-in-openapi-contract) |
 | `POST /api/admin/markets` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `POST /api/admin/markets/{id}/lifecycle` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
 | `PUT /api/admin/markets/{id}/storefront` | market-control-plane | `routes/admin-market-control-plane.js` (resolved-owned) |
@@ -2725,13 +2722,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (3)
+### DETTE / DRIFT ACTIONNABLE (0)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
-- **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-control-plane / GET /api/admin/markets/team-modes — "GET /api/admin/markets/team-modes" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
-- **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-control-plane / POST /api/admin/markets/solo-operations/review — "POST /api/admin/markets/solo-operations/review" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
-- **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-control-plane / PUT /api/admin/markets/{id}/team-mode — "PUT /api/admin/markets/{id}/team-mode" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
+- none
 
 ### TOPOLOGIE ATTENDUE — hors dette (48)
 

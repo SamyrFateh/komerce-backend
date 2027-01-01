@@ -27130,7 +27130,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 17
+          "count": 14
         }
       },
       "businessDependencies": [
