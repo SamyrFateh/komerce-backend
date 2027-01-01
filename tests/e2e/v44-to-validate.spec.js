@@ -729,3 +729,23 @@ test('Mettre en vente : valeurs obligatoires signalées, puis fiche, validation 
   expect(writes[0][2]).toMatchObject({ name: 'Kazaka', customs_category: 'textile', photos_without_text: true, facts: ['sun'] });
   expect(writes[1][2].amount).toBe(25000);
 });
+
+test('Page restée ouverte pendant une mise en ligne : l’ancienne feuille est remplacée, les tuiles gardent leur taille', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const sheet = readFileSync(join(base, 'transaction-forms.css'), 'utf8').replace(/@import[^;]+;/g, ''), old = sheet.split('\n').filter(line => !line.includes('.tv-tile')).join('\n'), asked = [];
+  await page.route('http://fiche.test/**', r => {
+    const url = new URL(r.request().url());
+    if (url.pathname === '/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"><div id="host"></div>' });
+    if (url.pathname.endsWith('.css')) { asked.push(url.search); return r.fulfill({ contentType: 'text/css', body: url.search ? sheet : old }); }
+    if (url.pathname.endsWith('.svg')) return r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200"/>' });
+    const json = url.pathname.endsWith('/to-validate') ? { counts: { todo: 1 }, items: [{ product_ref: 'KPR-1', name: 'Brosse', image_url: 'http://fiche.test/a.svg' }] } : url.pathname.endsWith('/form') ? { shelves: [], suppliers: [], currencies: ['EUR'] } : { drafts: [], destinations: [] };
+    return r.fulfill({ contentType: 'application/json', body: JSON.stringify(json) });
+  });
+  await page.goto('http://fiche.test/');
+  await page.addScriptTag({ path: join(base, 'to-validate.js') });
+  await page.evaluate(() => window.V44ToValidate.mount(document.querySelector('#host'), { start: 'board' }));
+  await expect.poll(() => page.locator('.tv-tile img').evaluate(n => n.complete && n.getBoundingClientRect().width).catch(() => 0)).toBeLessThan(400);
+  await expect(page.locator('link[rel=stylesheet]')).toHaveCount(1);
+  expect([asked[0], asked.length]).toEqual(['', 2]);
+  expect(await page.locator('.tv-tiles').evaluate(n => getComputedStyle(n).display)).toBe('grid');
+});

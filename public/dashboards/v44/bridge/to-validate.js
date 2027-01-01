@@ -7,8 +7,14 @@
  const STATUS={REAL:'Réel',ESTIMATED:'Estimé',COMPUTED:'Calculé',MISSING:'Manquant',NOT_NEEDED:'Non nécessaire'};
  const amountOf=text=>{const n=Number(String(text||'').replace(/[\s\u202f\u00a0]/g,'').replace(',','.'));return n>0?n:null;};
  // Outils communs aux deux fiches : Direction et responsable de marché.
+ /** Une page restée ouverte pendant une mise en ligne garde l'ancienne feuille avec ce nouvel écran : la feuille est relue une fois avec lui. */
+ const STYLES='/dashboards/v44/bridge/transaction-forms.css',dressed=new WeakSet();
+ function freshStyles(doc){
+  const old=[...doc.querySelectorAll('link[rel=stylesheet][href^="'+STYLES+'"]')];if(!old.length||dressed.has(doc))return;dressed.add(doc);
+  const link=doc.createElement('link');link.rel='stylesheet';link.href=STYLES+'?v='+Date.now();link.onload=()=>old.forEach(x=>x.remove());link.onerror=()=>link.remove();old[old.length-1].after(link);
+ }
  function kit(host,win){
-  const doc=host.ownerDocument;host.dataset.v44ToValidate='';
+  const doc=host.ownerDocument;host.dataset.v44ToValidate='';freshStyles(doc);
   const el=(tag,text,parent,cls)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
   // [libellé, empreinte] : l'empreinte (data-geste) reste quand le libellé change.
   const btn=(label,parent,fn,cls)=>{const [text,geste]=Array.isArray(label)?label:[label];const n=el('button',text,parent,cls);if(geste)n.dataset.geste=geste;n.type='button';if(cls==='tv-back'){n.setAttribute('aria-label','Fermer la fiche');n.title='Fermer la fiche';}n.addEventListener('click',fn);return n;};
