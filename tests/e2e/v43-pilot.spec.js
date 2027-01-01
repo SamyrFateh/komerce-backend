@@ -27,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
   await p.close();
 });
 
-test('admin : indicateurs lus sur le serveur, rentabilité = résultat ECO tel quel, deux GET bornés, aucune écriture', async ({ page }) => {
+test('admin : indicateurs lus sur le serveur, rentabilité = résultat ECO tel quel, trois GET bornés, aucune écriture', async ({ page }) => {
   const writes = [], reads = [];
   await mountPilot(page, { role: 'admin', markets: ['KM', 'CM'], models, reads, writes });
   const km = models.KM;
@@ -49,7 +49,7 @@ test('admin : indicateurs lus sur le serveur, rentabilité = résultat ECO tel q
   await page.locator('#market').selectOption('CM');
   await expect(page.locator('#main')).toContainText(models.CM.paid);
   expect(writes).toEqual([]);
-  expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !/^\/api\/admin\/dashboard\/(unified|commerce)\/market\/[A-Z]{2}\?period=30$/.test(u))).toEqual([]);
+  expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !/^\/api\/admin\/dashboard\/(unified|commerce)\/market\/[A-Z]{2}\?period=30$/.test(u) && !/^\/api\/admin\/dashboard\/orders\/market\/[A-Z]{2}\?view=records&queue=blocked$/.test(u))).toEqual([]);
   expect(reads.some(u => u.includes('/unified/market/KM?period=30'))).toBe(true);
 });
 test('responsable marché et agent relais : accès refusé, aucune lecture du tableau de bord', async ({ page }) => {
@@ -136,8 +136,8 @@ test('Pilot : actualisation explicite du même marché, une seule relecture et r
   localModels.KM.paid = '202 KMF';
   await button.click();
   await expect(paid).toContainText('202 KMF');
-  expect(business().length - before).toBe(2);
-  expect(business().every(url => url.endsWith('/KM?period=30'))).toBe(true);
+  expect(business().length - before).toBe(3);
+  expect(business().every(url => url.endsWith('/KM?period=30') || url.endsWith('/KM?view=records&queue=blocked'))).toBe(true);
   let fail = true;
   await page.route('http://komerce.test/api/admin/dashboard/unified/market/KM?period=30', route =>
     fail ? route.fulfill({ status: 503, json: { code: 'unavailable' } }) : route.fallback());
