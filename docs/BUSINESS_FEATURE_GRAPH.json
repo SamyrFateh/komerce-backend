@@ -47680,6 +47680,10 @@
                 "targetFile": "services/fx-authority.js"
               },
               {
+                "sourceFileId": "routes/admin-finance-accounting-workspace.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/admin-dashboard-commerce-route.test.js",
                 "targetFile": "utils/currency.js"
               },
@@ -52952,7 +52956,23 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/parcel-operations.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/market-transport-sale-rates.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "services/pickup-secret-access-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/pickup-secret.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/parcel-label.js",
                 "targetFile": "services/fx-authority.js"
               },
               {
@@ -55502,6 +55522,18 @@
                 "targetFile": "services/market-operation-guard.js"
               },
               {
+                "sourceFileId": "routes/market-delegation-performance.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-cost-statement.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-customs.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/market-operator-provisioning.test.js",
                 "targetFile": "services/market-scope-admin-service.js"
               },
@@ -56778,6 +56810,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/order-post-commit-hooks.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/admin-order-refund.js",
                 "targetFile": "db.js"
               },
@@ -57344,7 +57380,15 @@
                 "targetFile": "services/fx-authority.js"
               },
               {
+                "sourceFileId": "services/order-post-commit-hooks.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/relay-return-compensation-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/orders/cancel.js",
                 "targetFile": "services/fx-authority.js"
               },
               {
@@ -58573,6 +58617,14 @@
               {
                 "sourceFileId": "services/cash-custody-service.js",
                 "targetFile": "utils/currency.js"
+              },
+              {
+                "sourceFileId": "routes/cash.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "tests/unit/payment-fx-authority.test.js",
+                "targetFile": "services/fx-authority.js"
               },
               {
                 "sourceFileId": "tests/unit/cash-deposit-service.test.js",
@@ -61862,6 +61914,10 @@
               {
                 "sourceFileId": "services/hub-internal-invoice-service.js",
                 "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/admin-market-settlement.js",
+                "targetFile": "services/fx-authority.js"
               }
             ]
           },
@@ -63332,6 +63388,22 @@
       },
       {
         "from": "unsold-resolution",
+        "to": "market",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "routes/unsold.js",
+                "targetFile": "services/fx-authority.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
+      },
+      {
+        "from": "unsold-resolution",
         "to": "market-delegation",
         "channels": [
           {
@@ -63913,7 +63985,7 @@
       "NON_RUNTIME_TEST": 21,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
-      "CROSS_FEATURE_DIRECT_IMPORT": 0,
+      "CROSS_FEATURE_DIRECT_IMPORT": 1,
       "BUSINESS_FEATURE_INTERFACE": 0,
       "PILOTING_CAPABILITY": 0,
       "UNCLASSIFIED": 0
@@ -64460,6 +64532,23 @@
         "exceptionReasons": []
       },
       {
+        "from": "unsold-resolution",
+        "to": "market",
+        "family": "CROSS_FEATURE_DIRECT_IMPORT",
+        "evidenceRole": "RUNTIME_ONLY",
+        "consumerKind": "business-feature",
+        "providerKind": "business-feature",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "business-file-import",
+        "policy": "boundary-remediation-required",
+        "exceptionRequired": true,
+        "exceptionReasons": [
+          "direct-import"
+        ]
+      },
+      {
         "from": "wallet",
         "to": "notifications",
         "family": "NON_RUNTIME_TEST",
@@ -64493,6 +64582,7 @@
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|integration-adapter|business-feature|business-file-import": 1,
+      "CROSS_FEATURE_DIRECT_IMPORT|RUNTIME_ONLY|business-feature|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|technical-primitive": 1
     },
     "runtimeCycles": [],
@@ -64500,7 +64590,9 @@
     "staleExceptions": [],
     "duplicateExceptionKeys": [],
     "illegitimateExceptions": [],
-    "missingExceptions": [],
+    "missingExceptions": [
+      "unsold-resolution->market"
+    ],
     "emptyRationaleExceptions": [],
     "unexplainedRuntimeCycles": [],
     "ontologyGapCoverage": {
@@ -68912,8 +69004,20 @@
   },
   "drifts": {
     "error": [],
-    "warn": [],
-    "debt": [],
+    "warn": [
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "unsold-resolution -> market",
+        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"unsold-resolution\" vers \"market\""
+      }
+    ],
+    "debt": [
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "unsold-resolution -> market",
+        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"unsold-resolution\" vers \"market\""
+      }
+    ],
     "expectedTopology": [
       {
         "type": "DASH-MANIFEST-DUPLICATE-COPY",
@@ -69204,11 +69308,11 @@
       }
     ],
     "summary": {
-      "signals": 0,
-      "debt": 0,
+      "signals": 1,
+      "debt": 1,
       "expectedTopology": 48,
       "generatorLimitations": 9,
-      "classifiedCandidates": 57
+      "classifiedCandidates": 58
     }
   }
 }

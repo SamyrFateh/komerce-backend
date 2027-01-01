@@ -5,15 +5,15 @@ _Projection déterministe de lecture au-dessus de la chaîne Feature First O2-O7
 ## Global scorecard
 
 - Features : **40**
-- Healthy : **40**
+- Healthy : **39**
 - Attention : **0**
-- Blocked : **0**
+- Blocked : **1**
 - Business dependencies : **390**
-- Direct cross-feature imports : **0**
+- Direct cross-feature imports : **1**
 - Runtime cycles : **0**
 - Ambiguous ownership signals : **0**
 - Ontology gaps : **0**
-- Debt items (total) : **0**
+- Debt items (total) : **1**
 - Gate health — healthy : **40** · blocked : **0**
 
 ## Gate findings — intégrité de projection
@@ -65,7 +65,7 @@ _Projection déterministe de lecture au-dessus de la chaîne Feature First O2-O7
 | shared-cart | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | basket_items, baskets, cart_shares, shared_cart_events, shared_cart_items, shared_cart_saved_access, shared_carts | auth, auth-identity, catalog, infrastructure, market-autonomy, notifications, orders, platform-ops, recommendations | catalog, dashboard, infrastructure, orders | 0 |
 | sourcing | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | catalog_global_access_grants, dashboard_global_access_grants, decision_signal_global_access_grants, import_runtime_item_events, import_runtime_runs, pricing_global_access_grants, provider_credentials, sourcing_candidate_events, sourcing_candidates, sourcing_canonical_entities, sourcing_canonical_entity_refs, sourcing_captures, sourcing_global_access_grants, sourcing_match_proposals, sourcing_observation_evidence, sourcing_observations, sourcing_provider_control_events, sourcing_resolution_bindings, sourcing_resolution_decisions, sourcing_source_provides, sourcing_source_requests, sourcing_sources, supplier_commercial_category_mappings, supplier_offer_continuity_approvals, supplier_offer_continuity_policies | auth, catalog, customs, dashboard, economic-engine, infrastructure, logistics, market, notifications, purchasing, supplier-connectivity | admin-dashboard, catalog, dashboard, decision-signals, economic-engine, infrastructure, logistics, market-control-plane, market-delegation, orders, purchasing | 0 |
 | supplier-connectivity | integration-adapter | 🟢 HEALTHY | 🟢 HEALTHY | _aucune_ | external-provider-contracts | catalog, dashboard, logistics, orders, purchasing, sourcing | 0 |
-| unsold-resolution | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | unsold_items | auth, catalog, dashboard, infrastructure, market-delegation, orders | _aucune_ | 0 |
+| unsold-resolution | business-feature | 🔴 BLOCKED | 🟢 HEALTHY | unsold_items | auth, catalog, dashboard, infrastructure, market-delegation, orders | _aucune_ | 1 |
 | wallet | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | wallet_consumptions, wallet_credit_lots, wallet_transactions, wallets | auth, auth-identity, documents, infrastructure, market, orders, platform-ops | auth-identity, dashboard, decision-signals, documents, infrastructure, orders, platform-ops, refunds | 0 |
 | wallet-loyalty | deprecated | 🟢 HEALTHY | 🟢 HEALTHY | _aucune_ | _aucune_ | _aucune_ | 0 |
 
@@ -2782,11 +2782,12 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Technical context** : 0 primitive dependencies, 0 test-only, 0 composition-root
 
-**Boundary health** : 🟢 HEALTHY — cross-feature imports: 0, runtime cycles: 0, unclassified: 0, declared-not-observed: 0
+**Boundary health** : 🔴 BLOCKED — cross-feature imports: 1, runtime cycles: 0, unclassified: 0, declared-not-observed: 0
 **Governance health** : 🟢 HEALTHY — orphan files: 0, unresolved internal APIs: 0, declared-only deps: 0, ambiguous ownership: 0, ontology gaps: 0
 **Gate health** : 🟢 HEALTHY — gates: _aucun_, fail: 0, warn: 0
 
-**Architectural debt** : _aucune_
+**Architectural debt** (1) :
+- `DIRECT_CROSS_FEATURE_IMPORT` (high) — 1 paire(s) classées CROSS_FEATURE_DIRECT_IMPORT
 
 **Implementation** : 10 fichier(s) déclaré(s)
   - dash : 3

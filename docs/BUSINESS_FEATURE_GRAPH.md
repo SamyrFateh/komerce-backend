@@ -2729,11 +2729,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (0)
+### DETTE / DRIFT ACTIONNABLE (1)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
-- none
+- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ unsold-resolution -> market — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "unsold-resolution" vers "market"
 
 ### TOPOLOGIE ATTENDUE — hors dette (48)
 
@@ -2894,7 +2894,7 @@ Meta Graph monté : oui.
 | dashboard | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | logistics | static-code, interface, data-read, data-write | 52 | **DECLARED_AND_OBSERVED** |
 | dashboard | loyalty | static-code | 1 | **OBSERVED_UNDECLARED** |
-| dashboard | market | static-code, data-read | 10 | **DECLARED_AND_OBSERVED** |
+| dashboard | market | static-code, data-read | 11 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-delegation | static-code, interface | 42 | **DECLARED_AND_OBSERVED** |
@@ -3014,7 +3014,7 @@ Meta Graph monté : oui.
 | logistics | infrastructure | static-code | 139 | **DECLARED_AND_OBSERVED** |
 | logistics | local-stock | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | loyalty | static-code | 3 | **DECLARED_AND_OBSERVED** |
-| logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
+| logistics | market | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | logistics | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | logistics | market-delegation | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | logistics | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
@@ -3070,7 +3070,7 @@ Meta Graph monté : oui.
 | market-delegation | infrastructure | static-code | 42 | **DECLARED_AND_OBSERVED** |
 | market-delegation | local-stock | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | market-delegation | logistics | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| market-delegation | market | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
+| market-delegation | market | static-code, data-read | 12 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-autonomy | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-operator-dashboard | static-code | 1 | **OBSERVED_UNDECLARED** |
@@ -3104,11 +3104,11 @@ Meta Graph monté : oui.
 | orders | documents | static-code, interface | 10 | **DECLARED_AND_OBSERVED** |
 | orders | economic-engine | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | orders | incident-management | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
-| orders | infrastructure | static-code, interface | 77 | **DECLARED_AND_OBSERVED** |
+| orders | infrastructure | static-code, interface | 78 | **DECLARED_AND_OBSERVED** |
 | orders | local-stock | static-code, interface | 6 | **DECLARED_AND_OBSERVED** |
 | orders | logistics | static-code, interface, data-read | 53 | **DECLARED_AND_OBSERVED** |
 | orders | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
-| orders | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
+| orders | market | static-code | 6 | **DECLARED_AND_OBSERVED** |
 | orders | market-autonomy | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | orders | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | orders | notifications | static-code | 14 | **DECLARED_AND_OBSERVED** |
@@ -3129,7 +3129,7 @@ Meta Graph monté : oui.
 | payments | infrastructure | static-code, interface | 55 | **DECLARED_AND_OBSERVED** |
 | payments | logistics | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | payments | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
-| payments | market | static-code | 6 | **DECLARED_AND_OBSERVED** |
+| payments | market | static-code | 8 | **DECLARED_AND_OBSERVED** |
 | payments | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | payments | market-delegation | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
 | payments | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
@@ -3207,7 +3207,7 @@ Meta Graph monté : oui.
 | settlement | auth-identity | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | settlement | dashboard | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | settlement | infrastructure | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| settlement | market | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
+| settlement | market | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
 | settlement | market-delegation | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | shared-cart | auth | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | shared-cart | auth-identity | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
@@ -3238,6 +3238,7 @@ Meta Graph monté : oui.
 | unsold-resolution | catalog | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | unsold-resolution | dashboard | interface | 1 | **DECLARED_AND_OBSERVED** |
 | unsold-resolution | infrastructure | static-code | 2 | **DECLARED_AND_OBSERVED** |
+| unsold-resolution | market | static-code | 1 | **OBSERVED_UNDECLARED** |
 | unsold-resolution | market-delegation | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | unsold-resolution | orders | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | wallet | auth | static-code | 1 | **DECLARED_AND_OBSERVED** |
@@ -3287,6 +3288,7 @@ Meta Graph monté : oui.
 - `sourcing` → `market-delegation` (canaux: static-code)
 - `sourcing` → `orders` (canaux: static-code)
 - `supplier-connectivity` → `purchasing` (canaux: static-code)
+- `unsold-resolution` → `market` (canaux: static-code)
 - `wallet` → `notifications` (canaux: static-code)
 
 ### Declared without observed evidence (canal A/D uniquement — ne signifie pas "dépendance inexistante")
@@ -3330,11 +3332,11 @@ Composition-root owners (dérivés de l'ownership des fichiers wiring, pas du no
 | NON_RUNTIME_TEST | 21 | non-runtime-evidence |
 | TECHNICAL_PRIMITIVE | 0 | technical-dependency-policy |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 | business-dependency-declare-candidate |
-| CROSS_FEATURE_DIRECT_IMPORT | 0 | boundary-remediation-required |
+| CROSS_FEATURE_DIRECT_IMPORT | 1 | boundary-remediation-required |
 | BUSINESS_FEATURE_INTERFACE | 0 | business-dependency-declare-candidate |
 | PILOTING_CAPABILITY | 0 | piloting-capability-dependency |
 | UNCLASSIFIED | 0 | _(bloquant si > 0)_ |
-| **TOTAL** | **37** | |
+| **TOTAL** | **38** | |
 
 ### Projection dependencies
 
@@ -3405,7 +3407,7 @@ Consommation réelle d'un service transversal métier — candidat `contract.con
 
 require() direct d'un fichier d'une autre business-feature — couture à casser AVANT déclaration.
 
-- _none_
+- `unsold-resolution` → `market` — business-file-import, RUNTIME_ONLY _(exception: direct-import)_
 
 ### Business feature interfaces
 

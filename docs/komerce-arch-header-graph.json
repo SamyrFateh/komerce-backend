@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2653,
-    "edges": 12880,
+    "edges": 12881,
     "dbTables": 304,
     "doctrines": 957,
     "impactAreas": 221,
@@ -31196,7 +31196,9 @@
       "usedBy": [
         "services/order-checkout-service.js"
       ],
-      "dbRead": [],
+      "dbRead": [
+        "markets"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "dbTxn": [],
@@ -108164,6 +108166,12 @@
     },
     {
       "from": "services/order-post-commit-hooks.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/order-post-commit-hooks.js",
       "to": "impact:orders",
       "type": "impact",
       "label": "orders"
@@ -166088,7 +166096,9 @@
         "services/order-checkout-service.js"
       ],
       "ownedFiles": [],
-      "dbRead": [],
+      "dbRead": [
+        "markets"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "doctrines": [],
@@ -166099,6 +166109,7 @@
         "loyalty"
       ],
       "mustCheck": [
+        "db:markets",
         "impact:checkout",
         "impact:loyalty",
         "impact:notifications",
