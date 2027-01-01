@@ -2029,7 +2029,7 @@ html[data-v44-physical-post="relay"] #app :is(input:not([type="hidden"], [type="
 [data-v44-to-validate] .tv-steps-nav button[aria-pressed=true] b{background:#2a7a3e;color:#fff}
 [data-v44-to-validate] .tv-steps input{box-sizing:border-box;flex:0 1 300px;min-width:0;min-height:44px;padding:10px 14px;border:1px solid #e6ded3;border-radius:10px;background:#fff;font:inherit}
 [data-v44-to-validate] .tv-note.is-error{color:#9d2f2b}
-[data-v44-to-validate] .tv-tabs button.is-create,[data-v44-to-validate] .tv-tabs button.is-create:hover{background:#2a7a3e;border-color:#2a7a3e;color:#fff}
+[data-v44-to-validate] .tv-bar button.is-create.is-create,[data-v44-to-validate] .tv-bar button.is-create.is-create:hover{background:#2a7a3e;border-color:#2a7a3e;color:#fff}
 [data-v44-to-validate] .tv-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:22px 18px;align-items:start}
 [data-v44-to-validate] .tv-tiles-empty,[data-v44-to-validate] .tv-tiles-more{grid-column:1/-1}
 [data-v44-to-validate] .tv-tiles-empty{padding:48px 16px;text-align:center;color:#5f6b63;background:#f7f4ee;border-radius:14px}
