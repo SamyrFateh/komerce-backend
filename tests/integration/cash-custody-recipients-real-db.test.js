@@ -151,7 +151,7 @@ if (!process.env.DATABASE_URL) {
     it('le proposant ne peut pas activer (deux acteurs distincts), ni en SQL brut', async () => {
       await expect(call('activate', fx.managerA.id)).rejects.toMatchObject({ code: 'custody_destination_two_actors_required', status: 403 });
       await expect(q(`UPDATE market_cash_destinations SET status='ACTIVE', activated_by=proposed_by, activated_at=NOW() WHERE id=$1`, [dest.id]))
-        .rejects.toThrow(/two_actors/);
+        .rejects.toThrow(/pas lui-même/);
     });
 
     it('un second acteur distinct active ; le Market B ne peut ni la voir ni l\'activer', async () => {

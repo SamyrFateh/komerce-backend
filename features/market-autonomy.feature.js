@@ -82,6 +82,7 @@ module.exports = {
       'dashboards/canonical/js/market-prompt.js',
       'dashboards/canonical/js/market-access.js',
       'dashboards/canonical/js/markets-management.js',
+      'dashboards/canonical/js/market-team-mode.js',
       'dashboards/canonical/css/market-access.css',
       'dashboards/canonical/css/markets-essential.css',
       'dashboards/canonical/css/market-catalog-essential.css',
