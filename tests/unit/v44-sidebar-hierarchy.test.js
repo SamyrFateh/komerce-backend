@@ -10,6 +10,7 @@ describe('Menu horizontal V44 : sept rubriques, mêmes droits',()=>{
   expect(model.groups.map(g=>g.label)).toEqual(['Accueil','Commandes','Produits','Logistique','Argent','Réseau','Réglages & aide']);
   expect(model.groups.flatMap(g=>g.keys).sort()).toEqual(ALL.slice().sort());
   expect(nav.compose(role,['docs']).groups.flatMap(g=>g.keys)).toEqual(['docs']);
+  expect(model.labels.catalog).toBe('Atelier produits');
   // Une destination future n'est jamais perdue.
   expect(nav.compose(role,['docs','nouveau']).groups.at(-1).keys).toEqual(['nouveau']);
  });

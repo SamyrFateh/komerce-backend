@@ -1052,13 +1052,13 @@
         loadScript('/dashboards/v44/bridge/to-validate.js').then(()=>window.V44ToValidate.mountHub(hubSheetHost)).then(ok=>{if(!ok)hubSheetHost.remove();}).catch(()=>hubSheetHost.remove());
       }
       if (page === 'catalog' && (caps.role === 'admin' || sellingMarket)) {
-        // « À valider » d'abord ; le Catalogue complet reste à un clic. Sans autorité Catalogue, l'écran historique s'affiche seul.
+        // L'Atelier d'abord ; le Catalogue complet reste à un clic. Sans autorité Catalogue, l'écran historique s'affiche seul.
         const validateHost = document.createElement('div');
         delete frame.__v44OpenCatalogueProduct;
         host.before(validateHost);
         const showCatalogue = visible => { host.hidden = !visible; };
         loadScript('/dashboards/v44/bridge/to-validate.js')
-          .then(() => !validateHost.isConnected ? true : sellingMarket ? window.V44ToValidate.mountMarket(validateHost, { market: sellingMarket, onCatalogue: showCatalogue }) : window.V44ToValidate.mount(validateHost, { onCatalogue: showCatalogue, onRegistryReady: open => { if (validateHost.isConnected && caps.role === 'admin') frame.__v44OpenCatalogueProduct = (ref, callbacks) => page === 'catalog' && caps.role === 'admin' && workspaceFrame() === frame && frame.isConnected && validateHost.isConnected && !host.hidden && open(ref, callbacks); } }))
+          .then(() => !validateHost.isConnected ? true : sellingMarket ? window.V44ToValidate.mountMarket(validateHost, { market: sellingMarket, start: 'board', onCatalogue: showCatalogue }) : window.V44ToValidate.mount(validateHost, { start: 'board', onCatalogue: showCatalogue, onRegistryReady: open => { if (validateHost.isConnected && caps.role === 'admin') frame.__v44OpenCatalogueProduct = (ref, callbacks) => page === 'catalog' && caps.role === 'admin' && workspaceFrame() === frame && frame.isConnected && validateHost.isConnected && !host.hidden && open(ref, callbacks); } }))
           .then(ready => { if (!ready) { validateHost.remove(); showCatalogue(true); } })
           .catch(error => {
             // Une vraie panne se voit : le registre reste utilisable, la cause est affichée et journalisée.
