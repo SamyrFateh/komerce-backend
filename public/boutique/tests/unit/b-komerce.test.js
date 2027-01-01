@@ -42,6 +42,7 @@
 jest.mock('../../js/b-utils.js', () => ({
   sanitize:  jest.fn((s) => String(s ?? '')),
   fmt:       jest.fn((v) => v + ' KMF'),
+  marketCurrency: jest.fn(() => 'KMF'),
   apiGet:    jest.fn(),
   apiPut:    jest.fn(),
   apiDelete: jest.fn(),
@@ -350,7 +351,7 @@ describe('openMonKomerce — bloc wallet', () => {
     await openMonKomerce();
     await flush();
     const block = document.getElementById('k-kmc-wallet-block');
-    expect(block.textContent).toContain('4\u202f500 KMF');
+    expect(block.textContent).toContain('4500 KMF');
     expect(block.textContent).toContain('1 décembre 2026');
     expect(apiGet).not.toHaveBeenCalledWith('/api/wallet/transactions?limit=50');
   });
@@ -652,4 +653,20 @@ test('Mon Komerce expose une entrée vers les conversations privées', async () 
   const entry = document.querySelector('#k-komerce-view [data-on-demand=""]');
   expect(entry).not.toBeNull();
   expect(entry.textContent).toBe('Voir mes demandes');
+});
+
+describe('b-komerce — devise du marché', () => {
+  it.each([
+    ['KMF', ['Franc comorien (KMF)', 'Euro (EUR)']],
+    ['XAF', ['Franc CFA (XAF)', 'Euro (EUR)']],
+    ['EUR', ['Euro (EUR)']],
+  ])('marché %s : le profil propose %j', async (currency, labels) => {
+    require('../../js/b-utils.js').marketCurrency.mockReturnValue(currency);
+    getCurrentIdentity.mockReturnValue({ id: 1 });
+    mockApiGetDefaults();
+    await openMonKomerce();
+    await flush();
+    const options = [...document.querySelectorAll('#k-kmc-currency option')].map(o => o.textContent);
+    expect(options).toEqual(labels);
+  });
 });

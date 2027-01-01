@@ -46,8 +46,7 @@ import {
 import {
   optimizeImgUrl, sanitize, promoImgUrl, renderProductCarousel,
   bindCarouselDots, detectCurrency, fmt, fmtPrice,
-  productEmoji, genIdempotencyKey, _currency, _rates,
-}                              from './b-utils.js';
+  productEmoji, genIdempotencyKey, _currency, _rates, ratesReady }                              from './b-utils.js';
 import {
   showToast, cartQty, cartTotal, saveCart, updateCartBadge,
   isFav, saveFavs,
@@ -441,7 +440,8 @@ function init() {
   const wantedRef = requestedProductRef();
   // La boutique du pays se place sous la fiche : fermer y ramène, au lieu de quitter le site.
   if (wantedRef) history.replaceState({}, '', shopAddress());
-  Promise.resolve(loadProducts()).then(() => openRequestedProduct(wantedRef)).catch(() => {});
+  const rates = ratesReady();
+  Promise.resolve(rates ? rates.then(loadProducts) : loadProducts()).then(() => openRequestedProduct(wantedRef)).catch(() => {});
   loadRelais();
 }
 

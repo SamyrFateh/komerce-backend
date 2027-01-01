@@ -43,6 +43,7 @@ jest.mock('../../js/b-store.js', () => ({
   PAGE_SIZE: 24,
 }));
 jest.mock('../../js/b-utils.js', () => ({
+  ratesReady: jest.fn(() => null),
   optimizeImgUrl: jest.fn(), sanitize: jest.fn(), promoImgUrl: jest.fn(),
   renderProductCarousel: jest.fn(), bindCarouselDots: jest.fn(),
   detectCurrency: jest.fn(), fmt: jest.fn(), fmtPrice: jest.fn(),

@@ -103,24 +103,24 @@ describe('fmt(x, \'KMF\') / fmt(x) / fmtPrice(x) — projettent vers le marché 
 });
 
 describe('repli avant résolution des parités — jamais un montant faux', () => {
-  test('fetch pas encore résolu : affichage KMF brut, pas une projection erronée', () => {
+  test('fetch pas encore résolu : aucun montant, jamais du KMF hors Comores', () => {
     // fetch qui ne résout JAMAIS dans ce test (pas de flushPromises) —
     // simule la fenêtre entre le chargement du module et la réponse réseau.
     global.fetch = jest.fn(() => new Promise(() => {}));
     mockMarket('CM', 'XAF', 0);
     const { fmt } = require('../../js/b-utils.js');
 
-    expect(fmt(15000, 'KMF')).toBe('15\u202f000 KMF');
+    expect(fmt(15000, 'KMF')).toBe('…');
   });
 
-  test('fetch échoue (réseau/serveur) : repli KMF, jamais une exception', async () => {
+  test('fetch échoue (réseau/serveur) : toujours aucun KMF, jamais une exception', async () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('network down'));
     mockMarket('CM', 'XAF', 0);
     const { fmt } = require('../../js/b-utils.js');
     await flushPromises();
 
     expect(() => fmt(15000, 'KMF')).not.toThrow();
-    expect(fmt(15000, 'KMF')).toBe('15\u202f000 KMF');
+    expect(fmt(15000, 'KMF')).toBe('…');
   });
 });
 
@@ -132,5 +132,17 @@ describe('window.KomerceMarket absent — jamais un crash', () => {
 
     expect(() => fmt(15000, 'KMF')).not.toThrow();
     expect(fmt(15000, 'KMF')).toBe('15\u202f000 KMF');
+  });
+});
+
+describe('ratesReady() — premier rendu des prix', () => {
+  test('aux Comores rien à attendre ; au Cameroun on attend les taux', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('network down'));
+    mockMarket('KM', 'KMF', 0);
+    const { ratesReady, marketCurrency } = require('../../js/b-utils.js');
+    expect(ratesReady()).toBeNull();
+    mockMarket('CM', 'XAF', 0);
+    expect(marketCurrency()).toBe('XAF');
+    await expect(ratesReady()).resolves.toBeUndefined();
   });
 });

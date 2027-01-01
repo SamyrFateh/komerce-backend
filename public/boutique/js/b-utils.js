@@ -72,20 +72,29 @@ export const _currency = detectCurrency();
 
 let _parities = null;          // Map<currency, eur_rate> — snapshot de P1
 let _parityFetchStarted = false;
+let _parityFetch = null;
 
 function _kickOffParityFetch() {
   if (_parityFetchStarted) return;
   _parityFetchStarted = true;
-  fetch('/api/public/config', { credentials: 'include' })
+  _parityFetch = fetch('/api/public/config', { credentials: 'include' })
     .then(res => (res.ok ? res.json() : Promise.reject(new Error('config indisponible'))))
     .then(cfg => {
       const map = new Map();
       for (const p of (cfg.currency_parities || [])) map.set(p.currency, Number(p.eur_rate));
       _parities = map;
     })
-    .catch(() => { /* silencieux — le repli KMF de fmt() reste actif tant que ça échoue */ });
+    .catch(() => { /* silencieux — fmt() n'affiche aucun montant tant que ça échoue */ });
 }
 _kickOffParityFetch(); // démarré au chargement du module, jamais bloquant
+
+/**
+ * Promesse à attendre avant le premier rendu des prix hors Comores ;
+ * null quand le marché n'a besoin d'aucun taux (KMF).
+ */
+export function ratesReady() {
+  return _resolveMarket().currency === 'KMF' ? null : _parityFetch;
+}
 
 function _resolveMarket() {
   const km = typeof window !== 'undefined' ? window.KomerceMarket : null;
@@ -93,6 +102,11 @@ function _resolveMarket() {
   const overrideCode = km.getPreviewOverride && km.getPreviewOverride();
   const code = overrideCode || km.DEFAULT || 'KM';
   return (km.getByCode && km.getByCode(code)) || { code: 'KM', currency: 'KMF', minor_unit: 0 };
+}
+
+/** Devise du marché courant (KMF aux Comores, XAF au Cameroun et au Congo). */
+export function marketCurrency() {
+  return _resolveMarket().currency;
 }
 
 /**
@@ -224,10 +238,8 @@ export function detectCurrency() {
  *   fmt(amount)          plus de détection par fuseau horaire — résout le
  *                        marché courant, comme fmt(amount, 'KMF').
  *
- * Repli de sécurité : si les parités (P1) n'ont pas encore fini de charger
- * (fenêtre courte au premier chargement de page), affiche le montant KMF
- * brut plutôt qu'un montant projeté potentiellement faux. Le prochain appel
- * (rendu suivant, navigation) utilisera la valeur correcte.
+ * Repli de sécurité : hors Comores, tant que les parités (P1) ne sont pas
+ * chargées, aucun montant n'est affiché ('…'). Jamais de KMF hors KM.
  *
  * @param {number} kmf - Montant en KMF
  * @param {string} [currency] - voir sémantique ci-dessus
@@ -248,9 +260,9 @@ export function fmt(kmf, currency) {
   const market = _resolveMarket();
   const projected = _projectKmf(n, market.currency);
 
-  if (projected === null) {
-    return Math.round(n).toLocaleString('fr-FR') + ' KMF';
-  }
+  // Parités pas encore chargées (marché hors Comores) : aucun montant plutôt
+  // qu'un montant en KMF montré à un client d'un autre pays.
+  if (projected === null) return '…';
 
   const minorUnit = market.minor_unit || 0;
   const formatted = new Intl.NumberFormat('fr-FR', {
