@@ -11,13 +11,13 @@
 | PROJECTION | 0 |
 | COMPOSITION_ROOT_WIRING | 16 |
 | NON_RUNTIME_TEST | 21 |
-| TECHNICAL_PRIMITIVE | 1 |
+| TECHNICAL_PRIMITIVE | 0 |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 |
 | CROSS_FEATURE_DIRECT_IMPORT | 0 |
 | BUSINESS_FEATURE_INTERFACE | 0 |
 | PILOTING_CAPABILITY | 0 |
 | UNCLASSIFIED | 0 |
-| **TOTAL** | **38** |
+| **TOTAL** | **37** |
 
 ## The 94 pairs (from → to)
 
@@ -55,7 +55,6 @@
 | platform-ops → shared-cart | COMPOSITION_ROOT_WIRING | RUNTIME_AND_TEST | technical-transversal | business-feature | static-code | business-file-import | application-wiring-not-consumption | — | `` |
 | purchasing → decision-signals | NON_RUNTIME_TEST | TEST_ONLY | business-feature | piloting-capability | static-code | business-file-import | non-runtime-evidence | — | `` |
 | purchasing → refunds | NON_RUNTIME_TEST | TEST_ONLY | business-feature | business-transversal | static-code | business-file-import | non-runtime-evidence | — | `` |
-| refunds → auth | TECHNICAL_PRIMITIVE | RUNTIME_AND_TEST | business-transversal | technical-transversal | static-code | technical-primitive | technical-dependency-policy | — | `` |
 | sourcing → decision-signals | NON_RUNTIME_TEST | TEST_ONLY | business-feature | piloting-capability | static-code | technical-primitive | non-runtime-evidence | — | `` |
 | sourcing → market-delegation | NON_RUNTIME_TEST | TEST_ONLY | business-feature | business-feature | static-code | business-file-import | non-runtime-evidence | — | `` |
 | sourcing → orders | NON_RUNTIME_TEST | TEST_ONLY | business-feature | business-feature | static-code | business-file-import | non-runtime-evidence | — | `` |
