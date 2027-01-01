@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2633,
-    "edges": 12795,
+    "edges": 12796,
     "dbTables": 299,
     "doctrines": 948,
     "impactAreas": 221,
@@ -9954,6 +9954,7 @@
         "middleware/rate-limit.js",
         "middleware/upload.js",
         "services/market-delegation-client-request-service.js",
+        "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
       ],
@@ -70856,6 +70857,12 @@
       "to": "services/market-delegation-client-request-service.js",
       "type": "depends",
       "label": "services/market-delegation-client-request-service.js"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "services/conversation-service.js",
+      "type": "depends",
+      "label": "services/conversation-service.js"
     },
     {
       "from": "routes/client-requests.js",
@@ -142625,6 +142632,7 @@
         "middleware/rate-limit.js",
         "middleware/upload.js",
         "services/market-delegation-client-request-service.js",
+        "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
       ],
@@ -142687,6 +142695,7 @@
         "middleware/require-verified-identity.js",
         "middleware/upload.js",
         "services/client-notification-service.js",
+        "services/conversation-service.js",
         "services/market-delegation-client-request-service.js",
         "services/signal-service.js"
       ]
@@ -151631,6 +151640,7 @@
         "doctrine:private_client_conversation",
         "impact:market-delegation",
         "impact:notifications",
+        "routes/client-requests.js",
         "services/conversation-photo-sanitizer.js",
         "services/market-delegation-client-request-service.js"
       ]

@@ -239,15 +239,24 @@ describe('openMonKomerce — structure page unique', () => {
 describe('openMonKomerce — documents privés', () => {
   beforeEach(() => { getCurrentIdentity.mockReturnValue({ id: 1 }); });
 
-  it('donne la priorité à Mes documents puis affiche le wallet compact', async () => {
+  it('met Mes demandes en premier, le crédit en clair et replie les autres rubriques', async () => {
     await openMonKomerce();
     await flush();
     const primary = document.querySelector('.k-kmc-col-primary');
-    expect(primary.children[0].id).toBe('k-kmc-documents-block');
+    expect(primary.children[0].id).toBe('k-kmc-requests-block');
+    expect([...primary.children[0].querySelectorAll('[data-on-demand]')].map((b) => b.dataset.onDemand)).toEqual(['new', '']);
     expect(primary.children[1].id).toBe('k-kmc-wallet-block');
-    expect(primary.children[2].id).toBe('k-kmc-requests-block');
-    expect(primary.children[2].querySelector('[data-on-demand]')).not.toBeNull();
-    expect(document.querySelector('[data-subtab]')).toBeNull();
+    const folds = [...document.querySelectorAll('.k-kmc-fold')];
+    expect(folds.map((f) => f.querySelector('summary').textContent)).toEqual(['Mes documents', 'Mon profil', 'Retrait et sécurité']);
+    expect(folds.every((f) => !f.open)).toBe(true);
+  });
+
+  it('sans session, l’invitation à s’identifier n’est jamais repliée', async () => {
+    getCurrentIdentity.mockReturnValue(null);
+    await openMonKomerce();
+    await flush();
+    expect(document.getElementById('k-kmc-identify').closest('details').open).toBe(true);
+    expect(document.getElementById('k-komerce-view').classList.contains('is-gated')).toBe(true);
   });
 
   it('liste une facture et déclenche le téléchargement authentifié', async () => {
@@ -298,6 +307,20 @@ describe('openMonKomerce — documents privés', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('openMonKomerce — bloc wallet', () => {
+  it('affiche un crédit XAF dans sa monnaie, jamais comme 0 KMF', async () => {
+    getCurrentIdentity.mockReturnValue({ id: 1 });
+    mockApiGetDefaults();
+    apiGet.mockImplementation((url) => Promise.resolve(url === '/api/wallet'
+      ? { balance_kmf: 0, balances: [{ currency: 'KMF', balance: 0 }, { currency: 'XAF', balance: 15000 }] }
+      : { full_name: 'Test', documents: [] }));
+    await openMonKomerce();
+    await flush();
+    const text = document.getElementById('k-kmc-wallet-block').textContent.replace(/\s/g, ' ');
+    expect(text).toContain('15 000 XAF');
+    expect(text).not.toContain('KMF');
+    expect(text).toContain('Solde disponible');
+  });
+
   it('affiche uniquement le solde et son échéance, sans charger les mouvements', async () => {
     getCurrentIdentity.mockReturnValue({ id: 1 });
     mockApiGetDefaults();
@@ -610,7 +633,7 @@ test('Mon Komerce expose une entrée vers les conversations privées', async () 
   getCurrentIdentity.mockReturnValue({ id: 1 });
   await openMonKomerce();
   await flush();
-  const entry = document.querySelector('#k-komerce-view [data-on-demand]');
+  const entry = document.querySelector('#k-komerce-view [data-on-demand=""]');
   expect(entry).not.toBeNull();
-  expect(entry.textContent).toContain('conversations');
+  expect(entry.textContent).toBe('Voir mes demandes');
 });

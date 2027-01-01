@@ -16,6 +16,7 @@
 'use strict';
 const {sanitizePhoto}=require('./conversation-photo-sanitizer');
 function failure(code,status=400){return Object.assign(new Error(code),{code,status});}
+const MAX_PHOTOS=6; // par envoi, même limite au dépôt et dans la conversation
 const CHANNELS=Object.freeze({
   client:['client'],
   market:['client','internal'],
@@ -30,7 +31,7 @@ function prepare({body='',files=[],visibility,scope,eventType='message'}){
   const channels=allowed(scope);
   if(!channels.includes(visibility))throw failure('CONVERSATION_VISIBILITY_FORBIDDEN',403);
   if(typeof body!=='string'||Array.from(body).length>2000)throw failure('CONVERSATION_TEXT_INVALID');
-  if(!Array.isArray(files)||files.length>3)throw failure('CONVERSATION_TOO_MANY_PHOTOS');
+  if(!Array.isArray(files)||files.length>MAX_PHOTOS)throw failure('CONVERSATION_TOO_MANY_PHOTOS');
   if(eventType!=='message'&&(scope!=='market'||visibility!=='internal'||files.length))throw failure('CONVERSATION_EVENT_FORBIDDEN',403);
   if(eventType==='message'&&!body.trim()&&!files.length)throw failure('CONVERSATION_MESSAGE_EMPTY');
   const photos=new Map();
@@ -112,4 +113,4 @@ async function setRetention(q,{requestId,reopening=false}){
     FROM conversation_messages m JOIN client_requests r ON r.id=m.subject_id
     WHERE a.message_id=m.id AND r.id=$1`,[requestId]);
 }
-module.exports={append,list,attachment,purgeExpired,prepare,setRetention};
+module.exports={MAX_PHOTOS,append,list,attachment,purgeExpired,prepare,setRetention};

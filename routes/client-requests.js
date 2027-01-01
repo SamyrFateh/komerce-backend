@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated client, market agent or Hub actor
  * @outputs       authorized private dossier, message, attachment
- * @depends       middleware/auth.js, middleware/require-verified-identity.js, middleware/rate-limit.js, middleware/upload.js, services/market-delegation-client-request-service.js, services/signal-service.js, services/client-notification-service.js
+ * @depends       middleware/auth.js, middleware/require-verified-identity.js, middleware/rate-limit.js, middleware/upload.js, services/market-delegation-client-request-service.js, services/conversation-service.js, services/signal-service.js, services/client-notification-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       none
  * @db-write      none
@@ -27,6 +27,7 @@ const {authenticate,requireRole}=require('../middleware/auth');
 const {requireVerifiedIdentityForCheckout}=require('../middleware/require-verified-identity');
 const {clientRequestLimiter}=require('../middleware/rate-limit');
 const {validateMagicBytes}=require('../middleware/upload');
+const {MAX_PHOTOS}=require('../services/conversation-service');
 const requestService=require('../services/market-delegation-client-request-service');
 const {upsertSignal,resolveSignalForEntity}=require('../services/signal-service');
 const {emitClientRequestReply}=require('../services/client-notification-service');
@@ -35,10 +36,10 @@ const clientAuth=[authenticate,requireVerifiedIdentityForCheckout,requireRole(['
 const hubAuth=[authenticate,requireRole(['admin','agent_hub'])];
 const marketAuth=[authenticate];
 const formats=new Set(['.jpg','.jpeg','.png','.webp']);
-const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:3,fields:8,fieldSize:10000,parts:12},fileFilter(_req,file,cb){
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:MAX_PHOTOS,fields:8,fieldSize:10000,parts:MAX_PHOTOS+9},fileFilter(_req,file,cb){
   if(!formats.has(path.extname(file.originalname).toLowerCase()))return cb(Object.assign(new Error('CONVERSATION_IMAGE_INVALID'),{status:415,code:'CONVERSATION_IMAGE_INVALID'}));
   cb(null,true);
-}}).array('photos',3);
+}}).array('photos',MAX_PHOTOS);
 function photoUpload(req,res,next){
   upload(req,res,err=>{
     if(err instanceof multer.MulterError)return res.status(400).json({code:'CONVERSATION_UPLOAD_LIMIT',error:'Limite de pièces jointes dépassée.'});

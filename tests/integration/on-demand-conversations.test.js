@@ -70,17 +70,25 @@ test('private dossier lifecycle and cross-market/client/Hub isolation on real Po
   await svc.share(q,{actor:agent,market:m.code,ref,shared:false});
   await expect(svc.read(q,as(hub,'hub'))).rejects.toMatchObject({status:404});
   await expect(svc.attachment(q,{...as(hub,'hub'),attachmentId:internalPhoto})).rejects.toMatchObject({status:404});
+  // Six photos distinctes en un seul envoi, chacune relisible par le client et son marché.
+  const {deflateSync,crc32}=require('node:zlib');
+  const chunk=(type,data)=>{const body=Buffer.concat([Buffer.from(type),data]),size=Buffer.alloc(4),sum=Buffer.alloc(4);size.writeUInt32BE(data.length);sum.writeUInt32BE(crc32(body)>>>0);return Buffer.concat([size,body,sum])};
+  const pixel=v=>Buffer.concat([PNG.subarray(0,8),chunk('IHDR',Buffer.from([0,0,0,1,0,0,0,1,8,0,0,0,0])),chunk('IDAT',deflateSync(Buffer.from([0,v]))),chunk('IEND',Buffer.alloc(0))]);
+  const six=[10,50,90,130,170,210].map(v=>({buffer:pixel(v),mimetype:'image/png',detectedMimeType:'image/png'}));
+  const many=await svc.post(q,{...as(owner,'client'),visibility:'client',body:'',files:six});
+  expect(many.message.attachments).toHaveLength(6);
+  for(const x of many.message.attachments)expect((await svc.attachment(q,{...as(agent,'market'),attachmentId:x.id})).mime).toBe('image/png');
   await svc.transition(q,{actor:agent,market:m.code,ref,target:'closed',reason:'Terminé'});
   await expect(svc.post(q,{...as(owner,'client'),visibility:'client',body:'denied'})).rejects.toMatchObject({status:409});
   await expect(svc.post(q,{...as(agent,'market'),visibility:'client',body:'denied'})).rejects.toMatchObject({status:409});
   const retention=await q.query("SELECT a.purge_after=r.closed_at+interval '180 days' AS ok FROM conversation_attachments a JOIN conversation_messages c ON c.id=a.message_id JOIN client_requests r ON r.id=c.subject_id WHERE r.id=$1",[requestId]);
-  expect(retention.rows).toHaveLength(2);
+  expect(retention.rows).toHaveLength(8);
   expect(retention.rows.every(r=>r.ok)).toBe(true);
   // Deterministic regression: JS Date cannot round-trip this microsecond value.
   await q.query("UPDATE client_requests SET closed_at='2026-11-28 12:00:00.123456+00'::timestamptz WHERE id=$1",[requestId]);
   await conv.setRetention(q,{requestId});
   const exact=await q.query("SELECT a.purge_after=r.closed_at+interval '180 days' AS ok FROM conversation_attachments a JOIN conversation_messages c ON c.id=a.message_id JOIN client_requests r ON r.id=c.subject_id WHERE r.id=$1",[requestId]);
-  expect(exact.rows).toHaveLength(2);
+  expect(exact.rows).toHaveLength(8);
   expect(exact.rows.every(r=>r.ok)).toBe(true);
   await svc.transition(q,{actor:agent,market:m.code,ref,target:'in_progress'});
   const reopened=await q.query('SELECT purge_after FROM conversation_attachments WHERE id=ANY($1::uuid[])',[[clientPhoto,internalPhoto]]);

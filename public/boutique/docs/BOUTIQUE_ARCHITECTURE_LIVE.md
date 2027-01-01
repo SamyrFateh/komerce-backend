@@ -29,7 +29,7 @@
 | `hero-ultra-mobile.css` | 122 | base.css |
 | `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
-| `komerce.css` | 362 | components.css |
+| `komerce.css` | 381 | components.css |
 | `layout.css` | 1275 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 81 | components.css |
@@ -48,7 +48,7 @@
 | `modal-suggestion-card-polish.css` | 26 | components.css |
 | `modal-suggestion-filter.css` | 22 | components.css |
 | `notifications.css` | 51 | components.css |
-| `on-demand.css` | 67 | components.css |
+| `on-demand.css` | 80 | components.css |
 | `paypal.css` | 102 | components.css |
 | `product-image-loading.css` | 102 | components.css |
 | `products.css` | 1104 | components.css |
@@ -71,8 +71,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=309
  2. /boutique/css/dist/critical-home.css?v=21
- 3. /boutique/css/dist/components.css?v=766
- 4. /boutique/css/dist/components.css?v=766
+ 3. /boutique/css/dist/components.css?v=771
+ 4. /boutique/css/dist/components.css?v=771
  5. /boutique/css/dist/desktop.css?v=172
 ```
 
