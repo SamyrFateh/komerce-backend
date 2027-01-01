@@ -1,7 +1,7 @@
 /** @test-kind unit @test-runner jest @test-requires none */
 'use strict';
 const { run, CLIENTS, emailOf } = require('../../scripts/recette/client-recette-provision');
-const { isG6BuyerName, isGuidedBuyerName, verifyMarkedG6Buyer, findMarkedG6BuyerByPhone } = require('../../services/g6-staging-buyer-identity-guard');
+const { isG6BuyerName, isGuidedBuyerName, guidedOnlineTestPayment, verifyMarkedG6Buyer, findMarkedG6BuyerByPhone } = require('../../services/g6-staging-buyer-identity-guard');
 const env = { KOMERCE_ENV: 'staging', DATABASE_URL: 'postgresql://u:p@db.test:5432/staging', STAGING_BASE_URL: 'https://staging.test',
   EXPECTED_RAILWAY_ENVIRONMENT: 'staging', KOMERCE_STAGING_RESET_DB_PIN: 'db.test:5432/staging', KOMERCE_STAGING_E2E_PROVISION_ACK: 'PROVISION-STAGING-E2E' };
 const user = { id: 'u1', role: 'client', email: 'recette-client-cg@komerce.co' };
@@ -18,6 +18,15 @@ function harness(existing = []) {
   const users = { createAdminUser: jest.fn(async () => ({ rows: [{ id: 'new' }] })) };
   return { sql, users, args: { db: { getClient: async () => client }, users, bcrypt: { hash: async () => 'hash' }, guard: async () => ({ confirmed: true }) } };
 }
+
+test('paiement en ligne du client guidé : staging et prestataire en mode test, jamais en réel ni pour un autre client', () => {
+  const env = { KOMERCE_ENV: 'staging', STRIPE_SECRET_KEY: 'sk_test_x', PAYPAL_ENV: 'sandbox' }, other = { ...user, email: 'x' + user.email };
+  const allowed = (e, u = user) => ['stripe_eur', 'paypal_eur', 'autre'].map(mode => guidedOnlineTestPayment(u, mode, e));
+  expect(allowed(env)).toEqual([true, true, false]);
+  expect(allowed({ ...env, STRIPE_SECRET_KEY: 'sk_live_x', PAYPAL_ENV: 'production' })).toEqual([false, false, false]);
+  expect(allowed({ ...env, KOMERCE_ENV: 'production' })).toEqual([false, false, false]);
+  expect(allowed(env, other)).toEqual([false, false, false]);
+});
 
 test('client guidé : nom exact, rôle client, marqueur en base et staging seulement', async () => {
   expect(CLIENTS.map(c => emailOf(c.market))).toEqual(['recette-client-km@komerce.co', 'recette-client-cm@komerce.co', 'recette-client-cg@komerce.co']);
