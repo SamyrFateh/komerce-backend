@@ -63,6 +63,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-desktop-upgrade.js` | 3 | 4 | 0/0 | Side-cart desktop |
 | `b-modal-suggestions.js` | 6 | 0 | 3/2 | Modal produit |
 | `b-favs.js` | 5 | 0 | 1/0 | Carte produit, Grille produits, Bottom-nav mobile, Section catalogue |
+| `b-on-demand.js` | 4 | 1 | 2/0 | Carte produit, Grille produits |
 | `b-paypal.js` | 5 | 0 | 0/0 | — |
 | `b-home-premium-v1.js` | 4 | 0 | 2/0 | Hero, Chips catégories |
 | `b-modal-discovery-detail.js` | 4 | 0 | 2/0 | Modal produit |
@@ -72,7 +73,6 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `local-stock-badge.js` | 4 | 0 | 0/0 | — |
 | `b-catalog-desktop-enhancers.js` | 0 | 3 | 1/0 | Header, Chips catégories |
 | `b-modal-cart.js` | 1 | 2 | 3/1 | Modal produit |
-| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit, Grille produits |
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
 | `b-pdp-draft-preview.js` | 3 | 0 | 1/0 | Modal produit, Side-cart desktop |
