@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T16:18:18.765Z",
+  "generatedAt": "2027-01-01T16:59:48.441Z",
   "summary": {
     "modules": 117,
     "withHeader": 117,
@@ -885,7 +885,9 @@
         "b-passkey-step-up",
         "b-on-demand"
       ],
-      "bodyClasses": [],
+      "bodyClasses": [
+        "k-kmc-account"
+      ],
       "emitCalls": [
         {
           "name": "komerce:show",
@@ -5446,6 +5448,9 @@
         "b-identity",
         "b-passkey-enrollment",
         "b-passkey-login"
+      ],
+      "k-kmc-account": [
+        "b-komerce"
       ],
       "modal-open": [
         "b-modal-core"

@@ -137,6 +137,8 @@ function ensureShell() {
 function showSpace(space, view = document.getElementById('k-komerce-view')) {
   if (!view) return;
   view.dataset.space = space;
+  // Observé par b-back.js ; sur ordinateur les deux espaces sont visibles, il n'y a rien à quitter.
+  document.body.classList.toggle('k-kmc-account', space === 'account' && Boolean(window.matchMedia?.('(max-width: 899px)').matches));
   view.querySelectorAll('[data-kmc-space]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.kmcSpace === space)));
 }
 
@@ -701,6 +703,7 @@ export async function openMonKomerce({ focus = null } = {}) {
   // 1. Monter et afficher le shell sans provoquer d'effet de bord d'authentification.
   const el = ensureShell();
   el.classList.add('show');
+  showSpace(focus === 'wallet' ? 'account' : 'requests');
 
   // 2. Synchroniser la navigation (b-nav.js écoute 'komerce:show').
   bus.emit('komerce:show');

@@ -279,12 +279,13 @@ test('retour à la boutique explicite visible sur les vues secondaires', () => {
   const shell = document.createElement('div');
   shell.id = 'k-secondary-home';
   shell.hidden = true;
-  shell.innerHTML = '<button id="k-secondary-home-btn">Retour à la boutique</button>';
+  shell.innerHTML = '<button id="k-secondary-home-btn">Retour à la boutique</button><h2 id="k-secondary-title"></h2>';
   document.getElementById('boutique-test-root').appendChild(shell);
   setupBnav();
   for (const tab of ['track', 'fav', 'shares']) {
     document.querySelector('[data-tab="' + tab + '"]').click();
     expect(shell.hidden).toBe(false);
+    expect(shell.querySelector('h2').textContent).toBe({ track: 'Mes commandes', fav: 'Mes favoris', shares: 'Mes partages' }[tab]);
     shell.querySelector('button').click();
     expect(shell.hidden).toBe(true);
     expect(document.body.classList.contains('k-view-shop')).toBe(true);
