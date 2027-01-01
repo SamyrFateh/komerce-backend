@@ -42,7 +42,7 @@ E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 | `logistics` | feature / feature | production | 104 | 20/32 | autre:6 e2e-api:6 integration:22 unit:108 | `PROVEN` | 12/32 invariant(s) non exécutable(s). |
 | `loyalty` | feature / feature | production | 12 | 0/2 | integration:1 unit:5 | `PARTIAL` | Aucun E2E fonctionnel possédé. 2/2 invariant(s) non exécutable(s). |
 | `purchasing` | feature / feature | production | 45 | 48/54 | e2e-api:2 integration:19 unit:89 | `PROVEN` | 6/54 invariant(s) non exécutable(s). |
-| `refunds` | feature / feature | production | 0 | 17/19 | autre:1 e2e-api:10 integration:1 unit:18 | `PROVEN` | 2/19 invariant(s) non exécutable(s). |
+| `refunds` | feature / feature | production | 0 | 17/19 | autre:2 e2e-api:10 integration:2 unit:18 | `PROVEN` | 2/19 invariant(s) non exécutable(s). |
 | `unsold-resolution` | feature / feature | production | 7 | 2/4 | autre:1 e2e-api:1 unit:2 | `PROVEN` | Aucune preuve traversant les couches réelles (unitaire seul). 2/4 invariant(s) non exécutable(s). |
 | `wallet` | feature / feature | production | 9 | 1/2 | e2e-api:2 integration:1 invariant:1 unit:3 | `PROVEN` | 1/2 invariant(s) non exécutable(s). |
 
@@ -51,7 +51,7 @@ E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 | Feature | Nature | Cycle | Routes | Invariants (exéc./décl.) | Preuves exécutables | Couverture | Gap |
 |---|---|---|---|---|---|---|---|
 | `business-rules` | feature / transversal | production | 5 | 0/3 | integration:1 unit:2 | `PARTIAL` | Aucun E2E fonctionnel possédé. 3/3 invariant(s) non exécutable(s). |
-| `dashboard` | feature / transversal | production | 217 | 18/34 | autre:53 e2e-api:2 integration:7 unit:251 | `PROVEN` | 16/34 invariant(s) non exécutable(s). |
+| `dashboard` | feature / transversal | production | 217 | 18/34 | autre:53 e2e-api:2 integration:7 unit:250 | `PROVEN` | 16/34 invariant(s) non exécutable(s). |
 | `decision-signals` | capability | staging | 9 | 0/8 | unit:15 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 8/8 invariant(s) non exécutable(s). |
 | `documents` | feature / feature | production | 12 | 0/7 | e2e-api:1 integration:3 unit:18 | `PROVEN` | 7/7 invariant(s) non exécutable(s). |
 | `economic-engine` | feature / feature | production | 159 | 0/11 | integration:14 unit:110 | `PARTIAL` | Aucun E2E fonctionnel possédé. 11/11 invariant(s) non exécutable(s). |
