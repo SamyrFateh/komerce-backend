@@ -1981,3 +1981,8 @@ html[data-v44-physical-post="relay"] #app :is(input:not([type="hidden"], [type="
 [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-var-stock :is(td,thead th){text-align:center}
 [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-var-stock input{width:100%;min-width:44px;box-sizing:border-box;text-align:center}
 [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-var .is-error{color:#9a3412;font-weight:600}
+/* Fiches commencées : reprendre là où l'on s'est arrêté. */
+[data-v44-to-validate] .tv-started:not([hidden]){display:grid;gap:8px;margin:0 0 14px;padding:12px 14px;border:1px solid #2a7a3e;border-radius:8px;background:#edf7ef}
+[data-v44-to-validate] .tv-started-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+[data-v44-to-validate] .tv-started-row>span{flex:1 1 200px;font-weight:600}
+[data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-sheet-footer .tv-status.is-error{flex:1 1 100%;padding:10px 12px;border:1px solid #9d2f2b;border-radius:8px;background:#fdf0ef;color:#9d2f2b;font-size:14px}

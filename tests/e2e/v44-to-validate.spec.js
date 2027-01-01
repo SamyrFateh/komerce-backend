@@ -190,6 +190,53 @@ test('Variantes : liste collée, tailles par couleur, photos rangées, vidéo d�
   expect([videoUrl, video.video]).toEqual(['admin/workspaces/catalog/to-validate/KPR-NEUF/video', ['demo.mp4']]);
 });
 
+test('Rien ne se perd : brouillon toujours proposé, ce qui manque est dit, la fiche se reprend en entier', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('http://fiche.test/**', r => r.fulfill({ contentType: 'text/html', body: '<main></main>' }));
+  await page.goto('http://fiche.test/');
+  const answers = { '/product-sheet/form': { currencies: ['AED', 'EUR'], shelves: [{ category: 'maison', category_label: 'Maison', subcategory: 'deco', label: 'Déco' }], suppliers: [{ id: 's1', name: 'Deira', used: true, currency: 'AED' }, { id: 's2', name: 'Souk', used: true, currency: 'AED' }] }, '/product-sheet': { ok: true, result: { status: 'TO_APPROVE', product_ref: 'KPR-NEUF' } }, '/to-validate?view=todo': { counts: { todo: 0, done: 0 }, items: [] } };
+  await open(page, answers, 'mount');
+  const draft = page.getByRole('button', { name: 'Enregistrer le brouillon' }), create = page.getByRole('button', { name: 'Créer la fiche' });
+  await page.locator('[data-geste="fiche.creer"]').click();
+  await page.getByLabel('Nom commercial').fill('Kasaka');
+  await page.locator('select[name=shelf]').selectOption('maison|deco');
+  await page.locator('[data-files=photos]').setInputFiles([image('kasaka-bordeaux.png'), image('vue.png')]);
+  await page.locator('[data-files=video]').setInputFiles([{ name: 'demo.mp4', mimeType: 'video/mp4', buffer: Buffer.from('x') }]);
+  await rubrique(page, 'Variantes');
+  await page.getByLabel('Ajouter ou coller').fill('Bordeaux'); await page.getByRole('button', { name: 'Ranger' }).click();
+  await page.getByLabel('Pièces Bordeaux', { exact: true }).fill('4');
+  await rubrique(page, 'Fournisseur'); await page.getByLabel('Acheté à').selectOption('s2');
+  // Le cas réel du 01/01/2027 : des pièces saisies, sans prix ni facture.
+  await create.click();
+  await expect(page.locator('.tv-sheet-footer .tv-status')).toHaveText('Il manque : le prix d’achat, la facture ou le reçu. Votre saisie est gardée.');
+  await expect(page.getByLabel(/Prix d’achat, une pièce/)).toBeFocused();
+  expect(await page.evaluate(() => window.sent)).toBeUndefined();
+  await draft.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.tv-started')).toContainText('Kasaka');
+  // Même après avoir rechargé la page.
+  await page.goto('http://fiche.test/'); await open(page, answers, 'mount');
+  await page.getByRole('button', { name: 'Reprendre Kasaka' }).click();
+  await expect(page.getByLabel('Nom commercial')).toHaveValue('Kasaka');
+  await expect(page.locator('select[name=shelf]')).toHaveValue('maison|deco');
+  await expect(page.getByText(/Vidéo prête : demo.mp4/)).toHaveCount(1);
+  await rubrique(page, 'Variantes');
+  await expect(page.getByLabel('Pièces Bordeaux', { exact: true })).toHaveValue('4');
+  await expect(page.locator('[data-variant-row="Bordeaux"] .tv-var-photo')).toHaveCount(1);
+  await rubrique(page, 'Fournisseur'); await expect(page.getByLabel('Acheté à')).toHaveValue('s2');
+  await page.getByLabel(/Prix d’achat, une pièce/).fill('45'); await page.getByLabel('N° de facture ou de reçu').fill('R-1');
+  await create.click();
+  await expect(page.getByText(/Fiche créée/)).toBeVisible();
+  const sent = await page.evaluate(() => window.sent);
+  expect(sent.video || sent.photos).toBeTruthy();
+  await expect(page.locator('.tv-started')).toBeHidden();
+  // Fermer par la croix garde aussi, sans question ; supprimer demande confirmation.
+  await page.locator('[data-geste="fiche.creer"]').click(); await page.getByLabel('Nom commercial').fill('Panier'); await page.locator('.tv-sheet-dialog .tv-back').click();
+  await expect(page.locator('.tv-started')).toContainText('Panier');
+  page.once('dialog', d => d.accept()); await page.getByRole('button', { name: 'Supprimer Panier' }).click();
+  await expect(page.locator('.tv-started')).toBeHidden();
+});
+
 test('Brouillon local : même fiche, sans achat ni facture', async ({page})=>{
   await open(page,{'local-products/form':FORM,'local-products/suggest':{shelf:{category:'maison',subcategory:'deco',origin:'glossaire'},facts:[pic]},'price_state=undecided':{ready_to_sell:{pagination:{total:0},items:[]}},'local-products/review':{counts:{todo:1},items:[{product_ref:'KPR-DRAFT',name:'Panier'}]},'local-products':{ok:true,result:{status:'TO_APPROVE',draft_only:true,product_ref:'KPR-DRAFT'}}},'mountMarket');
   await page.getByRole('button',{name:'+ Produit local'}).click();

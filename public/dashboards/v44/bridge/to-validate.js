@@ -50,7 +50,7 @@
  // Le poste Direction est un poste ordinateur ; le responsable, lui, crée et publie au téléphone.
  function markFiche(sheet,el,{mobile=false}={}){sheet.dialog.dataset.ficheV3a='';if(mobile){sheet.dialog.dataset.ficheMobile='';return;}const gate=el('p','La fiche universelle est disponible dans le back-office sur ordinateur.',sheet.dialog,'tv-v3a-desktop-only');gate.setAttribute('role','status');sheet.dialog.insertBefore(gate,sheet.content);}
  function focusSheet(card,win){win.requestAnimationFrame(()=>{const dialog=card.closest('.tv-sheet-dialog');if(!dialog?.isConnected)return;if(!dialog.open)dialog.showModal();dialog.querySelector('.tv-sheet-content').scrollTop=0;dialog.querySelector('.tv-back').focus({preventScroll:true});});}
- function mirrorStatus(body,status,text,bad){status.textContent=text;status.classList.toggle('is-error',bad);const n=body.querySelector('.tv-sheet-dialog .tv-status');if(n){n.textContent=text;n.classList.toggle('is-error',bad);}}
+ function mirrorStatus(body,status,text,bad){status.textContent=text;status.classList.toggle('is-error',bad);const n=body.querySelector('.tv-sheet-dialog .tv-sheet-footer .tv-status');if(n){n.textContent=text;n.classList.toggle('is-error',bad);}}
  // Rubriques de la saisie : une à la fois, sans dépliant. Un bloc '*' reste toujours visible.
  const RUBRIQUES={produit:['Produit','fiche.rubrique-produit'],photos:['Photos','fiche.rubrique-photos'],variantes:['Variantes','fiche.rubrique-variantes'],prix:['Prix','fiche.rubrique-prix'],fournisseur:['Fournisseur','fiche.rubrique-fournisseur'],logistique:['Logistique','fiche.rubrique-logistique']};
  function rubriques(editor,{el,btn}){
@@ -276,7 +276,7 @@
    btn(detailed?'Masquer prix et références':'Prix ou référence par variante',sheet,()=>{detailed=!detailed;paint();});
   }
   paint();
-  return {repaint:change,hand:(entry,name)=>byHand.set(entry,name),
+  return {repaint:change,hand:(entry,name)=>byHand.set(entry,name),handOf:entry=>byHand.has(entry)?byHand.get(entry):null,state:()=>JSON.parse(JSON.stringify(model)),load:saved=>{model=saved;change();},
    list:()=>variantCombos(model).map(c=>({...c,...(model.data[c.key]||{})})),
    photo:entry=>{const name=photoOf(entry);return name&&variantCombos(model).some(c=>c.options[model.axis]===name)?name:'';},
    preview:images=>{const combos=variantCombos(model),axes=[...new Set(combos.flatMap(c=>Object.keys(c.options)))];
@@ -284,12 +284,37 @@
      images:images.map(x=>({...x,...(x.choice?{option_values:{[model.axis]:x.choice}}:{})}))};}};
  }
  /**
+  * Fiches commencées, gardées dans ce navigateur : textes, variantes, photos, justificatifs et vidéo.
+  * Rien n'est exigé pour garder ; rien ne part au serveur avant que la personne enregistre.
+  */
+ const drafts={
+  open(win){return new Promise((ok,no)=>{if(!win.indexedDB)return no(Error('stockage indisponible'));const q=win.indexedDB.open('komerce-fiches',1);q.onupgradeneeded=()=>{q.result.createObjectStore('fiches',{keyPath:'id'});q.result.createObjectStore('fichiers',{keyPath:'cle'});};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});},
+  async run(win,mode,work){const db=await this.open(win);try{return await new Promise((ok,no)=>{const t=db.transaction(['fiches','fichiers'],mode),out=work(t.objectStore('fiches'),t.objectStore('fichiers'));t.oncomplete=()=>ok(out&&'result' in out?out.result:undefined);t.onerror=t.onabort=()=>no(t.error||Error('enregistrement refusé'));});}finally{db.close();}},
+  // Un fichier n'est écrit qu'une fois : la frappe ne recopie ni photos ni vidéo.
+  async save(win,record,files,written){const fresh=files.filter(x=>written.get(x.cle)!==x.file),keep=new Set(files.map(x=>x.cle)),gone=[...written.keys()].filter(k=>!keep.has(k));
+   await this.run(win,'readwrite',(a,b)=>{for(const x of fresh)b.put({cle:record.id+'/'+x.cle,file:x.file});for(const k of gone)b.delete(record.id+'/'+k);a.put(record);});
+   for(const x of fresh)written.set(x.cle,x.file);for(const k of gone)written.delete(k);},
+  async list(win,base){return ((await this.run(win,'readonly',a=>a.getAll()))||[]).filter(x=>x.base===base).sort((a,b)=>b.at-a.at);},
+  range:(win,id)=>win.IDBKeyRange.bound(id+'/',id+'/\uffff'),
+  async files(win,id){return new Map(((await this.run(win,'readonly',(a,b)=>b.getAll(this.range(win,id))))||[]).map(x=>[x.cle.slice(id.length+1),x.file]));},
+  remove(win,id){return this.run(win,'readwrite',(a,b)=>{a.delete(id);b.delete(this.range(win,id));});}
+ };
+ /** Bandeau au-dessus de la liste : reprendre ou supprimer une fiche commencée. */
+ async function drawStarted(box,base,resume,{el,btn,win}){
+  const found=await drafts.list(win,base).catch(()=>[]);box.replaceChildren();box.hidden=!found.length;box.className='tv-started';if(!found.length)return;
+  el('strong',found.length>1?'Fiches commencées':'Fiche commencée',box);
+  for(const x of found){const line=el('div',null,box,'tv-started-row');el('span',(x.fields?.name||'Sans nom')+' · '+new Date(x.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(x.photos?.length?' · '+x.photos.length+(x.photos.length>1?' photos':' photo'):''),line);
+   btn('Reprendre',line,async()=>{try{resume({...x,files:await drafts.files(win,x.id)});}catch{el('small','Cette fiche ne peut pas être relue.',line);}},'is-primary').setAttribute('aria-label','Reprendre '+(x.fields?.name||'la fiche sans nom'));
+   btn('Supprimer',line,async()=>{if(!win.confirm('Supprimer définitivement cette fiche commencée ?'))return;await drafts.remove(win,x.id).catch(()=>{});void drawStarted(box,base,resume,{el,btn,win});}).setAttribute('aria-label','Supprimer '+(x.fields?.name||'la fiche sans nom'));}
+  el('small','Gardées dans ce navigateur, sur cet ordinateur.',box,'tv-note');
+ }
+ /**
   * Nouvelle fiche, la même pour la Direction et le responsable : seulement ce que la personne est seule à savoir.
   * Référence, codes SKU, langue, description, douane et poids sont remplis ou laissés inconnus par le serveur.
   */
- function drawNewSheet(body,{el,btn,icon,call,win,form,base,local,submitUrl,reviewUrl,say,onDone,onBack}){
+ function drawNewSheet(body,{el,btn,icon,call,win,form,base,local,submitUrl,reviewUrl,say,onDone,onBack,resume=null}){
   body.replaceChildren();let send,refreshPreview=()=>{},processing=0,dirty=false,disposed=false;
-  const sheet=sheetHeader(body,local?'Nouveau produit local':'Nouveau produit Hub','',()=>{if(!send?.disabled&&(!dirty||win.confirm('Fermer la fiche non enregistrée ?')))onBack?.();},{el,btn});
+  const sheet=sheetHeader(body,local?'Nouveau produit local':'Nouveau produit Hub','',()=>{if(!send?.disabled)void leave();},{el,btn});
   const card=el('form',null,sheet.content,'tv-card tv-fiche-v3a');card.id='tv-new-sheet-form';card.noValidate=true;markFiche(sheet,el,{mobile:local});
   const editor=el('section',null,card,'tv-sheet tv-v3a-editor'),preview=el('section',null,card,'tv-photos tv-v3a-preview');
   editor.dataset.fichePane='editor';preview.dataset.fichePane='preview';
@@ -359,11 +384,33 @@
   parts.take('logistique');parts.ready(checks);
   refreshPreview=previewSheet(preview,()=>({name:name.value,description:description.value,category:shelf.value?shelf.selectedOptions[0]?.textContent:'',...variants.preview(photos.map(x=>({id:x.id,url:imageUrls.get(x),choice:variants.photo(x)}))),facts:currentFacts,video:video.value.trim()}),{el,btn,win});
   const purchaseEntered=()=>Boolean(buy.value.trim()||(!variants.list().length&&count.value.trim())||variants.list().some(v=>v.pieces||v.price)||ref.value.trim()||proofs.length);
-  const actions=el('div',null,sheet.footer,'tv-actions');send=el('button','Enregistrer le brouillon',actions,'is-primary');send.type='submit';send.dataset.geste='fiche.creer-enregistrer';send.setAttribute('form',card.id);
-  const sync=()=>{send.textContent=purchaseEntered()?(local?'Créer le produit local':'Créer la fiche'):'Enregistrer le brouillon';checks.textContent=[!name.value.trim()?'Nom commercial manquant':null,!shelf.value?'Rayon manquant':null,!photos.length?'Photo manquante':null,!(seller?.value||vendor.value.trim())?'Fournisseur manquant':null].filter(Boolean).join(' · ')||'Informations principales renseignées. Contrôles serveur à l’enregistrement.';refreshPreview();};
-  card.addEventListener('input',()=>{dirty=true;sync();});card.addEventListener('change',()=>{dirty=true;sync();});card.addEventListener('click',()=>win.queueMicrotask(sync));sync();focusSheet(card,win);
-  const removal=new win.MutationObserver(()=>{if(!card.isConnected){disposed=true;removal.disconnect();win.clearTimeout(timer);imageUrls.clear();photos.length=0;}});removal.observe(doc.body,{childList:true,subtree:true});
-  card.addEventListener('submit',async event=>{event.preventDefault();if(send.disabled||processing||(!local&&!win.matchMedia('(min-width:980px)').matches))return;send.disabled=true;say('Envoi…');try{
+  const actions=el('div',null,sheet.footer,'tv-actions'),later=btn(['Enregistrer le brouillon','fiche.garder-brouillon'],actions,async()=>{if(later.disabled||saving)return;later.disabled=true;try{await queued;}finally{later.disabled=false;}
+   // Essentiel présent et aucun achat commencé : brouillon sur le serveur. Sinon, tout est gardé ici, tel quel.
+   if(!purchaseEntered()&&!lacking().length)card.requestSubmit();else await leave();});let saving=false;send=el('button','Créer la fiche',actions,'is-primary');send.type='submit';send.dataset.geste='fiche.creer-enregistrer';send.setAttribute('form',card.id);
+  // Ce qui manque, avec l'endroit où le saisir. Le serveur refait ses propres contrôles.
+  const lacking=()=>{const buying=purchaseEntered(),lines=variants.list();return [[name.value.trim().length>=2,'le nom commercial','produit',name],[shelf.value,'le rayon','produit',shelf],[photos.length,'une photo','photos',photoMore],[seller?.value||vendor.value.trim(),'le fournisseur','fournisseur',seller||vendor],
+   ...(buying?[[amountOf(buy.value),'le prix d’achat','fournisseur',buy],[lines.length?lines.every(v=>/^\d+$/.test(v.pieces||'')):/^\d+$/.test(count.value.trim()),lines.length?'les pièces de chaque variante':'le nombre de pièces',lines.length?'variantes':'fournisseur',lines.length?null:count],[ref.value.trim()||proofs.length,'la facture ou le reçu','fournisseur',ref]]:[])].filter(([ok])=>!ok);};
+  const sync=()=>{const buying=purchaseEntered(),gaps=lacking();send.textContent=local?'Créer le produit local':'Créer la fiche';send.hidden=!buying;later.classList.toggle('is-primary',!buying);checks.textContent=gaps.length?'À compléter : '+gaps.map(x=>x[1]).join(', ')+'.':'Informations principales renseignées. Contrôles serveur à l’enregistrement.';refreshPreview();keepSoon();};
+  const draftId=resume?.id||'fiche-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),written=new Map(resume?[...resume.files]:[]);let keepTimer=null,finished=false,keeping=Promise.resolve(true);
+  const snapshot=()=>{const fields={};for(const i of card.elements)if(i.name&&i.type!=='file')fields[i.name]=i.value;
+   return [{id:draftId,base,at:Date.now(),fields,variants:variants.state(),photos:photos.map(x=>({id:x.id,key:x.key,original:x.original,hand:variants.handOf(x)})),proofs:proofs.map((f,n)=>'p'+n),clip:Boolean(clip)},
+    [...photos.map(x=>({cle:x.id,file:x.file})),...proofs.map((file,n)=>({cle:'p'+n,file})),...(clip?[{cle:'video',file:clip}]:[])]];};
+  const keepNow=()=>{win.clearTimeout(keepTimer);keepTimer=null;if(finished||!dirty)return keeping;const [record,files]=snapshot();return keeping=keeping.then(()=>drafts.save(win,record,files,written)).then(()=>true,()=>false);};
+  const keepSoon=()=>{if(finished||!dirty||!card.isConnected)return;win.clearTimeout(keepTimer);keepTimer=win.setTimeout(keepNow,700);};
+  async function leave(){const kept=await keepNow();if(dirty&&!kept&&!win.confirm('Ce navigateur ne peut pas garder la fiche. Fermer et perdre la saisie ?'))return;const worth=dirty||resume;finished=true;onBack?.();if(worth&&kept)say('Brouillon gardé sur cet ordinateur. Touchez « Reprendre » pour finir.');}
+  card.addEventListener('input',()=>{dirty=true;sync();});card.addEventListener('change',()=>{dirty=true;sync();});card.addEventListener('click',()=>win.queueMicrotask(sync));if(resume)void restore();else sync();focusSheet(card,win);
+  async function restore(){busy(1);try{
+   for(const i of card.elements)if(i.name&&i.type!=='file'&&resume.fields[i.name]!=null){i.value=resume.fields[i.name];if(i.tagName==='SELECT'&&i.selectedIndex<0)i.value='';}
+   chosen=Boolean(shelf.value);moneyTouched=Boolean(money?.value);swap();shelfHint();
+   for(const x of resume.photos||[]){const file=resume.files.get(x.id);if(!file)continue;const url=await urlFor(file),entry={id:x.id,file,key:x.key,original:x.original};serial=Math.max(serial,Number(x.id.slice(1))||0);photos.push(entry);origKeys.add(x.key);imageUrls.set(entry,url);if(x.hand!==null)variants.hand(entry,x.hand);}
+   for(const k of resume.proofs||[])if(resume.files.get(k))proofs.push(resume.files.get(k));paintProof();if(resume.clip&&resume.files.get('video'))setVideo(resume.files.get('video'));
+   variants.load(resume.variants);paintPhotos();void suggest();
+  }catch(e){say('Une partie de la fiche n’a pas pu être relue : '+e.message,true);}finally{busy(-1);dirty=false;sync();}}
+  // Quitter la page autrement que par la croix garde aussi la saisie.
+  const removal=new win.MutationObserver(()=>{if(!card.isConnected){if(!finished)void keepNow();disposed=true;removal.disconnect();win.clearTimeout(timer);imageUrls.clear();photos.length=0;}});removal.observe(doc.body,{childList:true,subtree:true});
+  card.addEventListener('submit',async event=>{event.preventDefault();if(send.disabled||processing||(!local&&!win.matchMedia('(min-width:980px)').matches))return;
+   const gaps=lacking();if(gaps.length){say('Il manque : '+gaps.map(x=>x[1]).join(', ')+'. Votre saisie est gardée.',true);parts.show(gaps[0][2]);gaps[0][3]?.focus();void keepNow();return;}
+   saving=true;send.disabled=true;say('Envoi…');try{
     const [category,subcategory]=shelf.value.split('|'),out=new win.FormData(),put=(k,v)=>{if(v!==''&&v!=null)out.set(k,String(v));};
     if(!purchaseEntered())put('draft_only','true');put('video_url',video.value.trim());put('description',description.value.trim());put('reference',supplierRef.value.trim());put('name',name.value.trim());put('category',category);put('subcategory',subcategory);put('price',amountOf(buy.value));put('currency',money?.value||form.currencies[0]);put('proof',ref.value.trim());
     const lines=variants.list();if(lines.length)put('variants',JSON.stringify(lines.map(v=>({label:v.label,options:v.options,quantity:v.pieces?Number(v.pieces):null,price:amountOf(v.price),reference:v.reference||''}))));else put('quantity',count.value.trim()===''?null:Number(count.value));
@@ -373,8 +420,8 @@
     const res=await win.fetch(submitUrl,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:out}),answer=await res.json().catch(()=>null);if(!res.ok)throw Error(answer?.error||'Envoi refusé ('+res.status+').');
     let refusal='';if(clip&&answer.result?.product_ref){say('Envoi de la vidéo…');const form=new win.FormData();form.set('video',clip);try{const sent=await win.fetch(reviewUrl+'/'+encodeURIComponent(answer.result.product_ref)+'/video',{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:form});if(!sent.ok)throw Error((await sent.json().catch(()=>null))?.error||'refusée ('+sent.status+')');}catch(e){refusal=e.message;}}
     else if(clip)refusal='la fiche reste à compléter';
-    await onDone(answer.result);if(refusal)say('Produit enregistré, mais la vidéo n’est pas passée : '+refusal+'. Ajoutez-la depuis la fiche.',true);
-   }catch(error){say(error.message,true);send.disabled=false;}});
+    await keepNow();finished=true;await drafts.remove(win,draftId).catch(()=>{});await onDone(answer.result);if(refusal)say('Produit enregistré, mais la vidéo n’est pas passée : '+refusal+'. Ajoutez-la depuis la fiche.',true);
+   }catch(error){say(error.message+' Votre saisie est gardée.',true);send.disabled=false;saving=false;}});
  }
  // Shared compact queue; no business writes from the list.
  function scrollOwner(node){
@@ -414,16 +461,17 @@
   const {el,btn,icon,call}=kit(host,win);
   let tab='todo',queue=null,form=null,skipped=[],revision=0,registryEntry=null;const states={todo:{query:'',scroll:0},done:{query:'',scroll:0},rejected:{query:'',scroll:0},local:{query:'',scroll:0}};
   const say=(text,bad=false)=>mirrorStatus(body,status,text,bad);
-  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),body=el('div',null,host);
-  status.setAttribute('role','status');
+  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),started=el('div',null,host),body=el('div',null,host);
+  status.setAttribute('role','status');started.hidden=true;
   function drawBar(){
    // Dans le Catalogue d'un marché, le titre et le retour sont déjà au-dessus.
    bar.replaceChildren();el('h2',market?'À valider localement':'Produits',bar);const group=el('div',null,bar,'tv-tabs');
    if(onBack&&!market)btn('Retour au catalogue',group,onBack);
    for(const [key,label] of TABS.filter(([k])=>!market||k==='todo'||k==='done')){const b=btn(label+(queue?.counts?.[key]===0?'':' · '+(queue?.counts?.[key]??'…')),group,()=>{tab=key;status.textContent='';void load();});b.setAttribute('aria-pressed',String(tab===key));}
-   if(form&&!market)btn(['+ Produit Hub','fiche.creer'],group,()=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
-    drawNewSheet(body,{el,btn,icon,call,win,form,base:API+'/product-sheet',local:false,submitUrl:API+'/product-sheet',reviewUrl:API+'/to-validate',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
-     say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}});},'is-create').setAttribute('aria-pressed',String(tab==='new'));
+   const create=resume=>{++revision;tab='new';onCatalogue(false);drawBar();say('');
+    drawNewSheet(body,{resume,el,btn,icon,call,win,form,base:API+'/product-sheet',local:false,submitUrl:API+'/product-sheet',reviewUrl:API+'/to-validate',say,onBack:()=>{tab='todo';void load();},onDone:async out=>{states.todo.query='';states.todo.ref=out.product_ref||null;form=await call(API+'/product-sheet/form').catch(()=>form);tab='todo';await load();
+     say(out.status==='TO_APPROVE'?(out.draft_only?'Brouillon enregistré. Complétez la fiche et le sourcing.':'Fiche créée. Vérifiez et validez.'):'Produit gardé au Sourcing : '+out.reason);}});};
+   started.hidden=true;if(form&&!market){btn(['+ Produit Hub','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(tab==='new'));if(tab==='todo')void drawStarted(started,API+'/product-sheet',create,{el,btn,win});}
    if(!market)btn('Catalogue complet',group,()=>{++revision;tab='catalogue';drawBar();body.replaceChildren();status.textContent='';onCatalogue(true);}).setAttribute('aria-pressed',String(tab==='catalogue'));
   }
   async function load(){
@@ -694,10 +742,10 @@
  async function mountMarket(host,{market,win=root,onCatalogue=()=>{}}={}){
   const {el,btn,icon,call}=kit(host,win),MARKET='/api/market-delegation/markets/'+encodeURIComponent(market)+'/catalog/exposure';
   const LOCAL='/api/market-delegation/markets/'+encodeURIComponent(market)+'/local-products';
-  let data=null,form=null,skipped=[],full=false,revision=0,listed=false;const state={query:'',scroll:0},counts={};
+  let data=null,form=null,skipped=[],full=false,revision=0,listed=false,started=null;const state={query:'',scroll:0},counts={};
   // full : false = à publier, 'sale' = en vente, 'review' = à valider, null = création, true = catalogue complet.
   const onSale=()=>full==='sale';
-  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),body=el('div',null,host);status.setAttribute('role','status');
+  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status');started=el('div',null,host);started.hidden=true;const body=el('div',null,host);status.setAttribute('role','status');
   const say=(text,bad=false)=>mirrorStatus(body,status,text,bad);
   function drawBar(){
    bar.replaceChildren();el('h2','Produits',bar);const group=el('div',null,bar,'tv-tabs');
@@ -705,7 +753,8 @@
    btn('À publier'+(counts.undecided===0?'':' · '+(counts.undecided??'…')),group,open(false)).setAttribute('aria-pressed',String(full===false));
    btn('En vente'+(counts.decided?' · '+counts.decided:''),group,open('sale')).setAttribute('aria-pressed',String(onSale()));
    if(form)btn('À valider localement',group,()=>{++revision;full='review';drawBar();body.replaceChildren();void mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});});
-   if(form)btn(['+ Produit local','fiche.creer'],group,()=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet();},'is-create').setAttribute('aria-pressed',String(full===null));
+   const create=resume=>{++revision;full=null;onCatalogue(false);drawBar();say('');newSheet(resume);};started.hidden=true;if(form&&full!==null)void drawStarted(started,LOCAL,create,{el,btn,win});
+   if(form)btn(['+ Produit local','fiche.creer'],group,()=>create(null),'is-create').setAttribute('aria-pressed',String(full===null));
    btn('Catalogue complet',group,()=>{++revision;full=true;drawBar();body.replaceChildren();say('');onCatalogue(true);}).setAttribute('aria-pressed',String(full));
   }
   /** Première page aussitôt affichée ; les suivantes complètent la liste sans fermer une fiche ouverte. */
@@ -788,7 +837,7 @@
    void local();
    if(item.decision_state.key==='BLOCKED'){price.disabled=true;publish.disabled=true;answer.textContent='Ce produit ne peut pas encore recevoir de prix.';answer.classList.add('is-bad');}else void check();
   }
-  const newSheet=()=>drawNewSheet(body,{el,btn,icon,call,win,form,base:LOCAL,local:true,submitUrl:LOCAL,reviewUrl:LOCAL+'/review',say,onBack:()=>{full=false;void load();},onDone:async out=>{
+  const newSheet=(resume=null)=>drawNewSheet(body,{resume,el,btn,icon,call,win,form,base:LOCAL,local:true,submitUrl:LOCAL,reviewUrl:LOCAL+'/review',say,onBack:()=>{full=false;void load();},onDone:async out=>{
    form=await call(LOCAL+'/form').catch(()=>form);full=false;await load();
    if(out.status==='TO_APPROVE'){full='review';drawBar();body.replaceChildren();await mount(body,{win,localMarket:market,onBack:()=>{full=false;void load();}});say(out.draft_only?'Brouillon enregistré. Complétez la fiche et l’offre locale.':'Fiche créée. Validez-la ici, sans Direction.');}else say('Fiche à compléter : '+out.reason,true);}});
   form=await call(LOCAL+'/form').catch(()=>null);
@@ -797,7 +846,7 @@
  }
  async function mountHub(host,{win=root}={}){
   const {el,btn,icon,call}=kit(host,win),base='/api/hub-station/product-sheet',form=await call(base+'/form').catch(()=>null);if(!form)return false;
-  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),body=el('div',null,host);status.setAttribute('role','status');
+  const bar=el('div',null,host,'tv-bar'),status=el('p','',host,'tv-status'),started=el('div',null,host),body=el('div',null,host);status.setAttribute('role','status');started.hidden=true;
   const say=(t,bad=false)=>mirrorStatus(body,status,t,bad);
   let busy=false,revision=0;const state={query:'',scroll:0};
   const run=async work=>{if(busy)return;busy=true;try{await work();}catch(e){say(e.message,true);}finally{busy=false;}};
@@ -813,10 +862,12 @@
    drawPurchase(sheet.content,{el,btn,call,url:base+'/'+encodeURIComponent(item.product_ref)+'/purchase',run,say});
    focusSheet(sheet.content,win);
   }
-  btn(['+ Produit Hub','fiche.creer'],bar,()=>{if(busy)return;++revision;drawNewSheet(body,{el,btn,icon,call,win,form,base,local:false,submitUrl:base,say,onBack:()=>{body.replaceChildren();say('');},onDone:async out=>{
+  const create=(resume=null)=>{if(busy)return;++revision;started.hidden=true;drawNewSheet(body,{resume,el,btn,icon,call,win,form,base,local:false,submitUrl:base,say,onBack:()=>{body.replaceChildren();say('');void drawStarted(started,base,create,{el,btn,win});},onDone:async out=>{
+   void drawStarted(started,base,create,{el,btn,win});
    if(out.status==='TO_APPROVE'&&out.draft_only){state.query='';state.ref=out.product_ref;openPurchase({product_ref:out.product_ref});say('Brouillon enregistré. Vous pouvez compléter l’offre maintenant ou plus tard.');return;}
    body.replaceChildren();say(out.status==='TO_APPROVE'?'Fiche transmise à la Direction : '+out.product_ref:'Fiche à compléter : '+out.reason,out.status!=='TO_APPROVE');
-  }});});
+  }});};
+  btn(['+ Produit Hub','fiche.creer'],bar,()=>create());void drawStarted(started,base,create,{el,btn,win});
   btn('Offres à compléter',bar,()=>void loadPurchases());void loadPurchases();return true;
  }
  const api={mount,mountMarket,mountHub,amountOf,verdict};
