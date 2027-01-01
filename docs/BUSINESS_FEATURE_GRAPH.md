@@ -402,7 +402,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 42
 - interfaces exposed: 103
 - internal APIs: 31
-- dependencies (consumes): 21 — sourcing, supplier-connectivity, customs, documents, incident-management, infrastructure, business-rules, economic-engine, orders, local-stock, auth, dashboard, auth-identity, catalog, notifications, payments, refunds, purchasing, loyalty, market, market-delegation
+- dependencies (consumes): 22 — market-control-plane, sourcing, supplier-connectivity, customs, documents, incident-management, infrastructure, business-rules, economic-engine, orders, local-stock, auth, dashboard, auth-identity, catalog, notifications, payments, refunds, purchasing, loyalty, market, market-delegation
 - consumers: 22 — auth-identity, catalog, customs, dashboard, documents, economic-engine, incident-management, infrastructure, inventory, local-stock, market-control-plane, market-delegation, notifications, orders, payments, platform-ops, purchasing, recommendations, refunds, sourcing, admin-dashboard, decision-signals
 
 ### loyalty _(business-feature)_
@@ -464,7 +464,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - interfaces exposed: 17
 - internal APIs: 11
 - dependencies (consumes): 14 — orders, market, market-delegation, payments, logistics, dashboard, catalog, decision-signals, market-autonomy, economic-engine, sourcing, auth-identity, auth, infrastructure
-- consumers: 3 — dashboard, economic-engine, market-delegation
+- consumers: 6 — dashboard, economic-engine, logistics, market-delegation, payments, refunds
 
 ### market-delegation _(business-feature)_
 
@@ -548,7 +548,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 14
 - interfaces exposed: 30
 - internal APIs: 0
-- dependencies (consumes): 15 — auth-identity, incident-management, infrastructure, platform-ops, auth, refunds, documents, notifications, business-rules, orders, market, logistics, loyalty, purchasing, market-delegation
+- dependencies (consumes): 16 — market-control-plane, auth-identity, incident-management, infrastructure, platform-ops, auth, refunds, documents, notifications, business-rules, orders, market, logistics, loyalty, purchasing, market-delegation
 - consumers: 9 — dashboard, infrastructure, logistics, market-control-plane, market-delegation, orders, refunds, admin-dashboard, decision-signals
 
 ### platform _(frontend-transversal)_
@@ -643,7 +643,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 7
 - interfaces exposed: 0
 - internal APIs: 1
-- dependencies (consumes): 12 — market, infrastructure, orders, logistics, payments, wallet, documents, notifications, economic-engine, catalog, incident-management, purchasing
+- dependencies (consumes): 13 — market-control-plane, market, infrastructure, orders, logistics, payments, wallet, documents, notifications, economic-engine, catalog, incident-management, purchasing
 - consumers: 6 — dashboard, documents, economic-engine, logistics, orders, payments
 
 ### settlement _(business-feature)_
@@ -2465,6 +2465,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | local-stock | market (`market`) | ✔ |
 | local-stock | logistics (`logistics`) | ✔ |
 | local-stock | infrastructure (`infrastructure`) | ✔ |
+| logistics | market-control-plane (`market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)`) | ✔ |
 | logistics | sourcing (`sourcing (global-task-leases consomme le scope fournisseur canonique loadScope pour une réservation ; sans autorité de qualification propre)`) | ✔ |
 | logistics | supplier-connectivity (`supplier-connectivity (lecture de remotePreflightRequirement pour afficher les canaux d’achat éligibles dans le dossier Hub, sans appel fournisseur)`) | ✔ |
 | logistics | customs (`customs (lien documentaire international : le service douane possède seul la déclaration des droits et taxes ; le Hub orchestre sa transaction)`) | ✔ |
@@ -2575,6 +2576,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | orders | notifications (`notifications (projection idempotente du retrait disponible)`) | ✔ |
 | orders | refunds (`refunds`) | ✔ |
 | orders | shared-cart (`shared-cart (projection frontend orders-client uniquement : consommation via shared-cart-surface-api.js / shared-cart-library-api.js ; aucun import direct des internes group/* ; côté backend, appelle services/cart-share-service.js markShareConvertedToOrder pour lier une commande à un lien de partage — campagne WRITER-NOT-OWNER 2026-08, plus de SQL direct sur cart_shares)`) | ✔ |
+| payments | market-control-plane (`market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)`) | ✔ |
 | payments | auth-identity (`auth-identity (dépendance data cross-feature observée et gouvernée par O5)`) | ✔ |
 | payments | incident-management (`incident-management (incident persistence via incident-write-service)`) | ✔ |
 | payments | infrastructure (`infrastructure (DB, logger, Currency Boundary et bootstrap)`) | ✔ |
@@ -2635,6 +2637,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | recommendations | market (`market (référentiel markets — résolution code -> id côté serveur)`) | ✔ |
 | recommendations | local-stock (`local-stock — isStockExposable() pour la carte product du rail Discovery`) | ✔ |
 | recommendations | providers-services (`providers-services — isServiceExposable()/getService()/isPhysicalOfferExposable()/getPhysicalOffer() pour les cartes tierces`) | ✔ |
+| refunds | market-control-plane (`market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)`) | ✔ |
 | refunds | market (`market (prorata SAV dans les devises figées via fx-authority)`) | ✔ |
 | refunds | infrastructure (`infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)`) | ✔ |
 | refunds | orders (`orders (commande source)`) | ✔ |
@@ -2722,16 +2725,13 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (6)
+### DETTE / DRIFT ACTIONNABLE (3)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
 - **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-control-plane / GET /api/admin/markets/team-modes — "GET /api/admin/markets/team-modes" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
 - **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-control-plane / POST /api/admin/markets/solo-operations/review — "POST /api/admin/markets/solo-operations/review" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
 - **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-control-plane / PUT /api/admin/markets/{id}/team-mode — "PUT /api/admin/markets/{id}/team-mode" déclaré par market-control-plane mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ logistics -> market-control-plane — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "logistics" vers "market-control-plane"
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ payments -> market-control-plane — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "payments" vers "market-control-plane"
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** _[ACTIONABLE_DRIFT]_ refunds -> market-control-plane — dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez "refunds" vers "market-control-plane"
 
 ### TOPOLOGIE ATTENDUE — hors dette (48)
 
@@ -3012,7 +3012,7 @@ Meta Graph monté : oui.
 | logistics | local-stock | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | loyalty | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
-| logistics | market-control-plane | static-code | 1 | **OBSERVED_UNDECLARED** |
+| logistics | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | logistics | market-delegation | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | logistics | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | logistics | orders | static-code, data-read | 64 | **DECLARED_AND_OBSERVED** |
@@ -3127,7 +3127,7 @@ Meta Graph monté : oui.
 | payments | logistics | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | payments | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | payments | market | static-code | 6 | **DECLARED_AND_OBSERVED** |
-| payments | market-control-plane | static-code | 1 | **OBSERVED_UNDECLARED** |
+| payments | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | payments | market-delegation | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
 | payments | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | payments | orders | static-code, data-read | 24 | **DECLARED_AND_OBSERVED** |
@@ -3194,7 +3194,7 @@ Meta Graph monté : oui.
 | refunds | infrastructure | static-code | 17 | **DECLARED_AND_OBSERVED** |
 | refunds | logistics | data-read | 3 | **DECLARED_AND_OBSERVED** |
 | refunds | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| refunds | market-control-plane | static-code | 2 | **OBSERVED_UNDECLARED** |
+| refunds | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | refunds | notifications | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | refunds | orders | static-code, data-read | 15 | **DECLARED_AND_OBSERVED** |
 | refunds | payments | static-code | 3 | **DECLARED_AND_OBSERVED** |
@@ -3262,7 +3262,6 @@ Meta Graph monté : oui.
 - `infrastructure` → `providers-services` (canaux: static-code)
 - `infrastructure` → `unsold-resolution` (canaux: static-code)
 - `inventory` → `payments` (canaux: static-code)
-- `logistics` → `market-control-plane` (canaux: static-code)
 - `loyalty` → `logistics` (canaux: static-code)
 - `market` → `customs` (canaux: static-code)
 - `market` → `dashboard` (canaux: static-code)
@@ -3272,7 +3271,6 @@ Meta Graph monté : oui.
 - `market-control-plane` → `refunds` (canaux: static-code)
 - `market-delegation` → `market-operator-dashboard` (canaux: static-code)
 - `payments` → `dashboard` (canaux: static-code)
-- `payments` → `market-control-plane` (canaux: static-code)
 - `platform-ops` → `auth-passkey` (canaux: static-code)
 - `platform-ops` → `notifications` (canaux: static-code)
 - `platform-ops` → `payments` (canaux: static-code)
@@ -3282,7 +3280,6 @@ Meta Graph monté : oui.
 - `purchasing` → `decision-signals` (canaux: static-code)
 - `purchasing` → `refunds` (canaux: static-code)
 - `refunds` → `auth` (canaux: static-code)
-- `refunds` → `market-control-plane` (canaux: static-code)
 - `sourcing` → `decision-signals` (canaux: static-code)
 - `sourcing` → `market-delegation` (canaux: static-code)
 - `sourcing` → `orders` (canaux: static-code)
@@ -3330,11 +3327,11 @@ Composition-root owners (dérivés de l'ownership des fichiers wiring, pas du no
 | NON_RUNTIME_TEST | 22 | non-runtime-evidence |
 | TECHNICAL_PRIMITIVE | 0 | technical-dependency-policy |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 | business-dependency-declare-candidate |
-| CROSS_FEATURE_DIRECT_IMPORT | 3 | boundary-remediation-required |
+| CROSS_FEATURE_DIRECT_IMPORT | 0 | boundary-remediation-required |
 | BUSINESS_FEATURE_INTERFACE | 0 | business-dependency-declare-candidate |
 | PILOTING_CAPABILITY | 0 | piloting-capability-dependency |
 | UNCLASSIFIED | 0 | _(bloquant si > 0)_ |
-| **TOTAL** | **40** | |
+| **TOTAL** | **37** | |
 
 ### Projection dependencies
 
@@ -3405,9 +3402,7 @@ Consommation réelle d'un service transversal métier — candidat `contract.con
 
 require() direct d'un fichier d'une autre business-feature — couture à casser AVANT déclaration.
 
-- `logistics` → `market-control-plane` — business-file-import, RUNTIME_ONLY _(exception: direct-import)_
-- `payments` → `market-control-plane` — business-file-import, RUNTIME_ONLY _(exception: direct-import)_
-- `refunds` → `market-control-plane` — business-file-import, RUNTIME_ONLY _(exception: direct-import)_
+- _none_
 
 ### Business feature interfaces
 
