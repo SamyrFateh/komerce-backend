@@ -36,6 +36,7 @@ suite('fournisseurs : circuit local et circuit Hub sur le même registre (PG ré
     await expect(run('read', actor('CM'), id.local)).rejects.toMatchObject({ status: 404 });
     await expect(run('change', actor('CM'), id.local, 'update', { contact_name: 'X' })).rejects.toMatchObject({ status: 404 });
     await expect(registry.updateSupplier(id.local, { contact_name: 'X' }, null)).rejects.toMatchObject({ code: 'supplier_not_managed_here' });
+    // Se dire Direction ne suffit pas : le rôle est relu en base.
     await expect(service.list(db, { ...actor('CG'), actorRole: 'admin' })).rejects.toMatchObject({ status: 403 });
   });
 

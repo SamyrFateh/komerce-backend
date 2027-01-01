@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        actor user, market code, supplier_id, product and offer facts
  * @outputs       market_supplier_rows, local_supply_offer, audit
- * @depends       services/market-delegation-team-service.js, services/market-delegation-service.js, services/supplier-registry-service.js
+ * @depends       services/market-central-authority.js, services/market-delegation-team-service.js, services/market-delegation-service.js, services/supplier-registry-service.js
  * @used-by       routes/market-delegation-supplier.js, services/product-sheet-service.js, routes/admin/system.js
  * @db-read       supplier_local_offers, suppliers, supplier_market_scopes, products, product_skus, markets, relais
  * @db-write      supplier_local_offers
@@ -23,6 +23,7 @@
 // d'achat ; la Direction garde le paiement et l'approbation des fiches produit. Aucune PO, aucun passage Hub.
 const { audit } = require('./market-delegation-service');
 const { resolveAuthorization } = require('./market-delegation-team-service');
+const { resolveCentralAuthorization } = require('./market-central-authority');
 const registry = require('./supplier-registry-service');
 
 const CAPABILITY = 'local_offer.manage';
@@ -30,7 +31,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const { fail } = registry;
 
 async function authorize(client, { actorUserId, actorRole, marketCode }) {
-  if (actorRole === 'admin') throw fail(403, 'Réservé au responsable du marché.', 'MARKET_SUPPLIER_COUNTRY_LEAD_ONLY');
+  if (actorRole === 'admin') return resolveCentralAuthorization(client, { userId: actorUserId, marketCode, requiredCapability: CAPABILITY });
   return resolveAuthorization(client, { userId: actorUserId, marketCode, requiredCapability: CAPABILITY });
 }
 

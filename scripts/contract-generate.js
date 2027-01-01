@@ -722,6 +722,12 @@ const KNOWN_RESPONSES = {
   '/api/markets/{code}/client-requests': {"get":{"fields":["requests"],"source":"route-read"}},
   '/api/markets/{code}/client-requests/{ref}': {"get":{"fields":["request","messages"],"source":"service-read"}},
   '/api/markets/{code}/client-requests/{ref}/messages': {"post":{"fields":["request","message"],"source":"route-read"}},
+  // Fiches produit commencées : formes lues dans services/product-sheet-draft-service.js.
+  '/api/product-sheet-drafts': { get: { fields: ['drafts'], source: 'service-read' } },
+  '/api/product-sheet-drafts/destinations': { get: { fields: ['destinations'], source: 'service-read' } },
+  '/api/product-sheet-drafts/{id}': { get: { fields: ['id','revision','destination','payload','files'], source: 'service-read' }, post: { fields: ['id','revision'], source: 'service-read' }, delete: { fields: ['ok'], source: 'service-read' } },
+  '/api/product-sheet-drafts/{id}/video': { post: { fields: ['ok'], source: 'service-read' } },
+  '/api/product-sheet-drafts/{id}/files/{key}': { get: { fields: ['content'], source: 'service-read' }, post: { fields: ['ok'], source: 'service-read' }, delete: { fields: ['ok'], source: 'service-read' } },
   // Hub Scan First : formes lues dans routes/hub-station.js et ses services.
   '/api/hub-station/stations': { get: { fields: ['stations','responsible','agent'], source: 'route-read' }, post: { fields: ['id','code','activity'], source: 'service-read' } },
   '/api/hub-station/stations/{id}': { get: { fields: ['station','context','parcel_open','instruction','detail','phase','target','awaiting_photo','print','product','stats'], source: 'service-read' }, patch: { fields: ['ok'], source: 'route-read' } },

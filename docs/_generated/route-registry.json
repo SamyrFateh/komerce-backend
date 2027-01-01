@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-01T12:43:55.172Z",
+  "generatedAt": "2027-01-01T15:20:54.810Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1122,
+  "count": 1131,
   "routes": [
     {
       "method": "GET",
@@ -9438,6 +9438,96 @@
       "mountPrefix": "/api/pricing/strategy",
       "localPath": "/history",
       "routeFile": "routes/pricing-strategy.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/product-sheet-drafts/:id",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts/:id",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-sheet-drafts/:id",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/product-sheet-drafts/:id/files/:key",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id/files/:key",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts/:id/files/:key",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id/files/:key",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-sheet-drafts/:id/files/:key",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id/files/:key",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-sheet-drafts/:id/video",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id/video",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts/destinations",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/destinations",
+      "routeFile": "routes/product-sheet-drafts.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

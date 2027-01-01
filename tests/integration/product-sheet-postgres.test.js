@@ -279,6 +279,18 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     expect(rows).toEqual([{ label: '38', n: 2 }, { label: '39', n: 5 }]);
   });
 
+  test('la Direction finit seule un produit local : création et validation dans le pays, tracées à son nom ; un faux rôle est refusé', async () => {
+    const direction = { actorUserId: (await db.query("INSERT INTO users (full_name, email, role) VALUES ('Direction', $1, 'admin') RETURNING id", [`direction-${tag}@example.test`])).rows[0].id, actorRole: 'admin', marketCode: 'CG' };
+    const body = { ...five(), name: `Direction ${tag}`, supplier_name: `Vendeur direction ${tag}` }, files = { photos: [`https://ik.imagekit.io/test/${tag}-direction.png`] };
+    const made = await local.create(direction, { ...body, name: `Direction CG ${tag}`, supplier_name: `Vendeur CG ${tag}` }, files);
+    expect(made.status).toBe('TO_APPROVE');
+    const { rows: [offer] } = await db.query('SELECT o.created_by, o.status, m.code FROM supplier_local_offers o JOIN products p ON p.id = o.product_id JOIN markets m ON m.id = o.market_id WHERE p.product_ref = $1', [made.product_ref]);
+    expect(offer).toMatchObject({ created_by: direction.actorUserId, status: 'APPROVED', code: 'CG' });
+    expect((await review.readProduct(made.product_ref, direction)).only_market).toBeTruthy();
+    const { rows: [fake] } = await db.query("INSERT INTO users (full_name, email, role) VALUES ('Faux', $1, 'client') RETURNING id", [`faux-${tag}@example.test`]);
+    await expect(local.create({ actorUserId: fake.id, actorRole: 'admin', marketCode: 'CG' }, body, files)).rejects.toMatchObject({ status: 403 });
+  });
+
   test('couleurs et tailles : seules les variantes disponibles existent, chaque couleur garde ses photos, le prix suit la bonne variante', async () => {
     const combo = (Couleur, Taille, quantity, price) => ({ label: 'ignoré', options: { Taille, Couleur }, quantity, price });
     const variants = [combo('Bordeaux', 'S', 3), combo('Bordeaux', 'M', 5), combo('Bleu nuit', 'M', 2, 4500)];

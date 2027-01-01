@@ -57,6 +57,16 @@ const STRUCTURAL_PROBES = Object.freeze({
       AS represented`);
     return row?.represented===true;
   },
+  // 526 ne remplace que le corps d'une fonction : un dump pris avant son application en staging
+  // l'inclut dans la baseline git alors que l'ancienne règle y figure encore.
+  '526_settlement_paid_without_request.sql': async (client) => {
+    const { rows: [row] } = await client.query(`
+      SELECT COUNT(*) > 0 AS represented FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+         AND pg_get_functiondef(p.oid) LIKE '%OLD.status IN (''READY'',''REQUESTED'') AND NEW.status = ''PAID''%'
+         AND p.prokind = 'f'`);
+    return row?.represented === true;
+  },
   // Migration 423 has no new tables/columns: it installs AFTER STATEMENT
   // NOTIFY triggers. A schema-only dump can include its SQL file in the git
   // baseline yet omit those triggers. Probe the actual catalog before
