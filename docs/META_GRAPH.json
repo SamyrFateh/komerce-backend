@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T12:43:57.572Z",
+  "generatedAt": "2027-01-01T14:26:42.374Z",
   "sources": {
     "backend": {
       "nodes": 2633
@@ -367,6 +367,7 @@
       "routeFile": "routes/client-requests.js",
       "services": [
         "services/market-delegation-client-request-service.js",
+        "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
       ],

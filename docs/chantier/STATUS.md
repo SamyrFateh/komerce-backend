@@ -5,6 +5,11 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Film « Une commande complète » refait — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/retours-simples` (#6034, qui contient #6033).** Le film montrait l'ancien achat, l'ancienne douane et l'ancien relais. Il a été refilmé sur le banc (commande mixte, Comores, données fictives) : 13 étapes, 6 minutes, chapitres recalés.
+**Simplification des processus : lots terminés.** Reste au propriétaire : interrupteurs `FABLE_LOCAL_*` des remboursements sur le site de recette, et sort des anciennes recettes manuelles.
+
 ## Retour client au comptoir : une fiche — 01/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/retours-simples`.** Même accord du propriétaire.
@@ -21,6 +26,14 @@
 **Règlement du marché :** dû, payé, reçu. La demande du pays n'est plus une condition (migration 526) ; les codes READY/PAID et les clés ont disparu de l'écran.
 **Inchangé :** la garde ne change qu'à la réception, plafonds, contrôle par une autre personne « En équipe », reprise sans double écriture, référence de paiement obligatoire, réception confirmée par le marché.
 **Joué, Chromium, banc :** remise agent vers responsable, dépôt seul clôturé, règlement complet de 12 500 XAF. **PostgreSQL réel :** cycle du règlement 21/21. **À rejouer sur environnement isolé :** `tests/e2e-cash/cash-custody-multiuser.spec.js`, réaligné, non exécuté.
+
+## Demandes clientes : montrer, envoyer, échanger (lot 1) — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/demande-cliente-photos`.** Maquette mobile V2 validée par le propriétaire (#5427), un seul parcours pour tous les besoins, pièces auto et moto en premier usage.
+**Avant :** trois étapes, choix d'un sujet, questions. **Maintenant :** un écran ; une photo suffit, six au plus, commentaire facultatif, puis la conversation, avec « Appelez-moi ».
+**Corrigé :** une photo de téléphone pouvait arriver couchée, le serveur retirant son orientation. Elle est désormais redressée et réduite à 2560 px avant l'envoi.
+**Prouvé :** six photos sur PostgreSQL réel, septième refusée. Écran joué dans Chromium avec réponses simulées. **Non prouvé :** vrai téléphone, site de recette.
+**Suite, non commencée :** lot 2, poste agent et fournisseur ; lot 3, proposition et accord ; lot 4, passage en commande. La voie « achat sur commande à stock zéro » est désactivée dans le code (`central-hub-on-order.js`) : le lot 4 ne peut pas s'appuyer dessus.
 
 ## Comptoir relais : encaisser et recevoir sans détour — 01/01/2027 (Claude)
 

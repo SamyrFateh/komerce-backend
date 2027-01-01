@@ -54,3 +54,12 @@ test('dashboard uses server-scoped endpoints, channel separation and bounded pho
   expect(css).toContain('.kmc-client-request-compose[hidden]{display:none}');
   expect(css).toContain('overflow:auto');
 });
+test('six photos travel in one send with the optional comment, a seventh is refused before the service',async()=>{
+  mockPost.mockResolvedValue({row:{id:'r',market_id:'m'},request:{reference:'REQ-1'},message:{id:'m1'}});
+  const send=n=>{let r=request(app()).post('/api/client-requests/REQ-1/messages').set('Authorization','client').field('body','Référence');for(let i=0;i<n;i++)r=r.attach('photos',Buffer.from('p'+i),'photo.jpg');return r};
+  await send(6).expect(201);
+  expect(mockPost.mock.calls[0][1].files).toHaveLength(6);
+  const refused=await send(7).expect(400);
+  expect(refused.body.code).toBe('CONVERSATION_UPLOAD_LIMIT');
+  expect(mockPost).toHaveBeenCalledTimes(1);
+});
