@@ -34,7 +34,8 @@
 
 **Responsable : Claude. Branche `claude/paiement-en-ligne-marches`.** Décision du propriétaire le 01/01/2027 : les pays paient par Stripe et PayPal comme les Comores.
 **Livré :** migration 528 (autorisation CM et CG, mêmes comptes marchands Komerce que KM ; DJ reste à décider à son ouverture). Carte fermée partout, même aux Comores : Railway nomme la clé `STRIPE_PUBLIC_KEY`, le code exigeait `STRIPE_PUBLISHABLE_KEY` ; les deux noms sont lus. Le client de recette guidée peut payer en ligne, sur staging et avec un prestataire en mode test seulement.
-**Prochaine action :** commande de 2 articles payée par carte de test, puis N26a. **Paiement en ligne CM/CG : NOT_PROVEN.**
+**N26a, essai 1 (run 53182152433, KM-EX01-C8N4X00) :** paiement par carte PASS ; arrêt à l'achat. L'écran n'accordait l'achat simulé qu'aux commandes en espèces, alors que le serveur accepte toute commande de recette. Aligné (branche `claude/n26a-achat-carte`) ; l'annulation d'un achat reste réservée aux espèces.
+**Prochaine action :** reprendre N26a sur la même commande. **Paiement en ligne CM/CG : NOT_PROVEN.**
 
 ## N26a : remboursement partiel par carte sur le nouvel écran — 01/01/2027 (Claude)
 
