@@ -32,7 +32,7 @@ function prepare({body='',files=[],visibility,scope,eventType='message'}){
   if(!channels.includes(visibility))throw failure('CONVERSATION_VISIBILITY_FORBIDDEN',403);
   if(typeof body!=='string'||Array.from(body).length>2000)throw failure('CONVERSATION_TEXT_INVALID');
   if(!Array.isArray(files)||files.length>MAX_PHOTOS)throw failure('CONVERSATION_TOO_MANY_PHOTOS');
-  if(eventType!=='message'&&(scope!=='market'||visibility!=='internal'||files.length))throw failure('CONVERSATION_EVENT_FORBIDDEN',403);
+  if(eventType!=='message'&&(scope!=='market'||visibility!=='internal'||(files.length&&eventType!=='supplier_reply')))throw failure('CONVERSATION_EVENT_FORBIDDEN',403);
   if(eventType==='message'&&!body.trim()&&!files.length)throw failure('CONVERSATION_MESSAGE_EMPTY');
   const photos=new Map();
   for(const file of files){

@@ -42,6 +42,7 @@ const ENTRIES = [
   R('orders', 'commandes'), R('purchase_orders', 'achats fournisseur'),
   R('provider_health_hourly', 'compteurs horaires de telemetrie prestataires (trafic de recette), sans FK'), R('provider_health_state', 'etat de sante prestataires derive du trafic de recette, sans FK'),
   R('client_requests', 'dossiers On Demand de recette, activité client indépendante des commandes'),
+  V('client_request_consultations', 'consultations fournisseur des dossiers On Demand, enfants FK de client_requests'),
   V('conversation_messages', 'messages des dossiers On Demand de recette, enfants FK de client_requests'),
   V('conversation_attachments', 'photos privées de recette, enfants FK de conversation_messages'), 
   

@@ -17,7 +17,7 @@ SET LOCAL session_replication_role = replica;
 
 -- 1. Secrets, sessions, messages et journaux de sortie : vidés.
 TRUNCATE otp_codes, sms_log, notification_log, client_notifications,
-         conversation_attachments, conversation_messages, credential_action_tokens,
+         client_request_consultations, conversation_attachments, conversation_messages, credential_action_tokens,
          market_team_invitations, pickup_client_session_items, pickup_client_sessions,
          pickup_print_tokens, pickup_verify_attempts, revoked_tokens, webauthn_credentials,
          supplier_oauth_connections, paypal_events_processed, stripe_events_processed;

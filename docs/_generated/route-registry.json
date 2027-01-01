@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-01T18:01:17.976Z",
+  "generatedAt": "2027-01-01T20:17:56.752Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1138,
+  "count": 1143,
   "routes": [
     {
       "method": "GET",
@@ -8351,6 +8351,16 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/markets/:code/client-request-suppliers",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-request-suppliers",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/markets/:code/client-requests",
       "mountPrefix": "/api",
       "localPath": "/markets/:code/client-requests",
@@ -8390,6 +8400,16 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/forward",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/forward",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "DELETE",
       "fullPath": "/api/markets/:code/client-requests/:ref/hub-share",
       "mountPrefix": "/api",
@@ -8421,9 +8441,39 @@
     },
     {
       "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/qualification",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/qualification",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
       "fullPath": "/api/markets/:code/client-requests/:ref/reopen",
       "mountPrefix": "/api",
       "localPath": "/markets/:code/client-requests/:ref/reopen",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/supplier-reply",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/supplier-reply",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/take",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/take",
       "routeFile": "routes/client-requests.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
