@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 930
-- Files with full headers: 837
+- Scanned code files: 932
+- Files with full headers: 839
 - Files with lite headers: 93
-- Files with any headers: 930
+- Files with any headers: 932
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2627
-- Edges: 12752
+- Graph nodes: 2633
+- Edges: 12794
 - DB tables: 299
-- Doctrines: 944
+- Doctrines: 948
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 115
@@ -65,7 +65,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - purchasing: 64
 - recette: 1
 - recommendations: 6
-- refunds: 13
+- refunds: 15
 - settlement: 3
 - shared: 1
 - shared-cart: 25
@@ -95,10 +95,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 31
 - presenter: 1
-- route: 147
+- route: 148
 - route-manifest: 1
 - schema: 1
-- service: 578
+- service: 579
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -407,6 +407,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - routes/pricing-strategy.js — economic-engine-pricing-strategy (economic-engine, high, full)
 - routes/pricing.js — economic-engine-pricing (economic-engine, high, full)
 - routes/products.js — products-http-facade (catalog, high, full)
+- routes/refund-desk.js — refund-desk-api (refunds, high, full)
 - routes/relay-dashboard.js — dashboard-relay-dashboard (dashboard, high, full)
 - routes/scan-terminal.js — scan-terminal-gateway (logistics, high, full)
 - routes/shared-cart-saved.js — shared-cart-saved-access-http (shared-cart, high, full)
@@ -661,6 +662,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/purchasing-order-detail.js — purchasing-order-detail-reader (purchasing, high, full)
 - services/radar-alerts/cash-reconciliation-signals.js — radar-cash-reconciliation-signals (decision-signals, high, full)
 - services/refinery-fr-recheck.js — refinery-active-editorial-recheck (catalog, high, full)
+- services/refund-desk-service.js — refund-desk-orchestrator (refunds, high, full)
 - services/relais-mutation-service.js — logistics-relais-mutation-service (logistics, high, full)
 - services/relay-collect-amount.js — dashboard-relay-collect-amount (dashboard, high, full)
 - services/relay-dashboard-queries.js — dashboard-relay-dashboard-queries (dashboard, high, full)
@@ -1104,7 +1106,11 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/admin/documents.js -> invoices (via document-reconciliation)
 - WRITE services/documents/document-reconciliation.js -> invoices (via invoice-service)
 - WRITE services/payment-mobile-money.js -> invoices (via order-payment-confirmation)
+- WRITE services/refund-desk-service.js -> local_cash_refund_authorizations (via local-cash-refund-handoff)
+- WRITE services/refund-desk-service.js -> local_cash_refund_payouts (via local-cash-refund-handoff)
 - WRITE routes/admin/orders.js -> local_item_refund_reservations (via local-item-refund-reservation)
+- WRITE services/refund-desk-service.js -> local_item_refund_reservations (via local-item-refund-reservation)
+- WRITE services/refund-desk-service.js -> local_mobile_refund_handoffs (via local-mobile-refund-handoff)
 - WRITE routes/market-local-stock.js -> local_stock (via market-delegation-local-stock-service)
 - WRITE services/market-delegation-local-stock-service.js -> local_stock (via local-stock-service)
 - WRITE routes/admin-market-control-plane.js -> market_cash_control_policies (via market-provisioning-service)
@@ -1120,10 +1126,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/admin-pricing-workspace.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-cash-control.js -> market_delegation_audit (via market-cash-control-policy-service)
 - WRITE routes/market-delegation-catalog.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-client-case.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-client.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-local-offer.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-management-recovery.js -> market_delegation_audit (via market-delegation-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 

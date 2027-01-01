@@ -90,8 +90,8 @@
       }
       return;
     }
-    if(tab==='Gérer les remboursements'){
-      const host=main.querySelector('#v43-refund-actions'),controller=window.KomerceG8RefundOperator;
+    if(tab==='Gérer les remboursements'||state.market==='ALL'){
+      const host=main.querySelector('#v43-refund-actions'),controller=window.KomerceRefundDesk;
       if(host&&controller&&window.V43FinanceViews.refundEligible(state)){
         void controller.mount({root:host,document,fetch,expectedRole:state.role,onBusyChange:v=>{posting=v;}}).catch(()=>{
           if(host.isConnected)host.textContent='Opérations de remboursement indisponibles.';

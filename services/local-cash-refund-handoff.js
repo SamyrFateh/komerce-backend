@@ -68,10 +68,10 @@ async function lockOrderForReservation(c, reservationId, orderId, itemId) {
     fail('LOCAL_CASH_REFUND_RESERVATION_NOT_FOUND', 'Réservation hors commande', 404);
   await c.query('SELECT id FROM orders WHERE id=$1 FOR UPDATE', [orderId]);
   const { rows: [r] } = await c.query(
-    'SELECT r.*, o.payment_status, o.relais_id FROM local_item_refund_reservations r ' +
-    'JOIN orders o ON o.id=r.order_id WHERE r.id=$1 AND r.order_id=$2 AND r.order_item_id=$3',
+    'SELECT r.*, o.payment_status, o.relais_id, m.currency AS market_currency, m.minor_unit AS market_minor_unit FROM local_item_refund_reservations r ' +
+    'JOIN orders o ON o.id=r.order_id JOIN markets m ON m.id=r.market_id WHERE r.id=$1 AND r.order_id=$2 AND r.order_item_id=$3',
     [reservationId, orderId, itemId]);
-  if (!r || r.payment_mode !== 'cash_relais' || r.currency !== 'KMF' || Number(r.minor_unit) !== 0
+  if (!r || r.payment_mode !== 'cash_relais' || r.currency !== r.market_currency || Number(r.minor_unit) !== Number(r.market_minor_unit)
       || r.status !== 'reserved' || r.payment_status !== 'paid')
     fail('LOCAL_CASH_REFUND_SOURCE_INVALID', 'Seule une dette cash attestée et payée est admissible');
   return r;

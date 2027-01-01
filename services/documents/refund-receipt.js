@@ -110,6 +110,12 @@ async function _loadItemRefundMetadata(db, refund) {
   };
 }
 
+/** Somme réellement rendue, dans la monnaie du client. */
+function nativeLabel({ amount_minor: minor, minor_unit: unit, currency }) {
+  const scale = Number(unit) || 0, digits = String(minor).padStart(scale + 1, '0');
+  return (scale ? digits.slice(0, -scale) + ',' + digits.slice(-scale) : digits) + ' ' + currency;
+}
+
 /**
  * F1 cash — human-verified handoff, never a PSP confirmation.
  * Original payer identity is not inferred from orders.user_id or the cashier.
@@ -117,7 +123,7 @@ async function _loadItemRefundMetadata(db, refund) {
  */
 async function _loadLocalCashRefundMetadata(db, refund) {
   const { rows: [r] } = await db.query(
-    'SELECT res.id, res.order_item_id, res.quantity, res.amount_kmf, res.reason, ' +
+    'SELECT res.id, res.order_item_id, res.quantity, res.amount_kmf, res.amount_minor, res.minor_unit, res.currency, res.reason, ' +
     'oi.product_id, oi.sku_id, oi.variant_combo, oi.price_kmf, oi.quantity AS line_quantity, ' +
     'sk.sku AS sku_code, p.signed_receipt_ref, p.payer_signature_proof_ref, ' +
     'p.witness_proof_ref, a.original_payer_proof_ref, a.identity_check_proof_ref, ' +
@@ -138,7 +144,8 @@ async function _loadLocalCashRefundMetadata(db, refund) {
       sku:r.sku_code||null,variant_combo:r.variant_combo||null,
       quantity:Number(r.quantity),line_quantity:Number(r.line_quantity),
       unit_price_kmf:r.price_kmf,amount_kmf:r.amount_kmf,amount_eur:null},
-    refund_currency:'KMF',market_currency:r.market_currency,
+    refund_currency:r.currency||'KMF',market_currency:r.market_currency,
+    ...(r.currency&&r.currency!=='KMF'?{refund_amount_native_label:nativeLabel(r)}:{}),
     payer:{method:'ORIGINAL_PAYER_VERIFIED_OFFLINE', original_payer_proof_ref:r.original_payer_proof_ref,
       identity_check_proof_ref:r.identity_check_proof_ref,
       signed_receipt_ref:r.signed_receipt_ref,
@@ -157,13 +164,10 @@ async function loadManualMobileRefundMetadata(db, refund) {
     [refund.local_mobile_refund_handoff_id, refund.order_id]
   );
   if (!transfer) throw new Error('[refund-receipt] Reversement Mobile Money vérifié introuvable');
-  const scale = transfer.minor_unit;
-  const digits = String(transfer.amount_minor).padStart(scale + 1, '0');
-  const nativeAmount = scale ? digits.slice(0, -scale) + ',' + digits.slice(-scale) : digits;
   return {
     partial: true,
     line: { order_item_id: transfer.order_item_id, quantity: transfer.quantity },
-    refund_amount_native_label: nativeAmount + ' ' + transfer.currency,
+    refund_amount_native_label: nativeLabel(transfer),
     quantity: transfer.quantity,
     refund_amount_minor: String(transfer.amount_minor),
     refund_minor_unit: transfer.minor_unit,

@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 930,
-    "filesWithFullHeaders": 837,
+    "scannedCodeFiles": 932,
+    "filesWithFullHeaders": 839,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 930,
+    "filesWithAnyHeaders": 932,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2627,
-    "edges": 12752,
+    "graphNodes": 2633,
+    "edges": 12794,
     "dbTables": 299,
-    "doctrines": 944,
+    "doctrines": 948,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -67,6 +67,7 @@
     "operations": 11,
     "inventory": 2,
     "local-stock": 4,
+    "refunds": 15,
     "unsold-resolution": 1,
     "notifications": 2,
     "external-provider-contracts": 1,
@@ -75,7 +76,6 @@
     "authorization": 1,
     "logistics,purchasing": 1,
     "incident-management": 5,
-    "refunds": 13,
     "market-autonomy": 4,
     "markets": 1,
     "payments": 1,
@@ -117,9 +117,9 @@
     "state-store": 1,
     "utility": 3,
     "schema": 1,
-    "route": 147,
+    "route": 148,
     "entrypoint": 1,
-    "service": 578,
+    "service": 579,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 135,
     "medium": 167,
-    "high": 522,
+    "high": 524,
     "low": 104,
     "unknown": 2
   },
@@ -13740,6 +13740,46 @@
         "unknown"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "routes/refund-desk.js",
+      "file": "routes/refund-desk.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "refund-desk-api",
+      "domain": "refunds",
+      "layer": "route",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "authenticated admin or relay cash holder"
+      ],
+      "outputs": [
+        "refund context",
+        "list and guided settlement steps"
+      ],
+      "depends": [
+        "middleware/auth.js",
+        "services/refund-desk-service.js"
+      ],
+      "usedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "owned by the refund writers"
+      ],
+      "doctrine": [
+        "no_parallel_money_writer",
+        "holder_only_gives_cash"
+      ],
+      "impactAreas": [
+        "refunds"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "routes/relais.js",
@@ -36613,6 +36653,99 @@
       "version": null
     },
     {
+      "id": "services/refund-desk-service.js",
+      "file": "services/refund-desk-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "refund-desk-orchestrator",
+      "domain": "refunds",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "order reference",
+        "verified missing line",
+        "admin or cash holder session"
+      ],
+      "outputs": [
+        "readable refund context",
+        "one list",
+        "guided settlement through the existing refund writers"
+      ],
+      "depends": [
+        "db.js",
+        "services/item-refund-reservation-service.js",
+        "services/item-refund-psp-orchestrator.js",
+        "services/local-item-refund-reservation.js",
+        "services/n27-remnant-cancellation-service.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/market-team-mode-service.js"
+      ],
+      "usedBy": [
+        "routes/refund-desk.js"
+      ],
+      "dbRead": [
+        "orders",
+        "users",
+        "relais",
+        "markets",
+        "products",
+        "order_items",
+        "local_item_refund_reservations",
+        "local_cash_refund_authorizations",
+        "local_mobile_refund_handoffs",
+        "order_item_refund_reservations",
+        "refund_execution_intents",
+        "mobile_money_transactions",
+        "cash_collections",
+        "cash_custody_movements"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "local-item-refund-reservation",
+          "tables": [
+            "local_item_refund_reservations"
+          ]
+        },
+        {
+          "via": "item-refund-reservation-service",
+          "tables": [
+            "order_item_refund_reservations",
+            "refund_execution_intents"
+          ]
+        },
+        {
+          "via": "local-cash-refund-handoff",
+          "tables": [
+            "local_cash_refund_authorizations",
+            "local_cash_refund_payouts"
+          ]
+        },
+        {
+          "via": "local-mobile-refund-handoff",
+          "tables": [
+            "local_mobile_refund_handoffs"
+          ]
+        }
+      ],
+      "dbTxn": [],
+      "doctrine": [
+        "no_parallel_money_writer",
+        "refund_to_original_payer",
+        "proof_of_shortage_required",
+        "operator_never_types_an_identifier"
+      ],
+      "impactAreas": [
+        "refunds",
+        "cash",
+        "payments"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "services/refund-evidence-verifier.js",
       "file": "services/refund-evidence-verifier.js",
       "type": "file",
@@ -48910,6 +49043,16 @@
       "doctrine": "produit_desactive_non_supprime"
     },
     {
+      "id": "doctrine:no_parallel_money_writer",
+      "type": "doctrine",
+      "doctrine": "no_parallel_money_writer"
+    },
+    {
+      "id": "doctrine:holder_only_gives_cash",
+      "type": "doctrine",
+      "doctrine": "holder_only_gives_cash"
+    },
+    {
       "id": "doctrine:market_scoped_public_projection",
       "type": "doctrine",
       "doctrine": "market_scoped_public_projection"
@@ -51650,6 +51793,16 @@
       "doctrine": "no_implicit_publication"
     },
     {
+      "id": "doctrine:proof_of_shortage_required",
+      "type": "doctrine",
+      "doctrine": "proof_of_shortage_required"
+    },
+    {
+      "id": "doctrine:operator_never_types_an_identifier",
+      "type": "doctrine",
+      "doctrine": "operator_never_types_an_identifier"
+    },
+    {
       "id": "doctrine:financial_evidence_must_match_capture_amount_currency",
       "type": "doctrine",
       "doctrine": "financial_evidence_must_match_capture_amount_currency"
@@ -53070,6 +53223,11 @@
       "area": "admin-products"
     },
     {
+      "id": "impact:refunds",
+      "type": "impact-area",
+      "area": "refunds"
+    },
+    {
       "id": "impact:creator-dashboard",
       "type": "impact-area",
       "area": "creator-dashboard"
@@ -53078,11 +53236,6 @@
       "id": "impact:boutique-share-link",
       "type": "impact-area",
       "area": "boutique-share-link"
-    },
-    {
-      "id": "impact:refunds",
-      "type": "impact-area",
-      "area": "refunds"
     },
     {
       "id": "impact:crons",
@@ -76522,6 +76675,42 @@
       "to": "impact:unknown",
       "type": "impact",
       "label": "unknown"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "middleware/auth.js",
+      "type": "depends",
+      "label": "middleware/auth.js"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "services/refund-desk-service.js",
+      "type": "depends",
+      "label": "services/refund-desk-service.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/refund-desk.js",
+      "type": "uses",
+      "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "doctrine:no_parallel_money_writer",
+      "type": "doctrine",
+      "label": "no_parallel_money_writer"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "doctrine:holder_only_gives_cash",
+      "type": "doctrine",
+      "label": "holder_only_gives_cash"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "impact:refunds",
+      "type": "impact",
+      "label": "refunds"
     },
     {
       "from": "routes/relais.js",
@@ -116548,6 +116737,228 @@
       "label": "no_implicit_publication"
     },
     {
+      "from": "services/refund-desk-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/item-refund-reservation-service.js",
+      "type": "depends",
+      "label": "services/item-refund-reservation-service.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/item-refund-psp-orchestrator.js",
+      "type": "depends",
+      "label": "services/item-refund-psp-orchestrator.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/local-item-refund-reservation.js",
+      "type": "depends",
+      "label": "services/local-item-refund-reservation.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/n27-remnant-cancellation-service.js",
+      "type": "depends",
+      "label": "services/n27-remnant-cancellation-service.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/local-cash-refund-handoff.js",
+      "type": "depends",
+      "label": "services/local-cash-refund-handoff.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/local-mobile-refund-handoff.js",
+      "type": "depends",
+      "label": "services/local-mobile-refund-handoff.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "depends",
+      "label": "services/market-team-mode-service.js"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "services/refund-desk-service.js",
+      "type": "uses",
+      "label": "routes/refund-desk.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_item_refund_reservations",
+      "type": "db-read",
+      "label": "local_item_refund_reservations"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_cash_refund_authorizations",
+      "type": "db-read",
+      "label": "local_cash_refund_authorizations"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_mobile_refund_handoffs",
+      "type": "db-read",
+      "label": "local_mobile_refund_handoffs"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:order_item_refund_reservations",
+      "type": "db-read",
+      "label": "order_item_refund_reservations"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:refund_execution_intents",
+      "type": "db-read",
+      "label": "refund_execution_intents"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:mobile_money_transactions",
+      "type": "db-read",
+      "label": "mobile_money_transactions"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:cash_collections",
+      "type": "db-read",
+      "label": "cash_collections"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:cash_custody_movements",
+      "type": "db-read",
+      "label": "cash_custody_movements"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_item_refund_reservations",
+      "type": "db-write-via",
+      "label": "local_item_refund_reservations",
+      "via": "local-item-refund-reservation"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:order_item_refund_reservations",
+      "type": "db-write-via",
+      "label": "order_item_refund_reservations",
+      "via": "item-refund-reservation-service"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:refund_execution_intents",
+      "type": "db-write-via",
+      "label": "refund_execution_intents",
+      "via": "item-refund-reservation-service"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_cash_refund_authorizations",
+      "type": "db-write-via",
+      "label": "local_cash_refund_authorizations",
+      "via": "local-cash-refund-handoff"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_cash_refund_payouts",
+      "type": "db-write-via",
+      "label": "local_cash_refund_payouts",
+      "via": "local-cash-refund-handoff"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_mobile_refund_handoffs",
+      "type": "db-write-via",
+      "label": "local_mobile_refund_handoffs",
+      "via": "local-mobile-refund-handoff"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "doctrine:no_parallel_money_writer",
+      "type": "doctrine",
+      "label": "no_parallel_money_writer"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "doctrine:refund_to_original_payer",
+      "type": "doctrine",
+      "label": "refund_to_original_payer"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "doctrine:proof_of_shortage_required",
+      "type": "doctrine",
+      "label": "proof_of_shortage_required"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "doctrine:operator_never_types_an_identifier",
+      "type": "doctrine",
+      "label": "operator_never_types_an_identifier"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "impact:refunds",
+      "type": "impact",
+      "label": "refunds"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "impact:cash",
+      "type": "impact",
+      "label": "cash"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "impact:payments",
+      "type": "impact",
+      "label": "payments"
+    },
+    {
       "from": "services/refund-evidence-verifier.js",
       "to": "services/refund-intent-ledger.js",
       "type": "depends",
@@ -131714,6 +132125,7 @@
         "routes/products.js",
         "routes/providers-services.js",
         "routes/purchasing.js",
+        "routes/refund-desk.js",
         "routes/relais.js",
         "routes/relay-dashboard.js",
         "routes/scan-terminal.js",
@@ -132559,6 +132971,7 @@
         "routes/pricing.js",
         "routes/products.js",
         "routes/purchasing.js",
+        "routes/refund-desk.js",
         "routes/relais.js",
         "routes/relay-dashboard.js",
         "routes/scan-terminal.js",
@@ -146104,6 +146517,40 @@
         "utils/logger.js"
       ]
     },
+    "routes/refund-desk.js": {
+      "role": "refund-desk-api",
+      "domain": "refunds",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "middleware/auth.js",
+        "services/refund-desk-service.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "no_parallel_money_writer",
+        "holder_only_gives_cash"
+      ],
+      "impactAreas": [
+        "refunds"
+      ],
+      "mustCheck": [
+        "bootstrap/api-routes.js",
+        "doctrine:holder_only_gives_cash",
+        "doctrine:no_parallel_money_writer",
+        "impact:refunds",
+        "middleware/auth.js",
+        "services/refund-desk-service.js"
+      ]
+    },
     "routes/relais.js": {
       "role": "relais",
       "domain": "logistics",
@@ -159106,6 +159553,7 @@
         "services/documents/refund-receipt.js",
         "services/order-item-refund-settlement.js",
         "services/paypal-client.js",
+        "services/refund-desk-service.js",
         "services/refund-intent-ledger.js",
         "services/refund-intent-reconciliation.js",
         "services/sav-ledger-refund.js",
@@ -159176,6 +159624,7 @@
         "impact:refunds",
         "routes/admin/orders.js",
         "services/n27-remnant-cancellation-service.js",
+        "services/refund-desk-service.js",
         "services/refund-intent-ledger.js"
       ]
     },
@@ -159292,7 +159741,8 @@
         "routes/admin/orders.js",
         "routes/relay-dashboard.js",
         "services/documents/refund-receipt.js",
-        "services/market-team-mode-service.js"
+        "services/market-team-mode-service.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/local-item-refund-reservation.js": {
@@ -159373,7 +159823,8 @@
         "impact:refunds",
         "migrations/416_fable_local_item_refund_reservations.sql",
         "routes/admin/orders.js",
-        "services/n27-remnant-cancellation-service.js"
+        "services/n27-remnant-cancellation-service.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/local-mobile-refund-handoff.js": {
@@ -159429,7 +159880,8 @@
         "migrations/418_fable_manual_mobile_money_refund.sql",
         "routes/admin/orders.js",
         "services/documents/refund-receipt.js",
-        "services/market-team-mode-service.js"
+        "services/market-team-mode-service.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/local-relay-receipt-service.js": {
@@ -162441,7 +162893,8 @@
         "services/hub-box-custody-scans.js",
         "services/local-cash-refund-handoff.js",
         "services/local-mobile-refund-handoff.js",
-        "services/market-delegation-service.js"
+        "services/market-delegation-service.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/market-transport-sale-rate-command.js": {
@@ -162862,7 +163315,8 @@
         "impact:refunds",
         "routes/admin/orders.js",
         "services/item-refund-reservation-service.js",
-        "services/local-item-refund-reservation.js"
+        "services/local-item-refund-reservation.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/notification-service.js": {
@@ -170367,6 +170821,117 @@
         "db:sourcing_candidates",
         "doctrine:no_implicit_publication",
         "doctrine:refinery_prepares_catalog_registers_market_decides"
+      ]
+    },
+    "services/refund-desk-service.js": {
+      "role": "refund-desk-orchestrator",
+      "domain": "refunds",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/item-refund-reservation-service.js",
+        "services/item-refund-psp-orchestrator.js",
+        "services/local-item-refund-reservation.js",
+        "services/n27-remnant-cancellation-service.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/market-team-mode-service.js"
+      ],
+      "directUsedBy": [
+        "routes/refund-desk.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "orders",
+        "users",
+        "relais",
+        "markets",
+        "products",
+        "order_items",
+        "local_item_refund_reservations",
+        "local_cash_refund_authorizations",
+        "local_mobile_refund_handoffs",
+        "order_item_refund_reservations",
+        "refund_execution_intents",
+        "mobile_money_transactions",
+        "cash_collections",
+        "cash_custody_movements"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "local-item-refund-reservation",
+          "tables": [
+            "local_item_refund_reservations"
+          ]
+        },
+        {
+          "via": "item-refund-reservation-service",
+          "tables": [
+            "order_item_refund_reservations",
+            "refund_execution_intents"
+          ]
+        },
+        {
+          "via": "local-cash-refund-handoff",
+          "tables": [
+            "local_cash_refund_authorizations",
+            "local_cash_refund_payouts"
+          ]
+        },
+        {
+          "via": "local-mobile-refund-handoff",
+          "tables": [
+            "local_mobile_refund_handoffs"
+          ]
+        }
+      ],
+      "doctrines": [
+        "no_parallel_money_writer",
+        "refund_to_original_payer",
+        "proof_of_shortage_required",
+        "operator_never_types_an_identifier"
+      ],
+      "impactAreas": [
+        "refunds",
+        "cash",
+        "payments"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:cash_collections",
+        "db:cash_custody_movements",
+        "db:local_cash_refund_authorizations",
+        "db:local_cash_refund_payouts",
+        "db:local_item_refund_reservations",
+        "db:local_mobile_refund_handoffs",
+        "db:markets",
+        "db:mobile_money_transactions",
+        "db:order_item_refund_reservations",
+        "db:order_items",
+        "db:orders",
+        "db:products",
+        "db:refund_execution_intents",
+        "db:relais",
+        "db:users",
+        "doctrine:no_parallel_money_writer",
+        "doctrine:operator_never_types_an_identifier",
+        "doctrine:proof_of_shortage_required",
+        "doctrine:refund_to_original_payer",
+        "impact:cash",
+        "impact:payments",
+        "impact:refunds",
+        "routes/refund-desk.js",
+        "services/item-refund-psp-orchestrator.js",
+        "services/item-refund-reservation-service.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-item-refund-reservation.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/market-team-mode-service.js",
+        "services/n27-remnant-cancellation-service.js"
       ]
     },
     "services/refund-evidence-verifier.js": {

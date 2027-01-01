@@ -60,7 +60,8 @@ module.exports = {
     utils: [
       'public/g8-remboursements.html',
       'public/css/g8-remboursements.css',
-      'public/js/g8-remboursements.js',
+      'public/js/refund-desk.js',
+      'public/css/refund-desk.css',
       'public/g6-sav-compensation.html',
       'public/js/g6-sav-compensation.js',
     ],
@@ -68,9 +69,11 @@ module.exports = {
       'migrations/416_fable_local_item_refund_reservations.sql',
       'migrations/417_fable_cash_refund_custody_handoff.sql',
       'migrations/418_fable_manual_mobile_money_refund.sql',
+      'migrations/525_cash_refund_market_currency.sql',
     ],
     services: [
       'services/refund-service.js',
+      'services/refund-desk-service.js',
       'services/item-refund-reservation-service.js',
       'services/n27-remnant-cancellation-service.js',
       'services/local-item-refund-reservation.js',
@@ -84,7 +87,9 @@ module.exports = {
       'services/refund-evidence-verifier.js',
       'services/refund-intent-reconciliation.js',
     ],
-    routes: [],
+    routes: [
+      'routes/refund-desk.js',
+    ],
     tests: [
       'tests/unit/local-mobile-refund-handoff.test.js',
       'tests/unit/local-cash-refund-handoff.test.js',
@@ -102,6 +107,8 @@ module.exports = {
       'tests/e2e-api/refunds.local-shortage-reservation.e2e.test.js',
       'tests/integration/fable-cash-refund-handoff-postgres.test.js',
       'tests/unit/g8-remboursements.test.js',
+      'tests/integration/refund-desk-postgres.test.js',
+      'tests/e2e/refund-desk.spec.js',
       'tests/unit/n27-remnant-cancellation-service.test.js',
       'tests/unit/g6-negative-scenarios.test.js',
       'tests/unit/g6-n26b-compensation-screen.test.js',

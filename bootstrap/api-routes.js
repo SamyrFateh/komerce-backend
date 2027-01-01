@@ -93,6 +93,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const carriersRouter   = require('../routes/carriers');
   const walletRouter     = require('../routes/wallet');
   const relayDashRouter  = require('../routes/relay-dashboard');
+  const refundDeskRouter = require('../routes/refund-desk');
   const hubDashRouter    = require('../routes/hub-dashboard');
   const transitDashRouter = require('../routes/transit-dashboard');
   const invoicesRouter   = require('../routes/invoices');
@@ -213,6 +214,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   app.use('/api/admin/pricing-matrices', adminPricingMatricesRouter);
   app.use('/api/dashboard',  dashboardRouter);
   app.use('/api/relay',      relayDashRouter);
+  app.use('/api/refund-desk', refundDeskRouter);
   app.use('/api/hub-dash',   hubDashRouter);
   app.use('/api/transit',    transitDashRouter);
 
