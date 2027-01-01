@@ -628,6 +628,7 @@ module.exports = {
       { fn: 'recordPhysicalUnitOutcome', file: 'services/hub-physical-identity.js' },
     ],
     consumes: [
+      'market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)',
       'sourcing (global-task-leases consomme le scope fournisseur canonique loadScope pour une réservation ; sans autorité de qualification propre)',
       'supplier-connectivity (lecture de remotePreflightRequirement pour afficher les canaux d’achat éligibles dans le dossier Hub, sans appel fournisseur)',
       'customs (lien documentaire international : le service douane possède seul la déclaration des droits et taxes ; le Hub orchestre sa transaction)',
