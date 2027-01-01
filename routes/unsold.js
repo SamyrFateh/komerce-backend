@@ -170,7 +170,7 @@ router.post('/:id/resolve', authenticate, requireAdmin, async (req, res, next) =
 router.get('/:id/whatsapp', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const { rows } = await db.query(
-      `SELECT v.* FROM v_unsold_pipeline v
+      `SELECT v.*, o.market_id AS message_market_id FROM v_unsold_pipeline v
        JOIN unsold_items ui ON ui.id = v.id
        JOIN orders o ON o.id = ui.order_id
        WHERE v.id = $1 AND o.payment_status IS DISTINCT FROM 'paid'`, [req.params.id]
@@ -178,7 +178,8 @@ router.get('/:id/whatsapp', authenticate, requireAdmin, async (req, res, next) =
     if (!rows.length) return res.status(404).json({ error: 'Invendu introuvable' });
     const item = rows[0];
 
-    const N = v => new Intl.NumberFormat('fr-FR').format(Math.round(v));
+    const money = await require('../services/fx-authority').marketMoney(db, { marketId: item.message_market_id },
+      [item.original_price_kmf, item.unsold_price_kmf]);
     const remise = Math.round((1 - item.unsold_price_kmf / item.original_price_kmf) * 100);
 
     const message = [
@@ -186,12 +187,12 @@ router.get('/:id/whatsapp', authenticate, requireAdmin, async (req, res, next) =
       ``,
       `📦 *${item.product_name}*`,
       ``,
-      `~~Prix normal : ${N(item.original_price_kmf)} KMF~~`,
-      `✅ *Prix soldé : ${N(item.unsold_price_kmf)} KMF* (-${remise}%)`,
+      `~~Prix normal : ${money(item.original_price_kmf)}~~`,
+      `✅ *Prix soldé : ${money(item.unsold_price_kmf)}* (-${remise}%)`,
       ``,
       `Pour commander : répondez à ce message ou contactez-nous sur WhatsApp.`,
       ``,
-      `_Komerce · Dubai → Comores_`,
+      `_Komerce · depuis Dubaï_`,
     ].join('\n');
 
     res.json({ message, item });

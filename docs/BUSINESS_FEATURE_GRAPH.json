@@ -40169,6 +40169,12 @@
       },
       {
         "from": "unsold-resolution",
+        "to": "market",
+        "raw": "market (devise du message client)",
+        "resolved": true
+      },
+      {
+        "from": "unsold-resolution",
         "to": "auth",
         "raw": "auth",
         "resolved": true
@@ -47680,6 +47686,10 @@
                 "targetFile": "services/fx-authority.js"
               },
               {
+                "sourceFileId": "routes/admin-finance-accounting-workspace.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/admin-dashboard-commerce-route.test.js",
                 "targetFile": "utils/currency.js"
               },
@@ -52952,7 +52962,23 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/parcel-operations.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/market-transport-sale-rates.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "services/pickup-secret-access-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/pickup-secret.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/parcel-label.js",
                 "targetFile": "services/fx-authority.js"
               },
               {
@@ -55502,6 +55528,18 @@
                 "targetFile": "services/market-operation-guard.js"
               },
               {
+                "sourceFileId": "routes/market-delegation-performance.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-cost-statement.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-customs.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/market-operator-provisioning.test.js",
                 "targetFile": "services/market-scope-admin-service.js"
               },
@@ -56778,6 +56816,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/order-post-commit-hooks.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/admin-order-refund.js",
                 "targetFile": "db.js"
               },
@@ -57344,7 +57386,15 @@
                 "targetFile": "services/fx-authority.js"
               },
               {
+                "sourceFileId": "services/order-post-commit-hooks.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/relay-return-compensation-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/orders/cancel.js",
                 "targetFile": "services/fx-authority.js"
               },
               {
@@ -58573,6 +58623,14 @@
               {
                 "sourceFileId": "services/cash-custody-service.js",
                 "targetFile": "utils/currency.js"
+              },
+              {
+                "sourceFileId": "routes/cash.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "tests/unit/payment-fx-authority.test.js",
+                "targetFile": "services/fx-authority.js"
               },
               {
                 "sourceFileId": "tests/unit/cash-deposit-service.test.js",
@@ -61862,6 +61920,10 @@
               {
                 "sourceFileId": "services/hub-internal-invoice-service.js",
                 "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/admin-market-settlement.js",
+                "targetFile": "services/fx-authority.js"
               }
             ]
           },
@@ -63324,6 +63386,22 @@
               {
                 "sourceFileId": "tests/local-chromium/g6e-unsold.spec.js",
                 "targetFile": "db.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "unsold-resolution",
+        "to": "market",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "routes/unsold.js",
+                "targetFile": "services/fx-authority.js"
               }
             ]
           }

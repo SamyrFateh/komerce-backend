@@ -14,6 +14,9 @@ jest.mock('../../utils/logger', () => ({
   child: () => ({ error: jest.fn(), warn: jest.fn(), info: jest.fn() }),
 }));
 
+const mockQuery = jest.fn();
+jest.mock('../../db', () => ({ query: (...args) => mockQuery(...args), pool: { connect: jest.fn() } }));
+
 const { cacheCodeForReveal } = require('../../services/pickup-secret-service');
 const { notifyOrderCreated } = require('../../services/notification-service');
 const { markShareConvertedToOrder } = require('../../services/cart-share-service');
@@ -55,7 +58,7 @@ describe('order-post-commit-hooks', () => {
     expect(loyaltyService.handleOrderConfirmed).not.toHaveBeenCalled();
   });
 
-  test('déclenche les side-effects post-commit sans réécrire la commande', () => {
+  test('déclenche les side-effects post-commit sans réécrire la commande', async () => {
     const order = { id: 'o1', total_kmf: 5000 };
     const items = [{ product_id: 'p1', quantity: 2, _effective_unit_price_kmf: 1200 }];
     const productMap = { p1: { name: 'Produit', price_kmf: 9999 } };
@@ -81,6 +84,7 @@ describe('order-post-commit-hooks', () => {
 
     expect(cacheCodeForReveal).toHaveBeenCalledWith('o1', 'ABC-DEF-GH');
     expect(markShareConvertedToOrder).toHaveBeenCalledWith('share-1', 'o1');
+    await new Promise(setImmediate);
     expect(notifyOrderCreated).toHaveBeenCalledWith(
       order,
       ['+269222', '+269111'],
@@ -89,6 +93,24 @@ describe('order-post-commit-hooks', () => {
       { name: 'Relais A' },
       expect.stringContaining('CASH-1')
     );
+  });
+
+  test('marché CFA : le SMS de paiement au relais écrit la somme en XAF, jamais en KMF', async () => {
+    mockQuery.mockImplementation(async (sql, params) => {
+      if (/FROM markets WHERE id/.test(sql)) return { rows: [{ currency: 'XAF' }] };
+      if (/currency_parities/.test(sql)) return { rows: [{ rate: params[0] === 'XAF' ? '655.957' : '491.96775' }] };
+      return { rows: [] };
+    });
+    runOrderPostCommitHooks({
+      order: { id: 'o3', total_kmf: 45000, market_id: 'cg' }, relais: { name: 'Relais CG' }, items: [], productMap: {},
+      payment_mode: 'cash_relais', cash_ref_code: 'CASH-3', reference: 'ORD-3', cashTimeout: 24,
+      tracking_phone: '+242060000000', rPhone: null, user: {}, creditApplied: 0, total_kmf: 45000,
+    });
+    await new Promise(setImmediate);
+    await new Promise(setImmediate);
+    const sms = notifyOrderCreated.mock.calls[0][5];
+    expect(sms).toMatch(/60.000 XAF/);
+    expect(sms).not.toContain('KMF');
   });
 
   test('wallet intégral déclenche le hook fidélité sans l’attendre', () => {

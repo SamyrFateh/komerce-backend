@@ -694,7 +694,8 @@
         row.deposit_ref + (row.regularizes_ref ? ` (régularise ${row.regularizes_ref})` : ''),
         row.remitter_name,
         row.recipient_name || `${row.destination_label} · destination finale`,
-        `${formatNumber(row.declared_amount)} ${row.declared_currency}`,
+        // Une remise ancienne déclarée en base KMF se lit dans la monnaie du marché.
+        row.declared_currency === 'KMF' && row.local_currency && row.amount_local != null ? cash(row, 'amount_kmf') : `${formatNumber(row.declared_amount)} ${row.declared_currency}`,
         row.received_net_kmf == null ? '—' : `${cash(row, 'received_net_kmf')}${row.received_by_name ? ` (${row.received_by_name})` : ''}`,
         row.discrepancy_kmf ? cash(row, 'discrepancy_kmf') : '—',
         row.controlled_net_kmf == null ? '—' : `${cash(row, 'controlled_net_kmf')}${row.controlled_by_name ? ` (${row.controlled_by_name})` : ''}`,
@@ -744,16 +745,20 @@
       const loss = makeButton(doc, 'Décider une perte (décision centrale)', 'decide-custody-loss');
       loss.addEventListener('click', async () => {
         if(context.secureCash && context.onCentralDecision){context.onCentralDecision();return;}
-        const holder = pickOne(context, 'Détenteur concerné ? (numéro)', custody.holders.map(row => ({ label: `${row.full_name} — ${cash(row, 'balance_kmf')}`, id: row.holder_id })));
+        const holder = pickOne(context, 'Détenteur concerné ? (numéro)', custody.holders.map(row => ({ label: `${row.full_name} — ${cash(row, 'balance_kmf')}`, id: row.holder_id, row })));
         if (!holder) return;
-        const amount = context.prompt('Montant de la perte (KMF)');
+        // Saisie dans la monnaie du marché ; le grand livre reçoit l'équivalent, au taux de la position affichée.
+        const held = holder.row, local = held.local_currency && Number(held.balance_local) > 0, unit = local ? held.local_currency : 'KMF';
+        const amount = context.prompt(`Montant de la perte (${unit})`);
         if (!amount) return;
+        const inKmf = !local ? Number(amount) : Number(amount) === Number(held.balance_local) ? Number(held.balance_kmf)
+          : Math.round(Number(amount) * Number(held.balance_kmf) / Number(held.balance_local) * 100) / 100;
         const reason = context.prompt('Motif détaillé (10 caractères minimum) — décision tracée');
         if (!reason) return;
         await runAction(context, loss, {
           url: endpointFor(context.marketCode, 'custody/losses'),
-          body: { holder_id: holder.id, amount_kmf: Number(amount), reason },
-          confirmMessage: `Constater ${amount} KMF de perte pour ${holder.label} ? Décision centrale, distincte des montants reçus.`,
+          body: { holder_id: holder.id, amount_kmf: inKmf, reason },
+          confirmMessage: `Constater ${amount} ${unit} de perte pour ${holder.label} ? Décision centrale, distincte des montants reçus.`,
           successMessage: 'Perte décidée et tracée.',
         });
       });
