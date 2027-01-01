@@ -3253,8 +3253,8 @@
       {
         "feature": "catalog",
         "category": "migrations",
-        "declared": "migrations/528_product_kits.sql",
-        "resolvedPath": "migrations/528_product_kits.sql",
+        "declared": "migrations/529_product_kits.sql",
+        "resolvedPath": "migrations/529_product_kits.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {

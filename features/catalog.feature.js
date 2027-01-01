@@ -358,7 +358,7 @@ module.exports = {
       'migrations/520_catalog_sheet_revisions.sql',
       'migrations/521_catalog_sheet_revision_media.sql',
       'migrations/527_product_sheet_drafts.sql',
-      'migrations/528_product_kits.sql',
+      'migrations/529_product_kits.sql',
       'migrations/107_product_variants_axis_display_name.sql',
       'migrations/108_product_skus_supplier_identity.sql',
       'migrations/109_product_sku_media.sql',
