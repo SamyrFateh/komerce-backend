@@ -63,7 +63,7 @@
 
 const db      = require('../db');
 const { assignOrderSimulationScope } = require('./simulation-scope-service');
-const {verifyMarkedG6Buyer, isGuidedBuyerName}=require('./g6-staging-buyer-identity-guard');
+const {verifyMarkedG6Buyer, isGuidedBuyerName, guidedOnlineTestPayment}=require('./g6-staging-buyer-identity-guard');
 const localRecipe=require('./g6-local-recipe-scope-guard');
 const { reserveRct1OrderReference, expectedProductTotalKmf, isAllowedRct1Reference } = require('./rct1-checkout-reference-guard');
 const { reserveHubFixtureReference, isAllowedHubFixtureReference, assertHubFixtureOwnership } = require('./hub-v1-fixture-checkout-guard');
@@ -216,8 +216,8 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     // Server configuration only; never infer a simulation scope from client payload.
     const localBuyer=await localRecipe.checkout(client,user,body);
     // Décision propriétaire 17/11 : plusieurs lignes et unités permises, en cash relais
-    // et mobile money simulé (aucun PSP : Stripe/PayPal restent refusés).
-    if (g6Buyer && (!['cash_relais','mobile_money'].includes(payment_mode)||use_wallet||
+    // et mobile money simulé. Stripe/PayPal : client de recette guidée seulement, prestataire en mode test (décision 01/01/2027).
+    if (g6Buyer && (!(['cash_relais','mobile_money'].includes(payment_mode)||guidedOnlineTestPayment(user,payment_mode))||use_wallet||
         stripe_payment_intent||share_token||pickup_code_recipient!=='buyer'||
         !Array.isArray(items)||items.length<1||
         items.some(it=>!Number.isInteger(Number(it?.quantity))||Number(it.quantity)<1)||
