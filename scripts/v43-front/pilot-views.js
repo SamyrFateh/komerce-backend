@@ -46,19 +46,19 @@
     if(s.market==='ALL'){
       const rows=(s.comparison||[]).map(row=>[
         '<button type="button" class="link" data-pilot-market="'+esc(row.code)+'">'+esc(row.name||'Marché '+row.code)+'</button>',
-        esc(row.currency||'Non disponible'),esc(money(row.paid)),esc(count(row.alerts)),esc(count(row.delays)),
+        esc(row.currency||'Non disponible'),esc(money(row.paid)),esc(count(row.alerts)),esc(count(row.delays)),esc(row.blocked??'Non disponible'),
         esc(row.generatedAt?R().utc(row.generatedAt):'Non disponible')
       ]);
       const economic=(s.comparison||[]).map(row=>[esc(row.name||'Marché '+row.code),esc(row.result?.month?String(row.result.month).slice(0,7):'Non disponible'),esc(money(row.result)),esc({PROVISIONAL:'provisoire',NOT_RECONCILED:'non rapproché',MARKET_RESULT_NOT_RECONCILED:'non rapproché',FINAL:'définitif'}[row.result?.status]||'Non disponible')]);
-      return heading+'<p class="muted" data-v44-pilot-scope-note>Exceptions et retards : stocks courants, ventes : période sélectionnée. Commandes payées bloquées : non certifié.</p>'+
-        panel('Comparatif des marchés · '+s.period,table(['Marché','Devise native','Ventes payées','Exceptions critiques','Retards critiques','Lu le'],rows))+
+      return heading+'<p class="muted" data-v44-pilot-scope-note>Exceptions et retards : stocks courants, ventes : période sélectionnée.</p>'+
+        panel('Comparatif des marchés · '+s.period,table(['Marché','Devise native','Ventes payées','Exceptions critiques','Retards critiques','Payées bloquées','Lu le'],rows))+
         panel('Résultat économique mensuel · par marché',table(['Marché','Mois','Résultat natif','État du rapprochement'],economic))+
         '<p class="muted">Les montants restent dans leur devise native ; aucun total multidevise. Flux de caisse et détail des coûts accessibles par marché.</p>'+
         panel('Accès aux lecteurs',jump('action','Alertes')+' '+jump('orders','Commandes')+' '+jump('ops','Chaîne opérationnelle')+' '+jump('commerce','Commerce')+' '+jump('eco',marketOperator?'Atelier économique':'Finance & économie'));
     }
     return heading+(s.kpis?band('Priorités immédiates','Stocks · état courant')+
       '<div class="grid">'+card('Exceptions critiques',E.metric('alerts'),'Stock · instantané'+E.kpiFreshness(),'action')+card('Retards critiques expédition',E.metric('delays'),'Stock · instantané'+E.kpiFreshness(),'ops')+'</div>'+
-      '<p class="muted" data-v44-pilot-scope-note>Commandes payées bloquées : calcul pas encore disponible. '+jump('orders','Voir les commandes')+'</p>'+
+      '<p class="muted" data-v44-pilot-scope-note>Commandes payées bloquées : <strong>'+esc(s.blocked??'Non disponible')+'</strong> · stock courant. '+jump('orders','Voir les commandes')+'</p>'+
       band('Flux de la période',s.period)+'<div class="grid">'+card('Ventes payées',E.metric('paid'),'Commandes créées sur la période, portefeuille inclus','commerce')+card('Encaissements nets attestés',E.metric('cash'),'Journal daté · sous-total non exhaustif','cash')+'</div>'+
       band('Résultat économique','Mois en cours, quelle que soit la période choisie')+'<div class="grid">'+card('Résultat économique',E.metric('result'),E.resultSub(),'eco')+'</div>'+
       '<section class="panel v44-pilot-closure"><h2>Clôture mensuelle · '+esc(E.closureTitle())+'</h2><p class="muted">'+esc(E.closureNote())+'</p>'+jump('eco','Consulter la clôture')+'</section>'

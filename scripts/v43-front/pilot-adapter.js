@@ -10,6 +10,9 @@
 (function (root) {
   'use strict';
   const UNIFIED = '/api/admin/dashboard/unified/market/', COMMERCE = '/api/admin/dashboard/commerce/market/';
+  // Registre des commandes du marché, filtre « payées bloquées » : seul le total est retenu (null = non lu).
+  const blockedUrl = code => '/api/admin/dashboard/orders/market/' + encodeURIComponent(code) + '?view=records&queue=blocked';
+  const blockedCount = ($o, code) => $o?.scope?.mode === 'market' && $o.scope.market?.code === code && Number.isInteger($o.pagination?.total) ? $o.pagination.total : null;
   const PERIODS = ['7 jours', '30 jours', '90 jours'];
   const nz = v => (v === undefined || v === '' ? null : v);
   function scopesFor($caps) {
@@ -28,7 +31,7 @@
       const per = PERIODS.includes(period) ? period : '30 jours';
       return { denied: false, role: $caps.role, scopes, market, period: per, caps: $caps,
         scope: null, kpis: null, cash: null, clocks: null,
-        comparison: scopes.map(code => compareMarket(code, data?.comparison?.[code], per)) };
+        comparison: scopes.map(code => ({ ...compareMarket(code, data?.comparison?.[code], per), blocked: blockedCount(data?.blocked?.[code], code) })) };
     }
     if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
     const per = PERIODS.includes(period) ? period : '30 jours';
@@ -42,6 +45,7 @@
     const $native = $col ? ($col.native_net || []).find($n => $n.currency === cur) : null;
     return { denied: false, role: $caps.role, scopes, market, period: PERIODS.includes(period) ? period : '30 jours', caps: $caps,
       scope: $u && $u.scope && $u.scope.market ? { name: nz($u.scope.market.name), currency: cur } : null,
+      blocked: blockedCount(data?.blocked, market),
       generatedAt: $u && $u.data_quality ? nz($u.data_quality.generated_at) : null,
       kpis: $u ? { paid: value(find($all, 'ca_encaisse')), alerts: value(find($all, 'alertes_critiques')), delays: value(find($all, 'retards_critiques')),
         result: $res ? { ...value($res), status: nz($dq.status), month: nz($dq.period_start), reasons: reasonsOf($dq) } : null } : null,
@@ -76,16 +80,19 @@
     if (!scopes.length) return { denied: true, caps, data: {} };
     const code = market === 'ALL' && scopes.length === 1 ? scopes[0] : (market || (scopes.length > 1 ? 'ALL' : scopes[0])), per = PERIODS.includes(period) ? period : '30 jours';
     if (code === 'ALL' && scopes.length > 1) {
-      const comparison = {};
+      const comparison = {}, blocked = {};
       // Lecture bornée : une seule lecture unifiée par marché autorisé, même période.
-      for (const mk of scopes) comparison[mk] = await optional(fetchJson, UNIFIED + encodeURIComponent(mk) + '?period=' + parseInt(per, 10));
-      const data = { comparison };
+      for (const mk of scopes) {
+        comparison[mk] = await optional(fetchJson, UNIFIED + encodeURIComponent(mk) + '?period=' + parseInt(per, 10));
+        blocked[mk] = await optional(fetchJson, blockedUrl(mk));
+      }
+      const data = { comparison, blocked };
       return { ...build({ caps, market: code, period: per, data }), caps, data };
     }
     if (!scopes.includes(code)) return { ...build({ caps, market: code, period: per }), caps, data: {} };
     const q = encodeURIComponent(code) + '?period=' + parseInt(per, 10);
-    const [unified, commerce] = await Promise.all([optional(fetchJson, UNIFIED + q), optional(fetchJson, COMMERCE + q)]);
-    const data = { unified, commerce };
+    const [unified, commerce, blocked] = await Promise.all([optional(fetchJson, UNIFIED + q), optional(fetchJson, COMMERCE + q), optional(fetchJson, blockedUrl(code))]);
+    const data = { unified, commerce, blocked };
     return { ...build({ caps, market: code, period: per, data }), caps, data };
   }
   const api = { build, load, scopesFor, PERIODS };

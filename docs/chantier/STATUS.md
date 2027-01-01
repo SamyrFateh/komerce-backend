@@ -10,7 +10,7 @@
 | Demande | Statut au 01/01/2027 |
 |---|---|
 | KMF aux Comores seulement ; XAF au Cameroun et au Congo | En cours (entrée ci-dessous) |
-| Total des commandes payées bloquées, par marché | À faire (l'écran dit le calcul indisponible) |
+| Total des commandes payées bloquées, par marché | Fait : Pilotage, par marché (branche `claude/bloquees-par-marche`) |
 | Preuve que les messages du relais arrivent au client | À faire |
 | Demandes d'assistance : statut, échéance, affectation | À faire (recouvrement possible avec #6045) |
 | Onglets compacts | En cours (#6042) |
