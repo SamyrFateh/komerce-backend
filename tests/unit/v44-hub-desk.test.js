@@ -51,8 +51,8 @@ test('la preuve n’est préremplie que si toutes les offres sont validées', ()
   expect(offerProof([{ offer_approved_at: '2027-01-02T08:00:00Z' }, { offer_approved_at: null }])).toBe('');
   expect(offerProof([])).toBe('');
 });
-test('un chiffre d’onglet dit ce qu’il compte', () => {
-  expect([badge('faire', 3), badge('achats', 1), badge('suivi', 1), badge('suivi', 2)]).toEqual(['3 actions', '1 en cours', '1 commande', '2 commandes']);
+test('le chiffre d’un onglet est entre parenthèses', () => {
+  expect([badge('faire', 3), badge('achats', 1)]).toEqual(['(3)', '(1)']);
 });
 test('chaque onglet dit ce qu’on y fait', () => {
   expect(Object.keys(PURPOSE)).toEqual(['faire', 'achats', 'suivi', 'histo']);
