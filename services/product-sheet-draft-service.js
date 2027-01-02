@@ -40,13 +40,23 @@ async function accessOf(user, client = db) {
     try { await suppliers.authorize(client, { actorUserId: user.id, actorRole: user.role, marketCode: market.code }); own.push(market); }
     catch (error) { if (!error?.status) throw error; }
   }
-  if (!hub && !own.length) throw fail(403, 'Votre compte ne peut pas créer de fiche produit.', 'sheet_draft_forbidden');
-  return { sourcing, hub, own, markets };
+  if (hub || own.length) return { sourcing, hub, own, markets };
+  const creator = await creatorMarket(client, user.id, markets);
+  if (!creator) throw fail(403, 'Votre compte ne peut pas créer de fiche produit.', 'sheet_draft_forbidden');
+  return { sourcing, hub, own, markets, creator };
+}
+
+/** Créateur : ses seules fiches, vers son seul marché, sans pouvoir les finir. Fermé tant que le drapeau n'est pas posé. */
+async function creatorMarket(client, userId, markets) {
+  if (process.env.CREATOR_PROFILE_ENABLED !== 'true') return null;
+  const { rows: [profile] } = await client.query('SELECT market_id FROM creator_profiles WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+  return markets.find(m => m.id === profile?.market_id) || null;
 }
 
 /** Hub et marchés ouverts à ce compte. Sans le droit de finir, la fiche est transmise à l'équipe qui l'a. */
-function exitsOf({ sourcing, hub, own, markets }) {
+function exitsOf({ sourcing, hub, own, markets, creator }) {
   const api = code => `/api/market-delegation/markets/${encodeURIComponent(code)}/local-products`;
+  if (creator) return [{ key: creator.code, label: `Local · ${creator.name}`, can_finish: false, currencies: [creator.currency], base: null, review_base: null }];
   return [{ key: HUB, label: 'Hub', can_finish: hub, currencies: CENTRAL_CURRENCIES,
     base: sourcing ? '/api/admin/workspaces/catalog/product-sheet' : '/api/hub-station/product-sheet', review_base: sourcing ? '/api/admin/workspaces/catalog/to-validate' : null },
   ...(hub ? markets : own).map(m => ({ key: m.code, label: `Local · ${m.name}`, can_finish: own.includes(m), currencies: [m.currency], base: api(m.code), review_base: `${api(m.code)}/review` }))];
