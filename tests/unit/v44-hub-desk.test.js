@@ -3,7 +3,7 @@
  * @test-requires none
  */
 'use strict';
-const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE, poStep, orderStep } = require('../../public/dashboards/v44/bridge/hub-desk.js');
+const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE, poStep, orderStep, late, relanceMessage } = require('../../public/dashboards/v44/bridge/hub-desk.js');
 const now = Date.parse('2026-12-30T12:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
 const po = more => ({ id: 'a1b2c3d4-0000', market: 'KM', supplier: 'Deira', status: 'draft', created_at: ago(5), expected: 2, received: 0, anomalies: 0, ...more });
 
@@ -74,5 +74,11 @@ test('un incident de réception remonte sur son achat, même reçu', () => {
   const rows = todo({ purchases: [{ id: 'abcd1234', status: 'hub_received', supplier: 'S', market: 'KM' }],
     warehouse: { exceptions: [{ purchase_order_id: 'abcd1234', accepted_at: '2027-01-01' }] } });
   expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({ kind: 'po', text: '1 incident à la réception', tone: 'alerte' });
+  expect(rows[0]).toMatchObject({ kind: 'po', text: '1 incident à la réception (agents)', tone: 'alerte' });
+});
+test('une livraison qui tarde est à relancer, pas avant deux jours', () => {
+  const p = { status: 'confirmed', payment_decision: {}, expected: 2, received: 0, sent_at: '2027-01-01T00:00:00Z' };
+  expect(late(p, Date.parse('2027-01-02T00:00:00Z'))).toBe(false);
+  expect(late(p, Date.parse('2027-01-04T00:00:00Z'))).toBe(true);
+  expect(relanceMessage('PO-1')).toContain('PO-1');
 });

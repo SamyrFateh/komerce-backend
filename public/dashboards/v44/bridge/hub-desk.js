@@ -21,6 +21,8 @@
  const since=n=>n==null?'':n===0?'aujourd’hui':n===1?'1 jour':n+' jours';
  const count=(n,one,many)=>n+' '+(n>1?many:one);
 
+ /** La livraison d'un achat complet tarde : c'est au responsable Hub de relancer. Deux jours après l'envoi. */
+ function late(p,now=Date.now()){return nextStep(p).key==='attendre'&&Number(p.expected||0)>Number(p.received||0)&&days(p.sent_at,now)>=2;}
  /** La prochaine chose à faire sur un achat, d'après ce que le serveur a enregistré. */
  function nextStep(p){
   const left=Math.max(0,Number(p.expected||0)-Number(p.received||0));
@@ -42,16 +44,18 @@
    const s=nextStep(p);if(s.key==='fini')continue;
    const age=days(s.from,now),left=Number(p.expected||0)-Number(p.received||0);
    if(Number(p.anomalies)>0)rows.push({kind:'po',id:p.id+'a',ref:poRef(p.id),sub:place(p.market)+' · '+p.supplier,text:count(Number(p.anomalies),'anomalie ouverte','anomalies ouvertes'),tone:'alerte',from:s.from,label:'Ouvrir',purchase:p});
-   if(s.key==='attendre'){if(left>0&&age>=2)rows.push({kind:'po',id:p.id,ref:poRef(p.id),sub:place(p.market)+' · '+p.supplier,text:count(left,'pièce toujours pas reçue','pièces toujours pas reçues'),tone:'alerte',from:s.from,label:'Ouvrir',purchase:p});continue;}
+   if(s.key==='attendre'){if(late(p,now))rows.push({kind:'po',id:p.id,ref:poRef(p.id),sub:place(p.market)+' · '+p.supplier,text:'Livraison en retard · '+count(left,'pièce attendue','pièces attendues'),tone:'alerte',from:s.from,label:'Relancer',purchase:p});continue;}
    rows.push({kind:'po',id:p.id,ref:poRef(p.id),sub:place(p.market)+' · '+p.supplier,text:s.text,tone:s.tone,from:s.from,label:s.label,purchase:p});
   }
   // Un souci de réception se voit sur l'achat touché, même quand tout est arrivé.
   const held=warehouse?.exceptions||[],mine=purchases.filter(p=>held.some(e=>e.purchase_order_id===p.id));
-  for(const p of mine){const list=held.filter(e=>e.purchase_order_id===p.id);rows.push({kind:'po',id:p.id+'i',ref:poRef(p.id),sub:place(p.market)+' · '+p.supplier,text:count(list.length,'incident à la réception','incidents à la réception'),tone:'alerte',from:list.map(e=>e.accepted_at).sort()[0],label:'Voir l’incident',purchase:p});}
+  for(const p of mine){const list=held.filter(e=>e.purchase_order_id===p.id);rows.push({kind:'po',id:p.id+'i',ref:poRef(p.id),sub:place(p.market)+' · '+p.supplier,text:count(list.length,'incident à la réception (agents)','incidents à la réception (agents)'),tone:'alerte',from:list.map(e=>e.accepted_at).sort()[0],label:'Voir l’incident',purchase:p});}
   const isolated=held.filter(e=>!mine.some(p=>p.id===e.purchase_order_id));
   if(isolated.length)rows.push({kind:'warehouse',id:'isolees',ref:'Entrepôt',sub:'Décision des agents',text:count(isolated.length,'pièce isolée','pièces isolées'),tone:'attente',from:isolated.map(e=>e.accepted_at).sort()[0],label:'Ouvrir Entrepôt',url:'/admin/hub-entrepot#isolees'});
   return rows.map(r=>({...r,age:days(r.from,now)})).sort((a,b)=>(b.age??1e6)-(a.age??1e6));
  }
+  /** La relance d'une livraison qui tarde. */
+  function relanceMessage(ref){return 'Bonjour, notre commande '+ref+' n’est pas encore arrivée. Pouvez-vous confirmer la date de livraison ?';}
   /** Le message prêt à envoyer : ce qu'on commande, à quel prix, où livrer, sous quelle référence. */
   function orderMessage(lines,{hub,ref}){
    const rows=lines.map(l=>{const code=l.supplier_sku&&!/^(D-|human-)/.test(l.supplier_sku)?' (réf. '+l.supplier_sku+')':'';
@@ -144,7 +148,7 @@
    steps.forEach((label,i)=>{const item=el('li',label,list,i<index?'is-done':i===index?(bad?'is-now is-bad':'is-now'):'');if(i===index)item.setAttribute('aria-current','step');});
   }
   function incident(parent,held){
-   const box=el('section',null,parent,'hd-work hd-incident');el('h3','Incident à la réception',box);
+   const box=el('section',null,parent,'hd-work hd-incident');el('h3','Incident à la réception',box);el('p','Les agents le traitent à l’Entrepôt.',box,'hd-help');
    for(const e of held){el('p',[e.product||'Article non identifié',e.variant,e.defect_reason||'pièce isolée par les agents',e.bin&&'casier '+e.bin,day(e.accepted_at)].filter(Boolean).join(' · '),box,'hd-help');
     if(/^https:\/\//.test(e.photo_url||'')){const img=el('img',null,box);img.src=e.photo_url;img.alt='Photo de la pièce isolée';img.style.maxWidth='140px';}}
    const a=el('a','Traiter à l’Entrepôt',box,'hd-btn');a.href='/admin/hub-entrepot#isolees';
@@ -219,11 +223,11 @@
 
   /** Étape 1 : articles, total, moyen et devis sur un seul écran ; un seul bouton. */
   /** Tout ce qu'il faut pour commander : qui appeler, quoi demander, à quoi ressemble l'article. */
-  function orderSheet(parent,lines,context){
+  function orderSheet(parent,lines,context,relance=false){
    const first=lines[0];if(!first)return;
-   const box=el('section',null,parent,'hd-work'),phone=String(first.supplier_phone||''),digits=phone.replace(/\D/g,''),text=orderMessage(lines,context);
+   const box=el('section',null,parent,'hd-work'),phone=String(first.supplier_phone||''),digits=phone.replace(/\D/g,''),text=relance?relanceMessage(context.ref):orderMessage(lines,context);
    el('p',[first.supplier_contact,phone||'Aucun téléphone enregistré pour ce fournisseur.'].filter(Boolean).join(' · '),box,'hd-help');
-   for(const l of lines)if(/^https:\/\//.test(l.image_url||'')){const img=el('img',null,box);img.src=l.image_url;img.alt=l.product_name||'Article';img.width=72;img.height=72;img.loading='lazy';}
+   for(const l of relance?[]:lines)if(/^https:\/\//.test(l.image_url||'')){const img=el('img',null,box);img.src=l.image_url;img.alt=l.product_name||'Article';img.width=72;img.height=72;img.loading='lazy';}
    el('pre',text,box,'hd-help').style.whiteSpace='pre-wrap';
    const row=el('div',null,box,'hd-secondary');
    if(digits){const a=el('a','Écrire sur WhatsApp',row,'hd-btn');a.href='https://wa.me/'+digits+'?text='+encodeURIComponent(text);a.target='_blank';a.rel='noopener noreferrer';
@@ -286,11 +290,12 @@
    say('');const po=d.purchase_order,lines=d.lines,step=nextStep(p),url=PUR+'/po/'+p.id,lease={market:p.market,id:p.id},{content,actions}=dialog(poRef(p.id),[p.supplier,place(p.market),step.text].join(' · '));
    const c=p.commitment_decision,pay=p.payment_decision,expected=lines.reduce((s,l)=>s+(Number(l.expected_unit_price)||0)*Number(l.quantity),0),currencies=[...new Set(lines.map(l=>l.supplier_currency).filter(Boolean))];
    const held=(data.warehouse?.exceptions||[]).filter(e=>e.purchase_order_id===p.id);
-   band(content,held.length?[...PO_STEPS.slice(0,3),'Incident à la réception']:PO_STEPS,held.length?3:poStep(p),held.length>0||Number(p.anomalies)>0);
+   band(content,held.length||late(p)?[...PO_STEPS.slice(0,3),held.length?'Incident à la réception':'Livraison en retard']:PO_STEPS,held.length?3:poStep(p),held.length>0||late(p)||Number(p.anomalies)>0);
    if(held.length)incident(content,held);const work=el('section',null,content,'hd-work');
    if(officer)action(step.key,{p,d,url,lease,work,actions,expected,currencies});
    else if(step.key!=='fini')el('p','Prochaine étape : '+step.text.toLowerCase()+'. Elle revient au responsable Hub.',work,'hd-help');
-   if(!work.childElementCount||(held.length&&step.key==='attendre'))work.remove();
+   if(late(p)&&officer){work.replaceChildren();el('h3','La livraison tarde : relancez le fournisseur.',work);orderSheet(work,lines,{hub:po.procurement_hub_ref,ref:poRef(p.id)},true);}
+   if(!work.childElementCount||(held.length&&!late(p)&&step.key==='attendre'))work.remove();
    // Le formulaire de confirmation liste déjà ces lignes : une seule fois à l'écran.
    if(!content.querySelector('.hd-confirm'))table(content,['Commande','Article','Demandé','Confirmé','Reçu','Prix'],lines.map(l=>tr=>{cell(tr,l.order_reference,l.cancelled?'Annulée':'');el('td',l.product_name||'Article',tr);el('td',String(l.quantity),tr);el('td',l.confirmed_quantity==null?'':String(l.confirmed_quantity),tr);el('td',String(l.received_quantity??0),tr);el('td',l.confirmed_unit_price!=null?money(l.confirmed_unit_price,l.confirmed_currency||l.supplier_currency):l.expected_unit_price!=null?money(l.expected_unit_price,l.supplier_currency)+' prévu':'À saisir',tr);}),'Aucune ligne.');
    // Ce qui est déjà décidé, avec son auteur : seulement les faits enregistrés.
@@ -366,6 +371,6 @@
   try{await read();draw();}catch(e){body.replaceChildren();say(e.message,true);btn('Réessayer',body,()=>void read().then(()=>{say('');draw();}).catch(x=>say(x.message,true)),'hd-btn');}
   return {show:key=>{if(!data)openTab=key;else{tab=key;draw();}}};
  }
- const api={mount,nextStep,toBuy,todo,simulation,poRef,refusal,orderMessage,offerProof,badge,PURPOSE,poStep,orderStep};
+ const api={mount,nextStep,toBuy,todo,simulation,poRef,refusal,orderMessage,offerProof,badge,late,relanceMessage,PURPOSE,poStep,orderStep};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44HubDesk=api;
 })(typeof window!=='undefined'?window:globalThis);
