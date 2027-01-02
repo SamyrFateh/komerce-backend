@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T01:08:51.469Z",
+  "generatedAt": "2027-01-02T01:10:19.283Z",
   "sources": {
     "backend": {
       "nodes": 2662
@@ -14,11 +14,11 @@
       "canonicalEdges": 401
     },
     "contract": {
-      "endpoints": 1039
+      "endpoints": 1044
     }
   },
   "summary": {
-    "endpointsConsumed": 217,
+    "endpointsConsumed": 218,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -2358,9 +2358,34 @@
       ],
       "inContract": true,
       "status": "UNKNOWN",
-      "routeFile": "routes/market-local-stock.js",
+      "routeFile": "routes/client-requests.js",
       "services": [
-        "services/market-delegation-local-stock-service.js"
+        "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
+        "services/client-request-proposal-service.js",
+        "services/market-feature-switch-service.js",
+        "services/conversation-service.js",
+        "services/signal-service.js",
+        "services/client-notification-service.js"
+      ],
+      "tables": []
+    },
+    "/api/markets/{id}/features/client-proposals": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/client-requests.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/client-requests.js",
+      "services": [
+        "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
+        "services/client-request-proposal-service.js",
+        "services/market-feature-switch-service.js",
+        "services/conversation-service.js",
+        "services/signal-service.js",
+        "services/client-notification-service.js"
       ],
       "tables": []
     },

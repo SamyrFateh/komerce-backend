@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T01:08:50.757Z",
+  "generatedAt": "2027-01-02T01:10:18.626Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
@@ -7,9 +7,9 @@
     "apiEdgesTraced": 401,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
-    "unprovenContracts": 104,
+    "unprovenContracts": 105,
     "notFoundContracts": 0,
-    "notFoundDynamic": 24,
+    "notFoundDynamic": 23,
     "unresolvedFetches": 47,
     "legacyDependencies": 0,
     "clientMarketAuthoritySuspects": 0,
@@ -881,10 +881,10 @@
     {
       "module": "client-requests.js",
       "rawUrl": "/api/markets/${param}/features/client-proposals",
-      "httpMethod": "GET*",
+      "httpMethod": "PUT",
       "normalized": "/api/markets/{param}/features/client-proposals",
-      "matchedRoute": null,
-      "contractStatus": "NOT_FOUND_DYNAMIC"
+      "matchedRoute": "/api/markets/{code}/features/client-proposals",
+      "contractStatus": "UNKNOWN"
     },
     {
       "module": "client-requests.js",
@@ -5349,6 +5349,7 @@
       "PUT /api/market-delegation/markets/{marketCode}/catalog/exposure/{productId}",
       "PUT /api/market-delegation/markets/{marketCode}/client-cases/disputes/{disputeId}",
       "PUT /api/market-delegation/markets/{marketCode}/team/{membershipId}/capabilities",
+      "PUT /api/markets/{code}/features/client-proposals",
       "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure"
     ],
     "notFoundContracts": [],
@@ -5365,7 +5366,6 @@
       "GET* /api/market-delegation/markets/{param}/network/providers{param} (market-network.js)",
       "GET* /api/market-delegation/markets/{param}/network/relais{param} (market-network.js)",
       "GET* /api/market-delegation/markets/{param}/{param}{param} (market-readonly-views.js)",
-      "GET* /api/markets/{param}/features/client-proposals (client-requests.js)",
       "POST /api/admin/workspaces/accounting/market/{param}{param}{param} (finance-accounting-workspace.js)",
       "POST /api/admin/workspaces/operations/market/{param}{param} (operations-workspace.js)",
       "POST /api/admin/workspaces/shipping-customs/market/{param}/international{param} (international-journey-panel.js)",
