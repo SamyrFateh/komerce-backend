@@ -93,3 +93,9 @@ test('ancienne préparation sans clé : reprise historique seulement',async()=>{
  const k=[...x.mem.keys()][0],op=JSON.parse(x.mem.get(k));delete op.operationKey;x.mem.set(k,JSON.stringify(op));
  const y=await setup([],x.mem);expect(y.button('Clôturer la clé sans écriture')).toBe(undefined);expect(!!y.button('Confirmer la même opération')).toBe(true);
 });
+
+test('la couverture du relevé se lit en français, jamais en code interne', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/v43/finance/finance-invoice-actions.js'), 'utf8');
+  expect(src).toContain('complète, aucun coût à cheval sur deux périodes');
+  expect(src).not.toContain("'Couverture : '+(s?.coverage?.status||");
+});

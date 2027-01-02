@@ -5,6 +5,7 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+
 ## Profil « Créateur » et ses ventes — 02/01/2027 (Claude)
 
 **Responsable : Claude. Statut : doctrine arrêtée après revue GPT (#5427), un point ouvert, aucun code. Périmètre : ce registre seul.**
@@ -23,6 +24,13 @@
 
 **Ouvert (propriétaire) :** gains sur les nouvelles ventes après le départ d’un créateur.
 **Prochaine action :** identifier l'écrivain de ligne, le point de gel du prix, le propriétaire du règlement et le délai de retour applicable, avant tout code.
+
+## Hub : tout ce qu'il faut pour commander — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/hub-fiche-commande`.** Priorité du propriétaire : la gestion du Hub.
+**Fait :** la fenêtre « Commander » donne contact, message prêt (WhatsApp, appel, copie), photo de la fiche et preuve déjà validée ; onglets renommés (À faire / Tous les achats / Commandes au Hub), chiffres nommés et une phrase par onglet ; couverture des factures Hub en français.
+**Manque (données absentes) :** adresse de livraison du Hub, date limite d'achat.
+**Suite :** ramener changement de fournisseur et retrait de ligne dans le Hub puis fermer l'ancien écran « Achats fournisseurs » ; puis l'automatique (l'écran Hub prépare toujours en manuel).
 
 ## Demandes clientes : proposition au client (lot 3) — 02/01/2027 (Claude)
 

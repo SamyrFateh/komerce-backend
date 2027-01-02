@@ -9,7 +9,7 @@
  // Refus du serveur dits en clair, avec la suite à donner. Un code inconnu reste visible.
  const REFUSALS={MANUAL_CONFIRM_PRICE_REVIEW_REQUIRED:'Le prix diffère du prix prévu. Signalez-le dans « Anomalies » : la Direction décide.',MANUAL_CONFIRM_AMOUNT_REVIEW_REQUIRED:'Le montant payé diffère du prix prévu. Signalez-le dans « Anomalies » : la Direction décide.',MANUAL_CONFIRM_CHANNEL_REQUIRED:'Choisissez le canal de l’achat.',MANUAL_CONFIRM_PROOF_REQUIRED:'Indiquez le justificatif de l’achat.',MANUAL_CONFIRM_IDENTITY_MISMATCH:'Cet article n’est pas rattaché à ce fournisseur. Complétez l’offre dans « Fiches produits ».'};
  const refusal=(out,status)=>out?.code==='PURCHASE_ORDER_SUBMIT_REFUSED'?'L’offre du fournisseur n’est pas valable pour cet achat. Corrigez-la dans « Fiches produits », ou abandonnez l’achat.'+(why=>why.length?' Motif : '+why.join(', '):'')([...new Set((out.verdicts||[]).filter(v=>!v.ready).map(v=>v.reason||v.status).filter(Boolean))]):REFUSALS[out?.code]||(!out?.error?'Demande refusée ('+status+').':/^[A-Z0-9_]+$/.test(out.error)?'Action refusée par le serveur. Code : '+out.error:out.error);
- const TABS=[['faire','À faire'],['achats','Achats'],['suivi','Suivi des commandes'],['histo','Historique'],['produits','Fiches produits']];
+ const TABS=[['faire','À faire'],['achats','Tous les achats'],['suivi','Commandes au Hub'],['histo','Historique'],['produits','Fiches produits']];
  const MARKET={KM:'Comores',CM:'Cameroun',CG:'Congo'};
  const DAY=864e5;
  const channelName=k=>k==='api'?'Automatique':(CHANNELS.find(([x])=>x===k)||[])[1]||'';
@@ -49,6 +49,18 @@
   if(isolated.length)rows.push({kind:'warehouse',id:'isolees',ref:'Entrepôt',sub:'Décision des agents',text:count(isolated.length,'pièce isolée','pièces isolées'),tone:'attente',from:isolated.map(e=>e.accepted_at).sort()[0],label:'Ouvrir Entrepôt',url:'/admin/hub-entrepot#isolees'});
   return rows.map(r=>({...r,age:days(r.from,now)})).sort((a,b)=>(b.age??1e6)-(a.age??1e6));
  }
+  /** Le message prêt à envoyer : ce qu'on commande, à quel prix, où livrer, sous quelle référence. */
+  function orderMessage(lines,{hub,ref}){
+   const rows=lines.map(l=>{const code=l.supplier_sku&&!/^(D-|human-)/.test(l.supplier_sku)?' (réf. '+l.supplier_sku+')':'';
+    return '• '+Number(l.effective_quantity??l.quantity)+' × '+(l.product_name||'Article')+code+(l.expected_unit_price!=null?' — '+money(l.expected_unit_price,l.supplier_currency)+' l’unité':'');});
+   return ['Bonjour, je souhaite commander :',...rows,'Livraison : Hub Komerce '+(hub||'')+'.','Référence : '+ref+'.','Merci de confirmer la disponibilité et le délai.'].join('\n');
+  }
+  /** La preuve déjà donnée à la validation du fournisseur n'est pas redemandée. */
+  const offerProof=lines=>lines.length&&lines.every(l=>l.offer_approved_at)?'Offre fournisseur validée le '+new Date(lines.map(l=>l.offer_approved_at).sort()[0]).toLocaleDateString('fr-FR'):'';
+ /** Un chiffre d'onglet dit toujours ce qu'il compte. */
+ const badge=(key,n)=>n+({faire:n>1?' actions':' action',achats:' en cours',suivi:n>1?' commandes':' commande'}[key]||'');
+ /** Une phrase par onglet : ce qu'on y fait. */
+ const PURPOSE={faire:'Ce qui attend un geste de vous maintenant, le plus ancien d’abord.',achats:'Tous les achats ouverts, y compris ceux où il n’y a qu’à attendre.',suivi:'Les commandes clients et leur avancement au Hub.',histo:'Les achats reçus ou annulés.'};
  // Recette sans fournisseur réel : seulement si le serveur déclare le dossier éligible.
  const manual=d=>{const p=d.purchase_order;return (p.trigger_mode!=='auto'&&['local','whatsapp'].includes(p.supplier_platform)&&p.supplier_system_key!=='central_hub')||(p.trigger_mode==='manual'&&d.lines.some(l=>l.expected_unit_price==null||!l.supplier_currency));};
  function simulation(d){
@@ -92,8 +104,8 @@
   function draw(){
    const active=data.purchases.filter(p=>nextStep(p).key!=='fini'),numbers={faire:todo(data).length,achats:active.length+data.groups.length,suivi:data.orders.length,histo:'',produits:''};
    const wanted=openTab||tab||remembered;openTab=null;tab=tabs().some(([k])=>k===wanted)?wanted:tabs()[0][0];remembered=tab;bar.replaceChildren();
-   for(const [key,label] of tabs()){const b=btn(label,bar,()=>{tab=key;say('');draw();});b.dataset.hdTab=key;b.setAttribute('aria-pressed',String(tab===key));if(Number(numbers[key])>0)el('i',String(numbers[key]),b);}
-   body.replaceChildren();({faire,achats,suivi,histo,produits})[tab](active);
+   for(const [key,label] of tabs()){const b=btn(label,bar,()=>{tab=key;say('');draw();});b.dataset.hdTab=key;b.setAttribute('aria-pressed',String(tab===key));if(Number(numbers[key])>0)el('i',badge(key,numbers[key]),b);}
+   body.replaceChildren();if(PURPOSE[tab])el('p',PURPOSE[tab],body,'hd-help');({faire,achats,suivi,histo,produits})[tab](active);
   }
   function table(parent,heads,rows,empty){
    if(!rows.length){el('p',empty,parent,'hd-empty');return;}
@@ -119,7 +131,7 @@
   function faire(active){
    const flow=el('div',null,body,'km-accesses');
    const n=key=>active.filter(p=>key.includes(nextStep(p).key)).length,left=active.filter(p=>['regler','attendre'].includes(nextStep(p).key)).reduce((s,p)=>s+Math.max(0,Number(p.expected||0)-Number(p.received||0)),0);
-   for(const [label,sub,value,go] of [['À acheter','commandes payées, sans achat',data.groups.length,'achats'],['À terminer','commandes commencées',n(['commander','envoyer']),'achats'],['Réponse fournisseur','achats envoyés',n(['confirmer']),'achats'],['Pièces à recevoir','achats confirmés',left,'suivi']]){const b=btn(null,flow,()=>{tab=go;draw();},'km-access'),t=el('span',label,b);el('small',sub,t);el('strong',String(value),b);}
+   for(const [label,sub,value,go] of [['À acheter','commandes payées, sans achat',data.groups.length,'achats'],['À terminer','commandes commencées',n(['commander','envoyer']),'achats'],['Réponse fournisseur','achats envoyés',n(['confirmer']),'achats'],['Pièces à recevoir','sur les achats confirmés',left,'suivi']]){const b=btn(null,flow,()=>{tab=go;draw();},'km-access'),t=el('span',label,b);el('small',sub,t);el('strong',String(value),b);}
    const rows=todo(data),{s}=card('À faire maintenant');
    table(s,['Dossier','Ce qui attend','Depuis','Action'],rows.map(r=>tr=>{cell(tr,r.ref,r.sub);chip(r.text,r.tone,el('td',null,tr));el('td',since(r.age),tr);btn([officer||r.kind!=='po'?r.label:'Consulter','hub.a-faire'],el('td',null,tr),()=>open(r),'hd-btn');}),'Rien n’attend. Les achats sont à jour.');
   }
@@ -176,11 +188,23 @@
   const guarded=fn=>()=>{try{fn();}catch(e){say(e.message,true);}};
 
   /** Étape 1 : articles, total, moyen et devis sur un seul écran ; un seul bouton. */
+  /** Tout ce qu'il faut pour commander : qui appeler, quoi demander, à quoi ressemble l'article. */
+  function orderSheet(parent,lines,context){
+   const first=lines[0];if(!first)return;
+   const box=el('section',null,parent,'hd-work'),phone=String(first.supplier_phone||''),digits=phone.replace(/\D/g,''),text=orderMessage(lines,context);
+   el('p',[first.supplier_contact,phone||'Aucun téléphone enregistré pour ce fournisseur.'].filter(Boolean).join(' · '),box,'hd-help');
+   for(const l of lines)if(/^https:\/\//.test(l.image_url||'')){const img=el('img',null,box);img.src=l.image_url;img.alt=l.product_name||'Article';img.width=72;img.height=72;img.loading='lazy';}
+   el('pre',text,box,'hd-help').style.whiteSpace='pre-wrap';
+   const row=el('div',null,box,'hd-secondary');
+   if(digits){const a=el('a','Écrire sur WhatsApp',row,'hd-btn');a.href='https://wa.me/'+digits+'?text='+encodeURIComponent(text);a.target='_blank';a.rel='noopener noreferrer';
+    const call=el('a','Appeler',row,'hd-btn');call.href='tel:'+phone.replace(/[^\d+]/g,'');}
+   btn('Copier le message',row,e=>{void win.navigator.clipboard?.writeText(text).then(()=>{e.target.textContent='Message copié';});},'hd-btn');
+  }
   function orderForm(work,lines,{committed=false,channel='',auto=false}={}){
    const total=el('p',null,work,'hd-total'),name=el('span','',total),sum=el('strong','',total),grid=el('div',null,work,'hd-fields'),amount=field(grid,'Budget à ne pas dépasser','amount',{number:true}),currency=field(grid,'Monnaie','currency',{max:3});let current={};
    const group=auto?null:el('fieldset',null,work,'hd-choice');
    if(group){el('legend','Comment commandez-vous ?',group);for(const [value,text] of CHANNELS){const l=el('label',null,group),i=el('input',null,l);i.type='radio';i.name='channel';i.value=value;i.checked=value===channel;el('span',text,l);}}
-   const proof=committed?null:field(el('div',null,work,'hd-fields'),'Devis ou message du fournisseur','proof',{max:240,hint:'Référence, lien…'});
+   const proof=committed?null:field(el('div',null,work,'hd-fields'),'Devis ou message du fournisseur','proof',{max:240,hint:'Référence, lien…',value:offerProof(lines)||undefined});
    const refresh=picked=>{
     const currencies=[...new Set(picked.map(l=>l.supplier_currency).filter(Boolean))],known=picked.length>0&&currencies.length===1&&picked.every(l=>l.expected_unit_price!=null);
     current={known,total:picked.reduce((n,l)=>n+Number(l.expected_unit_price||0)*Number(l.effective_quantity??l.quantity),0),currency:currencies[0]||''};
@@ -213,6 +237,7 @@
    table(content,['Article','Pièces','Prix prévu',''],g.lines.map(l=>tr=>{cell(tr,l.product_name||'Article',l.order_reference);el('td',String(l.effective_quantity),tr);el('td',l.expected_unit_price==null?'À saisir':money(l.expected_unit_price,l.supplier_currency),tr);const i=el('input',null,el('td',null,tr));i.type='checkbox';i.checked=true;i.disabled=!allowed;i.setAttribute('aria-label','Acheter '+l.product_name+' pour '+l.order_reference);checks.push([i,l]);}),'');
    if(g.lines.length===1)content.classList.add('is-single');
    if(!allowed){el('p','Cet achat revient au responsable Hub : l’autorisation d’achat vous manque.',content,'hd-help');return;}
+   orderSheet(content,g.lines,{hub:g.procurement_hub_ref,ref:[...new Set(g.lines.map(l=>l.order_reference))].join(', ')});
    const form=orderForm(el('section',null,content,'hd-work'),g.lines,{channel:g.supplier_platform==='whatsapp'?'whatsapp':''});
    const b=btn([form.refresh(g.lines),'hub.commander'],actions,guarded(()=>{
     const ids=picked().map(l=>l.line_id).sort();if(!ids.length)throw Error('Gardez au moins un article.');const v=form.values();
@@ -250,7 +275,8 @@
    if(['commander','envoyer','confirmer'].includes(key)&&!can('purchase_commitment'))return refuse('L’autorisation d’achat vous manque : la Direction l’attribue.');
    if(key==='regler'&&!can('supplier_payment'))return refuse('L’autorisation de règlement vous manque : la Direction l’attribue.');
    if(key==='commander'||key==='envoyer'&&!simulation(d)&&po.trigger_mode!=='auto'){
-    const state={committed:!!p.commitment_decision,submitted:key==='envoyer'},live=d.lines.filter(l=>!l.cancelled),form=orderForm(work,live,{...state,channel:po.trigger_mode==='whatsapp'?'whatsapp':'',auto:po.trigger_mode==='auto'});
+    const state={committed:!!p.commitment_decision,submitted:key==='envoyer'},live=d.lines.filter(l=>!l.cancelled);orderSheet(work,live,{hub:po.procurement_hub_ref,ref:poRef(po.id)});
+    const form=orderForm(work,live,{...state,channel:po.trigger_mode==='whatsapp'?'whatsapp':'',auto:po.trigger_mode==='auto'});
     primary(state.submitted?'Noter l’envoi':form.refresh(live),state.submitted?'hub.envoyer':'hub.commander',b=>{const v=form.values();void act(send=>order(send,p.id,v,state),{...again,button:b,done:ORDERED});});
    }else if(key==='envoyer'||key==='confirmer'){
     const sim=simulation(d);if(sim)return simulate(sim,{p,d,url,lease,work,primary,again,confirm:key==='confirmer'});
@@ -308,6 +334,6 @@
   try{await read();draw();}catch(e){body.replaceChildren();say(e.message,true);btn('Réessayer',body,()=>void read().then(()=>{say('');draw();}).catch(x=>say(x.message,true)),'hd-btn');}
   return {show:key=>{if(!data)openTab=key;else{tab=key;draw();}}};
  }
- const api={mount,nextStep,toBuy,todo,simulation,poRef,refusal};
+ const api={mount,nextStep,toBuy,todo,simulation,poRef,refusal,orderMessage,offerProof,badge,PURPOSE};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44HubDesk=api;
 })(typeof window!=='undefined'?window:globalThis);
