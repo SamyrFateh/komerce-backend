@@ -43,6 +43,7 @@ const ENTRIES = [
   R('provider_health_hourly', 'compteurs horaires de telemetrie prestataires (trafic de recette), sans FK'), R('provider_health_state', 'etat de sante prestataires derive du trafic de recette, sans FK'),
   R('client_requests', 'dossiers On Demand de recette, activité client indépendante des commandes'),
   V('client_request_consultations', 'consultations fournisseur des dossiers On Demand, enfants FK de client_requests'),
+  V('client_request_proposals', 'propositions envoyées au client, enfants FK de client_requests'),
   V('conversation_messages', 'messages des dossiers On Demand de recette, enfants FK de client_requests'),
   V('conversation_attachments', 'photos privées de recette, enfants FK de conversation_messages'), 
   
@@ -133,6 +134,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
 
   // ── foundation : referentiels / configuration / securite (jamais modifiee) ──
   F('schema_migrations', 'historique de migrations'), F('markets', 'marches (KM/YT/CM/CG/DJ + marches crees)'),
+  F('market_feature_switches', 'interrupteurs d’activation par marche, configuration conservee'),
   F('finance_config', 'singleton de configuration financiere'), F('currency_parities', 'parites EUR pivot'),
   F('fx_pegs', 'pegs FX officiels (append-only)'), F('fx_rate_observations', 'observations FX approuvees (reference)'),
   F('fx_public_reference_quotes', 'cotations publiques de reference FX'), F('exchange_rates', 'taux de change de reference'),

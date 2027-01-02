@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 820 | 820 | 0 |
+| backend | 36 | 36 | 822 | 822 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 119 | 119 | 0 |
 
@@ -227,7 +227,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 48
 - routes: 29
 - migrations: 3
-- dash: 381
+- dash: 384
 - tests: 313
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
@@ -477,11 +477,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - docs: 2
 - middleware: 5
 - services: 25
-- routes: 20
-- tests: 69
-- tables owned (lifecycle): 12 — `market_operating_assignments`, `assignment_memberships`, `membership_capabilities`, `assignment_capability_ceiling`, `market_cash_control_policies`, `capability_registry`, `client_requests`, `client_request_consultations`, `ceiling_templates`, `ceiling_template_capabilities`, `market_delegation_audit`, `market_team_invitations`
-- tables written: 12
-- interfaces exposed: 78
+- routes: 22
+- tests: 70
+- tables owned (lifecycle): 14 — `market_operating_assignments`, `assignment_memberships`, `membership_capabilities`, `assignment_capability_ceiling`, `market_cash_control_policies`, `capability_registry`, `client_requests`, `client_request_consultations`, `client_request_proposals`, `market_feature_switches`, `ceiling_templates`, `ceiling_template_capabilities`, `market_delegation_audit`, `market_team_invitations`
+- tables written: 14
+- interfaces exposed: 83
 - internal APIs: 35
 - dependencies (consumes): 19 — notifications, decision-signals, local-stock, market, auth, auth-identity, infrastructure, logistics, catalog, providers-services, orders, settlement, economic-engine, market-autonomy, dashboard, payments, sourcing, market-control-plane, purchasing
 - consumers: 17 — catalog, dashboard, dashboard, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, purchasing, settlement, unsold-resolution, decision-signals
@@ -797,6 +797,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `charges` | `economic-engine` | multi-writer-resolved-by-classification-signal | economic-engine, infrastructure | — |
 | `client_notifications` | `notifications` | single-writer | notifications | dashboard, documents |
 | `client_request_consultations` | `market-delegation` | declared-table-owner | market-delegation | — |
+| `client_request_proposals` | `market-delegation` | declared-table-owner | market-delegation | — |
 | `client_requests` | `market-delegation` | declared-table-owner | market-delegation | notifications |
 | `competitor_prices` | `economic-engine` | single-writer | economic-engine | — |
 | `conversation_attachments` | `notifications` | declared-table-owner | notifications | — |
@@ -896,6 +897,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `market_delegation_audit` | `market-delegation` | declared-table-owner | market-delegation | — |
 | `market_delivery_attestations` | `market-control-plane` | single-writer | market-control-plane | — |
 | `market_eco_step_validations` | `economic-engine` | declared-table-owner | economic-engine | — |
+| `market_feature_switches` | `market-delegation` | declared-table-owner | market-delegation | — |
 | `market_operating_assignments` | `market-delegation` | declared-table-owner | market-delegation | decision-signals, market-control-plane, payments, settlement |
 | `market_payment_accounts` | `payments` | declared-table-owner | payments | — |
 | `market_payment_providers` | `payments` | declared-table-owner | payments | market-control-plane |
@@ -1734,6 +1736,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/markets/{id}/local-stock/receipts/{id}` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
 | `GET /api/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/client-requests/{id}/proposal` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `GET /api/markets/{id}/client-requests/{id}/proposal-preview` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/proposal` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `PUT /api/markets/{id}/features/client-proposals` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/client-requests/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/client-requests/{id}/messages` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/client-requests/{id}/attachments/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
@@ -1745,11 +1752,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/markets/{id}/client-requests/{id}/reopen` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/markets/{id}/client-requests/{id}/hub-share` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `DELETE /api/markets/{id}/client-requests/{id}/hub-share` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `GET /api/markets/{id}/client-request-suppliers` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/qualification` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/take` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/forward` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/supplier-reply` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `GET /api/markets/{id}/client-request-suppliers` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/qualification` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/take` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/forward` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/supplier-reply` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/hub/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/hub/client-requests/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/hub/client-requests/{id}/messages` | market-delegation | `routes/client-requests.js` (resolved-owned) |
@@ -2817,7 +2824,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2922 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2927 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 236 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2904,7 +2911,7 @@ Meta Graph monté : oui.
 | dashboard | market | static-code, data-read | 11 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| dashboard | market-delegation | static-code, interface | 43 | **DECLARED_AND_OBSERVED** |
+| dashboard | market-delegation | static-code, interface | 44 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | orders | static-code, interface, data-write, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 11 | **DECLARED_AND_OBSERVED** |
@@ -3073,15 +3080,15 @@ Meta Graph monté : oui.
 | market-delegation | catalog | static-code, data-read | 16 | **DECLARED_AND_OBSERVED** |
 | market-delegation | dashboard | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | decision-signals | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| market-delegation | economic-engine | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
-| market-delegation | infrastructure | static-code | 43 | **DECLARED_AND_OBSERVED** |
+| market-delegation | economic-engine | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
+| market-delegation | infrastructure | static-code | 44 | **DECLARED_AND_OBSERVED** |
 | market-delegation | local-stock | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | market-delegation | logistics | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| market-delegation | market | static-code, data-read | 12 | **DECLARED_AND_OBSERVED** |
+| market-delegation | market | static-code, data-read | 13 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-autonomy | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-operator-dashboard | static-code | 1 | **OBSERVED_UNDECLARED** |
-| market-delegation | notifications | static-code | 7 | **DECLARED_AND_OBSERVED** |
+| market-delegation | notifications | static-code | 8 | **DECLARED_AND_OBSERVED** |
 | market-delegation | orders | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | providers-services | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |

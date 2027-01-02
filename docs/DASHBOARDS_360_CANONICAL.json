@@ -1,16 +1,16 @@
 {
-  "generatedAt": "2027-01-01T15:45:27.693Z",
+  "generatedAt": "2027-01-02T01:10:18.626Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
     "canonicalModules": 95,
-    "apiEdgesTraced": 399,
+    "apiEdgesTraced": 401,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
-    "unprovenContracts": 104,
+    "unprovenContracts": 105,
     "notFoundContracts": 0,
     "notFoundDynamic": 23,
-    "unresolvedFetches": 46,
+    "unresolvedFetches": 47,
     "legacyDependencies": 0,
     "clientMarketAuthoritySuspects": 0,
     "moduleFilesWithoutHeader": 3
@@ -868,6 +868,22 @@
       "httpMethod": "GET",
       "normalized": "/api/markets/{param}/client-request-suppliers",
       "matchedRoute": "/api/markets/{code}/client-request-suppliers",
+      "contractStatus": "UNKNOWN"
+    },
+    {
+      "module": "client-requests.js",
+      "rawUrl": "detailPath(ref)+'/proposal-preview'",
+      "httpMethod": "?",
+      "normalized": null,
+      "matchedRoute": null,
+      "contractStatus": "UNRESOLVED"
+    },
+    {
+      "module": "client-requests.js",
+      "rawUrl": "/api/markets/${param}/features/client-proposals",
+      "httpMethod": "PUT",
+      "normalized": "/api/markets/{param}/features/client-proposals",
+      "matchedRoute": "/api/markets/{code}/features/client-proposals",
       "contractStatus": "UNKNOWN"
     },
     {
@@ -3756,7 +3772,7 @@
       "exportsGlobals": [
         "KomerceClientRequests"
       ],
-      "fetchCount": 7
+      "fetchCount": 9
     },
     {
       "file": "cockpit-pattern.js",
@@ -5333,6 +5349,7 @@
       "PUT /api/market-delegation/markets/{marketCode}/catalog/exposure/{productId}",
       "PUT /api/market-delegation/markets/{marketCode}/client-cases/disputes/{disputeId}",
       "PUT /api/market-delegation/markets/{marketCode}/team/{membershipId}/capabilities",
+      "PUT /api/markets/{code}/features/client-proposals",
       "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure"
     ],
     "notFoundContracts": [],
@@ -5371,6 +5388,7 @@
       "ctx.endpoint('relay/boxes/scan?code=' + encodeURIComponent(code)) (relay-spaces.js)",
       "detailPath(ref) (client-requests.js)",
       "detailPath(ref)+'/messages' (client-requests.js)",
+      "detailPath(ref)+'/proposal-preview' (client-requests.js)",
       "detailPath(ref)+'?before='+encodeURIComponent(cursor) (client-requests.js)",
       "detailPath(ref)+suffix (client-requests.js)",
       "endpoint (client-360.js)",

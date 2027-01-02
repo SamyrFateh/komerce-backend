@@ -5,6 +5,14 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Demandes clientes : proposition au client (lot 3) — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/proposition-cliente`, migration 531.** Carte blanche du propriétaire (02/01).
+**Fait :** prix borné par le moteur (à perte refusé, prix bas à assumer), 5 jours ouvrés, pièce de sécurité avec professionnel et preuve, réponse oui/non dans la conversation, coût jamais montré au client. **Interrupteur par pays, éteint par défaut**, réservé à la Direction (demande › Plus).
+**Corrigé au passage :** le poste « Demandes clientes » n'était atteignable que depuis l'ancien back-office ; il est dans Commandes › Clients.
+**Prouvé :** PostgreSQL réel et parcours Chromium agent puis client, en local. **Non prouvé :** site de recette, vrai fournisseur.
+**Suite (Claude) :** lot 4 passage en commande, promo datée, série limitée, puis scan complet et recette guidée.
+
 ## Petites demandes du propriétaire — tenue à jour à chaque nouvelle demande
 
 | Demande | Statut au 01/01/2027 |

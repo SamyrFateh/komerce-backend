@@ -7705,6 +7705,27 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/clients/client-requests.js",
+        "resolvedPath": "public/dashboards/v43/clients/client-requests.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/clients/client-requests.css",
+        "resolvedPath": "public/dashboards/v43/clients/client-requests.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/clients/clients-requests.js",
+        "resolvedPath": "public/dashboards/v43/clients/clients-requests.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/records/records-read.js",
         "resolvedPath": "public/dashboards/v43/records/records-read.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -20739,6 +20760,20 @@
       {
         "feature": "market-delegation",
         "category": "routes",
+        "declared": "services/client-request-proposal-service.js",
+        "resolvedPath": "services/client-request-proposal-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "routes",
+        "declared": "services/market-feature-switch-service.js",
+        "resolvedPath": "services/market-feature-switch-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "routes",
         "declared": "routes/market-delegation-settlement.js",
         "resolvedPath": "routes/market-delegation-settlement.js",
         "status": "resolved-in-technical-graph"
@@ -20853,6 +20888,13 @@
         "category": "tests",
         "declared": "tests/integration/client-request-treatment-postgres.test.js",
         "resolvedPath": "tests/integration/client-request-treatment-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/integration/client-request-proposal-postgres.test.js",
+        "resolvedPath": "tests/integration/client-request-proposal-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -33885,6 +33927,46 @@
       },
       {
         "feature": "market-delegation",
+        "entry": "POST /api/client-requests/:ref/proposal",
+        "method": "POST",
+        "path": "/api/client-requests/{id}/proposal",
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "GET /api/markets/:code/client-requests/:ref/proposal-preview",
+        "method": "GET",
+        "path": "/api/markets/{id}/client-requests/{id}/proposal-preview",
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/markets/:code/client-requests/:ref/proposal",
+        "method": "POST",
+        "path": "/api/markets/{id}/client-requests/{id}/proposal",
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/markets/:code/client-requests/:ref/proposal-withdrawal",
+        "method": "POST",
+        "path": "/api/markets/{id}/client-requests/{id}/proposal-withdrawal",
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "PUT /api/markets/:code/features/client-proposals",
+        "method": "PUT",
+        "path": "/api/markets/{id}/features/client-proposals",
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
         "entry": "GET /api/client-requests/:ref",
         "method": "GET",
         "path": "/api/client-requests/{id}",
@@ -33976,7 +34058,7 @@
         "entry": "GET /api/markets/:code/client-request-suppliers",
         "method": "GET",
         "path": "/api/markets/{id}/client-request-suppliers",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -33984,7 +34066,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/qualification",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/qualification",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -33992,7 +34074,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/take",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/take",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -34000,7 +34082,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/forward",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/forward",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -34008,7 +34090,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/supplier-reply",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/supplier-reply",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -47975,7 +48057,12 @@
             "evidence": [
               {
                 "endpoint": "/api/markets/{id}/client-request-suppliers",
-                "routeFile": "routes/market-local-stock.js",
+                "routeFile": "routes/client-requests.js",
+                "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
+              },
+              {
+                "endpoint": "/api/markets/{id}/features/client-proposals",
+                "routeFile": "routes/client-requests.js",
                 "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
               },
               {
@@ -55297,6 +55384,14 @@
                 "targetFile": "services/pricing-market-decision-policy.js"
               },
               {
+                "sourceFileId": "services/client-request-proposal-service.js",
+                "targetFile": "services/pricing-engine.js"
+              },
+              {
+                "sourceFileId": "services/client-request-proposal-service.js",
+                "targetFile": "services/pricing-cdr.js"
+              },
+              {
                 "sourceFileId": "tests/unit/market-delegation-structure-event-service.test.js",
                 "targetFile": "services/pricing-period-structure.js"
               },
@@ -55470,6 +55565,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/client-request-proposal-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/provision-market-operator.test.js",
                 "targetFile": "db.js"
               },
@@ -55591,6 +55690,10 @@
                 "targetFile": "services/market-operation-guard.js"
               },
               {
+                "sourceFileId": "services/client-request-proposal-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "routes/market-delegation-performance.js",
                 "targetFile": "services/fx-authority.js"
               },
@@ -55710,6 +55813,10 @@
               },
               {
                 "sourceFileId": "services/client-request-treatment-service.js",
+                "targetFile": "services/conversation-service.js"
+              },
+              {
+                "sourceFileId": "services/client-request-proposal-service.js",
                 "targetFile": "services/conversation-service.js"
               },
               {
@@ -64023,7 +64130,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2922
+        "filesObserved": 2927
       },
       "boutique": {
         "filesObserved": 236,
@@ -67934,6 +68041,32 @@
       "lifecycleOwner": "market-delegation",
       "resolution": "declared-table-owner"
     },
+    "client_request_proposals": {
+      "writers": [
+        {
+          "feature": "market-delegation",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "market-delegation",
+      "resolution": "declared-table-owner"
+    },
+    "market_feature_switches": {
+      "writers": [
+        {
+          "feature": "market-delegation",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "market-delegation",
+      "resolution": "declared-table-owner"
+    },
     "ceiling_templates": {
       "writers": [
         {
@@ -68974,8 +69107,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 820,
-        "technicalNodesOwned": 820,
+        "technicalNodesTotal": 822,
+        "technicalNodesOwned": 822,
         "technicalOrphans": 0
       },
       "dash": {

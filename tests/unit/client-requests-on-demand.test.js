@@ -22,6 +22,8 @@ jest.mock('../../services/signal-service',()=>({upsertSignal:jest.fn(),resolveSi
 jest.mock('../../services/client-notification-service',()=>({emitClientRequestReply:jest.fn()}));
 const mockDesk={suppliers:jest.fn(),qualify:jest.fn(),take:jest.fn(),forward:jest.fn(),reply:jest.fn(),read:jest.fn()};
 jest.mock('../../services/client-request-treatment-service',()=>mockDesk);
+jest.mock('../../services/client-request-proposal-service',()=>({FEATURE:'client_proposals',forClient:jest.fn(async()=>null),forMarket:jest.fn(async()=>({enabled:false,can_switch:false,proposal:null}))}));
+jest.mock('../../services/market-feature-switch-service',()=>({set:jest.fn()}));
 const router=require('../../routes/client-requests');
 function app(){const a=express();a.use(express.json());a.use('/api',router);a.use((_err,_req,res,_next)=>res.sendStatus(500));return a}
 beforeEach(()=>jest.clearAllMocks());

@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 939,
-    "filesWithFullHeaders": 846,
+    "scannedCodeFiles": 941,
+    "filesWithFullHeaders": 848,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 939,
+    "filesWithAnyHeaders": 941,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2656,
-    "edges": 12904,
-    "dbTables": 305,
-    "doctrines": 958,
+    "graphNodes": 2662,
+    "edges": 12939,
+    "dbTables": 307,
+    "doctrines": 960,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -36,7 +36,7 @@
     "catalog": 162,
     "notification": 22,
     "auth": 15,
-    "market-delegation": 52,
+    "market-delegation": 54,
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 150,
     "entrypoint": 1,
-    "service": 583,
+    "service": 585,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 135,
     "medium": 171,
-    "high": 527,
+    "high": 529,
     "low": 104,
     "unknown": 2
   },
@@ -10006,6 +10006,8 @@
         "middleware/upload.js",
         "services/market-delegation-client-request-service.js",
         "services/client-request-treatment-service.js",
+        "services/client-request-proposal-service.js",
+        "services/market-feature-switch-service.js",
         "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
@@ -10027,6 +10029,19 @@
           "tables": [
             "client_requests",
             "client_request_consultations"
+          ]
+        },
+        {
+          "via": "client-request-proposal-service",
+          "tables": [
+            "client_request_proposals",
+            "conversation_messages"
+          ]
+        },
+        {
+          "via": "market-feature-switch-service",
+          "tables": [
+            "market_feature_switches"
           ]
         },
         {
@@ -18515,6 +18530,72 @@
         "boutique"
       ],
       "version": "2026-08"
+    },
+    {
+      "id": "services/client-request-proposal-service.js",
+      "file": "services/client-request-proposal-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "client-request-proposal-service",
+      "domain": "market-delegation",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "authenticated actor",
+        "client request",
+        "confirmed supplier answer",
+        "human selling price"
+      ],
+      "outputs": [
+        "versioned proposal",
+        "client decision; supplier cost and floors stay internal"
+      ],
+      "depends": [
+        "services/market-delegation-client-request-service.js",
+        "services/conversation-service.js",
+        "services/pricing-engine.js",
+        "services/pricing-cdr.js",
+        "services/fx-authority.js",
+        "services/market-feature-switch-service.js"
+      ],
+      "usedBy": [
+        "routes/client-requests.js"
+      ],
+      "dbRead": [
+        "client_request_proposals",
+        "client_request_consultations",
+        "markets"
+      ],
+      "dbWrite": [
+        "client_request_proposals",
+        "client_requests"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "conversation-service",
+          "tables": [
+            "conversation_messages",
+            "conversation_attachments"
+          ]
+        }
+      ],
+      "dbTxn": [
+        "caller-owned"
+      ],
+      "doctrine": [
+        "market_bounds_possible_human_decides",
+        "supplier_cost_never_client_visible",
+        "off_by_default"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "boutique",
+        "dashboard",
+        "pricing"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "services/client-request-treatment-service.js",
@@ -27365,6 +27446,7 @@
       "dbRead": [
         "client_requests",
         "client_request_consultations",
+        "client_request_proposals",
         "conversation_messages",
         "markets",
         "products",
@@ -28267,6 +28349,50 @@
         "logistics"
       ],
       "version": "2026-10"
+    },
+    {
+      "id": "services/market-feature-switch-service.js",
+      "file": "services/market-feature-switch-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "market-feature-switch-service",
+      "domain": "market-delegation",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "server-resolved market",
+        "known feature key",
+        "central actor"
+      ],
+      "outputs": [
+        "activation state per market"
+      ],
+      "depends": [],
+      "usedBy": [
+        "services/client-request-proposal-service.js"
+      ],
+      "dbRead": [
+        "market_feature_switches",
+        "markets"
+      ],
+      "dbWrite": [
+        "market_feature_switches"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller-owned"
+      ],
+      "doctrine": [
+        "off_by_default",
+        "central_authority_only"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "dashboard"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "services/market-lifecycle-service.js",
@@ -47163,9 +47289,19 @@
       "table": "client_request_consultations"
     },
     {
+      "id": "db:client_request_proposals",
+      "type": "db-table",
+      "table": "client_request_proposals"
+    },
+    {
       "id": "db:conversation_messages",
       "type": "db-table",
       "table": "conversation_messages"
+    },
+    {
+      "id": "db:market_feature_switches",
+      "type": "db-table",
+      "table": "market_feature_switches"
     },
     {
       "id": "db:conversation_attachments",
@@ -50088,9 +50224,19 @@
       "doctrine": "server_market_scope_is_authority"
     },
     {
+      "id": "doctrine:market_bounds_possible_human_decides",
+      "type": "doctrine",
+      "doctrine": "market_bounds_possible_human_decides"
+    },
+    {
       "id": "doctrine:supplier_cost_never_client_visible",
       "type": "doctrine",
       "doctrine": "supplier_cost_never_client_visible"
+    },
+    {
+      "id": "doctrine:off_by_default",
+      "type": "doctrine",
+      "doctrine": "off_by_default"
     },
     {
       "id": "doctrine:dual_approval_before_financial_truth",
@@ -51368,6 +51514,11 @@
       "doctrine": "missing_is_not_zero"
     },
     {
+      "id": "doctrine:central_authority_only",
+      "type": "doctrine",
+      "doctrine": "central_authority_only"
+    },
+    {
       "id": "doctrine:market_owns_market_lifecycle",
       "type": "doctrine",
       "doctrine": "market_owns_market_lifecycle"
@@ -51941,11 +52092,6 @@
       "id": "doctrine:fixed_structure_never_fabricates_sku_price",
       "type": "doctrine",
       "doctrine": "fixed_structure_never_fabricates_sku_price"
-    },
-    {
-      "id": "doctrine:market_bounds_possible_human_decides",
-      "type": "doctrine",
-      "doctrine": "market_bounds_possible_human_decides"
     },
     {
       "id": "doctrine:contribution_covers_structure_collectively",
@@ -71425,6 +71571,18 @@
     },
     {
       "from": "routes/client-requests.js",
+      "to": "services/client-request-proposal-service.js",
+      "type": "depends",
+      "label": "services/client-request-proposal-service.js"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "services/market-feature-switch-service.js",
+      "type": "depends",
+      "label": "services/market-feature-switch-service.js"
+    },
+    {
+      "from": "routes/client-requests.js",
       "to": "services/conversation-service.js",
       "type": "depends",
       "label": "services/conversation-service.js"
@@ -71467,6 +71625,27 @@
       "type": "db-write-via",
       "label": "client_request_consultations",
       "via": "client-request-treatment-service"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "db:client_request_proposals",
+      "type": "db-write-via",
+      "label": "client_request_proposals",
+      "via": "client-request-proposal-service"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "db:conversation_messages",
+      "type": "db-write-via",
+      "label": "conversation_messages",
+      "via": "client-request-proposal-service"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "db:market_feature_switches",
+      "type": "db-write-via",
+      "label": "market_feature_switches",
+      "via": "market-feature-switch-service"
     },
     {
       "from": "routes/client-requests.js",
@@ -85151,6 +85330,134 @@
       "to": "impact:boutique",
       "type": "impact",
       "label": "boutique"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "services/market-delegation-client-request-service.js",
+      "type": "depends",
+      "label": "services/market-delegation-client-request-service.js"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "services/conversation-service.js",
+      "type": "depends",
+      "label": "services/conversation-service.js"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "services/pricing-engine.js",
+      "type": "depends",
+      "label": "services/pricing-engine.js"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "services/pricing-cdr.js",
+      "type": "depends",
+      "label": "services/pricing-cdr.js"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "services/fx-authority.js",
+      "type": "depends",
+      "label": "services/fx-authority.js"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "services/market-feature-switch-service.js",
+      "type": "depends",
+      "label": "services/market-feature-switch-service.js"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "services/client-request-proposal-service.js",
+      "type": "uses",
+      "label": "routes/client-requests.js"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:client_request_proposals",
+      "type": "db-read",
+      "label": "client_request_proposals"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:client_request_consultations",
+      "type": "db-read",
+      "label": "client_request_consultations"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:client_request_proposals",
+      "type": "db-write",
+      "label": "client_request_proposals"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:client_requests",
+      "type": "db-write",
+      "label": "client_requests"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:conversation_messages",
+      "type": "db-write-via",
+      "label": "conversation_messages",
+      "via": "conversation-service"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:conversation_attachments",
+      "type": "db-write-via",
+      "label": "conversation_attachments",
+      "via": "conversation-service"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "doctrine:market_bounds_possible_human_decides",
+      "type": "doctrine",
+      "label": "market_bounds_possible_human_decides"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "doctrine:supplier_cost_never_client_visible",
+      "type": "doctrine",
+      "label": "supplier_cost_never_client_visible"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "doctrine:off_by_default",
+      "type": "doctrine",
+      "label": "off_by_default"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "impact:dashboard",
+      "type": "impact",
+      "label": "dashboard"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "impact:pricing",
+      "type": "impact",
+      "label": "pricing"
     },
     {
       "from": "services/client-request-treatment-service.js",
@@ -101398,6 +101705,12 @@
     },
     {
       "from": "services/market-delegation-client-request-service.js",
+      "to": "db:client_request_proposals",
+      "type": "db-read",
+      "label": "client_request_proposals"
+    },
+    {
+      "from": "services/market-delegation-client-request-service.js",
       "to": "db:conversation_messages",
       "type": "db-read",
       "label": "conversation_messages"
@@ -103131,6 +103444,54 @@
       "to": "impact:logistics",
       "type": "impact",
       "label": "logistics"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "services/market-feature-switch-service.js",
+      "type": "uses",
+      "label": "services/client-request-proposal-service.js"
+    },
+    {
+      "from": "services/market-feature-switch-service.js",
+      "to": "db:market_feature_switches",
+      "type": "db-read",
+      "label": "market_feature_switches"
+    },
+    {
+      "from": "services/market-feature-switch-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/market-feature-switch-service.js",
+      "to": "db:market_feature_switches",
+      "type": "db-write",
+      "label": "market_feature_switches"
+    },
+    {
+      "from": "services/market-feature-switch-service.js",
+      "to": "doctrine:off_by_default",
+      "type": "doctrine",
+      "label": "off_by_default"
+    },
+    {
+      "from": "services/market-feature-switch-service.js",
+      "to": "doctrine:central_authority_only",
+      "type": "doctrine",
+      "label": "central_authority_only"
+    },
+    {
+      "from": "services/market-feature-switch-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/market-feature-switch-service.js",
+      "to": "impact:dashboard",
+      "type": "impact",
+      "label": "dashboard"
     },
     {
       "from": "services/market-lifecycle-service.js",
@@ -143819,6 +144180,8 @@
         "middleware/upload.js",
         "services/market-delegation-client-request-service.js",
         "services/client-request-treatment-service.js",
+        "services/client-request-proposal-service.js",
+        "services/market-feature-switch-service.js",
         "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
@@ -143841,6 +144204,19 @@
           "tables": [
             "client_requests",
             "client_request_consultations"
+          ]
+        },
+        {
+          "via": "client-request-proposal-service",
+          "tables": [
+            "client_request_proposals",
+            "conversation_messages"
+          ]
+        },
+        {
+          "via": "market-feature-switch-service",
+          "tables": [
+            "market_feature_switches"
           ]
         },
         {
@@ -143876,9 +144252,11 @@
         "bootstrap/api-routes.js",
         "db:client_notifications",
         "db:client_request_consultations",
+        "db:client_request_proposals",
         "db:client_requests",
         "db:conversation_attachments",
         "db:conversation_messages",
+        "db:market_feature_switches",
         "db:signals",
         "doctrine:market_scope_is_server_authority",
         "doctrine:private_conversation",
@@ -143890,9 +144268,11 @@
         "middleware/require-verified-identity.js",
         "middleware/upload.js",
         "services/client-notification-service.js",
+        "services/client-request-proposal-service.js",
         "services/client-request-treatment-service.js",
         "services/conversation-service.js",
         "services/market-delegation-client-request-service.js",
+        "services/market-feature-switch-service.js",
         "services/signal-service.js"
       ]
     },
@@ -152722,6 +153102,77 @@
         "services/purchasing-line-anomaly.js"
       ]
     },
+    "services/client-request-proposal-service.js": {
+      "role": "client-request-proposal-service",
+      "domain": "market-delegation",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/market-delegation-client-request-service.js",
+        "services/conversation-service.js",
+        "services/pricing-engine.js",
+        "services/pricing-cdr.js",
+        "services/fx-authority.js",
+        "services/market-feature-switch-service.js"
+      ],
+      "directUsedBy": [
+        "routes/client-requests.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "client_request_proposals",
+        "client_request_consultations",
+        "markets"
+      ],
+      "dbWrite": [
+        "client_request_proposals",
+        "client_requests"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "conversation-service",
+          "tables": [
+            "conversation_messages",
+            "conversation_attachments"
+          ]
+        }
+      ],
+      "doctrines": [
+        "market_bounds_possible_human_decides",
+        "supplier_cost_never_client_visible",
+        "off_by_default"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "boutique",
+        "dashboard",
+        "pricing"
+      ],
+      "mustCheck": [
+        "db:client_request_consultations",
+        "db:client_request_proposals",
+        "db:client_requests",
+        "db:conversation_attachments",
+        "db:conversation_messages",
+        "db:markets",
+        "doctrine:market_bounds_possible_human_decides",
+        "doctrine:off_by_default",
+        "doctrine:supplier_cost_never_client_visible",
+        "impact:boutique",
+        "impact:dashboard",
+        "impact:market-delegation",
+        "impact:pricing",
+        "routes/client-requests.js",
+        "services/conversation-service.js",
+        "services/fx-authority.js",
+        "services/market-delegation-client-request-service.js",
+        "services/market-feature-switch-service.js",
+        "services/pricing-cdr.js",
+        "services/pricing-engine.js"
+      ]
+    },
     "services/client-request-treatment-service.js": {
       "role": "client-request-treatment-service",
       "domain": "market-delegation",
@@ -152971,6 +153422,7 @@
         "impact:market-delegation",
         "impact:notifications",
         "routes/client-requests.js",
+        "services/client-request-proposal-service.js",
         "services/client-request-treatment-service.js",
         "services/conversation-photo-sanitizer.js",
         "services/market-delegation-client-request-service.js"
@@ -157434,6 +157886,7 @@
         "routes/admin-costing.js",
         "routes/admin-market-control-plane.js",
         "services/cash-native-amounts.js",
+        "services/client-request-proposal-service.js",
         "services/dashboard-finance-canonical.js",
         "services/economic-cost-budget-service.js",
         "services/economic-cost-center-read-model.js",
@@ -162232,6 +162685,7 @@
       "dbRead": [
         "client_requests",
         "client_request_consultations",
+        "client_request_proposals",
         "conversation_messages",
         "markets",
         "products",
@@ -162262,6 +162716,7 @@
       ],
       "mustCheck": [
         "db:client_request_consultations",
+        "db:client_request_proposals",
         "db:client_requests",
         "db:conversation_attachments",
         "db:conversation_messages",
@@ -162276,6 +162731,7 @@
         "impact:market-delegation",
         "impact:notifications",
         "routes/client-requests.js",
+        "services/client-request-proposal-service.js",
         "services/client-request-treatment-service.js",
         "services/conversation-service.js",
         "services/market-delegation-read-authority.js",
@@ -163231,6 +163687,45 @@
         "services/market-control-plane.js",
         "services/market-delegation-service.js",
         "services/order-checkout-service.js"
+      ]
+    },
+    "services/market-feature-switch-service.js": {
+      "role": "market-feature-switch-service",
+      "domain": "market-delegation",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "services/client-request-proposal-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "market_feature_switches",
+        "markets"
+      ],
+      "dbWrite": [
+        "market_feature_switches"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "off_by_default",
+        "central_authority_only"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "dashboard"
+      ],
+      "mustCheck": [
+        "db:market_feature_switches",
+        "db:markets",
+        "doctrine:central_authority_only",
+        "doctrine:off_by_default",
+        "impact:dashboard",
+        "impact:market-delegation",
+        "routes/client-requests.js",
+        "services/client-request-proposal-service.js"
       ]
     },
     "services/market-lifecycle-service.js": {
@@ -168918,6 +169413,7 @@
         "db:risk_provisions",
         "doctrine:resolve_before_behavior_change",
         "impact:economic-engine",
+        "services/client-request-proposal-service.js",
         "services/cost-component-market-service.js",
         "services/fx-engine-rates.js",
         "services/market-local-price-activation-service.js",
@@ -169068,6 +169564,7 @@
         "routes/pricing.js",
         "routes/sourcing-scanner.js",
         "services/apply-pricing-updates.js",
+        "services/client-request-proposal-service.js",
         "services/local-stock-service.js",
         "services/market-local-price-activation-service.js",
         "services/order-cost-snapshot.js",
@@ -182791,6 +183288,15 @@
       ]
     },
     {
+      "table": "client_requests",
+      "writerCount": 3,
+      "writers": [
+        "services/client-request-proposal-service.js",
+        "services/client-request-treatment-service.js",
+        "services/market-delegation-client-request-service.js"
+      ]
+    },
+    {
       "table": "financial_movement_documents",
       "writerCount": 3,
       "writers": [
@@ -182981,14 +183487,6 @@
       "writers": [
         "routes/cash.js",
         "services/cash-deposit-service.js"
-      ]
-    },
-    {
-      "table": "client_requests",
-      "writerCount": 2,
-      "writers": [
-        "services/client-request-treatment-service.js",
-        "services/market-delegation-client-request-service.js"
       ]
     },
     {

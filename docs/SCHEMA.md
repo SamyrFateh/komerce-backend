@@ -761,6 +761,18 @@ Migration 300 ajoute `customs_shipment_fees.post_closure` (boolean, défaut fals
 `customs_shipment_parcel_events` is an append-only journal of parcel attach/detach events on an open customs shipment (groupage). Every event carries actor, date and a mandatory reason; UPDATE/DELETE are refused. It deliberately has no foreign key (like `customs_shipment_financial_audit`) so the evidence survives deactivation. Cost lines are re-allocated by the existing conserving allocator in the same transaction; prices and margin writers are untouched.
 
 
+<!-- schema-pending: market_feature_switches (migration 531) -->
+| Table | Intention |
+|---|---|
+| `market_feature_switches` | Interrupteurs d'activation d'une fonction par marché. Aucune ligne = fonction éteinte. Réglé par l'administrateur central seul. |
+<!-- /schema-pending -->
+
+<!-- schema-pending: client_request_proposals (migration 531) -->
+| Table | Intention |
+|---|---|
+| `client_request_proposals` | Propositions commerciales envoyées au client sur sa demande : version, montant, délai, validité, décision. Une proposition envoyée ne se réécrit pas ; seule la décision s'inscrit, une fois. Coûts et planchers restent internes. |
+<!-- /schema-pending -->
+
 <!-- schema-pending: client_request_consultations (migration 530) -->
 | Table | Intention |
 |---|---|

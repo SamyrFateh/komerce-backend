@@ -7,7 +7,7 @@
  * @inputs        authenticated actor, canonical market code, client request
  * @outputs       authorized dossier projections and auditable state transitions
  * @depends       services/market-delegation-service.js, services/market-delegation-read-authority.js, services/conversation-service.js
- * @db-read       client_requests, client_request_consultations, conversation_messages, markets, products, product_skus, users
+ * @db-read       client_requests, client_request_consultations, client_request_proposals, conversation_messages, markets, products, product_skus, users
  * @db-write      client_requests
  * @db-write-via:conversation-service conversation_messages, conversation_attachments
  * @db-txn        caller-owned
@@ -71,11 +71,12 @@ async function list(q,{actor,scope,market,before=null}){
   const p=predicate(auth);
   // Le marché voit un extrait et l'avancement ; client et Hub gardent leur projection.
   const extra=scope!=='market'?'':`,(SELECT left(m.body,90) FROM conversation_messages m WHERE m.subject_id=r.id AND m.visibility='client' AND m.author_side='client' AND m.body<>'' ORDER BY m.created_at,m.id LIMIT 1) AS preview,
-    (SELECT c.outcome FROM client_request_consultations c WHERE c.request_id=r.id ORDER BY c.sent_at DESC,c.id DESC LIMIT 1) AS outcome`;
+    (SELECT c.outcome FROM client_request_consultations c WHERE c.request_id=r.id ORDER BY c.sent_at DESC,c.id DESC LIMIT 1) AS outcome,
+    (SELECT CASE WHEN p.status='sent' AND p.expires_at<=now() THEN 'expired' ELSE p.status END FROM client_request_proposals p WHERE p.request_id=r.id ORDER BY p.version DESC LIMIT 1) AS proposal_status`;
   const {rows}=await q.query(`SELECT r.*${extra} FROM client_requests r WHERE ${p.sql}
     AND ($${p.args.length+1}::text IS NULL OR (r.created_at,r.id)<(SELECT r2.created_at,r2.id FROM client_requests r2 WHERE r2.reference=$${p.args.length+1} AND r2.id IN(SELECT r.id FROM client_requests r WHERE ${p.sql})))
     ORDER BY r.created_at DESC,r.id DESC LIMIT 50`,[...p.args,before]);
-  return rows.map(row=>({...projection(row,scope),...(scope==='market'?{qualification:row.qualification,handling:row.handling,preview:row.preview||null,outcome:row.outcome||null}:{})}));
+  return rows.map(row=>({...projection(row,scope),...(scope==='market'?{qualification:row.qualification,handling:row.handling,preview:row.preview||null,outcome:row.outcome||null,proposal_status:row.proposal_status||null}:{})}));
 }
 async function read(q,{actor,scope,market,ref,before=null}){
   const auth=await authority(q,actor,scope,market);

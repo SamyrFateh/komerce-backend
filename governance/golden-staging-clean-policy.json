@@ -32,6 +32,7 @@
       "ceiling_templates",
       "charges",
       "client_requests",
+      "client_request_consultations",
       "competitor_prices",
       "conversation_attachments",
       "conversation_messages",
