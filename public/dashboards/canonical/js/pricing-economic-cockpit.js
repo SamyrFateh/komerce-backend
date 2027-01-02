@@ -89,7 +89,7 @@
     const p=model?.activityCurrencyProjection;
     if(!p)return 'montants sources KMF';
     if(p.fxStatus==='FX_UNAVAILABLE')return 'projection monétaire indisponible, aucun repli sur la devise source';
-    return 'montants en '+p.currency+' · projection de la base KMF, pas de reconstitution native historique';
+    return 'montants en '+p.currency+' · projection à parité gouvernée, pas de reconstitution native historique';
   }
 
   function canCost(model,action){return model?.preparationOnly===true? ['reference','budget'].includes(action)&&model?.costCapabilities?.[action]===true : model?.central===true||model?.costCapabilities?.[action]===true;}

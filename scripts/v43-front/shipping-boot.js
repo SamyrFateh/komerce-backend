@@ -138,6 +138,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       main.innerHTML = (renderEmbedded ? renderEmbedded(state,transportPost?{mode:transportMode,filter:transportFilter}:customsPost?{filter:customsFilter}:undefined) : window.V43ShippingViews.gestures(state, { reference })) ||
         '<p role="status">Lecture des expéditions indisponible.</p>';
       applyJourneySearch();
+      mountSteps();
       leasePaint();
       void leaseRefresh();
       return;
@@ -148,6 +149,19 @@ async function mountShipping({ main = document.getElementById('main'), market, e
     const actions = document.querySelector?.('[data-shipping-actions]');
     if (actions && wasOpen) actions.open = true;
   };
+  // Poste transitaire et douane : le geste attendu, puis relecture du dossier. Un envoi en vol bloque les autres gestes de la page.
+  function mountSteps(){
+    const slot=main.querySelector?.('[data-v44-shipment-steps]');
+    if(!slot||!window.KomerceV44ShipmentSteps||!state?.journey)return;
+    const target=state.market,journeyRef=state.journey.shipment.reference;
+    window.KomerceV44ShipmentSteps.mount(slot,{state,post:slot.dataset.v44ShipmentSteps,writer:window.V43ShippingWriter,fetch:fetch.bind(window),
+      onBusy:value=>{busy=value;},
+      onDone:async(text,failed=false)=>{try{await reread(target,journeyRef);}catch{recover(target,journeyRef,text);return;}
+        // La file suit le dossier : dédouané, il reste ouvert sur « Envoyer au relais ».
+        const at=state.journey?.shipment?.stage,follow=customsPost&&at==='customs_released'&&customsFilter==='arrived';
+        if(follow){customsFilter='local';draw();}else if(transportPost&&transportFilter&&transportFilter!==at){transportFilter=null;draw();}
+        const note=main.querySelector('.v44-step-note')||main.querySelector('[data-wform="readJourney"] [data-w-out]');if(note){note.textContent=text;note.classList.toggle('is-bad',failed);}}});
+  }
   async function reread(market, journeyRef) {
     const fresh = await load(market);
     if (fresh.denied || fresh.market !== market || !fresh.transit) throw new Error('Lecture indisponible');

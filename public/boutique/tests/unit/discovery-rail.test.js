@@ -297,3 +297,12 @@ describe('lot 2 — cascade CSS sans déclaration morte (discovery-rail.css)', (
     expect(group).not.toMatch(/box-shadow:\s*var\(--action-commerce-shadow\)/);
   });
 });
+
+describe('discovery rail — devise du marché', () => {
+  afterEach(() => { delete window.KomerceMarket; });
+
+  it('hors Comores, le prix n’est jamais affiché en KMF', () => {
+    window.KomerceMarket = { DEFAULT: 'CM', getByCode: () => ({ code: 'CM', currency: 'XAF', minor_unit: 0 }) };
+    expect(formatPrice(15000)).not.toContain('KMF');
+  });
+});

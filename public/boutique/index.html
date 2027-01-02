@@ -41,8 +41,8 @@
 <script src="/boutique/js/anti-fouc.js"></script>
 <link rel="stylesheet" href="/boutique/css/dist/base.css?v=309">
 <link rel="stylesheet" href="/boutique/css/dist/critical-home.css?v=21">
-<link id="k-components-preload" rel="preload" href="/boutique/css/dist/components.css?v=766" as="style">
-<noscript><link rel="stylesheet" href="/boutique/css/dist/components.css?v=766"></noscript>
+<link id="k-components-preload" rel="preload" href="/boutique/css/dist/components.css?v=776" as="style">
+<noscript><link rel="stylesheet" href="/boutique/css/dist/components.css?v=776"></noscript>
 <script src="/boutique/js/preload-css-swap.js"></script>
 <link rel="stylesheet" href="/boutique/css/dist/desktop.css?v=172">
 <!-- event.css RETIRÉ (2026-07) : ce bundle ne contenait QUE tokens.css, déjà
@@ -226,7 +226,8 @@
 
 <div id="k-page-scroll">
   <div id="k-secondary-home" class="k-section" hidden>
-    <button type="button" class="k-secondary-back" id="k-secondary-home-btn" aria-label="Retour à la boutique"><span aria-hidden="true">‹</span> Boutique</button>
+    <button type="button" class="k-secondary-back" id="k-secondary-home-btn" aria-label="Retour à la boutique"><span aria-hidden="true">‹</span><b>Boutique</b></button>
+    <h2 class="k-secondary-title" id="k-secondary-title"></h2>
   </div>
   <!-- ═══ PROVERBE SÉPARATEUR ═══ -->
   <div class="k-proverb-sep"></div>
@@ -389,6 +390,8 @@
             <button class="k-buy-now-btn" id="k-buy-now-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Acheter maintenant</button>
           </div>
         </div>
+        <!-- Assemblage autour de l'article : vide et masqué tant que rien n'est proposé (b-pdp-kit.js). -->
+        <div id="k-modal-kit" class="k-modal-kit" hidden></div>
         <button type="button" class="k-od-search-link k-od-search-link--product" data-on-demand="product">Un besoin express ? Demander au conseiller</button>
         </div><!-- end .k-modal-buybox -->
         </div><!-- end .k-modal-right-rail -->

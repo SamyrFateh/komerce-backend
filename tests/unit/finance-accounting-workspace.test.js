@@ -6,6 +6,7 @@
  * @test-requires none
  */
 
+jest.mock('../../services/market-team-mode-service', () => ({ isSolo: jest.fn(async () => false) }));
 jest.mock('../../db', () => ({ query: jest.fn(), getClient: jest.fn() }));
 const mockAudit = jest.fn();
 jest.mock('../../services/market-delegation-service', () => ({ audit: (...args) => mockAudit(...args) }));
@@ -312,9 +313,9 @@ test('UI relais : déclaration en devise + montant d\'origine, jamais un KMF sai
   const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'dashboards', 'canonical', 'js', 'finance-accounting-workspace.js'), 'utf8');
   const start = ui.indexOf('function renderDepositCreation');
   const src = ui.slice(start, ui.indexOf('function renderDeposits', start));
-  expect(src).toContain("'Devise du montant'");
-  expect(src).toContain('declared_amount: Number(amount)');
-  expect(src).toContain('declared_currency: currency');
+  expect(src).toContain('Somme remise (${currency})');
+  expect(src).toContain('declared_amount: sum, declared_currency: target.currency');
+  expect(src).not.toContain('prompt');
   expect(src).not.toContain('amount_kmf');
 });
 
@@ -350,9 +351,11 @@ test('UI : rapprochement canonique (transféré / clôturé / perte / détenu), 
 
 test('UI : actions de garde — réception par le destinataire, preuve finale par un tiers, contrôle jamais par remettant ou receveur, perte centrale', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/finance-accounting-workspace.js'), 'utf8');
-  expect(src).toContain("row.state === 'DECLARED' && String(row.recipient_user_id) === String(user.id)");
-  expect(src).toContain("row.state === 'AWAITING_PROOF' && String(row.remitter_id) !== String(user.id)");
-  expect(src).toContain("String(row.remitter_id) !== String(user.id) && String(row.received_by) !== String(user.id)");
+  expect(src).toContain("row.state === 'DECLARED' && mine(row.recipient_user_id)");
+  expect(src).toContain("row.state === 'AWAITING_PROOF' && other(row.remitter_id)");
+  expect(src).toContain('other(row.remitter_id) && other(row.received_by)');
+  // « Seul » est le seul cas où la même personne enchaîne.
+  expect(src).toContain('other = value => solo || !mine(value)');
   expect(src).toContain("context.user.role === 'admin' && (!context.secureCash || context.actions.loss) && (custody.holders || []).length");
   expect(src).toContain('custody/losses');
 });
@@ -429,4 +432,10 @@ describe('finance-accounting-workspace — rafraîchissement intersession sans d
     expect(source).toContain('error.status === 401 || error.status === 403');
     expect(source).toContain('Accès expiré ou non autorisé. Rechargez votre session.');
   });
+});
+
+test('factures : la lecture porte le montant natif et sa devise', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../services/finance-accounting-workspace.js'), 'utf8');
+  expect(src).toContain('COALESCE(i.payment_currency, o.display_currency) AS native_currency');
+  expect(src).toContain("local(row, 'total_local', same(row.native_currency, row.native_amount), row.total_kmf)");
 });

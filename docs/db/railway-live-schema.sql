@@ -623,7 +623,9 @@ BEGIN
       IF NEW.actor_id <> dep.recipient_user_id THEN
         RAISE EXCEPTION 'cash_custody_receipts: seul le destinataire désigné reçoit ou refuse' USING ERRCODE = 'check_violation';
       END IF;
-    ELSIF NEW.actor_id = dep.agent_id OR NOT cash_custody_authorized(NEW.actor_id, dep.market_id) THEN
+    ELSIF (NEW.actor_id = dep.agent_id AND NOT public.market_solo(dep.market_id))
+       OR NOT (cash_custody_authorized(NEW.actor_id, dep.market_id)
+               OR (public.market_solo(dep.market_id) AND EXISTS (SELECT 1 FROM public.users WHERE id = NEW.actor_id AND role = 'admin'))) THEN
       RAISE EXCEPTION 'cash_custody_receipts: réception finale par un tiers habilité, distinct du remettant' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.kind = 'RECEIVED' THEN
@@ -652,7 +654,7 @@ BEGIN
     IF NOT FOUND THEN
       RAISE EXCEPTION 'cash_custody_receipts: aucune réception finale à contrôler' USING ERRCODE = 'check_violation';
     END IF;
-    IF NEW.actor_id = dep.agent_id OR NEW.actor_id = rec.actor_id THEN
+    IF (NEW.actor_id = dep.agent_id OR NEW.actor_id = rec.actor_id) AND NOT public.market_solo(dep.market_id) THEN
       RAISE EXCEPTION 'cash_custody_receipts: le contrôle exige un acteur distinct du remettant et du receveur' USING ERRCODE = 'check_violation';
     END IF;
     SELECT COALESCE(SUM(x.amount_kmf), 0) INTO reversed FROM cash_custody_receipts x WHERE x.reverses_id = rec.id;
@@ -1023,6 +1025,22 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+
+--
+-- Name: client_request_consultation_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.client_request_consultation_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.outcome IS NOT NULL OR NEW.request_id <> OLD.request_id OR NEW.supplier_id IS DISTINCT FROM OLD.supplier_id
+     OR NEW.channel <> OLD.channel OR NEW.sent_by <> OLD.sent_by OR NEW.sent_at <> OLD.sent_at THEN
+    RAISE EXCEPTION 'CLIENT_REQUEST_CONSULTATION_IMMUTABLE' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
 
 
 --
@@ -1546,7 +1564,7 @@ BEGIN
        OR NEW.received_by IS NOT NULL OR NEW.received_at IS NOT NULL OR NEW.receipt_note IS NOT NULL THEN
       RAISE EXCEPTION 'market_settlement_requested_stage_invalid';
     END IF;
-  ELSIF OLD.status = 'REQUESTED' AND NEW.status = 'PAID' THEN
+  ELSIF OLD.status IN ('READY','REQUESTED') AND NEW.status = 'PAID' THEN
     IF NEW.requested_by IS DISTINCT FROM OLD.requested_by
        OR NEW.requested_at IS DISTINCT FROM OLD.requested_at
        OR NEW.paid_by IS NULL OR NEW.paid_at IS NULL OR NULLIF(BTRIM(NEW.payment_reference), '') IS NULL
@@ -1832,12 +1850,19 @@ BEGIN
     END IF;
     SELECT * INTO v_source FROM public.local_item_refund_reservations WHERE id=NEW.reservation_id;
     IF v_source.id IS NULL OR v_source.order_id<>NEW.order_id OR v_source.market_id<>NEW.market_id
-       OR v_source.payment_mode<>'cash_relais' OR v_source.currency<>'KMF' OR v_source.minor_unit<>0
+       OR v_source.payment_mode<>'cash_relais'
+       OR NOT EXISTS (SELECT 1 FROM public.markets m WHERE m.id=v_source.market_id AND m.currency=v_source.currency AND m.minor_unit=v_source.minor_unit)
        OR v_source.status<>'reserved' THEN
       RAISE EXCEPTION 'CASH_REFUND_INVALID_SOURCE' USING ERRCODE='23514';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.users WHERE id=NEW.approved_by AND role='admin') THEN
       RAISE EXCEPTION 'CASH_REFUND_ADMIN_APPROVAL_REQUIRED' USING ERRCODE='23514';
+    END IF;
+    IF NEW.holder_id = NEW.approved_by THEN
+      IF NOT public.market_solo(NEW.market_id) THEN
+        RAISE EXCEPTION 'CASH_REFUND_DUAL_ACTOR' USING ERRCODE='23514';
+      END IF;
+      RETURN NEW;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.users u JOIN public.relais rel ON rel.id=u.relais_id
                    WHERE u.id=NEW.holder_id AND u.role='agent_relais' AND rel.market_id=NEW.market_id) THEN
@@ -1884,10 +1909,11 @@ BEGIN
   SELECT * INTO r FROM public.local_item_refund_reservations WHERE id=NEW.reservation_id;
   IF a.id IS NULL OR r.id IS NULL OR a.status<>'handoff_pending' OR a.reservation_id<>r.id
      OR a.order_id<>NEW.order_id OR a.market_id<>NEW.market_id OR a.holder_id<>NEW.holder_id
-     OR a.approved_by=NEW.paid_by OR NEW.paid_by<>NEW.holder_id
+     OR (a.approved_by=NEW.paid_by AND NOT public.market_solo(a.market_id)) OR NEW.paid_by<>NEW.holder_id
      OR r.order_id<>NEW.order_id OR r.market_id<>NEW.market_id
-     OR r.payment_mode<>'cash_relais' OR r.currency<>'KMF' OR r.minor_unit<>0
-     OR NEW.amount_kmf<>r.amount_kmf OR NEW.amount_kmf<>r.amount_minor::numeric THEN
+     OR r.payment_mode<>'cash_relais'
+     OR NOT EXISTS (SELECT 1 FROM public.markets m WHERE m.id=r.market_id AND m.currency=r.currency AND m.minor_unit=r.minor_unit)
+     OR NEW.amount_kmf<>r.amount_kmf OR (r.currency='KMF' AND NEW.amount_kmf<>r.amount_minor::numeric) THEN
     RAISE EXCEPTION 'CASH_REFUND_PAYOUT_INVALID_OR_UNATTESTED' USING ERRCODE='23514';
   END IF;
   PERFORM public.cash_custody_lock(NEW.holder_id,NULL);
@@ -2112,7 +2138,8 @@ BEGIN
   END IF;
   IF TG_OP='INSERT' THEN
     IF NEW.status='approved' AND
-       (SELECT COUNT(*) FROM public.users WHERE role='admin' AND id IN (NEW.approved_by,NEW.operator_id))=2
+       (SELECT COUNT(*) FROM public.users WHERE role='admin' AND id IN (NEW.approved_by,NEW.operator_id))
+         = 2 - (NEW.approved_by=NEW.operator_id AND public.market_solo(r.market_id))::int
     THEN RETURN NEW; END IF;
   ELSE
     IF (NEW.reservation_id,NEW.approved_by,NEW.operator_id,NEW.provider,NEW.payer_fingerprint,NEW.original_payer_proof_ref,NEW.source_capture_ref)
@@ -2124,7 +2151,7 @@ BEGIN
        AND NEW.transfer_proof_ref<>NEW.original_payer_proof_ref
        AND NEW.transfer_ref<>NEW.source_capture_ref
        AND NEW.operator_verification_ref NOT IN (NEW.original_payer_proof_ref, NEW.transfer_proof_ref)
-       AND NEW.confirmed_by<>NEW.approved_by
+       AND (public.market_solo(r.market_id) OR (NEW.confirmed_by<>NEW.approved_by AND NEW.confirmed_by<>NEW.operator_id))
        AND NEW.settled_amount_minor=r.amount_minor AND NEW.settled_currency=r.currency
        AND NEW.settled_payee_fingerprint=NEW.payer_fingerprint
        AND EXISTS (SELECT 1 FROM public.users WHERE id=NEW.confirmed_by AND role='admin')
@@ -3316,6 +3343,22 @@ $$;
 
 
 --
+-- Name: market_cash_destinations_team_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.market_cash_destinations_team_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.activated_by = NEW.proposed_by AND NEW.activated_by IS DISTINCT FROM OLD.activated_by
+     AND NOT public.market_solo(NEW.market_id) THEN
+    RAISE EXCEPTION 'market_cash_destinations: le proposant n''active pas lui-même sa destination' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: market_cost_attributions_check_conservation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3428,6 +3471,29 @@ BEGIN
   RAISE EXCEPTION 'market_eco_step_validations is append-only' USING ERRCODE = '55000';
 END;
 $$;
+
+
+--
+-- Name: market_solo(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.market_solo(p_market uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT COALESCE((SELECT mode = 'SOLO' FROM public.market_team_modes WHERE market_id = p_market ORDER BY id DESC LIMIT 1), false)
+$$;
+
+
+--
+-- Name: market_team_facts_immutable(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.market_team_facts_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'MARKET_TEAM_FACT_IMMUTABLE' USING ERRCODE = '23514';
+END $$;
 
 
 --
@@ -6744,6 +6810,41 @@ COMMENT ON TABLE public.client_notifications IS 'Notifications in-app essentiell
 
 
 --
+-- Name: client_request_consultations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_request_consultations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    request_id uuid NOT NULL,
+    supplier_id uuid,
+    channel text NOT NULL,
+    sent_by uuid NOT NULL,
+    sent_at timestamp with time zone DEFAULT now() NOT NULL,
+    outcome text,
+    item_label text,
+    cost_amount numeric(14,2),
+    cost_currency text,
+    weight_kg numeric(8,3),
+    delay_days integer,
+    valid_until timestamp with time zone,
+    safety_critical boolean,
+    reply_message_id uuid,
+    replied_by uuid,
+    replied_at timestamp with time zone,
+    CONSTRAINT client_request_consultations_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text, 'other'::text, 'manual'::text]))),
+    CONSTRAINT client_request_consultations_check CHECK (((supplier_id IS NULL) = (channel = 'manual'::text))),
+    CONSTRAINT client_request_consultations_check1 CHECK ((((outcome IS NULL) = (replied_at IS NULL)) AND ((outcome IS NULL) = (replied_by IS NULL)) AND ((outcome IS NULL) = (reply_message_id IS NULL)))),
+    CONSTRAINT client_request_consultations_check2 CHECK (((outcome IS DISTINCT FROM 'confirmed'::text) OR ((item_label IS NOT NULL) AND (cost_amount IS NOT NULL) AND (cost_currency IS NOT NULL) AND (weight_kg IS NOT NULL) AND (delay_days IS NOT NULL) AND (valid_until IS NOT NULL) AND (safety_critical IS NOT NULL)))),
+    CONSTRAINT client_request_consultations_cost_amount_check CHECK ((cost_amount > (0)::numeric)),
+    CONSTRAINT client_request_consultations_cost_currency_check CHECK ((cost_currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT client_request_consultations_delay_days_check CHECK (((delay_days >= 1) AND (delay_days <= 365))),
+    CONSTRAINT client_request_consultations_item_label_check CHECK (((char_length(item_label) >= 1) AND (char_length(item_label) <= 300))),
+    CONSTRAINT client_request_consultations_outcome_check CHECK ((outcome = ANY (ARRAY['confirmed'::text, 'more'::text, 'unavailable'::text]))),
+    CONSTRAINT client_request_consultations_weight_kg_check CHECK ((weight_kg > (0)::numeric))
+);
+
+
+--
 -- Name: client_requests; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6762,11 +6863,15 @@ CREATE TABLE public.client_requests (
     closed_at timestamp with time zone,
     closed_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    qualification text DEFAULT 'pending'::text NOT NULL,
+    handling text,
     CONSTRAINT client_requests_check CHECK (((motif = 'express'::text) OR ((product_id IS NULL) AND (sku_id IS NULL)))),
     CONSTRAINT client_requests_check1 CHECK (((sku_id IS NULL) OR (product_id IS NOT NULL))),
     CONSTRAINT client_requests_check2 CHECK (((status = 'closed'::text) = ((closed_at IS NOT NULL) AND (closed_by IS NOT NULL)))),
     CONSTRAINT client_requests_check3 CHECK (((status = 'closed'::text) OR ((closed_at IS NULL) AND (closed_by IS NULL)))),
+    CONSTRAINT client_requests_handling_check CHECK ((handling = ANY (ARRAY['manual'::text, 'supplier'::text]))),
     CONSTRAINT client_requests_motif_check CHECK ((motif = ANY (ARRAY['auto_parts'::text, 'express'::text, 'other'::text]))),
+    CONSTRAINT client_requests_qualification_check CHECK ((qualification = ANY (ARRAY['pending'::text, 'more'::text, 'sufficient'::text]))),
     CONSTRAINT client_requests_status_check CHECK ((status = ANY (ARRAY['new'::text, 'in_progress'::text, 'closed'::text]))),
     CONSTRAINT client_requests_verified_callback_phone_check CHECK ((verified_callback_phone ~ '^\+[0-9]{8,15}$'::text))
 );
@@ -6845,7 +6950,7 @@ CREATE TABLE public.conversation_messages (
     CONSTRAINT conversation_messages_check CHECK (((author_side <> 'client'::text) OR ((visibility = 'client'::text) AND (event_type = 'message'::text)))),
     CONSTRAINT conversation_messages_check1 CHECK (((event_type = 'message'::text) OR ((visibility = 'internal'::text) AND (author_side = 'staff'::text)))),
     CONSTRAINT conversation_messages_check2 CHECK (((visibility = 'client'::text) OR (read_by_client_at IS NULL))),
-    CONSTRAINT conversation_messages_event_type_check CHECK ((event_type = ANY (ARRAY['message'::text, 'hub_shared'::text, 'hub_revoked'::text, 'started'::text, 'closed'::text, 'reopened'::text, 'callback'::text]))),
+    CONSTRAINT conversation_messages_event_type_check CHECK ((event_type = ANY (ARRAY['message'::text, 'hub_shared'::text, 'hub_revoked'::text, 'started'::text, 'closed'::text, 'reopened'::text, 'callback'::text, 'qualified'::text, 'forwarded'::text, 'supplier_reply'::text]))),
     CONSTRAINT conversation_messages_subject_type_check CHECK ((subject_type = 'client_request'::text)),
     CONSTRAINT conversation_messages_visibility_check CHECK ((visibility = ANY (ARRAY['client'::text, 'internal'::text])))
 );
@@ -9756,7 +9861,6 @@ CREATE TABLE public.local_cash_refund_authorizations (
     handoff_started_at timestamp with time zone,
     settled_at timestamp with time zone,
     CONSTRAINT cash_refund_auth_state_chk CHECK ((((status = 'approved'::text) AND (handoff_started_at IS NULL) AND (settled_at IS NULL)) OR ((status = 'handoff_pending'::text) AND (handoff_started_at IS NOT NULL) AND (settled_at IS NULL)) OR ((status = 'settled'::text) AND (handoff_started_at IS NOT NULL) AND (settled_at IS NOT NULL)))),
-    CONSTRAINT cash_refund_dual_actor CHECK ((holder_id <> approved_by)),
     CONSTRAINT local_cash_refund_authorizations_identity_check_proof_ref_check CHECK (((char_length(btrim(identity_check_proof_ref)) >= 8) AND (char_length(btrim(identity_check_proof_ref)) <= 200))),
     CONSTRAINT local_cash_refund_authorizations_original_payer_proof_ref_check CHECK (((char_length(btrim(original_payer_proof_ref)) >= 8) AND (char_length(btrim(original_payer_proof_ref)) <= 200))),
     CONSTRAINT local_cash_refund_authorizations_status_check CHECK ((status = ANY (ARRAY['approved'::text, 'handoff_pending'::text, 'settled'::text])))
@@ -9834,7 +9938,6 @@ CREATE TABLE public.local_mobile_refund_handoffs (
     settled_currency text,
     settled_payee_fingerprint text,
     CONSTRAINT local_mobile_refund_handoffs_check CHECK ((((status <> 'settled'::text) AND (settled_amount_minor IS NULL) AND (settled_currency IS NULL) AND (settled_payee_fingerprint IS NULL)) OR ((status = 'settled'::text) AND (settled_amount_minor IS NOT NULL) AND (settled_currency IS NOT NULL) AND (settled_payee_fingerprint IS NOT NULL)))),
-    CONSTRAINT local_mobile_refund_handoffs_check1 CHECK (((approved_by <> operator_id) AND (confirmed_by IS DISTINCT FROM operator_id) AND (confirmed_by IS DISTINCT FROM approved_by))),
     CONSTRAINT local_mobile_refund_handoffs_check2 CHECK ((((status = 'approved'::text) AND (started_at IS NULL) AND (confirmed_at IS NULL) AND (confirmed_by IS NULL) AND (transfer_ref IS NULL) AND (transfer_proof_ref IS NULL) AND (operator_verification_ref IS NULL)) OR ((status = 'transfer_pending'::text) AND (started_at IS NOT NULL) AND (confirmed_at IS NULL) AND (confirmed_by IS NULL) AND (transfer_ref IS NULL) AND (transfer_proof_ref IS NULL) AND (operator_verification_ref IS NULL)) OR ((status = 'settled'::text) AND (started_at IS NOT NULL) AND (confirmed_at IS NOT NULL) AND (confirmed_by IS NOT NULL) AND ((length(btrim(COALESCE(transfer_ref, ''::text))) >= 8) AND (length(btrim(COALESCE(transfer_ref, ''::text))) <= 200)) AND ((length(btrim(COALESCE(transfer_proof_ref, ''::text))) >= 8) AND (length(btrim(COALESCE(transfer_proof_ref, ''::text))) <= 200)) AND ((length(btrim(COALESCE(operator_verification_ref, ''::text))) >= 8) AND (length(btrim(COALESCE(operator_verification_ref, ''::text))) <= 200))))),
     CONSTRAINT local_mobile_refund_handoffs_original_payer_proof_ref_check CHECK (((length(btrim(original_payer_proof_ref)) >= 8) AND (length(btrim(original_payer_proof_ref)) <= 200))),
     CONSTRAINT local_mobile_refund_handoffs_payer_fingerprint_check CHECK ((payer_fingerprint ~ '^[a-f0-9]{64}$'::text)),
@@ -10121,12 +10224,12 @@ CREATE TABLE public.market_cash_destinations (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT market_cash_destinations_account_ref_chk CHECK ((((char_length(btrim(account_ref)) >= 3) AND (char_length(btrim(account_ref)) <= 120)) AND (account_ref !~* '(^|[^a-z])(sk|rk|pk|whsec)_'::text))),
+    CONSTRAINT market_cash_destinations_activation_chk CHECK ((((activated_by IS NULL) AND (activated_at IS NULL) AND (status = ANY (ARRAY['PROPOSED'::text, 'CLOSED'::text]))) OR ((activated_by IS NOT NULL) AND (activated_at IS NOT NULL)))),
     CONSTRAINT market_cash_destinations_currency_chk CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT market_cash_destinations_kind_chk CHECK ((kind = ANY (ARRAY['BANK'::text, 'MOBILE_MONEY'::text]))),
     CONSTRAINT market_cash_destinations_label_chk CHECK (((char_length(btrim(label)) >= 2) AND (char_length(btrim(label)) <= 120))),
     CONSTRAINT market_cash_destinations_reason_chk CHECK (((status <> ALL (ARRAY['SUSPENDED'::text, 'CLOSED'::text])) OR ((status_reason IS NOT NULL) AND (char_length(btrim(status_reason)) >= 3)))),
-    CONSTRAINT market_cash_destinations_status_chk CHECK ((status = ANY (ARRAY['PROPOSED'::text, 'ACTIVE'::text, 'SUSPENDED'::text, 'CLOSED'::text]))),
-    CONSTRAINT market_cash_destinations_two_actors_chk CHECK ((((activated_by IS NULL) AND (activated_at IS NULL) AND (status = ANY (ARRAY['PROPOSED'::text, 'CLOSED'::text]))) OR ((activated_by IS NOT NULL) AND (activated_at IS NOT NULL) AND (activated_by <> proposed_by))))
+    CONSTRAINT market_cash_destinations_status_chk CHECK ((status = ANY (ARRAY['PROPOSED'::text, 'ACTIVE'::text, 'SUSPENDED'::text, 'CLOSED'::text])))
 );
 
 
@@ -10496,10 +10599,10 @@ CREATE TABLE public.market_settlements (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT market_settlements_amount_check CHECK ((amount > (0)::numeric)),
     CONSTRAINT market_settlements_check CHECK (((period_start IS NULL) OR (period_end IS NULL) OR (period_end >= period_start))),
-    CONSTRAINT market_settlements_check1 CHECK (((status = 'READY'::text) OR ((requested_by IS NOT NULL) AND (requested_at IS NOT NULL)))),
     CONSTRAINT market_settlements_check2 CHECK (((status <> ALL (ARRAY['PAID'::text, 'RECEIVED'::text])) OR ((paid_by IS NOT NULL) AND (paid_at IS NOT NULL) AND (NULLIF(btrim(payment_reference), ''::text) IS NOT NULL)))),
     CONSTRAINT market_settlements_check3 CHECK (((status <> 'RECEIVED'::text) OR ((received_by IS NOT NULL) AND (received_at IS NOT NULL)))),
     CONSTRAINT market_settlements_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT market_settlements_request_complete CHECK ((((requested_by IS NULL) = (requested_at IS NULL)) AND ((status <> 'REQUESTED'::text) OR (requested_by IS NOT NULL)))),
     CONSTRAINT market_settlements_source_check CHECK ((source = 'CENTRAL_ATTESTATION'::text)),
     CONSTRAINT market_settlements_status_check CHECK ((status = ANY (ARRAY['READY'::text, 'REQUESTED'::text, 'PAID'::text, 'RECEIVED'::text])))
 );
@@ -10581,6 +10684,41 @@ COMMENT ON COLUMN public.market_team_invitations.invited_by_user_id IS 'Canonica
 --
 
 COMMENT ON COLUMN public.market_team_invitations.grants_operating_lead IS 'When true, acceptance designates the resulting ACTIVE membership as operating lead; only central invitations may request it.';
+
+
+--
+-- Name: market_team_modes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.market_team_modes (
+    id bigint NOT NULL,
+    market_id uuid NOT NULL,
+    mode text NOT NULL,
+    set_by uuid NOT NULL,
+    set_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT market_team_modes_mode_check CHECK ((mode = ANY (ARRAY['SOLO'::text, 'TEAM'::text])))
+);
+
+
+--
+-- Name: TABLE market_team_modes; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.market_team_modes IS 'Historique des réglages ; la dernière ligne d''un marché fait foi, aucune ligne = TEAM.';
+
+
+--
+-- Name: market_team_modes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.market_team_modes ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.market_team_modes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
 
 
 --
@@ -12748,6 +12886,53 @@ COMMENT ON COLUMN public.product_content_sections.content_json IS 'Forme dépend
 
 
 --
+-- Name: product_kit_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_kit_items (
+    kit_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    quantity integer DEFAULT 1 NOT NULL,
+    included boolean DEFAULT true NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT product_kit_items_quantity_check CHECK (((quantity >= 1) AND (quantity <= 99)))
+);
+
+
+--
+-- Name: product_kit_markets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_kit_markets (
+    kit_id uuid NOT NULL,
+    market_id uuid NOT NULL,
+    published_by uuid NOT NULL,
+    published_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: product_kits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_kits (
+    id uuid NOT NULL,
+    kit_ref text NOT NULL,
+    owner_market_id uuid,
+    name text DEFAULT ''::text NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    created_by uuid NOT NULL,
+    updated_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT product_kits_description_check CHECK ((char_length(description) <= 1000)),
+    CONSTRAINT product_kits_name_check CHECK ((char_length(name) <= 120)),
+    CONSTRAINT product_kits_revision_check CHECK ((revision > 0))
+);
+
+
+--
 -- Name: product_market_exposure; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -12854,6 +13039,43 @@ CREATE SEQUENCE public.product_ref_seq
     NO MINVALUE
     NO MAXVALUE
     CACHE 1;
+
+
+--
+-- Name: product_sheet_draft_files; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_sheet_draft_files (
+    draft_id uuid NOT NULL,
+    file_key text NOT NULL,
+    file_name text NOT NULL,
+    mime_type text NOT NULL,
+    content bytea,
+    storage_url text,
+    storage_file_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT product_sheet_draft_files_check CHECK (((content IS NULL) <> (storage_url IS NULL))),
+    CONSTRAINT product_sheet_draft_files_content_check CHECK (((content IS NULL) OR ((octet_length(content) >= 1) AND (octet_length(content) <= 5242880)))),
+    CONSTRAINT product_sheet_draft_files_file_key_check CHECK ((file_key ~ '^(n[0-9]{1,6}|p[0-9]{1,2}|video)$'::text))
+);
+
+
+--
+-- Name: product_sheet_drafts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_sheet_drafts (
+    id uuid NOT NULL,
+    destination_market_id uuid,
+    payload jsonb NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    created_by uuid NOT NULL,
+    updated_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT product_sheet_drafts_payload_check CHECK (((jsonb_typeof(payload) = 'object'::text) AND (octet_length((payload)::text) <= 262144))),
+    CONSTRAINT product_sheet_drafts_revision_check CHECK ((revision > 0))
+);
 
 
 --
@@ -14402,6 +14624,19 @@ CREATE TABLE public.sms_log (
     last_error text,
     queued_at timestamp with time zone DEFAULT now(),
     processing_started_at timestamp with time zone
+);
+
+
+--
+-- Name: solo_operation_reviews; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.solo_operation_reviews (
+    kind text NOT NULL,
+    ref_id uuid NOT NULL,
+    reviewed_by uuid NOT NULL,
+    reviewed_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT solo_operation_reviews_kind_check CHECK ((kind = ANY (ARRAY['CASH_REFUND'::text, 'MOBILE_REFUND'::text, 'CASH_CONTROL'::text, 'CASH_DESTINATION'::text, 'BOX_HANDOVER'::text])))
 );
 
 
@@ -16304,6 +16539,83 @@ CREATE VIEW public.v_shipment_density AS
 
 
 --
+-- Name: v_solo_operations; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.v_solo_operations AS
+ SELECT 'CASH_REFUND'::text AS kind,
+    a.id AS ref_id,
+    a.market_id,
+    a.approved_by AS actor_id,
+    p.disbursed_at AS occurred_at,
+    o.reference AS label,
+    ((r.amount_minor)::numeric / (power((10)::double precision, (r.minor_unit)::double precision))::numeric) AS amount,
+    r.currency
+   FROM (((public.local_cash_refund_authorizations a
+     JOIN public.local_cash_refund_payouts p ON ((p.authorization_id = a.id)))
+     JOIN public.local_item_refund_reservations r ON ((r.id = a.reservation_id)))
+     JOIN public.orders o ON ((o.id = a.order_id)))
+  WHERE (a.approved_by = p.paid_by)
+UNION ALL
+ SELECT 'MOBILE_REFUND'::text AS kind,
+    h.reservation_id AS ref_id,
+    r.market_id,
+    h.confirmed_by AS actor_id,
+    h.confirmed_at AS occurred_at,
+    o.reference AS label,
+    ((h.settled_amount_minor)::numeric / (power((10)::double precision, (r.minor_unit)::double precision))::numeric) AS amount,
+    h.settled_currency AS currency
+   FROM ((public.local_mobile_refund_handoffs h
+     JOIN public.local_item_refund_reservations r ON ((r.id = h.reservation_id)))
+     JOIN public.orders o ON ((o.id = r.order_id)))
+  WHERE ((h.status = 'settled'::text) AND ((h.confirmed_by = h.approved_by) OR (h.confirmed_by = h.operator_id)))
+UNION ALL
+ SELECT 'CASH_CONTROL'::text AS kind,
+    c.id AS ref_id,
+    d.market_id,
+    c.actor_id,
+    c.created_at AS occurred_at,
+    d.deposit_ref AS label,
+    (d.declared_amount)::numeric AS amount,
+    d.declared_currency AS currency
+   FROM ((public.cash_custody_receipts c
+     JOIN public.cash_deposits d ON ((d.id = c.deposit_id)))
+     JOIN public.cash_custody_receipts rc ON (((rc.deposit_id = d.id) AND (rc.kind = 'RECEIVED'::text))))
+  WHERE ((c.kind = 'CONTROL'::text) AND ((c.actor_id = d.agent_id) OR (c.actor_id = rc.actor_id)))
+UNION ALL
+ SELECT 'CASH_DESTINATION'::text AS kind,
+    m.id AS ref_id,
+    m.market_id,
+    m.activated_by AS actor_id,
+    m.activated_at AS occurred_at,
+    m.label,
+    NULL::numeric AS amount,
+    m.currency
+   FROM public.market_cash_destinations m
+  WHERE (m.activated_by = m.proposed_by)
+UNION ALL
+ SELECT 'BOX_HANDOVER'::text AS kind,
+    a.id AS ref_id,
+    s.market_id,
+    a.actor_id,
+    a.occurred_at,
+    s.reference AS label,
+    NULL::numeric AS amount,
+    NULL::text AS currency
+   FROM ((public.hub_box_custody_scans a
+     JOIN public.hub_box_custody_scans h ON (((h.shipment_id = a.shipment_id) AND (h.box_unit_id = a.box_unit_id) AND (h.event_type = 'HUB_HANDOVER'::text) AND (h.actor_id = a.actor_id))))
+     JOIN public.international_shipments s ON ((s.id = a.shipment_id)))
+  WHERE (a.event_type = 'CARRIER_ACCEPTED'::text);
+
+
+--
+-- Name: VIEW v_solo_operations; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON VIEW public.v_solo_operations IS 'Gestes sensibles menés par une seule personne ; à relire.';
+
+
+--
 -- Name: v_sourcing_pipeline; Type: VIEW; Schema: public; Owner: -
 --
 
@@ -17028,6 +17340,14 @@ ALTER TABLE ONLY public.client_notifications
 
 ALTER TABLE ONLY public.client_notifications
     ADD CONSTRAINT client_notifications_user_id_event_key_entity_type_entity_i_key UNIQUE (user_id, event_key, entity_type, entity_id);
+
+
+--
+-- Name: client_request_consultations client_request_consultations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_pkey PRIMARY KEY (id);
 
 
 --
@@ -18279,6 +18599,14 @@ ALTER TABLE ONLY public.market_team_invitations
 
 
 --
+-- Name: market_team_modes market_team_modes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_team_modes
+    ADD CONSTRAINT market_team_modes_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: market_transport_sale_rates market_transport_sale_rates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18823,6 +19151,38 @@ ALTER TABLE ONLY public.product_content_sections
 
 
 --
+-- Name: product_kit_items product_kit_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_items
+    ADD CONSTRAINT product_kit_items_pkey PRIMARY KEY (kit_id, product_id);
+
+
+--
+-- Name: product_kit_markets product_kit_markets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_markets
+    ADD CONSTRAINT product_kit_markets_pkey PRIMARY KEY (kit_id, market_id);
+
+
+--
+-- Name: product_kits product_kits_kit_ref_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_kit_ref_key UNIQUE (kit_ref);
+
+
+--
+-- Name: product_kits product_kits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: product_market_exposure product_market_exposure_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18860,6 +19220,22 @@ ALTER TABLE ONLY public.product_market_price_drafts
 
 ALTER TABLE ONLY public.product_market_price_drafts
     ADD CONSTRAINT product_market_price_drafts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: product_sheet_draft_files product_sheet_draft_files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_draft_files
+    ADD CONSTRAINT product_sheet_draft_files_pkey PRIMARY KEY (draft_id, file_key);
+
+
+--
+-- Name: product_sheet_drafts product_sheet_drafts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_drafts
+    ADD CONSTRAINT product_sheet_drafts_pkey PRIMARY KEY (id);
 
 
 --
@@ -19284,6 +19660,14 @@ ALTER TABLE ONLY public.signals
 
 ALTER TABLE ONLY public.sms_log
     ADD CONSTRAINT sms_log_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: solo_operation_reviews solo_operation_reviews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.solo_operation_reviews
+    ADD CONSTRAINT solo_operation_reviews_pkey PRIMARY KEY (kind, ref_id);
 
 
 --
@@ -19984,6 +20368,13 @@ CREATE INDEX catalog_sheet_revisions_history ON public.catalog_sheet_revisions U
 --
 
 CREATE UNIQUE INDEX catalog_sheet_revisions_one_draft ON public.catalog_sheet_revisions USING btree (product_id) WHERE (applied_at IS NULL);
+
+
+--
+-- Name: client_request_consultations_request_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX client_request_consultations_request_idx ON public.client_request_consultations USING btree (request_id, sent_at DESC, id);
 
 
 --
@@ -21293,6 +21684,13 @@ CREATE INDEX idx_market_team_invitations_assignment ON public.market_team_invita
 --
 
 CREATE INDEX idx_market_team_invitations_expiry ON public.market_team_invitations USING btree (expires_at) WHERE (status = 'PENDING'::text);
+
+
+--
+-- Name: idx_market_team_modes_current; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_market_team_modes_current ON public.market_team_modes USING btree (market_id, id DESC);
 
 
 --
@@ -23431,6 +23829,34 @@ CREATE UNIQUE INDEX order_items_shared_cart_item_id_unique ON public.order_items
 
 
 --
+-- Name: product_kit_items_product; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_kit_items_product ON public.product_kit_items USING btree (product_id);
+
+
+--
+-- Name: product_kit_markets_market; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_kit_markets_market ON public.product_kit_markets USING btree (market_id);
+
+
+--
+-- Name: product_sheet_drafts_destination; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_sheet_drafts_destination ON public.product_sheet_drafts USING btree (destination_market_id, updated_at DESC);
+
+
+--
+-- Name: product_sheet_drafts_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX product_sheet_drafts_owner ON public.product_sheet_drafts USING btree (created_by, updated_at DESC);
+
+
+--
 -- Name: purchase_order_stage_notes_po_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -24992,6 +25418,13 @@ CREATE TRIGGER trg_check_parcel_item_qty BEFORE INSERT OR UPDATE ON public.parce
 
 
 --
+-- Name: client_request_consultations trg_client_request_consultation_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_client_request_consultation_guard BEFORE UPDATE ON public.client_request_consultations FOR EACH ROW EXECUTE FUNCTION public.client_request_consultation_guard();
+
+
+--
 -- Name: refunds trg_completed_cash_refund_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -25475,6 +25908,13 @@ CREATE TRIGGER trg_market_cash_destinations_guard BEFORE INSERT OR UPDATE ON pub
 
 
 --
+-- Name: market_cash_destinations trg_market_cash_destinations_team; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_market_cash_destinations_team BEFORE UPDATE ON public.market_cash_destinations FOR EACH ROW EXECUTE FUNCTION public.market_cash_destinations_team_guard();
+
+
+--
 -- Name: market_delegation_audit trg_market_delegation_audit_market_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -25486,6 +25926,13 @@ CREATE TRIGGER trg_market_delegation_audit_market_guard BEFORE INSERT OR UPDATE 
 --
 
 CREATE TRIGGER trg_market_settlement_invariants BEFORE INSERT OR UPDATE ON public.market_settlements FOR EACH ROW EXECUTE FUNCTION public.enforce_market_settlement_invariants();
+
+
+--
+-- Name: market_team_modes trg_market_team_modes_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_market_team_modes_immutable BEFORE DELETE OR UPDATE ON public.market_team_modes FOR EACH ROW EXECUTE FUNCTION public.market_team_facts_immutable();
 
 
 --
@@ -25948,6 +26395,13 @@ CREATE TRIGGER trg_shipment_relay_receipts_scope BEFORE INSERT ON public.interna
 --
 
 CREATE TRIGGER trg_shipments_updated BEFORE UPDATE ON public.shipments FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+--
+-- Name: solo_operation_reviews trg_solo_operation_reviews_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_solo_operation_reviews_immutable BEFORE DELETE OR UPDATE ON public.solo_operation_reviews FOR EACH ROW EXECUTE FUNCTION public.market_team_facts_immutable();
 
 
 --
@@ -26611,6 +27065,46 @@ ALTER TABLE ONLY public.charges
 
 ALTER TABLE ONLY public.client_notifications
     ADD CONSTRAINT client_notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_replied_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_replied_by_fkey FOREIGN KEY (replied_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_reply_message_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_reply_message_id_fkey FOREIGN KEY (reply_message_id) REFERENCES public.conversation_messages(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_request_id_fkey FOREIGN KEY (request_id) REFERENCES public.client_requests(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_sent_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_sent_by_fkey FOREIGN KEY (sent_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_consultations client_request_consultations_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_consultations
+    ADD CONSTRAINT client_request_consultations_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id) ON DELETE RESTRICT;
 
 
 --
@@ -29006,6 +29500,22 @@ ALTER TABLE ONLY public.market_team_invitations
 
 
 --
+-- Name: market_team_modes market_team_modes_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_team_modes
+    ADD CONSTRAINT market_team_modes_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: market_team_modes market_team_modes_set_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_team_modes
+    ADD CONSTRAINT market_team_modes_set_by_fkey FOREIGN KEY (set_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: market_transport_sale_rates market_transport_sale_rates_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -29942,6 +30452,70 @@ ALTER TABLE ONLY public.product_content_sections
 
 
 --
+-- Name: product_kit_items product_kit_items_kit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_items
+    ADD CONSTRAINT product_kit_items_kit_id_fkey FOREIGN KEY (kit_id) REFERENCES public.product_kits(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_kit_items product_kit_items_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_items
+    ADD CONSTRAINT product_kit_items_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_kit_markets product_kit_markets_kit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_markets
+    ADD CONSTRAINT product_kit_markets_kit_id_fkey FOREIGN KEY (kit_id) REFERENCES public.product_kits(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_kit_markets product_kit_markets_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_markets
+    ADD CONSTRAINT product_kit_markets_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: product_kit_markets product_kit_markets_published_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kit_markets
+    ADD CONSTRAINT product_kit_markets_published_by_fkey FOREIGN KEY (published_by) REFERENCES public.users(id);
+
+
+--
+-- Name: product_kits product_kits_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+
+--
+-- Name: product_kits product_kits_owner_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_owner_market_id_fkey FOREIGN KEY (owner_market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: product_kits product_kits_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_kits
+    ADD CONSTRAINT product_kits_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id);
+
+
+--
 -- Name: product_market_exposure product_market_exposure_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -30011,6 +30585,38 @@ ALTER TABLE ONLY public.product_market_price_drafts
 
 ALTER TABLE ONLY public.product_market_price_drafts
     ADD CONSTRAINT product_market_price_drafts_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_sheet_draft_files product_sheet_draft_files_draft_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_draft_files
+    ADD CONSTRAINT product_sheet_draft_files_draft_id_fkey FOREIGN KEY (draft_id) REFERENCES public.product_sheet_drafts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_sheet_drafts product_sheet_drafts_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_drafts
+    ADD CONSTRAINT product_sheet_drafts_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+
+--
+-- Name: product_sheet_drafts product_sheet_drafts_destination_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_drafts
+    ADD CONSTRAINT product_sheet_drafts_destination_market_id_fkey FOREIGN KEY (destination_market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: product_sheet_drafts product_sheet_drafts_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_sheet_drafts
+    ADD CONSTRAINT product_sheet_drafts_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id);
 
 
 --
@@ -30611,6 +31217,14 @@ ALTER TABLE ONLY public.signals
 
 ALTER TABLE ONLY public.sms_log
     ADD CONSTRAINT sms_log_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE SET NULL;
+
+
+--
+-- Name: solo_operation_reviews solo_operation_reviews_reviewed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.solo_operation_reviews
+    ADD CONSTRAINT solo_operation_reviews_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES public.users(id) ON DELETE RESTRICT;
 
 
 --

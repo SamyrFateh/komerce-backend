@@ -6,20 +6,20 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 929
-- Files with full headers: 836
+- Scanned code files: 939
+- Files with full headers: 846
 - Files with lite headers: 93
-- Files with any headers: 929
+- Files with any headers: 939
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2618
-- Edges: 12725
-- DB tables: 296
-- Doctrines: 940
+- Graph nodes: 2656
+- Edges: 12904
+- DB tables: 305
+- Doctrines: 958
 - Impact areas: 221
 - Unresolved code edges: 0
-- Tables multi-écrivains directs (>=2): 115
+- Tables multi-écrivains directs (>=2): 116
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 26
 - business-rules: 1
-- catalog: 158
+- catalog: 162
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -51,8 +51,8 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - loyalty: 3
 - market: 10
 - market-autonomy: 4
-- market-control-plane: 6
-- market-delegation: 50
+- market-control-plane: 7
+- market-delegation: 52
 - markets: 1
 - notification: 22
 - notifications: 2
@@ -64,8 +64,8 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - providers-services: 7
 - purchasing: 64
 - recette: 1
-- recommendations: 6
-- refunds: 13
+- recommendations: 7
+- refunds: 15
 - settlement: 3
 - shared: 1
 - shared-cart: 25
@@ -95,10 +95,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 31
 - presenter: 1
-- route: 147
+- route: 150
 - route-manifest: 1
 - schema: 1
-- service: 577
+- service: 583
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -106,7 +106,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-behavior: 1
 - ui-bootstrap: 4
 - ui-boundary: 2
-- ui-component: 44
+- ui-component: 45
 - ui-controller: 3
 - ui-enhancer: 4
 - ui-helper: 1
@@ -304,6 +304,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/b-passkey-login.js — boutique-passkey-login (auth-passkey, high, full)
 - public/boutique/js/b-passkey-security.js — boutique-passkey-security (auth-passkey, high, full)
 - public/boutique/js/b-passkey-step-up.js — boutique-passkey-step-up (auth-passkey, high, full)
+- public/boutique/js/b-pdp-kit.js — product-modal-kit (recommendations, high, full)
 - public/boutique/js/b-phone.js — phone-normalization-ui (auth, high, full)
 - public/boutique/js/b-scroll-owner.js — boutique-scroll-owner (boutique, high, full)
 - public/boutique/js/b-subcat.js — boutique-subcategory-navigation (catalog, high, full)
@@ -407,6 +408,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - routes/pricing-strategy.js — economic-engine-pricing-strategy (economic-engine, high, full)
 - routes/pricing.js — economic-engine-pricing (economic-engine, high, full)
 - routes/products.js — products-http-facade (catalog, high, full)
+- routes/refund-desk.js — refund-desk-api (refunds, high, full)
 - routes/relay-dashboard.js — dashboard-relay-dashboard (dashboard, high, full)
 - routes/scan-terminal.js — scan-terminal-gateway (logistics, high, full)
 - routes/shared-cart-saved.js — shared-cart-saved-access-http (shared-cart, high, full)
@@ -460,6 +462,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/client-360.js — canonical-client-360-service (admin-dashboard, high, full)
 - services/client-index.js — canonical-client-index-service (admin-dashboard, high, full)
 - services/client-notification-service.js — client-notification-service (notification, high, full)
+- services/client-request-treatment-service.js — client-request-treatment-service (market-delegation, high, full)
 - services/conversation-photo-sanitizer.js — private-conversation-photo-sanitizer (notifications, high, full)
 - services/conversation-service.js — conversation-service (notifications, high, full)
 - services/cost-allocation/allocate.js — economic-engine-cost-allocation-allocate (economic-engine, high, full)
@@ -554,6 +557,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/management-preparation-fence.js — management-preparation-fence (market-delegation, high, full)
 - services/manual-scan-confirmation.js — manual-scan-confirmation (dashboard, high, full)
 - services/market-business-day.js — market-business-day-authority (admin-dashboard, high, full)
+- services/market-central-authority.js — market-central-authority (market-delegation, high, full)
 - services/market-commercial-price-service.js — market-commercial-price-decision-owner (market-autonomy, high, full)
 - services/market-cost-attribution-service.js — economic-engine-market-cost-attribution (economic-engine, high, full)
 - services/market-delegation-catalog-service.js — market-delegation-catalog-service (market-delegation, high, full)
@@ -581,6 +585,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/market-scope-projector.js — market-delegation-scope-projector (market-delegation, high, full)
 - services/market-settlement-service.js — market-settlement-lifecycle-owner (settlement, high, full)
 - services/market-supplier-service.js — market-supplier-service (purchasing, high, full)
+- services/market-team-mode-service.js — market-team-mode-authority (market-control-plane, high, full)
 - services/mobile-money-reconciliation.js — mobile-money-reconciliation (payment, high, full)
 - services/mobile-money/registry.js — mobile-money-provider-registry (payment, high, full)
 - services/notification-service.js — customer-notification-orchestrator (notification, high, full)
@@ -660,6 +665,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/purchasing-order-detail.js — purchasing-order-detail-reader (purchasing, high, full)
 - services/radar-alerts/cash-reconciliation-signals.js — radar-cash-reconciliation-signals (decision-signals, high, full)
 - services/refinery-fr-recheck.js — refinery-active-editorial-recheck (catalog, high, full)
+- services/refund-desk-service.js — refund-desk-orchestrator (refunds, high, full)
 - services/relais-mutation-service.js — logistics-relais-mutation-service (logistics, high, full)
 - services/relay-collect-amount.js — dashboard-relay-collect-amount (dashboard, high, full)
 - services/relay-dashboard-queries.js — dashboard-relay-dashboard-queries (dashboard, high, full)
@@ -966,6 +972,8 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/client-notification-service.js -> client_notifications
 - WRITE services/notifications/order.js -> client_notifications
 - WRITE services/purchasing-line-anomaly.js -> client_notifications
+- WRITE services/client-request-treatment-service.js -> client_request_consultations
+- WRITE services/client-request-treatment-service.js -> client_requests
 - WRITE services/market-delegation-client-request-service.js -> client_requests
 - WRITE services/pricing-strategy-service.js -> competitor_prices
 - WRITE services/conversation-service.js -> conversation_attachments
@@ -998,8 +1006,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-cost-reference-service.js -> economic_cost_posts
 - WRITE services/economic-cost-reference-service.js -> economic_cost_resources
 - WRITE services/economic-cost-center-read-model.js -> economic_group_period_closures
-- WRITE services/pricing-risk-period.js -> economic_risk_cost_events
-- WRITE services/pricing-risk-period.js -> economic_risk_watermark_events
 
 ## DB Write-Via Edges (délégation déclarée)
 
@@ -1031,10 +1037,14 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/admin/system.js -> catalog_sheet_revisions (via catalog-to-validate)
 - WRITE services/economic-cost-reference-service.js -> charges (via market-structure-charge-reference)
 - WRITE routes/client-requests.js -> client_notifications (via client-notification-service)
+- WRITE routes/client-requests.js -> client_request_consultations (via client-request-treatment-service)
 - WRITE routes/client-requests.js -> client_requests (via market-delegation-client-request-service)
+- WRITE routes/client-requests.js -> client_requests (via client-request-treatment-service)
 - WRITE routes/client-requests.js -> conversation_attachments (via conversation-service)
+- WRITE services/client-request-treatment-service.js -> conversation_attachments (via conversation-service)
 - WRITE services/market-delegation-client-request-service.js -> conversation_attachments (via conversation-service)
 - WRITE routes/client-requests.js -> conversation_messages (via conversation-service)
+- WRITE services/client-request-treatment-service.js -> conversation_messages (via conversation-service)
 - WRITE services/market-delegation-client-request-service.js -> conversation_messages (via conversation-service)
 - WRITE routes/market-delegation-network.js -> credential_action_tokens (via market-delegation-network-service)
 - WRITE services/market-delegation-network-service.js -> credential_action_tokens (via credential-action-store)
@@ -1103,7 +1113,11 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/admin/documents.js -> invoices (via document-reconciliation)
 - WRITE services/documents/document-reconciliation.js -> invoices (via invoice-service)
 - WRITE services/payment-mobile-money.js -> invoices (via order-payment-confirmation)
+- WRITE services/refund-desk-service.js -> local_cash_refund_authorizations (via local-cash-refund-handoff)
+- WRITE services/refund-desk-service.js -> local_cash_refund_payouts (via local-cash-refund-handoff)
 - WRITE routes/admin/orders.js -> local_item_refund_reservations (via local-item-refund-reservation)
+- WRITE services/refund-desk-service.js -> local_item_refund_reservations (via local-item-refund-reservation)
+- WRITE services/refund-desk-service.js -> local_mobile_refund_handoffs (via local-mobile-refund-handoff)
 - WRITE routes/market-local-stock.js -> local_stock (via market-delegation-local-stock-service)
 - WRITE services/market-delegation-local-stock-service.js -> local_stock (via local-stock-service)
 - WRITE routes/admin-market-control-plane.js -> market_cash_control_policies (via market-provisioning-service)
@@ -1114,15 +1128,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/admin-action-center.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-delivery-proof-service)
 - WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-transport-sale-rate-command)
-- WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/admin-pricing-workspace.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-cash-control.js -> market_delegation_audit (via market-cash-control-policy-service)
-- WRITE routes/market-delegation-catalog.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-client-case.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-client.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-local-offer.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-management-recovery.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/market-delegation-network.js -> market_delegation_audit (via market-delegation-service)
+- WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-team-mode-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 

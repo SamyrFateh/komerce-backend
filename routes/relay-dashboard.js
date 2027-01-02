@@ -462,7 +462,8 @@ router.get('/local-cash-refunds',
     } catch (error) { return next(error); }
   });
 
-// Fable F1: physical cash custody handoff belongs to the relay, never admin.
+// Fable F1: physical cash custody handoff belongs to the relay. An admin passes only as the
+// authorized holder himself, which the database allows on a market set to « Seul ».
 // Server-side service checks authenticated holder identity against the exact
 // approved holder+market+order+line; the UI cannot select an arbitrary relay.
 const relayCashRefundEnabled = () => process.env.KOMERCE_ENV === 'staging' &&
@@ -475,7 +476,7 @@ const relayCashRefundError = (err,res,next) => err.status && err.code
   ? res.status(err.status).json({code:err.code,error:err.message}) : next(err);
 
 router.post('/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/start',
-  authenticate, requireRole(['agent_relais']), async (req,res,next) => {
+  authenticate, requireRole(['agent_relais', 'admin']), async (req,res,next) => {
     if (!relayCashRefundEnabled()) return denyUncertifiedRelayCash(res);
     try {
       const result=await beginCashHandoff({
@@ -486,7 +487,7 @@ router.post('/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/star
     }catch(err){return relayCashRefundError(err,res,next);}
   });
 router.post('/orders/:id/items/:itemId/local-cash-handoffs/:authorizationId/confirm',
-  authenticate, requireRole(['agent_relais']), async (req,res,next) => {
+  authenticate, requireRole(['agent_relais', 'admin']), async (req,res,next) => {
     if (!relayCashRefundEnabled()) return denyUncertifiedRelayCash(res);
     try {
       const b=req.body||{};

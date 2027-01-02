@@ -19,6 +19,7 @@
 'use strict';
 
 const express = require('express');
+const { withLocalAmounts } = require('../services/fx-authority');
 const router = express.Router();
 const db = require('../db');
 const { authenticate } = require('../middleware/auth');
@@ -41,7 +42,7 @@ router.get('/markets/:marketCode/performance', authenticate, async (req, res, ne
       ...(req.user.role === 'admin' ? { actorRole: req.user.role } : {}),
       period: req.query.period || null,
     });
-    res.json(view);
+    res.json(await withLocalAmounts(db, req.params.marketCode, view));
   } catch (error) {
     if (sendDelegationError(res, error)) return;
     next(error);

@@ -2602,6 +2602,34 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/product-sheet-draft-service.js",
+        "resolvedPath": "services/product-sheet-draft-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "routes/product-sheet-drafts.js",
+        "resolvedPath": "routes/product-sheet-drafts.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "services/product-kit-service.js",
+        "resolvedPath": "services/product-kit-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
+        "declared": "routes/product-kits.js",
+        "resolvedPath": "routes/product-kits.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/catalog-sheet-revision-media.js",
         "resolvedPath": "services/catalog-sheet-revision-media.js",
         "status": "resolved-in-technical-graph"
@@ -3213,6 +3241,20 @@
         "category": "migrations",
         "declared": "migrations/521_catalog_sheet_revision_media.sql",
         "resolvedPath": "migrations/521_catalog_sheet_revision_media.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "migrations/527_product_sheet_drafts.sql",
+        "resolvedPath": "migrations/527_product_sheet_drafts.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "migrations/529_product_kits.sql",
+        "resolvedPath": "migrations/529_product_kits.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -6921,8 +6963,29 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/shipment-steps.js",
+        "resolvedPath": "public/dashboards/v44/bridge/shipment-steps.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/to-validate.js",
         "resolvedPath": "public/dashboards/v44/bridge/to-validate.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/kits.js",
+        "resolvedPath": "public/dashboards/v44/bridge/kits.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/sell-now.js",
+        "resolvedPath": "public/dashboards/v44/bridge/sell-now.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -7735,6 +7798,13 @@
         "category": "dash",
         "declared": "dashboards/v43/providers/partners-actions.js",
         "resolvedPath": "public/dashboards/v43/providers/partners-actions.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/markets/market-team-mode.js",
+        "resolvedPath": "public/dashboards/v43/markets/market-team-mode.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -9163,6 +9233,13 @@
         "category": "tests",
         "declared": "tests/unit/import-runtime-mock-fidelity.test.js",
         "resolvedPath": "tests/unit/import-runtime-mock-fidelity.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/e2e/shipment-steps.spec.js",
+        "resolvedPath": "tests/e2e/shipment-steps.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -10976,13 +11053,6 @@
         "category": "tests",
         "declared": "tests/unit/v43-refund-export-boundaries.test.js",
         "resolvedPath": "tests/unit/v43-refund-export-boundaries.test.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "dashboard",
-        "category": "tests",
-        "declared": "tests/unit/v43-g8-shared-mount.test.js",
-        "resolvedPath": "tests/unit/v43-g8-shared-mount.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -16980,27 +17050,6 @@
       {
         "feature": "logistics",
         "category": "ci",
-        "declared": ".github/workflows/g8-isolated-positive.yml",
-        "resolvedPath": ".github/workflows/g8-isolated-positive.yml",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "logistics",
-        "category": "ci",
-        "declared": ".github/workflows/g8-staging-positive.yml",
-        "resolvedPath": ".github/workflows/g8-staging-positive.yml",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "logistics",
-        "category": "ci",
-        "declared": ".github/workflows/g8-staging-readonly-browser.yml",
-        "resolvedPath": ".github/workflows/g8-staging-readonly-browser.yml",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "logistics",
-        "category": "ci",
         "declared": ".github/workflows/hub-domain-chromium.yml",
         "resolvedPath": ".github/workflows/hub-domain-chromium.yml",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -20038,6 +20087,13 @@
       },
       {
         "feature": "market-control-plane",
+        "category": "services",
+        "declared": "services/market-team-mode-service.js",
+        "resolvedPath": "services/market-team-mode-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-control-plane",
         "category": "routes",
         "declared": "routes/admin-market-control-plane.js",
         "resolvedPath": "routes/admin-market-control-plane.js",
@@ -20045,9 +20101,37 @@
       },
       {
         "feature": "market-control-plane",
+        "category": "migrations",
+        "declared": "migrations/524_market_team_mode.sql",
+        "resolvedPath": "migrations/524_market_team_mode.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
         "category": "tests",
         "declared": "tests/unit/central-market-operation-service.test.js",
         "resolvedPath": "tests/unit/central-market-operation-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
+        "category": "tests",
+        "declared": "tests/integration/market-team-mode-postgres.test.js",
+        "resolvedPath": "tests/integration/market-team-mode-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
+        "category": "tests",
+        "declared": "tests/unit/market-team-mode-panel.test.js",
+        "resolvedPath": "tests/unit/market-team-mode-panel.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-control-plane",
+        "category": "tests",
+        "declared": "tests/unit/market-team-mode-service.test.js",
+        "resolvedPath": "tests/unit/market-team-mode-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -20648,6 +20732,13 @@
       {
         "feature": "market-delegation",
         "category": "routes",
+        "declared": "services/client-request-treatment-service.js",
+        "resolvedPath": "services/client-request-treatment-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "routes",
         "declared": "routes/market-delegation-settlement.js",
         "resolvedPath": "routes/market-delegation-settlement.js",
         "status": "resolved-in-technical-graph"
@@ -20755,6 +20846,13 @@
         "category": "tests",
         "declared": "tests/unit/client-requests-on-demand.test.js",
         "resolvedPath": "tests/unit/client-requests-on-demand.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/integration/client-request-treatment-postgres.test.js",
+        "resolvedPath": "tests/integration/client-request-treatment-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -24211,6 +24309,13 @@
       {
         "feature": "purchasing",
         "category": "services",
+        "declared": "services/market-central-authority.js",
+        "resolvedPath": "services/market-central-authority.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
         "declared": "services/purchase-line-snapshot.js",
         "resolvedPath": "services/purchase-line-snapshot.js",
         "status": "resolved-in-technical-graph"
@@ -25380,8 +25485,15 @@
       {
         "feature": "refunds",
         "category": "utils",
-        "declared": "public/js/g8-remboursements.js",
-        "resolvedPath": "public/js/g8-remboursements.js",
+        "declared": "public/js/refund-desk.js",
+        "resolvedPath": "public/js/refund-desk.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "refunds",
+        "category": "utils",
+        "declared": "public/css/refund-desk.css",
+        "resolvedPath": "public/css/refund-desk.css",
         "status": "resolved-on-disk-no-header"
       },
       {
@@ -25421,9 +25533,23 @@
       },
       {
         "feature": "refunds",
+        "category": "migrations",
+        "declared": "migrations/525_cash_refund_market_currency.sql",
+        "resolvedPath": "migrations/525_cash_refund_market_currency.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
         "category": "services",
         "declared": "services/refund-service.js",
         "resolvedPath": "services/refund-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "refunds",
+        "category": "services",
+        "declared": "services/refund-desk-service.js",
+        "resolvedPath": "services/refund-desk-service.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -25512,6 +25638,13 @@
       },
       {
         "feature": "refunds",
+        "category": "routes",
+        "declared": "routes/refund-desk.js",
+        "resolvedPath": "routes/refund-desk.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "refunds",
         "category": "tests",
         "declared": "tests/unit/local-mobile-refund-handoff.test.js",
         "resolvedPath": "tests/unit/local-mobile-refund-handoff.test.js",
@@ -25583,6 +25716,27 @@
       {
         "feature": "refunds",
         "category": "tests",
+        "declared": "tests/unit/refund-desk-service.test.js",
+        "resolvedPath": "tests/unit/refund-desk-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
+        "declared": "tests/integration/refund-desk-postgres.test.js",
+        "resolvedPath": "tests/integration/refund-desk-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
+        "declared": "tests/e2e/refund-desk.spec.js",
+        "resolvedPath": "tests/e2e/refund-desk.spec.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "refunds",
+        "category": "tests",
         "declared": "tests/unit/n27-remnant-cancellation-service.test.js",
         "resolvedPath": "tests/unit/n27-remnant-cancellation-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -25599,13 +25753,6 @@
         "category": "tests",
         "declared": "tests/unit/g6-n26b-compensation-screen.test.js",
         "resolvedPath": "tests/unit/g6-n26b-compensation-screen.test.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "refunds",
-        "category": "tests",
-        "declared": "tests/staging-canonical/g8-refunds-readonly.spec.js",
-        "resolvedPath": "tests/staging-canonical/g8-refunds-readonly.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -25725,6 +25872,13 @@
         "category": "migrations",
         "declared": "migrations/208_market_settlement_foundation.sql",
         "resolvedPath": "migrations/208_market_settlement_foundation.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "settlement",
+        "category": "migrations",
+        "declared": "migrations/526_settlement_paid_without_request.sql",
+        "resolvedPath": "migrations/526_settlement_paid_without_request.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -33819,6 +33973,46 @@
       },
       {
         "feature": "market-delegation",
+        "entry": "GET /api/markets/:code/client-request-suppliers",
+        "method": "GET",
+        "path": "/api/markets/{id}/client-request-suppliers",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/markets/:code/client-requests/:ref/qualification",
+        "method": "POST",
+        "path": "/api/markets/{id}/client-requests/{id}/qualification",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/markets/:code/client-requests/:ref/take",
+        "method": "POST",
+        "path": "/api/markets/{id}/client-requests/{id}/take",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/markets/:code/client-requests/:ref/forward",
+        "method": "POST",
+        "path": "/api/markets/{id}/client-requests/{id}/forward",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/markets/:code/client-requests/:ref/supplier-reply",
+        "method": "POST",
+        "path": "/api/markets/{id}/client-requests/{id}/supplier-reply",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
         "entry": "GET /api/hub/client-requests",
         "method": "GET",
         "path": "/api/hub/client-requests",
@@ -38739,6 +38933,12 @@
       },
       {
         "from": "logistics",
+        "to": "market-control-plane",
+        "raw": "market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)",
+        "resolved": true
+      },
+      {
+        "from": "logistics",
         "to": "sourcing",
         "raw": "sourcing (global-task-leases consomme le scope fournisseur canonique loadScope pour une réservation ; sans autorité de qualification propre)",
         "resolved": true
@@ -39399,6 +39599,12 @@
       },
       {
         "from": "payments",
+        "to": "market-control-plane",
+        "raw": "market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)",
+        "resolved": true
+      },
+      {
+        "from": "payments",
         "to": "auth-identity",
         "raw": "auth-identity (dépendance data cross-feature observée et gouvernée par O5)",
         "resolved": true
@@ -39759,6 +39965,18 @@
       },
       {
         "from": "refunds",
+        "to": "market-control-plane",
+        "raw": "market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)",
+        "resolved": true
+      },
+      {
+        "from": "refunds",
+        "to": "auth",
+        "raw": "auth (garde de route et contexte identité du poste de remboursement)",
+        "resolved": true
+      },
+      {
+        "from": "refunds",
         "to": "market",
         "raw": "market (prorata SAV dans les devises figées via fx-authority)",
         "resolved": true
@@ -40001,6 +40219,12 @@
         "from": "unsold-resolution",
         "to": "catalog",
         "raw": "catalog (produit concerné)",
+        "resolved": true
+      },
+      {
+        "from": "unsold-resolution",
+        "to": "market",
+        "raw": "market (devise du message client)",
         "resolved": true
       },
       {
@@ -42238,9 +42462,25 @@
       },
       {
         "boutiqueManifest": "recommendations",
+        "category": "js",
+        "declared": "../js/b-pdp-kit.js",
+        "resolvedPath": "public/boutique/js/b-pdp-kit.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "recommendations",
         "category": "css",
         "declared": "../css/modal-product-polish.css",
         "resolvedPath": "public/boutique/css/modal-product-polish.css",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "recommendations",
+        "category": "css",
+        "declared": "../css/pdp-kit.css",
+        "resolvedPath": "public/boutique/css/pdp-kit.css",
         "exists": true,
         "status": "resolved-on-disk"
       },
@@ -42265,6 +42505,14 @@
         "category": "tests",
         "declared": "../tests/unit/b-modal-suggestions.test.js",
         "resolvedPath": "public/boutique/tests/unit/b-modal-suggestions.test.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "recommendations",
+        "category": "tests",
+        "declared": "../tests/unit/b-pdp-kit.test.js",
+        "resolvedPath": "public/boutique/tests/unit/b-pdp-kit.test.js",
         "exists": true,
         "status": "resolved-on-disk"
       },
@@ -43621,6 +43869,14 @@
               {
                 "sourceFileId": "tests/unit/auth-step-up-otp-route.test.js",
                 "targetFile": "services/notification-service.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-komerce.js",
+                "targetFile": "public/boutique/js/b-on-demand.js"
+              },
+              {
+                "sourceFileId": "public/boutique/tests/unit/b-komerce.test.js",
+                "targetFile": "public/boutique/js/b-on-demand.js"
               }
             ]
           }
@@ -43888,6 +44144,14 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "routes/product-sheet-drafts.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
+                "sourceFileId": "routes/product-kits.js",
+                "targetFile": "middleware/auth.js"
+              },
               {
                 "sourceFileId": "routes/products.js",
                 "targetFile": "middleware/auth.js"
@@ -44338,6 +44602,18 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "routes/product-sheet-drafts.js",
+                "targetFile": "middleware/upload.js"
+              },
+              {
+                "sourceFileId": "services/product-kit-service.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/catalog-sheet-revision-media.js",
                 "targetFile": "middleware/require-non-production.js"
               },
@@ -44743,6 +45019,10 @@
             "evidence": [
               {
                 "sourceFileId": "bootstrap/storefront-pages.js",
+                "targetFile": "services/market-local-price-resolution-service.js"
+              },
+              {
+                "sourceFileId": "services/product-kit-service.js",
                 "targetFile": "services/market-local-price-resolution-service.js"
               },
               {
@@ -45296,6 +45576,18 @@
                 "targetFile": "services/market-supplier-service.js"
               },
               {
+                "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "services/hub-authorization-service.js"
+              },
+              {
+                "sourceFileId": "services/product-kit-service.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
                 "sourceFileId": "services/catalog-sheet-revision-variants.js",
                 "targetFile": "services/market-supplier-service.js"
               },
@@ -45509,6 +45801,10 @@
               {
                 "sourceFileId": "services/product-sheet-service.js",
                 "targetFile": "services/sourcing-workspace.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "middleware/require-sourcing-global-authority.js"
               },
               {
                 "sourceFileId": "services/catalog-sheet-revision-variants.js",
@@ -47440,6 +47736,14 @@
                 "targetFile": "services/market-scope-admin-service.js"
               },
               {
+                "sourceFileId": "routes/admin-shipping-customs-workspace.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/admin-finance-accounting-workspace.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/admin-dashboard-commerce-route.test.js",
                 "targetFile": "utils/currency.js"
               },
@@ -47450,6 +47754,10 @@
               {
                 "sourceFileId": "tests/unit/admin-dashboard-market.test.js",
                 "targetFile": "utils/currency.js"
+              },
+              {
+                "sourceFileId": "tests/unit/admin-shipping-customs-workspace-route.test.js",
+                "targetFile": "services/fx-authority.js"
               },
               {
                 "sourceFileId": "tests/unit/users.test.js",
@@ -47492,6 +47800,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "services/finance-accounting-workspace.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
               {
                 "sourceFileId": "services/dashboard-admin-context.js",
                 "targetFile": "services/market-control-plane.js"
@@ -47661,6 +47973,11 @@
           {
             "channel": "interface",
             "evidence": [
+              {
+                "endpoint": "/api/markets/{id}/client-request-suppliers",
+                "routeFile": "routes/market-local-stock.js",
+                "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
+              },
               {
                 "endpoint": "/api/market-delegation/session/capabilities",
                 "routeFile": "routes/market-delegation-session.js",
@@ -50002,6 +50319,10 @@
                 "targetFile": "services/fx-authority.js"
               },
               {
+                "sourceFileId": "services/financial-journal-reporting.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/pricing-parameters-status.js",
                 "targetFile": "services/fx-authority.js"
               },
@@ -50028,6 +50349,10 @@
               {
                 "sourceFileId": "routes/admin-finance-config.js",
                 "targetFile": "services/fx-observation-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/financial-journal-reporting.test.js",
+                "targetFile": "services/fx-authority.js"
               },
               {
                 "sourceFileId": "tests/integration/economic-cost-center-api-postgres.test.js",
@@ -50502,6 +50827,14 @@
               {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/admin/catalog-approval.js"
+              },
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/product-sheet-drafts.js"
+              },
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/product-kits.js"
               },
               {
                 "sourceFileId": "bootstrap/api-routes.js",
@@ -51363,6 +51696,22 @@
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "infrastructure",
+        "to": "refunds",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/refund-desk.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
       },
       {
         "from": "infrastructure",
@@ -52672,7 +53021,23 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/parcel-operations.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/market-transport-sale-rates.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "services/pickup-secret-access-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/pickup-secret.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/parcel-label.js",
                 "targetFile": "services/fx-authority.js"
               },
               {
@@ -52682,6 +53047,22 @@
               {
                 "sourceFileId": "tests/unit/staging-market-transport-sale-rates.test.js",
                 "targetFile": "services/fx-authority.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "logistics",
+        "to": "market-control-plane",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/hub-box-custody-scans.js",
+                "targetFile": "services/market-team-mode-service.js"
               }
             ]
           }
@@ -54304,7 +54685,15 @@
                 "targetFile": "utils/phone.js"
               },
               {
+                "sourceFileId": "services/market-team-mode-service.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "routes/admin-market-control-plane.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/market-team-mode-postgres.test.js",
                 "targetFile": "db.js"
               }
             ]
@@ -54446,12 +54835,20 @@
                 "targetFile": "services/market-delegation-service.js"
               },
               {
+                "sourceFileId": "services/market-team-mode-service.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
+              {
                 "sourceFileId": "routes/admin-market-control-plane.js",
                 "targetFile": "services/market-delegation-service.js"
               },
               {
                 "sourceFileId": "routes/admin-market-control-plane.js",
                 "targetFile": "services/management-preparation-fence.js"
+              },
+              {
+                "sourceFileId": "tests/unit/market-team-mode-service.test.js",
+                "targetFile": "services/market-delegation-service.js"
               },
               {
                 "sourceFileId": "tests/unit/central-authority.test.js",
@@ -54552,6 +54949,26 @@
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "market-control-plane",
+        "to": "refunds",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "tests/integration/market-team-mode-postgres.test.js",
+                "targetFile": "services/local-cash-refund-handoff.js"
+              },
+              {
+                "sourceFileId": "tests/integration/market-team-mode-postgres.test.js",
+                "targetFile": "services/local-mobile-refund-handoff.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
       },
       {
         "from": "market-control-plane",
@@ -55049,6 +55466,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/client-request-treatment-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/provision-market-operator.test.js",
                 "targetFile": "db.js"
               },
@@ -55170,6 +55591,18 @@
                 "targetFile": "services/market-operation-guard.js"
               },
               {
+                "sourceFileId": "routes/market-delegation-performance.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-cost-statement.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-customs.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/market-operator-provisioning.test.js",
                 "targetFile": "services/market-scope-admin-service.js"
               },
@@ -55269,7 +55702,15 @@
               },
               {
                 "sourceFileId": "routes/client-requests.js",
+                "targetFile": "services/conversation-service.js"
+              },
+              {
+                "sourceFileId": "routes/client-requests.js",
                 "targetFile": "services/client-notification-service.js"
+              },
+              {
+                "sourceFileId": "services/client-request-treatment-service.js",
+                "targetFile": "services/conversation-service.js"
               },
               {
                 "sourceFileId": "tests/unit/market-delegation-client-request-service.test.js",
@@ -55386,8 +55827,16 @@
                 "targetFile": "services/hub-authorization-service.js"
               },
               {
+                "sourceFileId": "services/market-delegation-local-stock-service.js",
+                "targetFile": "services/market-central-authority.js"
+              },
+              {
                 "sourceFileId": "routes/market-delegation-supplier.js",
                 "targetFile": "services/market-supplier-service.js"
+              },
+              {
+                "sourceFileId": "services/client-request-treatment-service.js",
+                "targetFile": "services/supplier-registry-service.js"
               }
             ]
           },
@@ -56438,6 +56887,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/order-post-commit-hooks.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/admin-order-refund.js",
                 "targetFile": "db.js"
               },
@@ -57004,7 +57457,15 @@
                 "targetFile": "services/fx-authority.js"
               },
               {
+                "sourceFileId": "services/order-post-commit-hooks.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "services/relay-return-compensation-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/orders/cancel.js",
                 "targetFile": "services/fx-authority.js"
               },
               {
@@ -58235,6 +58696,14 @@
                 "targetFile": "utils/currency.js"
               },
               {
+                "sourceFileId": "routes/cash.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "tests/unit/payment-fx-authority.test.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
                 "sourceFileId": "tests/unit/cash-deposit-service.test.js",
                 "targetFile": "utils/currency.js"
               },
@@ -58245,6 +58714,22 @@
               {
                 "sourceFileId": "tests/unit/payment-mobile-money.test.js",
                 "targetFile": "utils/currency.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "payments",
+        "to": "market-control-plane",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/cash-custody-service.js",
+                "targetFile": "services/market-team-mode-service.js"
               }
             ]
           }
@@ -59379,6 +59864,10 @@
               {
                 "sourceFileId": "public/boutique/js/main.js",
                 "targetFile": "public/boutique/js/b-pdp-curation-suggestions.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/main.js",
+                "targetFile": "public/boutique/js/b-pdp-kit.js"
               }
             ]
           }
@@ -60674,6 +61163,22 @@
               {
                 "sourceFileId": "services/discovery-rail-composer.js",
                 "targetFile": "services/catalog-public-view.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/product-store.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/modal-option-display.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/view-models/modal-selection-model.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/view-models/modal-cart-product-model.js"
               }
             ]
           },
@@ -60813,7 +61318,19 @@
                 "targetFile": "public/boutique/js/cart-public-api.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/cart-public-api.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/b-market-price-format.js"
+              },
+              {
                 "sourceFileId": "public/boutique/tests/unit/b-modal-suggestions.test.js",
+                "targetFile": "public/boutique/js/cart-public-api.js"
+              },
+              {
+                "sourceFileId": "public/boutique/tests/unit/b-pdp-kit.test.js",
                 "targetFile": "public/boutique/js/cart-public-api.js"
               }
             ]
@@ -60870,6 +61387,18 @@
                 "targetFile": "public/boutique/js/b-scroll-owner.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/b-bus.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/b-store.js"
+              },
+              {
+                "sourceFileId": "public/boutique/js/b-pdp-kit.js",
+                "targetFile": "public/boutique/js/b-utils.js"
+              },
+              {
                 "sourceFileId": "public/boutique/tests/unit/b-modal-suggestions.test.js",
                 "targetFile": "public/boutique/js/b-store.js"
               },
@@ -60880,6 +61409,18 @@
               {
                 "sourceFileId": "public/boutique/tests/unit/b-modal-suggestions.test.js",
                 "targetFile": "public/boutique/js/b-scroll-owner.js"
+              },
+              {
+                "sourceFileId": "public/boutique/tests/unit/b-pdp-kit.test.js",
+                "targetFile": "public/boutique/js/b-bus.js"
+              },
+              {
+                "sourceFileId": "public/boutique/tests/unit/b-pdp-kit.test.js",
+                "targetFile": "public/boutique/js/b-store.js"
+              },
+              {
+                "sourceFileId": "public/boutique/tests/unit/b-pdp-kit.test.js",
+                "targetFile": "public/boutique/js/b-utils.js"
               }
             ]
           }
@@ -60910,13 +61451,17 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "routes/refund-desk.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
                 "sourceFileId": "tests/e2e-api/refunds.no-double-application.e2e.test.js",
                 "targetFile": "utils/auth-session.js"
               }
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "refunds",
@@ -61046,6 +61591,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "services/refund-desk-service.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/item-refund-reservation-service.js",
                 "targetFile": "db.js"
               },
@@ -61102,6 +61651,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/refund-desk-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/n27-remnant-cancellation-service.test.js",
                 "targetFile": "db.js"
               },
@@ -61148,6 +61701,38 @@
               {
                 "sourceFileId": "services/sav-ledger-refund.js",
                 "targetFile": "services/fx-authority.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "refunds",
+        "to": "market-control-plane",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/refund-desk-service.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
+                "sourceFileId": "services/local-mobile-refund-handoff.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
+                "sourceFileId": "services/local-cash-refund-handoff.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/refund-desk-service.test.js",
+                "targetFile": "services/market-team-mode-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/refund-desk-postgres.test.js",
+                "targetFile": "services/market-team-mode-service.js"
               }
             ]
           }
@@ -61405,6 +61990,10 @@
             "evidence": [
               {
                 "sourceFileId": "services/hub-internal-invoice-service.js",
+                "targetFile": "services/fx-authority.js"
+              },
+              {
+                "sourceFileId": "routes/admin-market-settlement.js",
                 "targetFile": "services/fx-authority.js"
               }
             ]
@@ -62089,6 +62678,10 @@
               {
                 "sourceFileId": "services/sourcing-workspace.js",
                 "targetFile": "services/suppliers/catalog-import-orchestrator.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-workspace.js",
+                "targetFile": "services/catalog-product-mutation-service.js"
               },
               {
                 "sourceFileId": "services/sourcing-workspace.js",
@@ -62872,6 +63465,22 @@
       },
       {
         "from": "unsold-resolution",
+        "to": "market",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "routes/unsold.js",
+                "targetFile": "services/fx-authority.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "unsold-resolution",
         "to": "market-delegation",
         "channels": [
           {
@@ -63414,10 +64023,10 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2903
+        "filesObserved": 2922
       },
       "boutique": {
-        "filesObserved": 234,
+        "filesObserved": 236,
         "nonCanonicalManifestFiles": 13
       },
       "dash": {
@@ -63449,7 +64058,7 @@
     ],
     "familySummary": {
       "PROJECTION": 0,
-      "COMPOSITION_ROOT_WIRING": 15,
+      "COMPOSITION_ROOT_WIRING": 16,
       "NON_RUNTIME_TEST": 21,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
@@ -63641,6 +64250,21 @@
       },
       {
         "from": "infrastructure",
+        "to": "refunds",
+        "family": "COMPOSITION_ROOT_WIRING",
+        "evidenceRole": "RUNTIME_ONLY",
+        "consumerKind": "technical-foundation",
+        "providerKind": "business-transversal",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "business-file-import",
+        "policy": "application-wiring-not-consumption",
+        "exceptionRequired": false,
+        "exceptionReasons": []
+      },
+      {
+        "from": "infrastructure",
         "to": "unsold-resolution",
         "family": "COMPOSITION_ROOT_WIRING",
         "evidenceRole": "RUNTIME_ONLY",
@@ -63751,6 +64375,21 @@
         "evidenceRole": "TEST_ONLY",
         "consumerKind": "business-feature",
         "providerKind": "business-feature",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "business-file-import",
+        "policy": "non-runtime-evidence",
+        "exceptionRequired": false,
+        "exceptionReasons": []
+      },
+      {
+        "from": "market-control-plane",
+        "to": "refunds",
+        "family": "NON_RUNTIME_TEST",
+        "evidenceRole": "TEST_ONLY",
+        "consumerKind": "business-feature",
+        "providerKind": "business-transversal",
         "channels": [
           "static-code"
         ],
@@ -63910,21 +64549,6 @@
         "exceptionReasons": []
       },
       {
-        "from": "refunds",
-        "to": "auth",
-        "family": "NON_RUNTIME_TEST",
-        "evidenceRole": "TEST_ONLY",
-        "consumerKind": "business-transversal",
-        "providerKind": "technical-transversal",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "technical-primitive",
-        "policy": "non-runtime-evidence",
-        "exceptionRequired": false,
-        "exceptionReasons": []
-      },
-      {
         "from": "sourcing",
         "to": "decision-signals",
         "family": "NON_RUNTIME_TEST",
@@ -64007,16 +64631,15 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-feature|business-file-import": 4,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|import-mixed": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|piloting-capability|business-file-import": 1,
-      "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 2,
+      "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 3,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 8,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 4,
+      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 5,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-transversal|business-feature|business-file-import": 3,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-transversal|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|technical-transversal|business-feature|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|business-file-import": 1,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-transversal|technical-transversal|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|piloting-capability|technical-primitive": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|integration-adapter|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|technical-primitive": 1
@@ -64540,6 +65163,71 @@
       "resolution": "declared-table-owner"
     },
     "catalog_sheet_revision_media": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "product_sheet_drafts": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "product_sheet_draft_files": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "product_kits": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "product_kit_items": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "product_kit_markets": {
       "writers": [
         {
           "feature": "catalog",
@@ -67155,6 +67843,40 @@
       "lifecycleOwner": "sourcing",
       "resolution": "declared-table-owner"
     },
+    "market_team_modes": {
+      "writers": [
+        {
+          "feature": "market-control-plane",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "market-control-plane",
+      "resolution": "single-writer"
+    },
+    "solo_operation_reviews": {
+      "writers": [
+        {
+          "feature": "market-control-plane",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "market-control-plane",
+      "resolution": "single-writer"
+    },
+    "v_solo_operations": {
+      "writers": [],
+      "readers": [
+        "market-control-plane"
+      ],
+      "lifecycleOwner": null,
+      "resolution": "no-declared-writer"
+    },
     "capability_registry": {
       "writers": [
         {
@@ -67196,6 +67918,19 @@
       "readers": [
         "notifications"
       ],
+      "lifecycleOwner": "market-delegation",
+      "resolution": "declared-table-owner"
+    },
+    "client_request_consultations": {
+      "writers": [
+        {
+          "feature": "market-delegation",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
       "lifecycleOwner": "market-delegation",
       "resolution": "declared-table-owner"
     },
@@ -68239,8 +68974,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 811,
-        "technicalNodesOwned": 811,
+        "technicalNodesTotal": 820,
+        "technicalNodesOwned": 820,
         "technicalOrphans": 0
       },
       "dash": {
@@ -68254,8 +68989,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 118,
-        "technicalNodesOwned": 118,
+        "technicalNodesTotal": 119,
+        "technicalNodesOwned": 119,
         "technicalOrphans": 0
       }
     },
@@ -68414,6 +69149,11 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "infrastructure -> refunds",
+        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"refunds\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "infrastructure -> unsold-resolution",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"unsold-resolution\""
       },
@@ -68454,6 +69194,11 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "market-control-plane -> refunds",
+        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"market-control-plane\" vers \"refunds\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "market-delegation -> market-operator-dashboard",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"market-delegation\" vers \"market-operator-dashboard\""
       },
@@ -68485,7 +69230,7 @@
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "platform-ops -> recommendations",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"platform-ops\" vers \"recommendations\""
+        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"platform-ops\" vers \"recommendations\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
@@ -68501,11 +69246,6 @@
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "purchasing -> refunds",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"purchasing\" vers \"refunds\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "refunds -> auth",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"refunds\" vers \"auth\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
@@ -68628,9 +69368,9 @@
     "summary": {
       "signals": 0,
       "debt": 0,
-      "expectedTopology": 47,
+      "expectedTopology": 48,
       "generatorLimitations": 9,
-      "classifiedCandidates": 56
+      "classifiedCandidates": 57
     }
   }
 }

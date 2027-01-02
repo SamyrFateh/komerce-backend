@@ -55,7 +55,15 @@ beforeEach(() => {
 });
 
 describe('POST receipts — droits', () => {
-  it('admin : 403 sans résolution ni écriture', async () => {
+  it('Direction vérifiée en base : réception permise, tracée à son nom, sans membership', async () => {
+    global.__user = { id: 'adm', role: 'admin' };
+    const previous = client.query.getMockImplementation();
+    client.query.mockImplementation(async (sql, p) => (/SELECT role FROM users/.test(sql) ? { rows: [{ role: 'admin' }] } : /FROM markets m LEFT JOIN/.test(sql) ? { rows: [{ market_id: MARKET, market_code: 'CM', assignment_id: null }] } : previous(sql, p)));
+    expect((await post()).status).toBeLessThan(300);
+    expect(team.resolveAuthorization).not.toHaveBeenCalled();
+    expect(delegation.audit.mock.calls[0][1]).toMatchObject({ actorUserId: 'adm', membershipId: null });
+  });
+  it('se dire Direction sans l’être en base : 403 sans résolution ni écriture', async () => {
     global.__user = { id: 'adm', role: 'admin' };
     const res = await post();
     expect(res.status).toBe(403);
@@ -142,6 +150,7 @@ describe('CANON-MARKET — lecture centrale du stock, sans écriture W3', () => 
   it('admin sans grant catalogue : un seul marché actif, aucun writer', async () => {
     global.__user = { id: 'adm', role: 'admin' };
     client.query.mockImplementation(async (sql, p) => {
+      if (/SELECT role FROM users/.test(sql)) return { rows: [] };
       if (/FROM markets WHERE code/.test(sql)) {
         expect(p).toEqual(['CM']); return { rows: [{ market_id: MARKET, market_code: 'CM' }] };
       }

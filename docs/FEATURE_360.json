@@ -56,7 +56,7 @@
     "healthy": 40,
     "attention": 0,
     "blocked": 0,
-    "businessDependencies": 386,
+    "businessDependencies": 391,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -879,6 +879,13 @@
         },
         {
           "consumer": "purchasing",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "consumer": "refunds",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
@@ -3453,7 +3460,7 @@
             ]
           },
           "migrations": {
-            "count": 30,
+            "count": 32,
             "files": [
               {
                 "declared": "migrations/098_catalog_refinery_foundation.sql",
@@ -3603,6 +3610,16 @@
               {
                 "declared": "migrations/521_catalog_sheet_revision_media.sql",
                 "resolvedPath": "migrations/521_catalog_sheet_revision_media.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/527_product_sheet_drafts.sql",
+                "resolvedPath": "migrations/527_product_sheet_drafts.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/529_product_kits.sql",
+                "resolvedPath": "migrations/529_product_kits.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -3858,7 +3875,7 @@
             ]
           },
           "services": {
-            "count": 99,
+            "count": 103,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -3873,6 +3890,16 @@
               {
                 "declared": "middleware/product-video-upload.js",
                 "resolvedPath": "middleware/product-video-upload.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "routes/product-kits.js",
+                "resolvedPath": "routes/product-kits.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "routes/product-sheet-drafts.js",
+                "resolvedPath": "routes/product-sheet-drafts.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -4151,6 +4178,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/product-kit-service.js",
+                "resolvedPath": "services/product-kit-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/product-media-storage.js",
                 "resolvedPath": "services/product-media-storage.js",
                 "status": "resolved-in-technical-graph"
@@ -4168,6 +4200,11 @@
               {
                 "declared": "services/product-sellable-service.js",
                 "resolvedPath": "services/product-sellable-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/product-sheet-draft-service.js",
+                "resolvedPath": "services/product-sheet-draft-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5513,7 +5550,7 @@
             ]
           }
         },
-        "totalFiles": 559,
+        "totalFiles": 565,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,
@@ -5856,7 +5893,27 @@
             "resolution": "single-writer"
           },
           {
+            "table": "product_kit_items",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_kit_markets",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_kits",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_market_exposure",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_sheet_draft_files",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_sheet_drafts",
             "resolution": "declared-table-owner"
           },
           {
@@ -6014,7 +6071,37 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "product_kit_items",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kit_markets",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kits",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "product_market_exposure",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_sheet_draft_files",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_sheet_drafts",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -6190,7 +6277,27 @@
             "resolution": "single-writer"
           },
           {
+            "table": "product_kit_items",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_kit_markets",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_kits",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_market_exposure",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_sheet_draft_files",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "product_sheet_drafts",
             "resolution": "declared-table-owner"
           },
           {
@@ -6348,7 +6455,37 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "product_kit_items",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kit_markets",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_kits",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "product_market_exposure",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_sheet_draft_files",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_sheet_drafts",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -7658,7 +7795,7 @@
             ]
           },
           "dash": {
-            "count": 377,
+            "count": 381,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9026,6 +9163,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/markets/market-team-mode.js",
+                "resolvedPath": "public/dashboards/v43/markets/market-team-mode.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/markets/provenance.json",
                 "resolvedPath": "public/dashboards/v43/markets/provenance.json",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9421,6 +9563,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v44/bridge/kits.js",
+                "resolvedPath": "public/dashboards/v44/bridge/kits.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v44/bridge/logistics-presentation.js",
                 "resolvedPath": "public/dashboards/v44/bridge/logistics-presentation.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9458,6 +9605,16 @@
               {
                 "declared": "dashboards/v44/bridge/relay.js",
                 "resolvedPath": "public/dashboards/v44/bridge/relay.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/sell-now.js",
+                "resolvedPath": "public/dashboards/v44/bridge/sell-now.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/shipment-steps.js",
+                "resolvedPath": "public/dashboards/v44/bridge/shipment-steps.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10133,6 +10290,11 @@
               {
                 "declared": "tests/e2e/relais-live-cockpit.spec.js",
                 "resolvedPath": "tests/e2e/relais-live-cockpit.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/shipment-steps.spec.js",
+                "resolvedPath": "tests/e2e/shipment-steps.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11411,11 +11573,6 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/v43-g8-shared-mount.test.js",
-                "resolvedPath": "tests/unit/v43-g8-shared-mount.test.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
                 "declared": "tests/unit/v43-hub-adapter.test.js",
                 "resolvedPath": "tests/unit/v43-hub-adapter.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -11543,7 +11700,7 @@
             ]
           }
         },
-        "totalFiles": 785,
+        "totalFiles": 789,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -20490,7 +20647,7 @@
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
         "testOnlyRelations": 0,
-        "compositionRootRelations": 10,
+        "compositionRootRelations": 11,
         "details": [
           {
             "to": "auth-passkey",
@@ -20526,6 +20683,10 @@
           },
           {
             "to": "providers-services",
+            "family": "COMPOSITION_ROOT_WIRING"
+          },
+          {
+            "to": "refunds",
             "family": "COMPOSITION_ROOT_WIRING"
           },
           {
@@ -21732,7 +21893,7 @@
             ]
           },
           "ci": {
-            "count": 37,
+            "count": 34,
             "files": [
               {
                 "declared": ".github/workflows/g3-isolated-local-chromium-relay.yml",
@@ -21742,21 +21903,6 @@
               {
                 "declared": ".github/workflows/g6-cleanup-hub-offline.yml",
                 "resolvedPath": ".github/workflows/g6-cleanup-hub-offline.yml",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": ".github/workflows/g8-isolated-positive.yml",
-                "resolvedPath": ".github/workflows/g8-isolated-positive.yml",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": ".github/workflows/g8-staging-positive.yml",
-                "resolvedPath": ".github/workflows/g8-staging-positive.yml",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": ".github/workflows/g8-staging-readonly-browser.yml",
-                "resolvedPath": ".github/workflows/g8-staging-readonly-browser.yml",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -23312,7 +23458,7 @@
             ]
           }
         },
-        "totalFiles": 309,
+        "totalFiles": 306,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -24606,6 +24752,13 @@
         },
         {
           "provider": "market",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "provider": "market-control-plane",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
@@ -25961,6 +26114,13 @@
           ]
         },
         {
+          "consumer": "unsold-resolution",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "consumer": "wallet",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -26689,6 +26849,16 @@
       ],
       "implementation": {
         "byCategory": {
+          "migrations": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "migrations/524_market_team_mode.sql",
+                "resolvedPath": "migrations/524_market_team_mode.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              }
+            ]
+          },
           "routes": {
             "count": 1,
             "files": [
@@ -26715,7 +26885,7 @@
             ]
           },
           "services": {
-            "count": 5,
+            "count": 6,
             "files": [
               {
                 "declared": "services/central-authority.js",
@@ -26741,15 +26911,25 @@
                 "declared": "services/market-provisioning-service.js",
                 "resolvedPath": "services/market-provisioning-service.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-team-mode-service.js",
+                "resolvedPath": "services/market-team-mode-service.js",
+                "status": "resolved-in-technical-graph"
               }
             ]
           },
           "tests": {
-            "count": 13,
+            "count": 16,
             "files": [
               {
                 "declared": "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js",
                 "resolvedPath": "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/market-team-mode-postgres.test.js",
+                "resolvedPath": "tests/integration/market-team-mode-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -26808,6 +26988,16 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/market-team-mode-panel.test.js",
+                "resolvedPath": "tests/unit/market-team-mode-panel.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/market-team-mode-service.test.js",
+                "resolvedPath": "tests/unit/market-team-mode-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/order-checkout-delivery-proof.test.js",
                 "resolvedPath": "tests/unit/order-checkout-delivery-proof.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -26815,7 +27005,7 @@
             ]
           }
         },
-        "totalFiles": 21,
+        "totalFiles": 26,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -26827,87 +27017,13 @@
           {
             "table": "market_delivery_attestations",
             "resolution": "single-writer"
-          }
-        ],
-        "writesTables": [
-          {
-            "table": "market_delivery_attestations",
-            "mode": "RW",
-            "lifecycleOwner": "market-control-plane",
-            "ownershipStatus": "owner"
-          }
-        ],
-        "readsTables": [
-          {
-            "table": "assignment_capability_ceiling",
-            "lifecycleOwner": "market-delegation"
           },
           {
-            "table": "assignment_memberships",
-            "lifecycleOwner": "market-delegation"
+            "table": "market_team_modes",
+            "resolution": "single-writer"
           },
           {
-            "table": "carriers",
-            "lifecycleOwner": "logistics"
-          },
-          {
-            "table": "catalog_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          },
-          {
-            "table": "dashboard_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          },
-          {
-            "table": "decision_signal_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          },
-          {
-            "table": "market_cash_control_policies",
-            "lifecycleOwner": "market-delegation"
-          },
-          {
-            "table": "market_central_collection_modes",
-            "lifecycleOwner": "payments"
-          },
-          {
-            "table": "market_operating_assignments",
-            "lifecycleOwner": "market-delegation"
-          },
-          {
-            "table": "market_payment_providers",
-            "lifecycleOwner": "payments"
-          },
-          {
-            "table": "markets",
-            "lifecycleOwner": "market"
-          },
-          {
-            "table": "membership_capabilities",
-            "lifecycleOwner": "market-delegation"
-          },
-          {
-            "table": "orders",
-            "lifecycleOwner": "orders"
-          },
-          {
-            "table": "pricing_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          },
-          {
-            "table": "relais",
-            "lifecycleOwner": "logistics"
-          },
-          {
-            "table": "sourcing_global_access_grants",
-            "lifecycleOwner": "sourcing"
-          }
-        ]
-      },
-      "data": {
-        "ownsTables": [
-          {
-            "table": "market_delivery_attestations",
+            "table": "solo_operation_reviews",
             "resolution": "single-writer"
           }
         ],
@@ -26917,6 +27033,18 @@
             "mode": "RW",
             "lifecycleOwner": "market-control-plane",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_team_modes",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "solo_operation_reviews",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
           }
         ],
         "readsTables": [
@@ -26983,6 +27111,116 @@
           {
             "table": "sourcing_global_access_grants",
             "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "v_solo_operations",
+            "lifecycleOwner": null
+          }
+        ]
+      },
+      "data": {
+        "ownsTables": [
+          {
+            "table": "market_delivery_attestations",
+            "resolution": "single-writer"
+          },
+          {
+            "table": "market_team_modes",
+            "resolution": "single-writer"
+          },
+          {
+            "table": "solo_operation_reviews",
+            "resolution": "single-writer"
+          }
+        ],
+        "writesTables": [
+          {
+            "table": "market_delivery_attestations",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_team_modes",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "solo_operation_reviews",
+            "mode": "RW",
+            "lifecycleOwner": "market-control-plane",
+            "ownershipStatus": "owner"
+          }
+        ],
+        "readsTables": [
+          {
+            "table": "assignment_capability_ceiling",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "assignment_memberships",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "carriers",
+            "lifecycleOwner": "logistics"
+          },
+          {
+            "table": "catalog_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "dashboard_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "decision_signal_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "market_cash_control_policies",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "market_central_collection_modes",
+            "lifecycleOwner": "payments"
+          },
+          {
+            "table": "market_operating_assignments",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "market_payment_providers",
+            "lifecycleOwner": "payments"
+          },
+          {
+            "table": "markets",
+            "lifecycleOwner": "market"
+          },
+          {
+            "table": "membership_capabilities",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "orders",
+            "lifecycleOwner": "orders"
+          },
+          {
+            "table": "pricing_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "relais",
+            "lifecycleOwner": "logistics"
+          },
+          {
+            "table": "sourcing_global_access_grants",
+            "lifecycleOwner": "sourcing"
+          },
+          {
+            "table": "v_solo_operations",
+            "lifecycleOwner": null
           }
         ]
       },
@@ -27170,7 +27408,28 @@
           ]
         },
         {
+          "consumer": "logistics",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "consumer": "market-delegation",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "consumer": "payments",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "consumer": "refunds",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
@@ -27182,9 +27441,14 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 0,
+        "testOnlyRelations": 1,
         "compositionRootRelations": 0,
-        "details": []
+        "details": [
+          {
+            "to": "refunds",
+            "family": "NON_RUNTIME_TEST"
+          }
+        ]
       },
       "boundaryHealth": {
         "status": "HEALTHY",
@@ -27673,7 +27937,7 @@
             ]
           },
           "routes": {
-            "count": 19,
+            "count": 20,
             "files": [
               {
                 "declared": "routes/client-requests.js",
@@ -27768,6 +28032,11 @@
               {
                 "declared": "routes/market-local-stock.js",
                 "resolvedPath": "routes/market-local-stock.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/client-request-treatment-service.js",
+                "resolvedPath": "services/client-request-treatment-service.js",
                 "status": "resolved-in-technical-graph"
               }
             ]
@@ -27918,7 +28187,7 @@
             ]
           },
           "tests": {
-            "count": 68,
+            "count": 69,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -27963,6 +28232,11 @@
               {
                 "declared": "tests/e2e-api/market-delegation.structure.e2e.test.js",
                 "resolvedPath": "tests/e2e-api/market-delegation.structure.e2e.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/client-request-treatment-postgres.test.js",
+                "resolvedPath": "tests/integration/client-request-treatment-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -28263,7 +28537,7 @@
             ]
           }
         },
-        "totalFiles": 147,
+        "totalFiles": 149,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -28290,6 +28564,10 @@
           },
           {
             "table": "ceiling_templates",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "client_request_consultations",
             "resolution": "declared-table-owner"
           },
           {
@@ -28344,6 +28622,12 @@
           },
           {
             "table": "ceiling_templates",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "client_request_consultations",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
@@ -28475,6 +28759,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "client_request_consultations",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "client_requests",
             "resolution": "declared-table-owner"
           },
@@ -28526,6 +28814,12 @@
           },
           {
             "table": "ceiling_templates",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "client_request_consultations",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
@@ -28813,7 +29107,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 73
+          "count": 78
         }
       },
       "businessDependencies": [
@@ -33396,6 +33690,13 @@
           ]
         },
         {
+          "provider": "market-control-plane",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "provider": "market-delegation",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -35621,7 +35922,7 @@
             ]
           },
           "services": {
-            "count": 63,
+            "count": 64,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -35641,6 +35942,11 @@
               {
                 "declared": "services/hub-authorization-service.js",
                 "resolvedPath": "services/hub-authorization-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-central-authority.js",
+                "resolvedPath": "services/market-central-authority.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -36491,7 +36797,7 @@
             ]
           }
         },
-        "totalFiles": 215,
+        "totalFiles": 216,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -37458,7 +37764,7 @@
         "totalFiles": 10,
         "boutiqueManifest": "recommendations",
         "boutiqueFiles": {
-          "count": 6,
+          "count": 9,
           "files": [
             {
               "declared": "../css/modal-product-polish.css",
@@ -37482,6 +37788,13 @@
               "status": "resolved-on-disk"
             },
             {
+              "declared": "../css/pdp-kit.css",
+              "resolvedPath": "public/boutique/css/pdp-kit.css",
+              "category": "css",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
               "declared": "../js/b-modal-suggestions.js",
               "resolvedPath": "public/boutique/js/b-modal-suggestions.js",
               "category": "js",
@@ -37496,8 +37809,22 @@
               "status": "resolved-on-disk"
             },
             {
+              "declared": "../js/b-pdp-kit.js",
+              "resolvedPath": "public/boutique/js/b-pdp-kit.js",
+              "category": "js",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
               "declared": "../tests/unit/b-modal-suggestions.test.js",
               "resolvedPath": "public/boutique/tests/unit/b-modal-suggestions.test.js",
+              "category": "tests",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../tests/unit/b-pdp-kit.test.js",
+              "resolvedPath": "public/boutique/tests/unit/b-pdp-kit.test.js",
               "category": "tests",
               "exists": true,
               "status": "resolved-on-disk"
@@ -37794,7 +38121,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 3,
+            "count": 4,
             "files": [
               {
                 "declared": "migrations/416_fable_local_item_refund_reservations.sql",
@@ -37810,11 +38137,26 @@
                 "declared": "migrations/418_fable_manual_mobile_money_refund.sql",
                 "resolvedPath": "migrations/418_fable_manual_mobile_money_refund.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/525_cash_refund_market_currency.sql",
+                "resolvedPath": "migrations/525_cash_refund_market_currency.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              }
+            ]
+          },
+          "routes": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "routes/refund-desk.js",
+                "resolvedPath": "routes/refund-desk.js",
+                "status": "resolved-in-technical-graph"
               }
             ]
           },
           "services": {
-            "count": 13,
+            "count": 14,
             "files": [
               {
                 "declared": "services/item-refund-psp-orchestrator.js",
@@ -37852,6 +38194,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/refund-desk-service.js",
+                "resolvedPath": "services/refund-desk-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/refund-evidence-verifier.js",
                 "resolvedPath": "services/refund-evidence-verifier.js",
                 "status": "resolved-in-technical-graph"
@@ -37884,7 +38231,7 @@
             ]
           },
           "tests": {
-            "count": 30,
+            "count": 32,
             "files": [
               {
                 "declared": "tests/e2e-api/refunds.credits-cash-numeric.e2e.test.js",
@@ -37937,13 +38284,18 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/e2e/refund-desk.spec.js",
+                "resolvedPath": "tests/e2e/refund-desk.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/integration/fable-cash-refund-handoff-postgres.test.js",
                 "resolvedPath": "tests/integration/fable-cash-refund-handoff-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/staging-canonical/g8-refunds-readonly.spec.js",
-                "resolvedPath": "tests/staging-canonical/g8-refunds-readonly.spec.js",
+                "declared": "tests/integration/refund-desk-postgres.test.js",
+                "resolvedPath": "tests/integration/refund-desk-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -37997,6 +38349,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/refund-desk-service.test.js",
+                "resolvedPath": "tests/unit/refund-desk-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/refund-evidence-verifier.test.js",
                 "resolvedPath": "tests/unit/refund-evidence-verifier.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -38039,11 +38396,16 @@
             ]
           },
           "utils": {
-            "count": 5,
+            "count": 6,
             "files": [
               {
                 "declared": "public/css/g8-remboursements.css",
                 "resolvedPath": "public/css/g8-remboursements.css",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "public/css/refund-desk.css",
+                "resolvedPath": "public/css/refund-desk.css",
                 "status": "resolved-on-disk-no-header"
               },
               {
@@ -38062,14 +38424,14 @@
                 "status": "resolved-on-disk-no-header"
               },
               {
-                "declared": "public/js/g8-remboursements.js",
-                "resolvedPath": "public/js/g8-remboursements.js",
+                "declared": "public/js/refund-desk.js",
+                "resolvedPath": "public/js/refund-desk.js",
                 "status": "resolved-on-disk-no-header"
               }
             ]
           }
         },
-        "totalFiles": 51,
+        "totalFiles": 57,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -38326,6 +38688,13 @@
       },
       "businessDependencies": [
         {
+          "provider": "auth",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "provider": "catalog",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -38369,6 +38738,13 @@
         },
         {
           "provider": "market",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "provider": "market-control-plane",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
@@ -38462,14 +38838,9 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 1,
+        "testOnlyRelations": 0,
         "compositionRootRelations": 0,
-        "details": [
-          {
-            "to": "auth",
-            "family": "NON_RUNTIME_TEST"
-          }
-        ]
+        "details": []
       },
       "boundaryHealth": {
         "status": "HEALTHY",
@@ -38552,7 +38923,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 3,
+            "count": 4,
             "files": [
               {
                 "declared": "migrations/208_market_settlement_foundation.sql",
@@ -38567,6 +38938,11 @@
               {
                 "declared": "migrations/466_finance_operation_closures.sql",
                 "resolvedPath": "migrations/466_finance_operation_closures.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/526_settlement_paid_without_request.sql",
+                "resolvedPath": "migrations/526_settlement_paid_without_request.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -38647,7 +39023,7 @@
             ]
           }
         },
-        "totalFiles": 15,
+        "totalFiles": 16,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -42145,6 +42521,13 @@
         },
         {
           "provider": "infrastructure",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "provider": "market",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"

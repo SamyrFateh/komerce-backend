@@ -44,9 +44,7 @@ test('Finance Comptabilité garde Hero filtrable + décisions + rapprochement + 
 test('Déclaration de dépôt relais : devise + montant d\'origine, jamais un KMF saisi à la main', () => {
   const start = workspace.indexOf('function renderDepositCreation');
   const src = workspace.slice(start, workspace.indexOf('function renderDeposits', start));
-  expect(src).toContain("'Devise du montant'");
-  expect(src).toContain('declared_amount: Number(amount)');
-  expect(src).toContain('declared_currency: currency');
+  expect(src).toContain('declared_amount: sum, declared_currency: target.currency');
   expect(src).not.toContain('amount_kmf');
 });
 

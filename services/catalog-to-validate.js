@@ -230,7 +230,9 @@ async function readProduct(productRef, marketActor = null, revision = false) {
   const shownFacts = revision ? revisionFacts : row.atelier_saved
     ? (await db.query("SELECT attribute_key AS key,label FROM product_attributes WHERE product_id=$1 AND kind='HIGHLIGHT' AND source='MANUAL' AND is_active=TRUE ORDER BY display_order",[row.id])).rows
     : proposal.facts.length || !french ? proposal.facts : sheet.factsFrom(`${row.name} ${row.description || ''}`, rules);
-  const description = french ? row.description || '' : sheet.simpleDescription(proposal.name || '', shownFacts);
+  // La reprise automatique ne garde qu'une phrase, parfois aucune. Tant que personne n'a relu la fiche, le texte saisi pour un vendeur manuel est montré en entier.
+  const typed = row.french_source && row.content_source === 'connector_raw' && !row.atelier_saved && ['local', 'whatsapp'].includes(String(row.supplier_platform || '').toLowerCase()) ? row.description_source : null;
+  const description = revision ? row.description || '' : french ? typed || row.description || row.description_source || '' : sheet.simpleDescription(proposal.name || '', shownFacts);
   const automatic = !row.supplier_linked && Boolean(supplier && row.supplier_product_id);
   const choices = {};
   for (const { variant_combo: combo } of skus.rows) for (const [axis, value] of Object.entries(combo || {})) (choices[axis] ||= new Set()).add(String(value));
@@ -513,7 +515,7 @@ async function writeSheetRevision(productRef,body={},actor,marketActor=null,appl
  * Photo ou vidéo déposée sur une fiche à valider. Le produit est encore inactif : rien n'est visible des clients,
  * et la validation demande toujours le contrôle humain. Un refus après l'envoi efface le fichier stocké.
  */
-const DRAFT_PHOTO_MAX=20;
+const DRAFT_PHOTO_MAX=30;
 async function assertDraftMediaAccess(productRef,marketActor=null){await loadPending(productRef,marketActor);}
 async function addDraftPhoto(productRef,file,marketActor=null){
   const row=await loadPending(productRef,marketActor),sourceId='manual-sheet:'+createHash('sha256').update(file.buffer).digest('hex');

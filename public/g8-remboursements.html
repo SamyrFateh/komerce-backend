@@ -4,34 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="robots" content="noindex,nofollow" />
-  <title>Komerce · Remboursements locaux G8</title>
+  <title>Komerce · Remboursements</title>
   <link rel="stylesheet" href="/dashboards/v43/komerce-palette.css">
-<link rel="stylesheet" href="/css/g8-remboursements.css" />
-  <script src="/js/g8-remboursements.js" defer></script>
+  <link rel="stylesheet" href="/css/g8-remboursements.css" />
+  <link rel="stylesheet" href="/css/refund-desk.css" />
+  <script src="/js/refund-desk.js" defer></script>
 </head>
-<body>
+<body data-refund-page>
   <header class="topbar">
     <a class="brand" href="/admin/finance"><img src="/images/Logo_Komerce.svg" alt="KOMERCE"></a>
     <a class="back" id="g8-back" href="/admin/finance">Retour à mon espace</a>
   </header>
-  <main class="shell">
-    <div class="hero">
-      <div>
-        <h1>Remboursements locaux</h1>
-        <p>Espèces au relais ou Mobile Money manuel, uniquement après preuve du manquant et vérification du payeur d’origine.</p>
-      </div>
-      <span class="state" id="g8-env">Vérification…</span>
-    </div>
-    <div class="notice" role="note">
-      <strong>Pas de virement dans Komerce.</strong> Un transfert Mobile Money se réalise dans l’outil officiel de l’opérateur. La confirmation ici atteste un paiement déjà réalisé et rapproche les écritures ; elle ne doit jamais servir de simulation sur une vraie commande.
-    </div>
-    <div class="status" role="status" aria-live="polite" id="g8-status">Chargement de la session…</div>
-    <a class="button-link" id="g6-sav-compensation-entry" data-g6-sav-compensation-entry hidden href="/g6-sav-compensation.html">
-      Décisions SAV après reprise →
-    </a>
-    <div class="toolbar"><h2 id="g8-title">Obligations en attente</h2><button id="g8-refresh" type="button">Actualiser</button></div>
-    <section class="cards" id="g8-list" aria-label="Remboursements disponibles"></section>
-    <p class="footnote">Les justificatifs originaux sont conservés et vérifiés en dehors de cet écran. Les opérations sont journalisées dans PostgreSQL et protégées contre les doubles paiements.</p>
+  <main class="shell rd">
+    <p id="g8-env" hidden></p>
+    <div class="rd-head"><h2 id="g8-title">Remboursements</h2><button id="g8-refresh" type="button">Actualiser</button></div>
+    <p id="g8-status" role="status" aria-live="polite">Lecture…</p>
+    <section id="g8-list" aria-label="Remboursements"></section>
+    <p><a id="g6-sav-compensation-entry" data-g6-sav-compensation-entry hidden href="/g6-sav-compensation.html">Retours repris : décider avoir ou remboursement</a></p>
   </main>
 </body>
 </html>

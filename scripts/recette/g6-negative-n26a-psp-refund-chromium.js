@@ -17,7 +17,7 @@ const {confirmTarget}=require('./target-guard');
 const {runtime}=require('./g6-hub-shipment-chromium');
 const {login}=require('./g6-canonical-forwarder-chromium');
 const {observe,fullError}=require('./canonical/observability');
-const {humanGoto,humanClick,humanFill,humanSelect}=require('./canonical/actors/human-gestures');
+const {humanGoto,humanClick,humanFill}=require('./canonical/actors/human-gestures');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const SCEN=env.G6_CANONICAL_SCENARIO,ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE;
 const PHASE='N26A_LINE_REFUND_PSP_DECISION',OUT=path.resolve('test-results/g6-negative-n26a');
@@ -46,6 +46,41 @@ async function snapshot(orderId){
  return {order,items,effects};
 }
 
+const plain=text=>String(text||'').replace(/[\s\u00a0\u202f]+/g,' ').trim();
+/** Écran « Remboursements » : la commande, l'article manquant, le bouton qui dit la somme. Un seul envoi, jamais rejoué.
+ * `amount` : somme attendue, telle qu'affichée (« 4,5 EUR »). Absente, l'écran est lu et rien ne part. */
+async function refundMissingByCard(page,{orderId,reference,amount=null,note=()=>{}}){
+ const out={};
+ await humanGoto(page,new URL('/g8-remboursements.html',page.url()).href,{waitUntil:'domcontentloaded'});
+ const begin=page.getByRole('button',{name:'Rembourser un client',exact:true});
+ await begin.waitFor({state:'visible',timeout:20000}).catch(()=>{});
+ check(await begin.count()===1,'G6_N26A_SCREEN_MISSING_PSP_PARTIAL_REFUND');
+ await humanClick(page,begin);const sheet=page.locator('.rd-dialog');
+ await humanFill(page,sheet.locator('[name=order_reference]'),reference);
+ const read=page.waitForResponse(r=>r.url().includes('/api/refund-desk/order/')&&r.request().method()==='GET');
+ await humanClick(page,sheet.getByRole('button',{name:'Rechercher',exact:true}));
+ const http=await read;out.context_http=http.status();check(http.ok(),'G6_N26A_CONTEXT_HTTP_'+http.status());
+ const view=await http.json();
+ check(view.order?.id===orderId&&view.order?.reference===reference,'G6_N26A_CONTEXT_ORDER_MISMATCH');
+ check(!view.message,'G6_N26A_PREREQ_'+plain(view.message));
+ const due=(view.items||[]).filter(item=>item.max>0&&item.amounts?.[0]);
+ check(due.length===1,'G6_N26A_PREREQ_ONE_VERIFIED_SHORTAGE_EXPECTED_GOT_'+due.length);
+ const [item]=due;out.candidate={incident_id:item.incident_id,order_item_id:item.id,why:item.why,verified_missing:item.max,due:item.amounts[0]};
+ const pay=sheet.locator('.rd-actions .is-primary');await pay.waitFor({state:'visible',timeout:10000});
+ out.button=plain(await pay.innerText());note('ORDER_AND_SHORTAGE_PROOF_READ',out);
+ check(/^Rembourser [\d ,]+ EUR$/.test(out.button),'G6_N26A_BUTTON_WITHOUT_AMOUNT');
+ if(amount===null)return {...out,sent:false};
+ check(out.button==='Rembourser '+plain(amount),'G6_N26A_AMOUNT_NOT_THE_APPROVED_ONE');
+ page.once('dialog',dialog=>dialog.accept().catch(()=>{}));
+ const post=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/refund-desk'&&r.request().method()==='POST',{timeout:60000});
+ note('PSP_REFUND_SENT',out);
+ await humanClick(page,pay,{mutation:{method:'POST',pathRe:/^\/api\/refund-desk$/,statuses:[201],timeout:60000}});
+ const answer=await post;out.request=JSON.parse(answer.request().postData()||'{}');out.execution_response=await answer.json();
+ check(out.execution_response.state==='done','G6_N26A_PSP_REFUND_NOT_CONFIRMED_'+out.execution_response.state);
+ await page.locator('#g8-status').filter({hasText:'Remboursement envoyé sur le moyen de paiement du client.'}).waitFor({timeout:15000});
+ return {...out,sent:true};
+}
+
 async function main(){
  let browser;
  try{
@@ -71,51 +106,9 @@ async function main(){
   const admin=await login(browser,'E2E_ADMIN_','admin');
   try{
    await admin.page.setViewportSize({width:1440,height:900});
-   await humanGoto(admin.page,'/g8-remboursements.html',{waitUntil:'domcontentloaded'});
-   await admin.page.waitForLoadState('networkidle',{timeout:20000}).catch(()=>{});
-   const panel=admin.page.locator('#g8-item-refund');
-   await panel.waitFor({state:'visible',timeout:15000}).catch(()=>{});
-   check(await panel.count()===1,'G6_N26A_SCREEN_MISSING_PSP_PARTIAL_REFUND');
-   await humanClick(admin.page,panel.locator('summary'));
-   const lookup=panel.locator('form').first();
-   await humanFill(admin.page,lookup.locator('input[name="order_reference"]'),REF);
-   const contextResponse=admin.page.waitForResponse(r=>r.url().includes('/item-refund-context')&&r.request().method()==='GET');
-   await humanClick(admin.page,lookup.locator('[data-g8-action="load-item-refund-context"]'));
-   const contextHttp=await contextResponse;report.context_http=contextHttp.status();
-   check(contextHttp.ok(),'G6_N26A_CONTEXT_HTTP_'+contextHttp.status());
-   const context=await contextHttp.json();
-   check(context.order?.id===ID&&context.order?.reference===REF,'G6_N26A_CONTEXT_ORDER_MISMATCH');
-   check(Array.isArray(context.candidates)&&context.candidates.length>0,'G6_N26A_PREREQ_MISSING_VERIFIED_SHORTAGE');
-   const candidate=context.candidates[0];
-   check(Number(candidate.available_quantity)>=1,'G6_N26A_PREREQ_NO_RESERVABLE_QUANTITY');
-   report.candidate={incident_id:candidate.incident_id,order_item_id:candidate.order_item_id,
-    proof:candidate.proof,verified_missing:candidate.verified_missing,available_quantity:candidate.available_quantity};
-   report.steps_reached.push('ORDER_AND_SHORTAGE_PROOF_READ');save();
-
-   const decision=panel.locator('form').nth(1);
-   await humanSelect(admin.page,decision.locator('select[name="candidate"]'),'0');
-   await humanFill(admin.page,decision.locator('input[name="quantity"]'),'1');
-   await humanFill(admin.page,decision.locator('input[name="reason"]'),'Manquant attesté — N26a');
-   admin.page.once('dialog',dialog=>dialog.accept());
-   const reserveResponse=admin.page.waitForResponse(r=>r.url().endsWith('/refund-reservations')&&r.request().method()==='POST');
-   await humanClick(admin.page,decision.locator('[data-g8-action="reserve-item-refund"]'),
-    {mutation:{method:'POST',pathRe:/\/refund-reservations$/,statuses:[200,202]}});
-   const reserveHttp=await reserveResponse;report.reservation_http=reserveHttp.status();
-   report.request=JSON.parse(reserveHttp.request().postData()||'{}');
-   report.reservation_response=await reserveHttp.json();
-   check([200,202].includes(reserveHttp.status())&&report.reservation_response.status==='reserved',
-    'G6_N26A_RESERVATION_NOT_COMMITTED');
-   report.steps_reached.push('PARTIAL_REFUND_RESERVED');save();
-
-   admin.page.once('dialog',dialog=>dialog.accept());
-   const executeResponse=admin.page.waitForResponse(r=>r.url().endsWith('/execute')&&r.request().method()==='POST');
-   report.external_payment_attempted=true;save();
-   await humanClick(admin.page,panel.locator('[data-g8-action="execute-item-refund"]'),
-    {mutation:{method:'POST',pathRe:/\/refund-reservations\/[^/]+\/execute$/,statuses:[200]}});
-   const executeHttp=await executeResponse;report.execution_http=executeHttp.status();
-   report.execution_response=await executeHttp.json();
-   check(executeHttp.status()===200&&report.execution_response.status==='confirmed'&&
-    report.execution_response.paid===true,'G6_N26A_PSP_REFUND_NOT_CONFIRMED');
+   const note=(step,out)=>{report.steps_reached.push(step);Object.assign(report,out);if(step==='PSP_REFUND_SENT')report.external_payment_attempted=true;save();};
+   const seen=await refundMissingByCard(admin.page,{orderId:ID,reference:REF,amount:env.G6_N26A_AMOUNT||null,note});
+   Object.assign(report,seen);check(seen.sent,'G6_N26A_AMOUNT_APPROVAL_REQUIRED_'+seen.button);
    report.steps_reached.push('PSP_SANDBOX_REFUND_CONFIRMED');
    report.external_payment_executed=true;
    report.after=await snapshot(ID);
@@ -126,4 +119,4 @@ async function main(){
   await db.pool.end();console.log(JSON.stringify(report));}
 }
 if(require.main===module)main();
-module.exports={main,snapshot};
+module.exports={main,snapshot,refundMissingByCard};

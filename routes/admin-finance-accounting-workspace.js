@@ -254,7 +254,7 @@ router.get('/market/:marketCode/custody/reversals', requireCentralAuthority, asy
       ? { proof: await custody.reversalProof(db, market.id, req.query.reversal_id) }
       : await custody.reversalTargets(db, market.id);
     res.set('Cache-Control', 'private, no-store');
-    return res.json({ market: market.code, actor_id: req.user.id, ...result });
+    return res.json(await require('../services/fx-authority').withLocalAmounts(db, market.code, { market: market.code, actor_id: req.user.id, ...result }));
   } catch (error) {
     return sendWorkspaceError(error, res, next);
   }
@@ -289,7 +289,8 @@ router.get('/market/:marketCode/journal/:view(summary|movements|documents|reconc
       return res.json(await reporting.listMovements(db, { ...scope, state: req.query.state, direction: req.query.direction, limit: req.query.limit, offset: req.query.offset }));
     }
     if (req.params.view === 'documents') return res.json(await reporting.listDocuments(db, scope));
-    return res.json(await reporting.reconcileWithSources(db, { marketId: scope.marketId }));
+    const recon = await reporting.reconcileWithSources(db, { marketId: scope.marketId });
+    return res.json(await reporting.localizeChecks(recon, req.workspaceMarket.currency));
   } catch (err) {
     log.error({ err, market: req.workspaceMarket && req.workspaceMarket.code }, '[finance-accounting-workspace] journal read failed');
     return sendWorkspaceError(err, res, next);

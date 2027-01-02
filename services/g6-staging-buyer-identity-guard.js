@@ -27,6 +27,12 @@ function isG6BuyerName(user) {
 function isGuidedBuyerName(user) {
   return user?.role==='client' && GUIDED_BUYER_EMAIL.test(String(user.email||''));
 }
+/** Décision propriétaire 01/01/2027 : le client de recette guidée peut payer en ligne, sur staging, avec un prestataire en mode test. */
+function guidedOnlineTestPayment(user,mode,env=process.env) {
+  if(!isStaging(env)||!isGuidedBuyerName(user))return false;
+  if(mode==='stripe_eur')return String(env.STRIPE_SECRET_KEY||'').startsWith('sk_test_');
+  return mode==='paypal_eur'&&env.PAYPAL_ENV==='sandbox';
+}
 async function verifyMarkedG6Buyer(executor,user,env=process.env) {
   if(!isStaging(env)||!(isG6BuyerName(user)||isGuidedBuyerName(user)))return false;
   const {rows}=await executor.query(
@@ -69,6 +75,6 @@ async function hasPreparedG6BuyerOtp(executor,{phone,purpose='login',env=process
   return {buyer,prepared:rows.length===1};
 }
 module.exports={
-  isG6BuyerName,isGuidedBuyerName,verifyMarkedG6Buyer,findMarkedG6BuyerByPhone,
+  isG6BuyerName,isGuidedBuyerName,guidedOnlineTestPayment,verifyMarkedG6Buyer,findMarkedG6BuyerByPhone,
   preseedG6BuyerOtp,hasPreparedG6BuyerOtp
 };

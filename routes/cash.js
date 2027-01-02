@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/cash-operations.js, services/cash-deposit-service.js, services/invoice-service.js, services/loyalty-service.js, services/notification-service.js, services/pickup-secret-service.js, services/purchasing-trigger-service.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       cash_collections, cash_deposits, orders, users
+ * @db-read       cash_collections, cash_deposits, markets, orders, users
  * @db-write      cash_deposits
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
@@ -167,9 +167,11 @@ router.post('/collect/:orderId', authenticate, requireRelaisOrAdmin, async (req,
       log.error({ err: e }, '[CASH-COLLECT-POSTCOMMIT] Non-fatal hook error');
     }
 
+    const money = await require('../services/fx-authority').marketMoney(db, { orderId: result.collection?.order_id }, [result.amount_kmf]);
+
     res.status(201).json({
       success: true,
-      message: `Cash confirmé : ${result.amount_kmf.toLocaleString('fr-FR')} KMF`,
+      message: `Cash confirmé : ${money(result.amount_kmf)}`,
       collection: result.collection,
       payment_cycle: { noop: result.noop },
       cash_control: result.cash_control || { required_approvals: 1, second_approval: false },
@@ -221,11 +223,16 @@ router.get('/collections', authenticate, requireRelaisOrAdmin, async (req, res, 
       SELECT cc.*,
              o.reference AS order_reference,
              o.total_kmf AS order_total_kmf,
+             COALESCE(m.currency, 'KMF') AS local_currency,
+             CASE WHEN COALESCE(m.currency, 'KMF') = 'KMF' THEN cc.amount_kmf
+                  WHEN o.display_currency = m.currency AND cc.amount_kmf = o.total_kmf THEN o.display_total_amount
+             END AS local_amount,
              o.status AS order_status,
              u.full_name AS agent_name,
              u.phone AS agent_phone
       FROM cash_collections cc
       JOIN orders o ON o.id = cc.order_id
+      LEFT JOIN markets m ON m.id = o.market_id
       LEFT JOIN users u ON u.id = cc.collected_by
       ${where}
       ORDER BY cc.confirmed_at DESC
@@ -253,7 +260,8 @@ router.post('/deposit', authenticate, requireRelaisOrAdmin, async (req, res, nex
     const deposit = await cashDeposits.createDeposit({ agentId: req.user.id, payload: req.body || {} });
     return res.status(201).json({
       success: true,
-      message: `Dépôt de ${Number(deposit.amount_kmf).toLocaleString('fr-FR')} KMF enregistré`,
+      // La déclaration porte déjà la somme et la devise que la personne a saisies.
+      message: `Dépôt de ${Number(deposit.declared_currency ? deposit.declared_amount : deposit.amount_kmf).toLocaleString('fr-FR')} ${deposit.declared_currency || 'KMF'} enregistré`,
       deposit,
     });
   } catch (err) {
@@ -294,10 +302,15 @@ router.get('/deposits', authenticate, requireRelaisOrAdmin, async (req, res, nex
 
     const { rows } = await db.query(`
       SELECT cd.*,
+             COALESCE(cd.declared_currency, m.currency, 'KMF') AS local_currency,
+             CASE WHEN cd.declared_currency IS NOT NULL THEN cd.declared_amount
+                  WHEN COALESCE(m.currency, 'KMF') = 'KMF' THEN cd.amount_kmf
+             END AS local_amount,
              u.full_name AS agent_name,
              u.phone AS agent_phone,
              v.full_name AS verified_by_name
       FROM cash_deposits cd
+      LEFT JOIN markets m ON m.id = cd.market_id
       LEFT JOIN users u ON u.id = cd.agent_id
       LEFT JOIN users v ON v.id = cd.verified_by
       ${where}

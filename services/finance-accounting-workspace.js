@@ -24,6 +24,7 @@ const db = require('../db');
 const deposits = require('./cash-deposit-service');
 const custody = require('./cash-custody-service');
 const nativeAmounts = require('./cash-native-amounts');
+const { isSolo } = require('./market-team-mode-service');
 const { audit } = require('./market-delegation-service');
 const closure = require('./cash-operation-closure');
 
@@ -161,6 +162,8 @@ async function queryInvoices(marketId, relayId = null) {
            o.reference AS order_ref,
            i.total_kmf,
            i.total_eur,
+           COALESCE(i.payment_currency, o.display_currency) AS native_currency,
+           CASE WHEN i.payment_currency IS NOT NULL THEN i.payment_total_amount ELSE o.display_total_amount END AS native_amount,
            i.payment_mode,
            i.payment_status,
            i.created_at,
@@ -267,6 +270,8 @@ async function withLocalAmounts(workspace, market, filters, { relayId = null, ac
   const deposits = workspace.deposits.map(row => ({ ...row }));
   const holders = workspace.custody.holders.map(row => ({ ...row, balance_local: ledger.holders.get(String(row.holder_id)) ?? null }));
   const transfers = workspace.custody.transfers.map(row => ({ ...row }));
+  const invoices = (workspace.invoices || []).map(row => ({ ...row }));
+  for (const row of invoices) local(row, 'total_local', same(row.native_currency, row.native_amount), row.total_kmf);
   const recipients = (workspace.custody.recipients || []).map(row => ({ ...row }));
   const limits = { ...workspace.custody.limits };
   for (const row of collections) local(row, 'amount_local', same(row.native_currency, row.native_amount), row.amount_kmf);
@@ -298,7 +303,7 @@ async function withLocalAmounts(workspace, market, filters, { relayId = null, ac
     reconciliation: { ...workspace.reconciliation, expected_local: totals.expected, collected_local: totals.collected, gap_collection_local: totals.expected - totals.collected,
       held_local: held, awaiting_reply_local: awaiting, transferred_local: flow('TRANSFER_OUT'), closed_local: closed, lost_local: lost,
       gap_closure_local: closed == null ? null : totals.collected - closed - lost },
-    custody: { ...workspace.custody, limits, recipients, holders, transfers },
+    invoices, custody: { ...workspace.custody, limits, recipients, holders, transfers },
   };
 }
 
@@ -339,7 +344,7 @@ async function buildRelayWorkspace(market, filters, binding){
       pending_deposits:depositRows.filter(r=>r.status==='pending').length,disputed_deposits:depositRows.filter(r=>r.status==='disputed').length,
       uncollected_orders:uncollected.length,uncollected_kmf:uncollected.reduce((n,r)=>n+Number(r.total_kmf||0),0),invoices:invoices.length},
     reconciliation,deposits:depositRows,uncollected,collections,invoices,
-    custody:{limits:snapshot.limits,
+    custody:{limits:snapshot.limits,solo:await isSolo(db,mid),
       // Only the authorised handoff directory is shared, not other holders' balances or internal destination metadata.
       recipients:snapshot.recipients.map(({user_id,full_name,role,holding_limit_kmf})=>({user_id,full_name,role,holding_limit_kmf})),
       destinations:snapshot.destinations.filter(d=>d.status==='ACTIVE').map(({id,kind,label,currency,status})=>({id,kind,label,currency,status})),
@@ -389,7 +394,7 @@ async function buildWorkspace({ market, from, to, hours, relayActorId } = {}) {
     uncollected,
     collections,
     invoices,
-    custody: { ...custodySnapshot, holders, transfers, legacy_to_regularize: legacy },
+    custody: { ...custodySnapshot, solo: await isSolo(db, resolved.id), holders, transfers, legacy_to_regularize: legacy },
   }, resolved, filters);
 }
 

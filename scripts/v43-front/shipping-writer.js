@@ -42,7 +42,7 @@
   const releaseCustoms = (market, ref, f) => ({ method: 'POST', url: WS + encodeURIComponent(s(market)) + '/customs/shipments/' + encodeURIComponent(s(ref)) + '/release', body: s(f && f.note) ? { note: s(f.note) } : {} });
   const createCustoms = (market, f) => ({
     method: 'POST', url: WS + encodeURIComponent(s(market)) + '/customs/shipments',
-    body: { ...(s(f.customs_reference) ? { reference: s(f.customs_reference) } : {}), shipment_date: s(f.shipment_date), cif_value_kmf: Number(f.cif_value_kmf), parcel_refs: [] },
+    body: { ...(s(f.customs_reference) ? { reference: s(f.customs_reference) } : {}), shipment_date: s(f.shipment_date), ...(f.cif ? { cif_value: s(f.cif.amount), currency: s(f.cif.currency) } : { cif_value_kmf: Number(f.cif_value_kmf) }), parcel_refs: [] },
   });
   const linkCustoms = (market, ref, f) => ({
     method: 'POST', url: url(market, 'international', ref, 'link-customs'),
@@ -50,7 +50,7 @@
   });
   const customsAmount = (market, ref, f) => ({
     method: 'POST', url: url(market, 'international', ref, 'customs-amount'),
-    body: withProof({ amount_kmf: s(f.amount_kmf) }, f),
+    body: withProof(f.duties ? { amount: s(f.duties.amount), currency: s(f.duties.currency) } : { amount_kmf: s(f.amount_kmf) }, f),
   });
   /** Envoi : `send(url, init)` = fetch. Aucun effet local ; refus = { ok:false, status, code, message } du serveur. */
   async function run(send, req) {

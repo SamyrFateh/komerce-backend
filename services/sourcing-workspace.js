@@ -10,6 +10,7 @@
  * @used-by       routes/admin-sourcing-workspace.js
  * @db-read       products, sourcing_candidates, supplier_catalog_imports, suppliers, sourcing_sources, sourcing_captures, boutique_categories, boutique_subcategories
  * @db-write-via:sourcing-mutations products
+ * @db-write-via:catalog-product-mutation-service products
  * @db-write-via:sourcing-candidate-actions sourcing_candidates, sourcing_candidate_events, products, catalog_media, product_variants, product_skus, product_sku_media
  * @db-write-via:catalog-import-orchestrator supplier_catalog_imports, sourcing_candidates
  * @db-write-via:sourcing-source-autopilot sourcing_sources, sourcing_captures
@@ -35,6 +36,7 @@ const providerPolicy = require('./sourcing-provider-control-policy');
 const catalogImport = require('./suppliers/catalog-import-orchestrator');
 const supplierRegistry = require('./supplier-registry-service');
 const fxAuthority = require('./fx-authority');
+const productMutation = require('./catalog-product-mutation-service');
 const pricingEngine = require('./pricing-engine');
 const categoryClassifier = require('./customs-dynamic-category-classifier');
 const commercialMapping = require('./supplier-commercial-category-mapping');
@@ -420,18 +422,21 @@ async function createSupplierProduct(supplierId, body, photoUrls, actor, { marke
   // Achat local : la quantité annoncée vit sur l'offre. Seules les pièces comptées au relais deviennent du stock.
   const axis = productText(body?.axis) || 'variante';
   const announced = quantity => draftOnly ? null : (marketId ? 0 : quantity);
+  // Un choix nommé (couleur, taille) ou l'ancien axe unique. Une photo appartient au premier choix : la couleur, pas la taille.
+  const optionsOf = u => u?.options || (u?.label ? { [axis]: u.label } : {});
+  const keys = Object.keys(optionsOf(units[0]));
   const unit = async (label, index, quantity = stock, variant = {}) => {
     const ref = productText(variant.reference) || (units.length ? `${reference}-${index + 1}` : reference);
     const variantPrice = variant.price == null ? price : original.source_currency === 'XAF' ? Number((await fxAuthority.convert({amount: variant.price, from:'XAF',to:'EUR'})).amount) : Number(variant.price);
-    return { supplier_sku: ref, supplier_unit_ref: ref, option_values: label ? { [axis]: label } : {}, stock_available: announced(quantity), purchase_price: variantPrice, currency, is_active: true,
-      media_refs: label ? photoUrls.flatMap((_,i)=>body.photoVariants?.[i]===label?[`${reference}-photo-${i+1}`]:[]) : [],
+    return { supplier_sku: ref, supplier_unit_ref: ref, option_values: label ? optionsOf({ ...variant, label }) : {}, stock_available: announced(quantity), purchase_price: variantPrice, currency, is_active: true,
+      media_refs: label ? photoUrls.flatMap((_,i)=>body.photoVariants?.[i]===optionsOf({ ...variant, label })[keys[0]]?[`${reference}-photo-${i+1}`]:[]) : [],
       supplier_order_identity: { provider: supplier.platform, version: 1, payload: { supplier_id: supplier.id, supplier_unit_ref: ref } } };
   };
   const imported = await importCatalog({ source_type: 'manual', supplier_id: supplier.id, notes: draftOnly ? 'supplier_cockpit:draft_no_purchase' : 'supplier_cockpit:complete', items: [{
     schema_version: '2', source_locale: 'fr', ...original, ...(draftOnly ? {draft_only:true} : {}), supplier_product_id: reference, product_name: name, description, supplier_category: `${category} > ${subcategory}`,
     purchase_price: price, currency, stock_available: announced(stock), ...(weight > 0 ? { weight_kg: weight / 1000 } : {}), image_url: photoUrls[0], dimensions: body.dimensions || null,
-    media: photoUrls.map((url, i) => ({ url, role: 'PRODUCT', supplier_media_id: `${reference}-photo-${i + 1}`, ...(body.photoVariants?.[i] ? { option_values: { [axis]:body.photoVariants[i] } } : {}) })),
-    option_axes: units.length ? [{ key: axis, values: units.map(u => u.label) }] : [], sellable_units: units.length ? await Promise.all(units.map((u, i) => unit(u.label, i, u.quantity, u))) : [await unit(null, 0)],
+    media: photoUrls.map((url, i) => ({ url, role: 'PRODUCT', supplier_media_id: `${reference}-photo-${i + 1}`, ...(body.photoVariants?.[i] ? { option_values: { [keys[0]]:body.photoVariants[i] } } : {}) })),
+    option_axes: keys.map(key => ({ key, values: [...new Set(units.map(u => optionsOf(u)[key]))] })), sellable_units: units.length ? await Promise.all(units.map((u, i) => unit(u.label, i, u.quantity, u))) : [await unit(null, 0)],
   }] }, actor);
   const find = async () => (await db.query(
     `SELECT c.id, c.candidate_ref, c.komerce_category, p.product_ref FROM sourcing_candidates c JOIN supplier_catalog_imports i ON i.id = c.import_id LEFT JOIN products p ON p.id = c.product_id
@@ -450,7 +455,13 @@ async function createSupplierProduct(supplierId, body, photoUrls, actor, { marke
     if (!error?.status || error.status >= 500) throw error;
     return { supplier_id: supplier.id, status: 'TO_REFINE', candidate_ref: candidate.candidate_ref, reason: error.message };
   }
-  return { supplier_id: supplier.id, status: 'TO_APPROVE', candidate_ref: candidate.candidate_ref, product_ref: candidate.product_ref };
+  // Une catégorie de douane reconnue crée le produit dès l'import, sans le rayon choisi par la personne : il fait foi.
+  const productId = await db.withTransaction(async client => {
+    const { rows: [product] } = await client.query('SELECT id, boutique_category_key, boutique_subcategory_key FROM products WHERE product_ref = $1 FOR UPDATE', [candidate.product_ref]);
+    if (product.boutique_category_key !== category || product.boutique_subcategory_key !== subcategory) await productMutation.assignBoutiqueTaxonomy(client, product.id, category, subcategory);
+    return product.id;
+  });
+  return { supplier_id: supplier.id, status: 'TO_APPROVE', candidate_ref: candidate.candidate_ref, product_ref: candidate.product_ref, product_id: productId };
 }
 
 async function replayImport(body, actor) {

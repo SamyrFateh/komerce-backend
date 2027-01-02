@@ -3014,12 +3014,8 @@
   // les litiges / autorités Komerce ; ce formulaire sert uniquement à signaler.
   function renderRelayReturnRequests(rootNode, ui, doc, context) {
     const slot = createSection(rootNode, ui, 'Retours & SAV',
-      'Ouvrir un dossier, signaler une anomalie ou attester séparément la reprise physique. Aucun paiement automatique.');
+      'Cherchez la commande. Si le client a l’article avec lui, tout se fait en une fois.');
     slot.setAttribute('data-relay-return-requests', '');
-
-    const notice = text(doc, 'p', 'kmc-workspace-note',
-      'La reprise est une preuve de dépôt, pas une décision de remboursement. Les articles repris restent isolés de la vente.');
-    slot.appendChild(notice);
 
     const searchForm = doc.createElement('form');
     searchForm.setAttribute('data-relay-return-lookup', '');
@@ -3071,22 +3067,31 @@
     const note = doc.createElement('textarea');
     note.maxLength = 500;
     note.rows = 2;
-    note.placeholder = 'Commentaire complémentaire (obligatoire pour Autre)';
+    note.placeholder = 'Ce que le client dit, ce que vous voyez';
     note.setAttribute('aria-label', 'Commentaire SAV');
-    const create = text(doc, 'button', 'kmc-workspace-action', 'Ouvrir le dossier SAV');
+    const CONDITIONS = [['sealed', 'Emballage fermé'], ['opened', 'Emballage ouvert'], ['damaged', 'Produit ou emballage abîmé'], ['unknown', 'À examiner']];
+    const conditionSelect = label => { const control = doc.createElement('select'); control.required = true; control.setAttribute('aria-label', label); for (const [value, name] of [['', 'Choisir'], ...CONDITIONS]) { const option = text(doc, 'option', '', name); option.value = value; control.appendChild(option); } return control; };
+    /** Le constat se compose de ce que l'agent a choisi ; il n'a plus à l'écrire une seconde fois. */
+    const finding = (condition, more) => ['Article repris au comptoir', CONDITIONS.find(([value]) => value === condition)?.[1], more].filter(Boolean).join(' · ').slice(0, 1000);
+    const state = conditionSelect('État de l’article');
+    state.setAttribute('data-relay-return-state', '');
+    const take = text(doc, 'button', 'kmc-workspace-action', 'J’ai repris l’article');
+    take.type = 'button'; take.setAttribute('data-relay-return-take', '');
+    const create = text(doc, 'button', 'kmc-workspace-action is-secondary', 'Le client ne l’a pas avec lui');
     // KOMERCE_SAV_EMBEDDED_WRITES: explicit gestures in sandbox, native validity preserved.
     create.type = embeddedLookup ? 'button' : 'submit';
     create.setAttribute('data-relay-return-submit', '');
     for (const [caption, control] of [
-      ['Article', product], ['Quantité', qty], ['Motif', reason], ['Commentaire', note],
+      ['Article', product], ['Quantité', qty], ['Pourquoi', reason], ['État', state], ['Remarque (facultatif)', note],
     ]) {
       const label = text(doc, 'label', 'kmc-workspace-note', caption);
       label.appendChild(control);
       selection.appendChild(label);
     }
+    selection.appendChild(take);
     selection.appendChild(create);
     const remark = text(doc, 'button', 'kmc-workspace-action is-secondary',
-      'Signaler une remarque sans retour');
+      'Simple remarque, sans retour');
     remark.type = 'button';
     remark.setAttribute('data-relay-quality-remark', '');
     selection.appendChild(remark);
@@ -3106,46 +3111,32 @@
     intake.className = 'kmc-workspace-inventory-list';
     intake.setAttribute('data-relay-return-intake', '');
     intake.hidden = true;
-    const intakeTitle = text(doc, 'h3', '', 'Attester une reprise physique');
+    const intakeTitle = text(doc, 'h3', '', 'Article rapporté plus tard');
     intake.appendChild(intakeTitle);
     const intakeRequest = doc.createElement('select');
     intakeRequest.required = true;
     intakeRequest.setAttribute('aria-label', 'Dossier SAV à reprendre');
     intakeRequest.setAttribute('data-relay-intake-request', '');
-    const intakeCondition = doc.createElement('select');
-    intakeCondition.required = true;
-    intakeCondition.setAttribute('aria-label', 'État physique constaté');
-    for (const [value, label] of [
-      ['unknown', 'État à examiner'],
-      ['sealed', 'Emballage fermé'],
-      ['opened', 'Emballage ouvert'],
-      ['damaged', 'Produit ou emballage endommagé'],
-    ]) {
-      const option = text(doc, 'option', '', label);
-      option.value = value;
-      intakeCondition.appendChild(option);
-    }
+    const intakeCondition = conditionSelect('État physique constaté');
     const intakeZone = doc.createElement('input');
     intakeZone.type = 'text';
     intakeZone.maxLength = 1;
     intakeZone.placeholder = 'A (facultatif)';
     intakeZone.setAttribute('aria-label', 'Lettre de zone facultative');
     const intakeNote = doc.createElement('textarea');
-    intakeNote.required = true;
-    intakeNote.minLength = 10;
     intakeNote.maxLength = 1000;
     intakeNote.rows = 2;
-    intakeNote.placeholder = 'Constat physique au dépôt (10 caractères minimum)';
+    intakeNote.placeholder = 'Ce que vous voyez';
     intakeNote.setAttribute('aria-label', 'Constat physique de reprise');
     for (const [caption, control] of [
       ['Dossier', intakeRequest], ['État constaté', intakeCondition],
-      ['Zone (facultative)', intakeZone], ['Constat', intakeNote],
+      ['Zone (facultatif)', intakeZone], ['Remarque (facultatif)', intakeNote],
     ]) {
       const label = text(doc, 'label', 'kmc-workspace-note', caption);
       label.appendChild(control);
       intake.appendChild(label);
     }
-    const intakeSubmit = text(doc, 'button', 'kmc-workspace-action', 'Confirmer la réception');
+    const intakeSubmit = text(doc, 'button', 'kmc-workspace-action', 'J’ai repris l’article');
     intakeSubmit.type = embeddedLookup ? 'button' : 'submit';
     intakeSubmit.setAttribute('data-relay-intake-submit', '');
     intake.appendChild(intakeSubmit);
@@ -3157,6 +3148,7 @@
       const chosen = items.find(item => item.id === product.value);
       qty.max = String(chosen?.remaining_returnable || 1);
       qty.value = '1';
+      if (qty.parentNode) qty.parentNode.hidden = qty.max === '1';
     };
     product.addEventListener('change', updateQuantity);
 
@@ -3208,11 +3200,6 @@
       event.preventDefault();
       if (intakeSubmit.disabled) return;
       if (!intakeRequest.value) return;
-      const evidence = intakeNote.value.trim();
-      if (evidence.length < 10) {
-        result.textContent = 'Décrivez le constat physique de la reprise.';
-        return;
-      }
       intakeSubmit.disabled = true;
       result.textContent = 'Enregistrement de la reprise physique…';
       try {
@@ -3221,12 +3208,12 @@
             request_id: intakeRequest.value,
             condition_code: intakeCondition.value,
             storage_zone: intakeZone.value.trim().toUpperCase() || null,
-            observation: evidence,
+            observation: finding(intakeCondition.value, intakeNote.value.trim()),
           },
         });
         intakeNote.value = '';
         intakeZone.value = '';
-        result.textContent = 'Reprise attestée. Produit isolé : aucun crédit wallet, remboursement ni stock vendable.';
+        result.textContent = 'Article repris et mis de côté. La direction décide maintenant du remboursement.';
         // Après un POST réussi, ne jamais laisser confirmer une seconde fois si la relecture échoue.
         intake.hidden = true;
         await loadRequests();
@@ -3263,12 +3250,12 @@
           product.appendChild(option);
         }
         if (!items.length) {
-          result.textContent = 'Aucun article remis éligible ou une demande est déjà en cours.';
+          result.textContent = 'Rien à reprendre : aucun article remis, ou un retour est déjà ouvert pour cette commande.';
         } else {
           updateQuantity();
           selection.hidden = false;
-          context.orderLease?.(selection,order.reference,()=>[create]);
-          result.textContent = 'Sélectionnez l’article et le motif ; aucun crédit n’est créé.';
+          context.orderLease?.(selection,order.reference,()=>[take,create]);
+          result.textContent = '';
         }
       } catch (error) { result.textContent = error.message; }
       finally { lookup.disabled = false; }
@@ -3308,9 +3295,9 @@
       } finally { remark.disabled = false; }
     });
 
-    const runCreate = async event => {
+    const runCreate = async (event, here = false) => {
       event.preventDefault();
-      if (create.disabled) return;
+      if (create.disabled || take.disabled) return;
       const chosen = items.find(item => item.id === product.value);
       if (!order || !chosen) return;
       const count = Number(qty.value);
@@ -3322,10 +3309,10 @@
         result.textContent = 'Précisez le motif du retour.';
         return;
       }
-      create.disabled = true;
-      result.textContent = 'Enregistrement de la demande…';
+      create.disabled = take.disabled = true;
+      result.textContent = 'Enregistrement…';
       try {
-        await jsonRequest(context.fetch, '/api/relay/returns', {
+        const opened = await jsonRequest(context.fetch, '/api/relay/returns', {
           method: 'POST', body: {
             order_reference: order.reference, order_item_id: chosen.id,
             quantity: count, reason: reason.value, note: note.value.trim(),
@@ -3334,15 +3321,25 @@
         selection.hidden = true;
         order = null;
         items = [];
-        result.textContent = 'Dossier SAV enregistré. À examiner par Komerce ; aucun retour physique ou wallet confirmé.';
+        result.textContent = 'Retour enregistré. Reprenez l’article quand le client le rapporte.';
         await loadRequests();
+        if (!here) return;
+        // L'article est là : la reprise suit. Si elle échoue, le dossier reste ouvert juste en dessous.
+        intakeRequest.value = String(opened.request?.id || opened.id || '');
+        if (!intakeRequest.value) return;
+        intakeCondition.value = state.value; intakeNote.value = note.value; note.value = '';
+        await runIntake(event);
       } catch (error) { result.textContent = error.message; }
-      finally { create.disabled = false; }
+      finally { create.disabled = take.disabled = false; }
     };
     selection.addEventListener('submit', runCreate);
     if (embeddedLookup) create.addEventListener('click', event => {
-      if (!create.disabled && selection.reportValidity()) void runCreate(event);
+      if (create.disabled) return;
+      // L'article n'est pas là : son état n'a pas à être dit.
+      state.required = false; const ready = selection.reportValidity(); state.required = true;
+      if (ready) void runCreate(event);
     });
+    take.addEventListener('click', event => { if (!take.disabled && selection.reportValidity()) void runCreate(event, true); });
 
     loadRequests().catch(() => {});
   }

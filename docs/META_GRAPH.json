@@ -1,24 +1,24 @@
 {
-  "generatedAt": "2026-12-31T16:25:05.446Z",
+  "generatedAt": "2027-01-01T20:18:00.568Z",
   "sources": {
     "backend": {
-      "nodes": 2618
+      "nodes": 2656
     },
     "boutique": {
-      "modules": 117,
-      "endpoints": 72
+      "modules": 118,
+      "endpoints": 73
     },
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 397
+      "canonicalEdges": 399
     },
     "contract": {
-      "endpoints": 1008
+      "endpoints": 1039
     }
   },
   "summary": {
-    "endpointsConsumed": 215,
+    "endpointsConsumed": 217,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -367,6 +367,8 @@
       "routeFile": "routes/client-requests.js",
       "services": [
         "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
+        "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
       ],
@@ -500,6 +502,19 @@
       "tables": [
         "orders"
       ]
+    },
+    "/api/product-kits/public": {
+      "boutique": [
+        "b-pdp-kit"
+      ],
+      "dashboards": [],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/product-kits.js",
+      "services": [
+        "services/product-kit-service.js"
+      ],
+      "tables": []
     },
     "/api/shared-carts/from-cart-items": {
       "boutique": [
@@ -1013,6 +1028,7 @@
       "tables": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ]
@@ -1039,6 +1055,7 @@
       "tables": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ]
@@ -2331,6 +2348,19 @@
       "tables": [
         "catalog_global_access_grants"
       ]
+    },
+    "/api/markets/{id}/client-request-suppliers": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/client-requests.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-local-stock.js",
+      "services": [
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "tables": []
     },
     "/api/orders/{id}/status": {
       "boutique": [],
@@ -4732,6 +4762,7 @@
         "routes/admin/demo-order-flow.js",
         "routes/admin/orders.js",
         "routes/admin/partners.js",
+        "routes/cash.js",
         "routes/hub-dashboard.js",
         "routes/hub.js",
         "routes/local-stock.js",
@@ -4754,8 +4785,11 @@
         "market-hydration"
       ],
       "dashboards": [
+        "AccountingView",
         "CostingView",
         "CustomsView",
+        "InvoicesView",
+        "SanteView",
         "SuppliersView",
         "TransitaireView",
         "canonical/js/action-center.js",

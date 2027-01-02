@@ -266,30 +266,31 @@
       for(const b of app.querySelectorAll('[data-do="relay-finish"],[data-do="phone-submit"]')){
         if(!s&&b.dataset.do==='phone-submit'){if(receiptLeaseBase.has(b)){b.disabled=receiptLeaseBase.get(b)||busy;receiptLeaseBase.delete(b);}delete b.dataset.v44RelayLeaseBlocked;continue;}
         if(!receiptLeaseBase.has(b))receiptLeaseBase.set(b,b.disabled);
-        b.disabled=receiptLeaseBase.get(b)||busy||!own||(b.dataset.do==='relay-finish'&&!state._relay?.receiptDraft?.scans?.length);
+        b.disabled=receiptLeaseBase.get(b)||busy||!own;
         if(!own)b.dataset.v44RelayLeaseBlocked='true';else delete b.dataset.v44RelayLeaseBlocked;
       }
+      // Réservation prise toute seule à l'ouverture : l'écran n'en parle que si elle manque.
       const bar=app.querySelector('[data-v44-relay-receipt-lease]');if(!bar)return;
-      const msg=bar.querySelector('[data-v44-relay-lease-status]'),claim=bar.querySelector('[data-v44-relay-lease-claim]'),release=bar.querySelector('[data-v44-relay-lease-release]');
-      msg.textContent=receiptLeaseError||(!known?'Vérification de la disponibilité…':own?'Pris en charge par vous':other?'Pris en charge par '+receiptLeaseRow.owner:'Disponible · consultation libre');
-      claim.hidden=own||other;claim.disabled=!s||!known||busy||receiptLeasePending||own||other;
-      release.hidden=!own;release.disabled=!own||busy||receiptLeasePending;
-      bar.dataset.mine=String(own);bar.dataset.occupied=String(other||own);
+      bar.hidden=own||(!receiptLeaseError&&!other);
+      bar.textContent=own?'':other?receiptLeaseRow.owner+' reçoit déjà cette expédition.':receiptLeaseError;
     }
-    async function refreshReceiptLease(operation){
+    async function takeReceiptLease(s){
+      await receiptLeaseRequest(s,'claim');
+      const data=await receiptLeaseRequest(s);
+      receiptLeaseHeld=s;receiptLeaseRead=s;receiptLeaseRow=data.lease||null;receiptLeaseRenewed=Date.now();receiptLeaseError='';
+    }
+    async function refreshReceiptLease(){
       if(!receiptLeaseEnabled||receiptLeasePending||busy)return;
       const s=receiptScope();if(!s)return;
-      receiptLeasePending=true;receiptLeaseError='';paintReceiptLease();
+      receiptLeasePending=true;
       try{
-        if(operation==='release'){
-          if(receiptOwn(s))await receiptLeaseRequest(s,'release');
-          receiptLeaseHeld=null;receiptLeaseRow=null;
-        }else if(operation==='claim'){
-          await receiptLeaseRequest(s,'claim');receiptLeaseHeld=s;receiptLeaseRenewed=Date.now();
-        }else if(receiptOwn(s)&&Date.now()-receiptLeaseRenewed>30000){await receiptLeaseRequest(s,'renew');receiptLeaseRenewed=Date.now();}
+        if(receiptOwn(s)&&Date.now()-receiptLeaseRenewed>30000){await receiptLeaseRequest(s,'renew');receiptLeaseRenewed=Date.now();}
         const data=await receiptLeaseRequest(s);
-        if(sameReceipt(s,receiptScope())){receiptLeaseRead=s;receiptLeaseRow=data.lease||null;if(!receiptLeaseRow?.mine)receiptLeaseHeld=null;}
-      }catch(e){receiptLeaseRead=null;receiptLeaseRow=null;receiptLeaseHeld=null;receiptLeaseError='Réservation indisponible · actualisation nécessaire.';}
+        if(sameReceipt(s,receiptScope())){
+          receiptLeaseRead=s;receiptLeaseRow=data.lease||null;receiptLeaseError='';
+          if(!receiptLeaseRow?.mine){receiptLeaseHeld=null;if(!receiptLive())await takeReceiptLease(s);}
+        }
+      }catch(e){receiptLeaseRead=null;receiptLeaseRow=null;receiptLeaseHeld=null;receiptLeaseError='Connexion au serveur perdue. Reprise automatique…';}
       finally{receiptLeasePending=false;paintReceiptLease();}
     }
     async function releaseReceiptLease(s){
@@ -304,10 +305,7 @@
     }
     if(receiptLeaseEnabled){
       window.V44RelayReceiptLease={mount(bar){
-        if(!bar)return;
-        bar.querySelector('[data-v44-relay-lease-claim]').onclick=()=>void refreshReceiptLease('claim');
-        bar.querySelector('[data-v44-relay-lease-release]').onclick=()=>void refreshReceiptLease('release');
-        paintReceiptLease();void refreshReceiptLease();
+        if(bar)paintReceiptLease();
       }};
       setInterval(()=>{paintReceiptLease();void refreshReceiptLease();},3000);
     }
@@ -335,12 +333,13 @@
           return { ...i, order: line.order };
         });
         if (items.length !== lines.length || new Set(items.map(i => i.itemId)).size !== items.length) throw new Error('Manifeste incomplet. Actualiser le poste.');
+        if (receiptLeaseEnabled) { try { await takeReceiptLease({ market, ship: x.shipment }); } catch { throw new Error('Quelqu’un reçoit déjà cette expédition. Réessayez dans un instant.'); } }
         R.receiptDraft = { market, ship: x.shipment, box: x.box, unitId: box.unitId, items, scans: [], proof: '', gap: false };
-        wipe(c, '#phoneScan'); c.render(); c.tell('KOMBOX reconnue ; scanner les articles du manifeste.');
+        wipe(c, '#phoneScan'); c.render(); c.tell('KOMBOX reconnue. Scannez chaque article.');
         return;
       }
       if (d.market !== market) throw new Error('Marché de la KOMBOX hors périmètre.');
-      if(receiptLeaseEnabled&&!receiptOwn(receiptScope()))throw Error('Prenez en charge cette réception avant de scanner.');
+      if(receiptLeaseEnabled&&!receiptOwn(receiptScope()))throw Error('Réservation en cours de reprise. Rescannez dans un instant.');
       const x = await A.lookup(fetchJson, R, 'label', { market, code });
       if (x.denied || x.unavailable || x.type !== 'ARTICLE' || !x.labelId || x.boxUnitId !== d.unitId) throw new Error('Étiquette hors de la KOMBOX active.');
       const line = d.items.find(i => i.itemId === x.itemId);
@@ -350,7 +349,7 @@
       d.proof = val(c, '#v43ReceiptProof');
       d.gap = c.$('#v43ReceiptGap')?.checked === true;
       d.scans.push({ labelId: x.labelId, itemId: x.itemId, code });
-      wipe(c, '#phoneScan'); c.render(); c.tell('Article reconnu ; réception non encore attestée.');
+      wipe(c, '#phoneScan'); c.render(); c.tell('Article reconnu.');
     };
     document.addEventListener('keydown', ev => {
       // Ne pas modifier le moteur Hub partagé : capter Entrée sur le scanner du poste relais.
@@ -364,18 +363,18 @@
         const market = state._relay.marketCodes[0];
         const row = state._relay.workspace?.markets[market]?.localReceiptPending?.find(x => x.ref === id);
         const card = b?.closest('[data-v44-local-receipt]');
-        const note = String(card?.querySelector('[data-local-note]')?.value || '').trim();
         if (!row || !card || card.dataset.v44LocalReceipt !== id) throw new Error('Commande absente de la file serveur.');
-        if (!card.querySelector('[data-local-proof]')?.checked || !note || note.length > 500) throw new Error('Attester la réception physique et saisir une référence ou observation.');
-        return { req: W0().receiveLocalOrder(row.id, note), verify: () => { const queue = state._relay.workspace?.markets[market]?.localReceiptPending; return Array.isArray(queue) && !queue.some(x => x.id === row.id); } };
+        return { req: W0().receiveLocalOrder(row.id, 'RECU ET CONTROLE AU RELAIS'), verify: () => { const queue = state._relay.workspace?.markets[market]?.localReceiptPending; return Array.isArray(queue) && !queue.some(x => x.id === row.id); } };
       },
       'relay-finish': (c, id) => {
         const d = state._relay.receiptDraft;
         if (!d || d.box !== id) throw new Error('Scanner d’abord la KOMBOX à réceptionner.');
-        if(receiptLeaseEnabled&&!receiptOwn(receiptScope()))throw Error('Prenez en charge cette réception avant confirmation.');
-        const proof = val(c, '#v43ReceiptProof'), gap = c.$('#v43ReceiptGap')?.checked === true;
-        if (!proof) throw new Error('Renseigner la référence de preuve.');
-        if (!d.scans.length && !gap) throw new Error('Scannez les articles reçus. Si la KOMBOX est vide, cochez « Clôturer avec écart ».');
+        if(receiptLeaseEnabled&&!receiptOwn(receiptScope()))throw Error('Réservation en cours de reprise. Réessayez dans un instant.');
+        // Le scan de chaque pièce est la preuve ; un manque se dit en clair.
+        const expected = d.items.reduce((sum, i) => sum + i.expected, 0), gap = c.$('#v43ReceiptGap')?.checked === true;
+        const proof = gap ? val(c, '#v43ReceiptProof') : 'SCAN DES ARTICLES ' + d.scans.length + ' SUR ' + expected;
+        if (!proof) throw new Error('Dites ce qui manque.');
+        if (!d.scans.length && !gap) throw new Error('Scannez les articles reçus. Si la KOMBOX est vide, cochez « Il manque quelque chose ».');
         // KOMBOX arrivée vide : non-réception déclarée, bornée à cette KOMBOX.
         if (!d.scans.length) return { req: W0().receiveShipment(d.market, d.ship, { declare_unreceived: true, box_reference: d.box, proof_ref: proof }), done: () => { delete state._relay.receiptDraft; } };
         if (!gap && d.items.some(i => d.scans.filter(x => x.itemId === i.itemId).length !== i.expected)) throw new Error('Scan incomplet : terminer le contrôle ou déclarer explicitement l’écart.');
@@ -384,7 +383,7 @@
       'v43-confirm-cash': (c, id) => {
         const o = ((state._relay && state._relay.orders) || []).find(x => x.ref === id), chk = c.$('#v43CashConfirmed');
         if (!o || !o.market) throw new Error('Commande absente de la lecture serveur.');
-        if (!chk || !chk.checked) throw new Error('Confirmer que les espèces sont reçues et comptées.');
+        if (chk && !chk.checked) throw new Error('Confirmer que les espèces sont reçues et comptées.');
         return { req: W0().confirmCash(o.market, o.ref) };
       },
       'pickup-auth': (c) => { const code = val(c, '#pickupCode'); if (!code) throw new Error('Saisir le code de retrait du client.'); return { req: W0().sessionOpen({ credential: code }), done: (r, c2) => { SES.opened(r.data && r.data.sessionId, r.data && r.data.orders); wipe(c2, '#pickupCode'); } }; },

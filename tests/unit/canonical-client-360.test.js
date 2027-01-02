@@ -179,3 +179,8 @@ test('L6 : l’en-tête client-360 ne porte pas de lien « ← » concurrent du 
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/client-360.js'), 'utf8');
   expect(src).not.toMatch(/'← (Opérations|Commerce)'/);
 });
+
+test('Client 360 : la préférence « KMF » enregistrée se lit « Monnaie locale »', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/client-360.js'), 'utf8');
+  expect(src).toContain("account.currency_pref === 'KMF' ? 'Monnaie locale' : account.currency_pref");
+});

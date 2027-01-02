@@ -18,6 +18,7 @@
 'use strict';
 
 const defaultDb = require('../db');
+const { isSolo } = require('./market-team-mode-service');
 const { issue: issueRefundReceipt } = require('./documents/refund-receipt');
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const FINGERPRINT = /^[a-f0-9]{64}$/;
@@ -41,7 +42,7 @@ async function loadHandoff(client, { orderId, orderItemId, reservationId }) {
   );
   if (!order) fail('LOCAL_MOBILE_REFUND_ORDER_NOT_PAID', 'Commande payée introuvable', 404);
   const { rows: [reservation] } = await client.query(
-    `SELECT r.amount_minor, r.currency, r.minor_unit, t.provider,
+    `SELECT r.market_id, r.amount_minor, r.currency, r.minor_unit, t.provider,
               t.external_transaction_id AS capture_external_transaction_id
        FROM local_item_refund_reservations r
        JOIN mobile_money_transactions t ON t.id::text=r.capture_ref
@@ -62,7 +63,8 @@ async function loadHandoff(client, { orderId, orderItemId, reservationId }) {
 async function approve(client, reservation, handoff, reservationId, actor, body) {
   const { operator_id: operatorId, payer_fingerprint: fingerprint } = body;
   const proof = evidenceRef(body.original_payer_proof_ref);
-  if (!UUID.test(operatorId || '') || operatorId === actor.id || !FINGERPRINT.test(fingerprint || '')) {
+  const solo = operatorId === actor.id && await isSolo(client, reservation.market_id);
+  if (!UUID.test(operatorId || '') || (operatorId === actor.id && !solo) || !FINGERPRINT.test(fingerprint || '')) {
     fail('LOCAL_MOBILE_REFUND_APPROVAL_INVALID', 'Opérateur distinct et empreinte du payeur vérifié requis', 422);
   }
   if (handoff) {
@@ -97,7 +99,7 @@ async function start(client, handoff, reservationId, actor) {
 }
 
 async function confirm(client, reservation, handoff, reservationId, actor, body) {
-  if (handoff.operator_id === actor.id || handoff.approved_by === actor.id) {
+  if ((handoff.operator_id === actor.id || handoff.approved_by === actor.id) && !(await isSolo(client, reservation.market_id))) {
     fail('LOCAL_MOBILE_REFUND_INDEPENDENT_REVIEW_REQUIRED',
       'Contrôleur distinct de l’opérateur et de l’autorisateur requis', 403);
   }

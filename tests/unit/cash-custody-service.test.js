@@ -102,7 +102,8 @@ describe('transitionDestination', () => {
     await expect(run(fakeDb(), 'x')).rejects.toMatchObject({ code: 'custody_destination_action_invalid' });
     await expect(run(fakeDb({ rows: [] }), 'activate')).rejects.toMatchObject({ status: 404 });
     await expect(run(fakeDb(row('CLOSED')), 'activate')).rejects.toMatchObject({ code: 'custody_destination_transition_forbidden' });
-    await expect(run(fakeDb(row('PROPOSED', 'u')), 'activate')).rejects.toMatchObject({ code: 'custody_destination_two_actors_required', status: 403 });
+    await expect(run(fakeDb(row('PROPOSED', 'u'), { rows: [{ solo: false }] }), 'activate')).rejects.toMatchObject({ code: 'custody_destination_two_actors_required', status: 403 });
+    expect(await run(fakeDb(row('PROPOSED', 'u'), { rows: [{ solo: true }] }, { rows: [{ id: 'd', status: 'ACTIVE' }] }), 'activate')).toMatchObject({ status: 'ACTIVE' });
     await expect(run(fakeDb(row('ACTIVE')), 'suspend')).rejects.toMatchObject({ code: 'custody_destination_reason_required' });
     await expect(run(fakeDb(row('ACTIVE')), 'close', { reason: 'ab' })).rejects.toMatchObject({ code: 'custody_destination_reason_required' });
   });

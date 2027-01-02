@@ -291,7 +291,7 @@ app.get('/api/public/config', async (req, res) => {
     log.warn({ err: e.message }, '[public-config] currency_parities indisponible, table vide renvoyée');
   }
   res.json({
-    stripe_public_key: process.env.STRIPE_PUBLIC_KEY || process.env.STRIPE_PK || '',
+    stripe_public_key: process.env.STRIPE_PUBLIC_KEY || process.env.STRIPE_PK || process.env.STRIPE_PUBLISHABLE_KEY || '',
     paypal_client_id:  process.env.PAYPAL_CLIENT_ID  || '',
     paypal_env:        process.env.PAYPAL_ENV        || 'sandbox',
     currency_parities,

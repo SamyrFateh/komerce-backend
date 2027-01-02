@@ -13,30 +13,30 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 929,
-    "filesWithFullHeaders": 836,
+    "scannedCodeFiles": 939,
+    "filesWithFullHeaders": 846,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 929,
+    "filesWithAnyHeaders": 939,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2618,
-    "edges": 12725,
-    "dbTables": 296,
-    "doctrines": 940,
+    "graphNodes": 2656,
+    "edges": 12904,
+    "dbTables": 305,
+    "doctrines": 958,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
-    "multiWriterTables": 115
+    "multiWriterTables": 116
   },
   "byDomain": {
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 158,
+    "catalog": 162,
     "notification": 22,
     "auth": 15,
-    "market-delegation": 50,
+    "market-delegation": 52,
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
@@ -49,7 +49,7 @@
     "account": 3,
     "payment": 33,
     "shared-cart-modal": 8,
-    "recommendations": 6,
+    "recommendations": 7,
     "auth-passkey": 7,
     "tracking": 1,
     "wallet": 3,
@@ -58,7 +58,7 @@
     "customs": 8,
     "dashboard": 34,
     "loyalty": 3,
-    "market-control-plane": 6,
+    "market-control-plane": 7,
     "settlement": 3,
     "purchasing": 64,
     "business-rules": 1,
@@ -67,6 +67,7 @@
     "operations": 11,
     "inventory": 2,
     "local-stock": 4,
+    "refunds": 15,
     "unsold-resolution": 1,
     "notifications": 2,
     "external-provider-contracts": 1,
@@ -75,7 +76,6 @@
     "authorization": 1,
     "logistics,purchasing": 1,
     "incident-management": 5,
-    "refunds": 13,
     "market-autonomy": 4,
     "markets": 1,
     "payments": 1,
@@ -91,7 +91,7 @@
     "middleware": 31,
     "ui-bootstrap": 4,
     "ui-infrastructure": 2,
-    "ui-component": 44,
+    "ui-component": 45,
     "ui-enhancer": 4,
     "ui-renderer": 12,
     "ui-page": 5,
@@ -117,9 +117,9 @@
     "state-store": 1,
     "utility": 3,
     "schema": 1,
-    "route": 147,
+    "route": 150,
     "entrypoint": 1,
-    "service": 577,
+    "service": 583,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -130,8 +130,8 @@
   },
   "byCriticality": {
     "critical": 135,
-    "medium": 167,
-    "high": 521,
+    "medium": 171,
+    "high": 527,
     "low": 104,
     "unknown": 2
   },
@@ -4280,6 +4280,56 @@
       "version": "2026-12"
     },
     {
+      "id": "public/boutique/js/b-pdp-kit.js",
+      "file": "public/boutique/js/b-pdp-kit.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "product-modal-kit",
+      "domain": "recommendations",
+      "layer": "ui-component",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "current_product",
+        "product_detail_contract",
+        "kits_around_product"
+      ],
+      "outputs": [
+        "assembly_block",
+        "adjustable_assembly_dialog",
+        "cart_lines"
+      ],
+      "depends": [
+        "b-bus.js",
+        "b-store.js",
+        "b-utils.js",
+        "cart-public-api.js",
+        "b-market-price-format.js",
+        "product-store.js",
+        "modal-selection-model.js",
+        "modal-cart-product-model.js"
+      ],
+      "usedBy": [
+        "main.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "suggestions_decouverte_non_intrusives",
+        "item_price_is_the_only_price",
+        "never_choose_a_variant_silently"
+      ],
+      "impactAreas": [
+        "modal",
+        "product-discovery",
+        "cart"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "public/boutique/js/b-phone.js",
       "file": "public/boutique/js/b-phone.js",
       "type": "file",
@@ -7599,7 +7649,8 @@
         "middleware/auth.js",
         "services/market-control-plane.js",
         "services/market-delivery-proof-service.js",
-        "services/central-authority.js"
+        "services/central-authority.js",
+        "services/market-team-mode-service.js"
       ],
       "usedBy": [
         "bootstrap/api-routes.js"
@@ -7638,6 +7689,14 @@
           "via": "market-lifecycle-service",
           "tables": [
             "markets"
+          ]
+        },
+        {
+          "via": "market-team-mode-service",
+          "tables": [
+            "market_team_modes",
+            "solo_operation_reviews",
+            "market_delegation_audit"
           ]
         },
         {
@@ -9705,6 +9764,7 @@
       "dbRead": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ],
@@ -9945,6 +10005,8 @@
         "middleware/rate-limit.js",
         "middleware/upload.js",
         "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
+        "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
       ],
@@ -9958,6 +10020,13 @@
           "via": "market-delegation-client-request-service",
           "tables": [
             "client_requests"
+          ]
+        },
+        {
+          "via": "client-request-treatment-service",
+          "tables": [
+            "client_requests",
+            "client_request_consultations"
           ]
         },
         {
@@ -13543,6 +13612,90 @@
       "version": "2026-06"
     },
     {
+      "id": "routes/product-kits.js",
+      "file": "routes/product-kits.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "product-kits-routes",
+      "domain": "catalog",
+      "layer": "route",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": "Kits : composition privée dans l'Atelier, lecture publique autour d'un article pour la boutique.",
+      "inputs": [
+        "session authentifiée",
+        "kit complet ; marché et article pour la lecture publique"
+      ],
+      "outputs": [
+        "JSON"
+      ],
+      "depends": [
+        "services/product-kit-service.js",
+        "middleware/auth.js"
+      ],
+      "usedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "delegated"
+      ],
+      "doctrine": [
+        "kit_is_a_list_not_a_stock_product"
+      ],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "version": "2027-01"
+    },
+    {
+      "id": "routes/product-sheet-drafts.js",
+      "file": "routes/product-sheet-drafts.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "product-sheet-drafts-routes",
+      "domain": "catalog",
+      "layer": "route",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": "Fiches produit commencées, communes à tous les comptes habilités à créer ; sortie Hub ou marché choisie à la fin.",
+      "inputs": [
+        "session authentifiée",
+        "saisie incomplète",
+        "fichiers"
+      ],
+      "outputs": [
+        "JSON privé",
+        "fichiers privés"
+      ],
+      "depends": [
+        "services/product-sheet-draft-service.js",
+        "middleware/auth.js",
+        "middleware/upload.js",
+        "middleware/product-video-upload.js"
+      ],
+      "usedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "delegated"
+      ],
+      "doctrine": [
+        "draft_is_not_a_product"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "routes/products.js",
       "file": "routes/products.js",
       "type": "file",
@@ -13731,6 +13884,46 @@
         "unknown"
       ],
       "version": "2026-06"
+    },
+    {
+      "id": "routes/refund-desk.js",
+      "file": "routes/refund-desk.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "refund-desk-api",
+      "domain": "refunds",
+      "layer": "route",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "authenticated admin or relay cash holder"
+      ],
+      "outputs": [
+        "refund context",
+        "list and guided settlement steps"
+      ],
+      "depends": [
+        "middleware/auth.js",
+        "services/refund-desk-service.js"
+      ],
+      "usedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "owned by the refund writers"
+      ],
+      "doctrine": [
+        "no_parallel_money_writer",
+        "holder_only_gives_cash"
+      ],
+      "impactAreas": [
+        "refunds"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "routes/relais.js",
@@ -18324,6 +18517,67 @@
       "version": "2026-08"
     },
     {
+      "id": "services/client-request-treatment-service.js",
+      "file": "services/client-request-treatment-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "client-request-treatment-service",
+      "domain": "market-delegation",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "authenticated market actor",
+        "client request",
+        "supplier answer"
+      ],
+      "outputs": [
+        "qualification",
+        "handling",
+        "supplier consultations"
+      ],
+      "depends": [
+        "services/market-delegation-client-request-service.js",
+        "services/conversation-service.js",
+        "services/supplier-registry-service.js"
+      ],
+      "usedBy": [
+        "routes/client-requests.js"
+      ],
+      "dbRead": [
+        "client_request_consultations",
+        "suppliers"
+      ],
+      "dbWrite": [
+        "client_requests",
+        "client_request_consultations"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "conversation-service",
+          "tables": [
+            "conversation_messages",
+            "conversation_attachments"
+          ]
+        }
+      ],
+      "dbTxn": [
+        "caller-owned"
+      ],
+      "doctrine": [
+        "market_scope_is_server_authority",
+        "supplier_cost_never_client_visible",
+        "single_supplier_registry"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "dashboard",
+        "sourcing"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "services/commercial-category-agreement.js",
       "file": "services/commercial-category-agreement.js",
       "type": "file-lite",
@@ -22552,7 +22806,8 @@
         "source_reconciliation"
       ],
       "depends": [
-        "services/financial-journal.js"
+        "services/financial-journal.js",
+        "services/fx-authority.js"
       ],
       "usedBy": [
         "routes/admin-finance-accounting-workspace.js",
@@ -22678,7 +22933,9 @@
         "currency_parities",
         "fx_pegs",
         "fx_rate_observations",
-        "fx_public_reference_quotes"
+        "fx_public_reference_quotes",
+        "markets",
+        "orders"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -25998,7 +26255,8 @@
         "local_cash_refund_authorizations",
         "local_cash_refund_payouts",
         "refunds",
-        "cash_custody_movements"
+        "cash_custody_movements",
+        "markets"
       ],
       "dbWrite": [
         "local_cash_refund_authorizations",
@@ -26732,6 +26990,52 @@
       "version": "2026-09"
     },
     {
+      "id": "services/market-central-authority.js",
+      "file": "services/market-central-authority.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "market-central-authority",
+      "domain": "market-delegation",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "acteur annoncé Direction",
+        "code marché"
+      ],
+      "outputs": [
+        "autorisation centrale sur ce marché",
+        "sans membership"
+      ],
+      "depends": [],
+      "usedBy": [
+        "services/market-supplier-service.js",
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "dbRead": [
+        "users",
+        "markets",
+        "market_operating_assignments"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "delegated"
+      ],
+      "doctrine": [
+        "admin_is_central_authority",
+        "database_role_not_browser_claim",
+        "actor_is_always_traced"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "catalog",
+        "local-stock"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "services/market-commercial-price-service.js",
       "file": "services/market-commercial-price-service.js",
       "type": "file",
@@ -27060,6 +27364,8 @@
       "usedBy": [],
       "dbRead": [
         "client_requests",
+        "client_request_consultations",
+        "conversation_messages",
         "markets",
         "products",
         "product_skus",
@@ -27283,6 +27589,7 @@
       "depends": [
         "services/local-stock-service.js",
         "services/market-delegation-service.js",
+        "services/market-central-authority.js",
         "services/market-delegation-team-service.js"
       ],
       "usedBy": [],
@@ -28863,6 +29170,7 @@
         "audit"
       ],
       "depends": [
+        "services/market-central-authority.js",
         "services/market-delegation-team-service.js",
         "services/market-delegation-service.js",
         "services/supplier-registry-service.js"
@@ -28912,6 +29220,68 @@
         "local-stock"
       ],
       "version": "2026-12"
+    },
+    {
+      "id": "services/market-team-mode-service.js",
+      "file": "services/market-team-mode-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "market-team-mode-authority",
+      "domain": "market-control-plane",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "market id or code",
+        "central admin actor",
+        "SOLO or TEAM"
+      ],
+      "outputs": [
+        "current mode per market",
+        "operations one person carried alone",
+        "review marks"
+      ],
+      "depends": [
+        "db.js",
+        "services/market-delegation-service.js",
+        "migrations/524_market_team_mode.sql"
+      ],
+      "usedBy": [
+        "routes/admin-market-control-plane.js",
+        "services/cash-custody-service.js",
+        "services/hub-box-custody-scans.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js"
+      ],
+      "dbRead": [
+        "markets",
+        "market_team_modes",
+        "solo_operation_reviews",
+        "v_solo_operations",
+        "users"
+      ],
+      "dbWrite": [
+        "market_team_modes",
+        "solo_operation_reviews"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller-owned transaction for setMode"
+      ],
+      "doctrine": [
+        "team_by_default",
+        "one_person_can_finish",
+        "facts_not_declarations",
+        "reviewed_not_erased"
+      ],
+      "impactAreas": [
+        "refunds",
+        "cash",
+        "logistics",
+        "market-control-plane"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "services/market-transport-sale-rate-command.js",
@@ -30899,7 +31269,9 @@
       "usedBy": [
         "services/order-checkout-service.js"
       ],
-      "dbRead": [],
+      "dbRead": [
+        "markets"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "dbTxn": [],
@@ -34436,6 +34808,67 @@
       "dbWriteViaOverlapWarning": "services/product-admin-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> products"
     },
     {
+      "id": "services/product-kit-service.js",
+      "file": "services/product-kit-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "product-kit-service",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "compte habilité à créer",
+        "produits déjà au catalogue",
+        "quantités",
+        "marchés de vente"
+      ],
+      "outputs": [
+        "kits composés",
+        "mis en vente par marché ; projection publique par marché"
+      ],
+      "depends": [
+        "db.js",
+        "services/catalog-public-view.js",
+        "services/market-local-price-resolution-service.js",
+        "services/market-supplier-service.js"
+      ],
+      "usedBy": [
+        "routes/product-kits.js"
+      ],
+      "dbRead": [
+        "markets",
+        "users",
+        "products",
+        "product_kits",
+        "product_kit_items",
+        "product_kit_markets",
+        "orders",
+        "order_items"
+      ],
+      "dbWrite": [
+        "product_kits",
+        "product_kit_items",
+        "product_kit_markets"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "une transaction par geste"
+      ],
+      "doctrine": [
+        "kit_is_a_list_not_a_stock_product",
+        "item_price_is_the_only_price",
+        "server_market_visibility"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation",
+        "boutique"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "services/product-media-storage.js",
       "file": "services/product-media-storage.js",
       "type": "file",
@@ -34609,6 +35042,63 @@
         "shared-cart"
       ],
       "version": "2026-08 (extrait de product-admin-service.js, LOT 3A — nettoyage architectural)"
+    },
+    {
+      "id": "services/product-sheet-draft-service.js",
+      "file": "services/product-sheet-draft-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "product-sheet-draft-service",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "compte habilité à créer",
+        "saisie incomplète",
+        "photos",
+        "justificatifs",
+        "vidéo"
+      ],
+      "outputs": [
+        "fiche commencée",
+        "retrouvée sur tout appareil ; sorties possibles (Hub ou marché)"
+      ],
+      "depends": [
+        "db.js",
+        "services/hub-authorization-service.js",
+        "services/market-supplier-service.js",
+        "services/product-media-storage.js",
+        "middleware/require-sourcing-global-authority.js"
+      ],
+      "usedBy": [
+        "routes/product-sheet-drafts.js"
+      ],
+      "dbRead": [
+        "markets",
+        "users",
+        "product_sheet_drafts",
+        "product_sheet_draft_files"
+      ],
+      "dbWrite": [
+        "product_sheet_drafts",
+        "product_sheet_draft_files"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "une transaction par geste"
+      ],
+      "doctrine": [
+        "one_product_one_sheet",
+        "draft_is_not_a_product",
+        "destination_chosen_at_publication"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "services/product-sheet-service.js",
@@ -36540,6 +37030,99 @@
       ],
       "impactAreas": [],
       "version": null
+    },
+    {
+      "id": "services/refund-desk-service.js",
+      "file": "services/refund-desk-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "refund-desk-orchestrator",
+      "domain": "refunds",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "order reference",
+        "verified missing line",
+        "admin or cash holder session"
+      ],
+      "outputs": [
+        "readable refund context",
+        "one list",
+        "guided settlement through the existing refund writers"
+      ],
+      "depends": [
+        "db.js",
+        "services/item-refund-reservation-service.js",
+        "services/item-refund-psp-orchestrator.js",
+        "services/local-item-refund-reservation.js",
+        "services/n27-remnant-cancellation-service.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/market-team-mode-service.js"
+      ],
+      "usedBy": [
+        "routes/refund-desk.js"
+      ],
+      "dbRead": [
+        "orders",
+        "users",
+        "relais",
+        "markets",
+        "products",
+        "order_items",
+        "local_item_refund_reservations",
+        "local_cash_refund_authorizations",
+        "local_mobile_refund_handoffs",
+        "order_item_refund_reservations",
+        "refund_execution_intents",
+        "mobile_money_transactions",
+        "cash_collections",
+        "cash_custody_movements"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "local-item-refund-reservation",
+          "tables": [
+            "local_item_refund_reservations"
+          ]
+        },
+        {
+          "via": "item-refund-reservation-service",
+          "tables": [
+            "order_item_refund_reservations",
+            "refund_execution_intents"
+          ]
+        },
+        {
+          "via": "local-cash-refund-handoff",
+          "tables": [
+            "local_cash_refund_authorizations",
+            "local_cash_refund_payouts"
+          ]
+        },
+        {
+          "via": "local-mobile-refund-handoff",
+          "tables": [
+            "local_mobile_refund_handoffs"
+          ]
+        }
+      ],
+      "dbTxn": [],
+      "doctrine": [
+        "no_parallel_money_writer",
+        "refund_to_original_payer",
+        "proof_of_shortage_required",
+        "operator_never_types_an_identifier"
+      ],
+      "impactAreas": [
+        "refunds",
+        "cash",
+        "payments"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "services/refund-evidence-verifier.js",
@@ -40641,6 +41224,12 @@
       "dbWriteVia": [
         {
           "via": "sourcing-mutations",
+          "tables": [
+            "products"
+          ]
+        },
+        {
+          "via": "catalog-product-mutation-service",
           "tables": [
             "products"
           ]
@@ -46239,6 +46828,16 @@
       "table": "market_payment_providers"
     },
     {
+      "id": "db:market_team_modes",
+      "type": "db-table",
+      "table": "market_team_modes"
+    },
+    {
+      "id": "db:solo_operation_reviews",
+      "type": "db-table",
+      "table": "solo_operation_reviews"
+    },
+    {
       "id": "db:market_payment_accounts",
       "type": "db-table",
       "table": "market_payment_accounts"
@@ -46557,6 +47156,11 @@
       "id": "db:client_requests",
       "type": "db-table",
       "table": "client_requests"
+    },
+    {
+      "id": "db:client_request_consultations",
+      "type": "db-table",
+      "table": "client_request_consultations"
     },
     {
       "id": "db:conversation_messages",
@@ -47279,6 +47883,11 @@
       "table": "supplier_market_scopes"
     },
     {
+      "id": "db:v_solo_operations",
+      "type": "db-table",
+      "table": "v_solo_operations"
+    },
+    {
       "id": "db:order_checkout_idempotency",
       "type": "db-table",
       "table": "order_checkout_idempotency"
@@ -47357,6 +47966,31 @@
       "id": "db:pricing_strategy_history",
       "type": "db-table",
       "table": "pricing_strategy_history"
+    },
+    {
+      "id": "db:product_kits",
+      "type": "db-table",
+      "table": "product_kits"
+    },
+    {
+      "id": "db:product_kit_items",
+      "type": "db-table",
+      "table": "product_kit_items"
+    },
+    {
+      "id": "db:product_kit_markets",
+      "type": "db-table",
+      "table": "product_kit_markets"
+    },
+    {
+      "id": "db:product_sheet_drafts",
+      "type": "db-table",
+      "table": "product_sheet_drafts"
+    },
+    {
+      "id": "db:product_sheet_draft_files",
+      "type": "db-table",
+      "table": "product_sheet_draft_files"
     },
     {
       "id": "db:provider_health_state",
@@ -47992,6 +48626,16 @@
       "id": "doctrine:otp_fallback_then_optional_enrollment",
       "type": "doctrine",
       "doctrine": "otp_fallback_then_optional_enrollment"
+    },
+    {
+      "id": "doctrine:item_price_is_the_only_price",
+      "type": "doctrine",
+      "doctrine": "item_price_is_the_only_price"
+    },
+    {
+      "id": "doctrine:never_choose_a_variant_silently",
+      "type": "doctrine",
+      "doctrine": "never_choose_a_variant_silently"
     },
     {
       "id": "doctrine:phone_normalization",
@@ -48814,6 +49458,16 @@
       "doctrine": "payment_to_stock_single_entry"
     },
     {
+      "id": "doctrine:kit_is_a_list_not_a_stock_product",
+      "type": "doctrine",
+      "doctrine": "kit_is_a_list_not_a_stock_product"
+    },
+    {
+      "id": "doctrine:draft_is_not_a_product",
+      "type": "doctrine",
+      "doctrine": "draft_is_not_a_product"
+    },
+    {
       "id": "doctrine:catalogue_source_db",
       "type": "doctrine",
       "doctrine": "catalogue_source_db"
@@ -48822,6 +49476,16 @@
       "id": "doctrine:produit_desactive_non_supprime",
       "type": "doctrine",
       "doctrine": "produit_desactive_non_supprime"
+    },
+    {
+      "id": "doctrine:no_parallel_money_writer",
+      "type": "doctrine",
+      "doctrine": "no_parallel_money_writer"
+    },
+    {
+      "id": "doctrine:holder_only_gives_cash",
+      "type": "doctrine",
+      "doctrine": "holder_only_gives_cash"
     },
     {
       "id": "doctrine:market_scoped_public_projection",
@@ -49422,6 +50086,11 @@
       "id": "doctrine:server_market_scope_is_authority",
       "type": "doctrine",
       "doctrine": "server_market_scope_is_authority"
+    },
+    {
+      "id": "doctrine:supplier_cost_never_client_visible",
+      "type": "doctrine",
+      "doctrine": "supplier_cost_never_client_visible"
     },
     {
       "id": "doctrine:dual_approval_before_financial_truth",
@@ -50519,6 +51188,21 @@
       "doctrine": "no_client_market_id_authority"
     },
     {
+      "id": "doctrine:admin_is_central_authority",
+      "type": "doctrine",
+      "doctrine": "admin_is_central_authority"
+    },
+    {
+      "id": "doctrine:database_role_not_browser_claim",
+      "type": "doctrine",
+      "doctrine": "database_role_not_browser_claim"
+    },
+    {
+      "id": "doctrine:actor_is_always_traced",
+      "type": "doctrine",
+      "doctrine": "actor_is_always_traced"
+    },
+    {
       "id": "doctrine:country_strategy_is_local",
       "type": "doctrine",
       "doctrine": "country_strategy_is_local"
@@ -50872,6 +51556,26 @@
       "id": "doctrine:local_circuit_never_creates_a_purchase_order",
       "type": "doctrine",
       "doctrine": "local_circuit_never_creates_a_purchase_order"
+    },
+    {
+      "id": "doctrine:team_by_default",
+      "type": "doctrine",
+      "doctrine": "team_by_default"
+    },
+    {
+      "id": "doctrine:one_person_can_finish",
+      "type": "doctrine",
+      "doctrine": "one_person_can_finish"
+    },
+    {
+      "id": "doctrine:facts_not_declarations",
+      "type": "doctrine",
+      "doctrine": "facts_not_declarations"
+    },
+    {
+      "id": "doctrine:reviewed_not_erased",
+      "type": "doctrine",
+      "doctrine": "reviewed_not_erased"
     },
     {
       "id": "doctrine:transport_sale_price_not_freight_cost",
@@ -51369,6 +52073,11 @@
       "doctrine": "sourcing_and_audit_global_only"
     },
     {
+      "id": "doctrine:server_market_visibility",
+      "type": "doctrine",
+      "doctrine": "server_market_visibility"
+    },
+    {
       "id": "doctrine:GAP-07",
       "type": "doctrine",
       "doctrine": "GAP-07"
@@ -51377,6 +52086,11 @@
       "id": "doctrine:one_product_one_sheet",
       "type": "doctrine",
       "doctrine": "one_product_one_sheet"
+    },
+    {
+      "id": "doctrine:destination_chosen_at_publication",
+      "type": "doctrine",
+      "doctrine": "destination_chosen_at_publication"
     },
     {
       "id": "doctrine:technical_fields_are_prefilled",
@@ -51542,6 +52256,16 @@
       "id": "doctrine:no_implicit_publication",
       "type": "doctrine",
       "doctrine": "no_implicit_publication"
+    },
+    {
+      "id": "doctrine:proof_of_shortage_required",
+      "type": "doctrine",
+      "doctrine": "proof_of_shortage_required"
+    },
+    {
+      "id": "doctrine:operator_never_types_an_identifier",
+      "type": "doctrine",
+      "doctrine": "operator_never_types_an_identifier"
     },
     {
       "id": "doctrine:financial_evidence_must_match_capture_amount_currency",
@@ -52964,6 +53688,11 @@
       "area": "admin-products"
     },
     {
+      "id": "impact:refunds",
+      "type": "impact-area",
+      "area": "refunds"
+    },
+    {
       "id": "impact:creator-dashboard",
       "type": "impact-area",
       "area": "creator-dashboard"
@@ -52972,11 +53701,6 @@
       "id": "impact:boutique-share-link",
       "type": "impact-area",
       "area": "boutique-share-link"
-    },
-    {
-      "id": "impact:refunds",
-      "type": "impact-area",
-      "area": "refunds"
     },
     {
       "id": "impact:crons",
@@ -53947,6 +54671,11 @@
       "id": "scripts/provision-market-operator.js",
       "type": "repo-file",
       "file": "scripts/provision-market-operator.js"
+    },
+    {
+      "id": "migrations/524_market_team_mode.sql",
+      "type": "repo-file",
+      "file": "migrations/524_market_team_mode.sql"
     },
     {
       "id": "tests/unit/pipeline-certification-gate-c.test.js",
@@ -60775,6 +61504,96 @@
       "label": "boutique"
     },
     {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "public/boutique/js/b-bus.js",
+      "type": "depends",
+      "label": "b-bus.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "public/boutique/js/b-store.js",
+      "type": "depends",
+      "label": "b-store.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "public/boutique/js/b-utils.js",
+      "type": "depends",
+      "label": "b-utils.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "public/boutique/js/cart-public-api.js",
+      "type": "depends",
+      "label": "cart-public-api.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "public/boutique/js/b-market-price-format.js",
+      "type": "depends",
+      "label": "b-market-price-format.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "public/boutique/js/product-store.js",
+      "type": "depends",
+      "label": "product-store.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "public/boutique/js/view-models/modal-selection-model.js",
+      "type": "depends",
+      "label": "modal-selection-model.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "public/boutique/js/view-models/modal-cart-product-model.js",
+      "type": "depends",
+      "label": "modal-cart-product-model.js"
+    },
+    {
+      "from": "public/boutique/js/main.js",
+      "to": "public/boutique/js/b-pdp-kit.js",
+      "type": "uses",
+      "label": "main.js"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "doctrine:suggestions_decouverte_non_intrusives",
+      "type": "doctrine",
+      "label": "suggestions_decouverte_non_intrusives"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "doctrine:item_price_is_the_only_price",
+      "type": "doctrine",
+      "label": "item_price_is_the_only_price"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "doctrine:never_choose_a_variant_silently",
+      "type": "doctrine",
+      "label": "never_choose_a_variant_silently"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "impact:modal",
+      "type": "impact",
+      "label": "modal"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "impact:product-discovery",
+      "type": "impact",
+      "label": "product-discovery"
+    },
+    {
+      "from": "public/boutique/js/b-pdp-kit.js",
+      "to": "impact:cart",
+      "type": "impact",
+      "label": "cart"
+    },
+    {
       "from": "public/boutique/js/b-checkout.js",
       "to": "public/boutique/js/b-phone.js",
       "type": "uses",
@@ -66515,6 +67334,12 @@
       "label": "services/central-authority.js"
     },
     {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "depends",
+      "label": "services/market-team-mode-service.js"
+    },
+    {
       "from": "bootstrap/api-routes.js",
       "to": "routes/admin-market-control-plane.js",
       "type": "uses",
@@ -66610,6 +67435,27 @@
       "type": "db-write-via",
       "label": "markets",
       "via": "market-lifecycle-service"
+    },
+    {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "db:market_team_modes",
+      "type": "db-write-via",
+      "label": "market_team_modes",
+      "via": "market-team-mode-service"
+    },
+    {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "db:solo_operation_reviews",
+      "type": "db-write-via",
+      "label": "solo_operation_reviews",
+      "via": "market-team-mode-service"
+    },
+    {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "db:market_delegation_audit",
+      "type": "db-write-via",
+      "label": "market_delegation_audit",
+      "via": "market-team-mode-service"
     },
     {
       "from": "routes/admin-market-control-plane.js",
@@ -70177,6 +71023,12 @@
     },
     {
       "from": "routes/cash.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "routes/cash.js",
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
@@ -70567,6 +71419,18 @@
     },
     {
       "from": "routes/client-requests.js",
+      "to": "services/client-request-treatment-service.js",
+      "type": "depends",
+      "label": "services/client-request-treatment-service.js"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "services/conversation-service.js",
+      "type": "depends",
+      "label": "services/conversation-service.js"
+    },
+    {
+      "from": "routes/client-requests.js",
       "to": "services/signal-service.js",
       "type": "depends",
       "label": "services/signal-service.js"
@@ -70589,6 +71453,20 @@
       "type": "db-write-via",
       "label": "client_requests",
       "via": "market-delegation-client-request-service"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "db:client_requests",
+      "type": "db-write-via",
+      "label": "client_requests",
+      "via": "client-request-treatment-service"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "db:client_request_consultations",
+      "type": "db-write-via",
+      "label": "client_request_consultations",
+      "via": "client-request-treatment-service"
     },
     {
       "from": "routes/client-requests.js",
@@ -75995,6 +76873,90 @@
       "label": "economic-engine"
     },
     {
+      "from": "routes/product-kits.js",
+      "to": "services/product-kit-service.js",
+      "type": "depends",
+      "label": "services/product-kit-service.js"
+    },
+    {
+      "from": "routes/product-kits.js",
+      "to": "middleware/auth.js",
+      "type": "depends",
+      "label": "middleware/auth.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/product-kits.js",
+      "type": "uses",
+      "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "routes/product-kits.js",
+      "to": "doctrine:kit_is_a_list_not_a_stock_product",
+      "type": "doctrine",
+      "label": "kit_is_a_list_not_a_stock_product"
+    },
+    {
+      "from": "routes/product-kits.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "routes/product-kits.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
+    },
+    {
+      "from": "routes/product-sheet-drafts.js",
+      "to": "services/product-sheet-draft-service.js",
+      "type": "depends",
+      "label": "services/product-sheet-draft-service.js"
+    },
+    {
+      "from": "routes/product-sheet-drafts.js",
+      "to": "middleware/auth.js",
+      "type": "depends",
+      "label": "middleware/auth.js"
+    },
+    {
+      "from": "routes/product-sheet-drafts.js",
+      "to": "middleware/upload.js",
+      "type": "depends",
+      "label": "middleware/upload.js"
+    },
+    {
+      "from": "routes/product-sheet-drafts.js",
+      "to": "middleware/product-video-upload.js",
+      "type": "depends",
+      "label": "middleware/product-video-upload.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/product-sheet-drafts.js",
+      "type": "uses",
+      "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "routes/product-sheet-drafts.js",
+      "to": "doctrine:draft_is_not_a_product",
+      "type": "doctrine",
+      "label": "draft_is_not_a_product"
+    },
+    {
+      "from": "routes/product-sheet-drafts.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "routes/product-sheet-drafts.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
       "from": "routes/products.js",
       "to": "db.js",
       "type": "depends",
@@ -76384,6 +77346,42 @@
       "to": "impact:unknown",
       "type": "impact",
       "label": "unknown"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "middleware/auth.js",
+      "type": "depends",
+      "label": "middleware/auth.js"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "services/refund-desk-service.js",
+      "type": "depends",
+      "label": "services/refund-desk-service.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/refund-desk.js",
+      "type": "uses",
+      "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "doctrine:no_parallel_money_writer",
+      "type": "doctrine",
+      "label": "no_parallel_money_writer"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "doctrine:holder_only_gives_cash",
+      "type": "doctrine",
+      "label": "holder_only_gives_cash"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "impact:refunds",
+      "type": "impact",
+      "label": "refunds"
     },
     {
       "from": "routes/relais.js",
@@ -84155,6 +85153,104 @@
       "label": "boutique"
     },
     {
+      "from": "services/client-request-treatment-service.js",
+      "to": "services/market-delegation-client-request-service.js",
+      "type": "depends",
+      "label": "services/market-delegation-client-request-service.js"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "services/conversation-service.js",
+      "type": "depends",
+      "label": "services/conversation-service.js"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "services/supplier-registry-service.js",
+      "type": "depends",
+      "label": "services/supplier-registry-service.js"
+    },
+    {
+      "from": "routes/client-requests.js",
+      "to": "services/client-request-treatment-service.js",
+      "type": "uses",
+      "label": "routes/client-requests.js"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "db:client_request_consultations",
+      "type": "db-read",
+      "label": "client_request_consultations"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "db:client_requests",
+      "type": "db-write",
+      "label": "client_requests"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "db:client_request_consultations",
+      "type": "db-write",
+      "label": "client_request_consultations"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "db:conversation_messages",
+      "type": "db-write-via",
+      "label": "conversation_messages",
+      "via": "conversation-service"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "db:conversation_attachments",
+      "type": "db-write-via",
+      "label": "conversation_attachments",
+      "via": "conversation-service"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "doctrine:market_scope_is_server_authority",
+      "type": "doctrine",
+      "label": "market_scope_is_server_authority"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "doctrine:supplier_cost_never_client_visible",
+      "type": "doctrine",
+      "label": "supplier_cost_never_client_visible"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "doctrine:single_supplier_registry",
+      "type": "doctrine",
+      "label": "single_supplier_registry"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "impact:dashboard",
+      "type": "impact",
+      "label": "dashboard"
+    },
+    {
+      "from": "services/client-request-treatment-service.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
       "from": "services/commercial-category-agreement.js",
       "to": "owner:backend-core",
       "type": "owned-by",
@@ -91549,6 +92645,12 @@
       "label": "services/financial-journal.js"
     },
     {
+      "from": "services/financial-journal-reporting.js",
+      "to": "services/fx-authority.js",
+      "type": "depends",
+      "label": "services/fx-authority.js"
+    },
+    {
       "from": "routes/admin-finance-accounting-workspace.js",
       "to": "services/financial-journal-reporting.js",
       "type": "uses",
@@ -91805,6 +92907,18 @@
       "to": "db:fx_public_reference_quotes",
       "type": "db-read",
       "label": "fx_public_reference_quotes"
+    },
+    {
+      "from": "services/fx-authority.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/fx-authority.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
     },
     {
       "from": "services/fx-authority.js",
@@ -98275,6 +99389,12 @@
     },
     {
       "from": "services/local-cash-refund-handoff.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/local-cash-refund-handoff.js",
       "to": "db:local_cash_refund_authorizations",
       "type": "db-write",
       "label": "local_cash_refund_authorizations"
@@ -99636,6 +100756,72 @@
       "label": "relay"
     },
     {
+      "from": "services/market-supplier-service.js",
+      "to": "services/market-central-authority.js",
+      "type": "uses",
+      "label": "services/market-supplier-service.js"
+    },
+    {
+      "from": "services/market-delegation-local-stock-service.js",
+      "to": "services/market-central-authority.js",
+      "type": "uses",
+      "label": "services/market-delegation-local-stock-service.js"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "db:market_operating_assignments",
+      "type": "db-read",
+      "label": "market_operating_assignments"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "doctrine:admin_is_central_authority",
+      "type": "doctrine",
+      "label": "admin_is_central_authority"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "doctrine:database_role_not_browser_claim",
+      "type": "doctrine",
+      "label": "database_role_not_browser_claim"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "doctrine:actor_is_always_traced",
+      "type": "doctrine",
+      "label": "actor_is_always_traced"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/market-central-authority.js",
+      "to": "impact:local-stock",
+      "type": "impact",
+      "label": "local-stock"
+    },
+    {
       "from": "services/market-commercial-price-service.js",
       "to": "db.js",
       "type": "depends",
@@ -100206,6 +101392,18 @@
     },
     {
       "from": "services/market-delegation-client-request-service.js",
+      "to": "db:client_request_consultations",
+      "type": "db-read",
+      "label": "client_request_consultations"
+    },
+    {
+      "from": "services/market-delegation-client-request-service.js",
+      "to": "db:conversation_messages",
+      "type": "db-read",
+      "label": "conversation_messages"
+    },
+    {
+      "from": "services/market-delegation-client-request-service.js",
       "to": "db:markets",
       "type": "db-read",
       "label": "markets"
@@ -100574,6 +101772,12 @@
       "to": "services/market-delegation-service.js",
       "type": "depends",
       "label": "services/market-delegation-service.js"
+    },
+    {
+      "from": "services/market-delegation-local-stock-service.js",
+      "to": "services/market-central-authority.js",
+      "type": "depends",
+      "label": "services/market-central-authority.js"
     },
     {
       "from": "services/market-delegation-local-stock-service.js",
@@ -103502,6 +104706,12 @@
     },
     {
       "from": "services/market-supplier-service.js",
+      "to": "services/market-central-authority.js",
+      "type": "depends",
+      "label": "services/market-central-authority.js"
+    },
+    {
+      "from": "services/market-supplier-service.js",
       "to": "services/market-delegation-team-service.js",
       "type": "depends",
       "label": "services/market-delegation-team-service.js"
@@ -103633,6 +104843,144 @@
       "to": "impact:local-stock",
       "type": "impact",
       "label": "local-stock"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "services/market-delegation-service.js",
+      "type": "depends",
+      "label": "services/market-delegation-service.js"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "migrations/524_market_team_mode.sql",
+      "type": "depends",
+      "label": "migrations/524_market_team_mode.sql"
+    },
+    {
+      "from": "routes/admin-market-control-plane.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "routes/admin-market-control-plane.js"
+    },
+    {
+      "from": "services/cash-custody-service.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "services/cash-custody-service.js"
+    },
+    {
+      "from": "services/hub-box-custody-scans.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "services/hub-box-custody-scans.js"
+    },
+    {
+      "from": "services/local-cash-refund-handoff.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "services/local-cash-refund-handoff.js"
+    },
+    {
+      "from": "services/local-mobile-refund-handoff.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "uses",
+      "label": "services/local-mobile-refund-handoff.js"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:market_team_modes",
+      "type": "db-read",
+      "label": "market_team_modes"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:solo_operation_reviews",
+      "type": "db-read",
+      "label": "solo_operation_reviews"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:v_solo_operations",
+      "type": "db-read",
+      "label": "v_solo_operations"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:market_team_modes",
+      "type": "db-write",
+      "label": "market_team_modes"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "db:solo_operation_reviews",
+      "type": "db-write",
+      "label": "solo_operation_reviews"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "doctrine:team_by_default",
+      "type": "doctrine",
+      "label": "team_by_default"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "doctrine:one_person_can_finish",
+      "type": "doctrine",
+      "label": "one_person_can_finish"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "doctrine:facts_not_declarations",
+      "type": "doctrine",
+      "label": "facts_not_declarations"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "doctrine:reviewed_not_erased",
+      "type": "doctrine",
+      "label": "reviewed_not_erased"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "impact:refunds",
+      "type": "impact",
+      "label": "refunds"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "impact:cash",
+      "type": "impact",
+      "label": "cash"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "impact:logistics",
+      "type": "impact",
+      "label": "logistics"
+    },
+    {
+      "from": "services/market-team-mode-service.js",
+      "to": "impact:market-control-plane",
+      "type": "impact",
+      "label": "market-control-plane"
     },
     {
       "from": "services/market-transport-sale-rate-command.js",
@@ -107040,6 +108388,12 @@
       "to": "services/order-post-commit-hooks.js",
       "type": "uses",
       "label": "services/order-checkout-service.js"
+    },
+    {
+      "from": "services/order-post-commit-hooks.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
     },
     {
       "from": "services/order-post-commit-hooks.js",
@@ -112844,6 +114198,138 @@
       "label": "admin-dashboard"
     },
     {
+      "from": "services/product-kit-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "services/catalog-public-view.js",
+      "type": "depends",
+      "label": "services/catalog-public-view.js"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "services/market-local-price-resolution-service.js",
+      "type": "depends",
+      "label": "services/market-local-price-resolution-service.js"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "services/market-supplier-service.js",
+      "type": "depends",
+      "label": "services/market-supplier-service.js"
+    },
+    {
+      "from": "routes/product-kits.js",
+      "to": "services/product-kit-service.js",
+      "type": "uses",
+      "label": "routes/product-kits.js"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:product_kits",
+      "type": "db-read",
+      "label": "product_kits"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:product_kit_items",
+      "type": "db-read",
+      "label": "product_kit_items"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:product_kit_markets",
+      "type": "db-read",
+      "label": "product_kit_markets"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:product_kits",
+      "type": "db-write",
+      "label": "product_kits"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:product_kit_items",
+      "type": "db-write",
+      "label": "product_kit_items"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "db:product_kit_markets",
+      "type": "db-write",
+      "label": "product_kit_markets"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "doctrine:kit_is_a_list_not_a_stock_product",
+      "type": "doctrine",
+      "label": "kit_is_a_list_not_a_stock_product"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "doctrine:item_price_is_the_only_price",
+      "type": "doctrine",
+      "label": "item_price_is_the_only_price"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "doctrine:server_market_visibility",
+      "type": "doctrine",
+      "label": "server_market_visibility"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/product-kit-service.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
+    },
+    {
       "from": "routes/products.js",
       "to": "services/product-media-storage.js",
       "type": "uses",
@@ -113052,6 +114538,108 @@
       "to": "impact:shared-cart",
       "type": "impact",
       "label": "shared-cart"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "services/hub-authorization-service.js",
+      "type": "depends",
+      "label": "services/hub-authorization-service.js"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "services/market-supplier-service.js",
+      "type": "depends",
+      "label": "services/market-supplier-service.js"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "services/product-media-storage.js",
+      "type": "depends",
+      "label": "services/product-media-storage.js"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "middleware/require-sourcing-global-authority.js",
+      "type": "depends",
+      "label": "middleware/require-sourcing-global-authority.js"
+    },
+    {
+      "from": "routes/product-sheet-drafts.js",
+      "to": "services/product-sheet-draft-service.js",
+      "type": "uses",
+      "label": "routes/product-sheet-drafts.js"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db:product_sheet_drafts",
+      "type": "db-read",
+      "label": "product_sheet_drafts"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db:product_sheet_draft_files",
+      "type": "db-read",
+      "label": "product_sheet_draft_files"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db:product_sheet_drafts",
+      "type": "db-write",
+      "label": "product_sheet_drafts"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db:product_sheet_draft_files",
+      "type": "db-write",
+      "label": "product_sheet_draft_files"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "doctrine:one_product_one_sheet",
+      "type": "doctrine",
+      "label": "one_product_one_sheet"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "doctrine:draft_is_not_a_product",
+      "type": "doctrine",
+      "label": "draft_is_not_a_product"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "doctrine:destination_chosen_at_publication",
+      "type": "doctrine",
+      "label": "destination_chosen_at_publication"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
     },
     {
       "from": "services/product-sheet-service.js",
@@ -116270,6 +117858,228 @@
       "to": "doctrine:no_implicit_publication",
       "type": "doctrine",
       "label": "no_implicit_publication"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/item-refund-reservation-service.js",
+      "type": "depends",
+      "label": "services/item-refund-reservation-service.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/item-refund-psp-orchestrator.js",
+      "type": "depends",
+      "label": "services/item-refund-psp-orchestrator.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/local-item-refund-reservation.js",
+      "type": "depends",
+      "label": "services/local-item-refund-reservation.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/n27-remnant-cancellation-service.js",
+      "type": "depends",
+      "label": "services/n27-remnant-cancellation-service.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/local-cash-refund-handoff.js",
+      "type": "depends",
+      "label": "services/local-cash-refund-handoff.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/local-mobile-refund-handoff.js",
+      "type": "depends",
+      "label": "services/local-mobile-refund-handoff.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "services/market-team-mode-service.js",
+      "type": "depends",
+      "label": "services/market-team-mode-service.js"
+    },
+    {
+      "from": "routes/refund-desk.js",
+      "to": "services/refund-desk-service.js",
+      "type": "uses",
+      "label": "routes/refund-desk.js"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_item_refund_reservations",
+      "type": "db-read",
+      "label": "local_item_refund_reservations"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_cash_refund_authorizations",
+      "type": "db-read",
+      "label": "local_cash_refund_authorizations"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_mobile_refund_handoffs",
+      "type": "db-read",
+      "label": "local_mobile_refund_handoffs"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:order_item_refund_reservations",
+      "type": "db-read",
+      "label": "order_item_refund_reservations"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:refund_execution_intents",
+      "type": "db-read",
+      "label": "refund_execution_intents"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:mobile_money_transactions",
+      "type": "db-read",
+      "label": "mobile_money_transactions"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:cash_collections",
+      "type": "db-read",
+      "label": "cash_collections"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:cash_custody_movements",
+      "type": "db-read",
+      "label": "cash_custody_movements"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_item_refund_reservations",
+      "type": "db-write-via",
+      "label": "local_item_refund_reservations",
+      "via": "local-item-refund-reservation"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:order_item_refund_reservations",
+      "type": "db-write-via",
+      "label": "order_item_refund_reservations",
+      "via": "item-refund-reservation-service"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:refund_execution_intents",
+      "type": "db-write-via",
+      "label": "refund_execution_intents",
+      "via": "item-refund-reservation-service"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_cash_refund_authorizations",
+      "type": "db-write-via",
+      "label": "local_cash_refund_authorizations",
+      "via": "local-cash-refund-handoff"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_cash_refund_payouts",
+      "type": "db-write-via",
+      "label": "local_cash_refund_payouts",
+      "via": "local-cash-refund-handoff"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "db:local_mobile_refund_handoffs",
+      "type": "db-write-via",
+      "label": "local_mobile_refund_handoffs",
+      "via": "local-mobile-refund-handoff"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "doctrine:no_parallel_money_writer",
+      "type": "doctrine",
+      "label": "no_parallel_money_writer"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "doctrine:refund_to_original_payer",
+      "type": "doctrine",
+      "label": "refund_to_original_payer"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "doctrine:proof_of_shortage_required",
+      "type": "doctrine",
+      "label": "proof_of_shortage_required"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "doctrine:operator_never_types_an_identifier",
+      "type": "doctrine",
+      "label": "operator_never_types_an_identifier"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "impact:refunds",
+      "type": "impact",
+      "label": "refunds"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "impact:cash",
+      "type": "impact",
+      "label": "cash"
+    },
+    {
+      "from": "services/refund-desk-service.js",
+      "to": "impact:payments",
+      "type": "impact",
+      "label": "payments"
     },
     {
       "from": "services/refund-evidence-verifier.js",
@@ -123222,6 +125032,13 @@
       "type": "db-write-via",
       "label": "products",
       "via": "sourcing-mutations"
+    },
+    {
+      "from": "services/sourcing-workspace.js",
+      "to": "db:products",
+      "type": "db-write-via",
+      "label": "products",
+      "via": "catalog-product-mutation-service"
     },
     {
       "from": "services/sourcing-workspace.js",
@@ -131435,9 +133252,12 @@
         "routes/pickup-secret.js",
         "routes/pricing-strategy.js",
         "routes/pricing.js",
+        "routes/product-kits.js",
+        "routes/product-sheet-drafts.js",
         "routes/products.js",
         "routes/providers-services.js",
         "routes/purchasing.js",
+        "routes/refund-desk.js",
         "routes/relais.js",
         "routes/relay-dashboard.js",
         "routes/scan-terminal.js",
@@ -132281,8 +134101,11 @@
         "routes/pickup-secret.js",
         "routes/pricing-strategy.js",
         "routes/pricing.js",
+        "routes/product-kits.js",
+        "routes/product-sheet-drafts.js",
         "routes/products.js",
         "routes/purchasing.js",
+        "routes/refund-desk.js",
         "routes/relais.js",
         "routes/relay-dashboard.js",
         "routes/scan-terminal.js",
@@ -132536,7 +134359,8 @@
       "mustCheck": [
         "feature:catalog",
         "impact:catalog",
-        "impact:market-delegation"
+        "impact:market-delegation",
+        "routes/product-sheet-drafts.js"
       ]
     },
     "middleware/rate-limit.js": {
@@ -133137,6 +134961,7 @@
         "routes/admin-sourcing-workspace.js",
         "services/central-authority.js",
         "services/global-task-leases.js",
+        "services/product-sheet-draft-service.js",
         "services/session-capabilities-service.js"
       ]
     },
@@ -133348,6 +135173,7 @@
         "middleware/upload-hub.js",
         "routes/admin-catalog-workspace.js",
         "routes/client-requests.js",
+        "routes/product-sheet-drafts.js",
         "routes/products.js"
       ]
     },
@@ -133620,6 +135446,7 @@
         "public/boutique/js/b-notifications.js",
         "public/boutique/js/b-pager.js",
         "public/boutique/js/b-pdp-curation-suggestions.js",
+        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-product-open-contract.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-subcat.js",
@@ -134582,6 +136409,7 @@
         "impact:catalog",
         "impact:checkout",
         "impact:market",
+        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-utils.js"
       ]
     },
@@ -135788,6 +137616,58 @@
         "public/dashboards/v44/bridge/to-validate.js"
       ]
     },
+    "public/boutique/js/b-pdp-kit.js": {
+      "role": "product-modal-kit",
+      "domain": "recommendations",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "public/boutique/js/b-bus.js",
+        "public/boutique/js/b-store.js",
+        "public/boutique/js/b-utils.js",
+        "public/boutique/js/cart-public-api.js",
+        "public/boutique/js/b-market-price-format.js",
+        "public/boutique/js/product-store.js",
+        "public/boutique/js/view-models/modal-selection-model.js",
+        "public/boutique/js/view-models/modal-cart-product-model.js"
+      ],
+      "directUsedBy": [
+        "public/boutique/js/main.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "suggestions_decouverte_non_intrusives",
+        "item_price_is_the_only_price",
+        "never_choose_a_variant_silently"
+      ],
+      "impactAreas": [
+        "modal",
+        "product-discovery",
+        "cart"
+      ],
+      "mustCheck": [
+        "doctrine:item_price_is_the_only_price",
+        "doctrine:never_choose_a_variant_silently",
+        "doctrine:suggestions_decouverte_non_intrusives",
+        "impact:cart",
+        "impact:modal",
+        "impact:product-discovery",
+        "public/boutique/js/b-bus.js",
+        "public/boutique/js/b-market-price-format.js",
+        "public/boutique/js/b-store.js",
+        "public/boutique/js/b-utils.js",
+        "public/boutique/js/cart-public-api.js",
+        "public/boutique/js/main.js",
+        "public/boutique/js/product-store.js",
+        "public/boutique/js/view-models/modal-cart-product-model.js",
+        "public/boutique/js/view-models/modal-selection-model.js"
+      ]
+    },
     "public/boutique/js/b-phone.js": {
       "role": "phone-normalization-ui",
       "domain": "auth",
@@ -136333,6 +138213,7 @@
         "public/boutique/js/b-on-demand.js",
         "public/boutique/js/b-pager.js",
         "public/boutique/js/b-pdp-curation-suggestions.js",
+        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-product-open-contract.js",
         "public/boutique/js/b-share-cart.js",
         "public/boutique/js/b-subcat.js",
@@ -136685,6 +138566,7 @@
         "public/boutique/js/b-notifications.js",
         "public/boutique/js/b-passkey-security.js",
         "public/boutique/js/b-paypal.js",
+        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-subcat.js",
         "public/boutique/js/b-tracking.js",
@@ -136946,6 +138828,7 @@
         "doctrine:feature_first_public_boundary",
         "public/boutique/js/b-cart.js",
         "public/boutique/js/b-modal-suggestions.js",
+        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/cart-product-summary.js"
       ]
     },
@@ -137729,6 +139612,7 @@
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
         "public/boutique/js/b-notifications.js",
         "public/boutique/js/b-passkey-enrollment.js",
+        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/b-scroll-owner.js",
         "public/boutique/js/b-store.js",
         "public/boutique/js/b-utils.js",
@@ -137953,6 +139837,7 @@
         "public/boutique/js/b-catalog.js",
         "public/boutique/js/b-modal-core.js",
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
+        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/js/boutique.js",
         "public/boutique/js/komerce-api.js",
         "public/boutique/js/market-context.js",
@@ -138365,7 +140250,8 @@
         "public/boutique/js/b-modal-buybox-shared.js",
         "public/boutique/js/b-modal-cart.js",
         "public/boutique/js/b-modal-desktop-product.js",
-        "public/boutique/js/b-modal-mobile-product.js"
+        "public/boutique/js/b-modal-mobile-product.js",
+        "public/boutique/js/b-pdp-kit.js"
       ]
     },
     "public/boutique/js/view-models/modal-selection-model.js": {
@@ -138416,6 +140302,7 @@
         "public/boutique/js/b-modal-desktop-product.js",
         "public/boutique/js/b-modal-mobile-product.js",
         "public/boutique/js/b-modal-product-detail-bootstrap.js",
+        "public/boutique/js/b-pdp-kit.js",
         "public/boutique/tests/unit/b-modal-desktop-product.test.js",
         "public/boutique/tests/unit/b-modal-mobile-product-pdc6-coverage.test.js",
         "public/boutique/tests/unit/b-modal-mobile-product.test.js",
@@ -139426,7 +141313,8 @@
         "middleware/auth.js",
         "services/market-control-plane.js",
         "services/market-delivery-proof-service.js",
-        "services/central-authority.js"
+        "services/central-authority.js",
+        "services/market-team-mode-service.js"
       ],
       "directUsedBy": [
         "bootstrap/api-routes.js"
@@ -139469,6 +141357,14 @@
           ]
         },
         {
+          "via": "market-team-mode-service",
+          "tables": [
+            "market_team_modes",
+            "solo_operation_reviews",
+            "market_delegation_audit"
+          ]
+        },
+        {
           "via": "market-delegation-service",
           "tables": [
             "market_delegation_audit",
@@ -139503,11 +141399,13 @@
         "db:market_delivery_attestations",
         "db:market_operating_assignments",
         "db:market_payment_providers",
+        "db:market_team_modes",
         "db:market_transport_sale_rates",
         "db:markets",
         "db:membership_capabilities",
         "db:operator_market_scopes",
         "db:relais",
+        "db:solo_operation_reviews",
         "doctrine:central_by_role_declared",
         "doctrine:control_plane_orchestrates_owned_writers",
         "doctrine:no_second_authorization_engine",
@@ -139524,6 +141422,7 @@
         "services/market-delivery-proof-service.js",
         "services/market-payment-provider-config-service.js",
         "services/market-provisioning-service.js",
+        "services/market-team-mode-service.js",
         "services/market-transport-sale-rate-command.js"
       ]
     },
@@ -141664,6 +143563,7 @@
       "dbRead": [
         "cash_collections",
         "cash_deposits",
+        "markets",
         "orders",
         "users"
       ],
@@ -141682,6 +143582,7 @@
         "db.js",
         "db:cash_collections",
         "db:cash_deposits",
+        "db:markets",
         "db:orders",
         "db:users",
         "doctrine:resolve_before_behavior_change",
@@ -141917,6 +143818,8 @@
         "middleware/rate-limit.js",
         "middleware/upload.js",
         "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
+        "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
       ],
@@ -141931,6 +143834,13 @@
           "via": "market-delegation-client-request-service",
           "tables": [
             "client_requests"
+          ]
+        },
+        {
+          "via": "client-request-treatment-service",
+          "tables": [
+            "client_requests",
+            "client_request_consultations"
           ]
         },
         {
@@ -141965,6 +143875,7 @@
       "mustCheck": [
         "bootstrap/api-routes.js",
         "db:client_notifications",
+        "db:client_request_consultations",
         "db:client_requests",
         "db:conversation_attachments",
         "db:conversation_messages",
@@ -141979,6 +143890,8 @@
         "middleware/require-verified-identity.js",
         "middleware/upload.js",
         "services/client-notification-service.js",
+        "services/client-request-treatment-service.js",
+        "services/conversation-service.js",
         "services/market-delegation-client-request-service.js",
         "services/signal-service.js"
       ]
@@ -145602,6 +147515,78 @@
         "services/pricing-recommend.js"
       ]
     },
+    "routes/product-kits.js": {
+      "role": "product-kits-routes",
+      "domain": "catalog",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": "Kits : composition privée dans l'Atelier, lecture publique autour d'un article pour la boutique.",
+      "directDependsOn": [
+        "services/product-kit-service.js",
+        "middleware/auth.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "kit_is_a_list_not_a_stock_product"
+      ],
+      "impactAreas": [
+        "catalog",
+        "boutique"
+      ],
+      "mustCheck": [
+        "bootstrap/api-routes.js",
+        "doctrine:kit_is_a_list_not_a_stock_product",
+        "impact:boutique",
+        "impact:catalog",
+        "middleware/auth.js",
+        "services/product-kit-service.js"
+      ]
+    },
+    "routes/product-sheet-drafts.js": {
+      "role": "product-sheet-drafts-routes",
+      "domain": "catalog",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": "Fiches produit commencées, communes à tous les comptes habilités à créer ; sortie Hub ou marché choisie à la fin.",
+      "directDependsOn": [
+        "services/product-sheet-draft-service.js",
+        "middleware/auth.js",
+        "middleware/upload.js",
+        "middleware/product-video-upload.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "draft_is_not_a_product"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "mustCheck": [
+        "bootstrap/api-routes.js",
+        "doctrine:draft_is_not_a_product",
+        "impact:catalog",
+        "impact:market-delegation",
+        "middleware/auth.js",
+        "middleware/product-video-upload.js",
+        "middleware/upload.js",
+        "services/product-sheet-draft-service.js"
+      ]
+    },
     "routes/products.js": {
       "role": "products-http-facade",
       "domain": "catalog",
@@ -145814,6 +147799,40 @@
         "services/repair-ordered-without-purchase-orders.js",
         "services/supplier-payment-settlement-service.js",
         "utils/logger.js"
+      ]
+    },
+    "routes/refund-desk.js": {
+      "role": "refund-desk-api",
+      "domain": "refunds",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "middleware/auth.js",
+        "services/refund-desk-service.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "no_parallel_money_writer",
+        "holder_only_gives_cash"
+      ],
+      "impactAreas": [
+        "refunds"
+      ],
+      "mustCheck": [
+        "bootstrap/api-routes.js",
+        "doctrine:holder_only_gives_cash",
+        "doctrine:no_parallel_money_writer",
+        "impact:refunds",
+        "middleware/auth.js",
+        "services/refund-desk-service.js"
       ]
     },
     "routes/relais.js": {
@@ -147638,6 +149657,7 @@
         "services/finance-accounting-workspace.js",
         "services/market-cash-control-policy-service.js",
         "services/market-delegation-service.js",
+        "services/market-team-mode-service.js",
         "services/radar-alerts/cash-reconciliation-signals.js",
         "utils/currency.js",
         "utils/rules.js"
@@ -149398,6 +151418,7 @@
         "services/central-hub-on-order.js",
         "services/discovery-rail-composer.js",
         "services/market-ready-to-sell-projection.js",
+        "services/product-kit-service.js",
         "services/public-cart-quote-service.js",
         "services/supplier-source-resolution.js"
       ]
@@ -150701,6 +152722,67 @@
         "services/purchasing-line-anomaly.js"
       ]
     },
+    "services/client-request-treatment-service.js": {
+      "role": "client-request-treatment-service",
+      "domain": "market-delegation",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/market-delegation-client-request-service.js",
+        "services/conversation-service.js",
+        "services/supplier-registry-service.js"
+      ],
+      "directUsedBy": [
+        "routes/client-requests.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "client_request_consultations",
+        "suppliers"
+      ],
+      "dbWrite": [
+        "client_requests",
+        "client_request_consultations"
+      ],
+      "dbWriteVia": [
+        {
+          "via": "conversation-service",
+          "tables": [
+            "conversation_messages",
+            "conversation_attachments"
+          ]
+        }
+      ],
+      "doctrines": [
+        "market_scope_is_server_authority",
+        "supplier_cost_never_client_visible",
+        "single_supplier_registry"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "dashboard",
+        "sourcing"
+      ],
+      "mustCheck": [
+        "db:client_request_consultations",
+        "db:client_requests",
+        "db:conversation_attachments",
+        "db:conversation_messages",
+        "db:suppliers",
+        "doctrine:market_scope_is_server_authority",
+        "doctrine:single_supplier_registry",
+        "doctrine:supplier_cost_never_client_visible",
+        "impact:dashboard",
+        "impact:market-delegation",
+        "impact:sourcing",
+        "routes/client-requests.js",
+        "services/conversation-service.js",
+        "services/market-delegation-client-request-service.js",
+        "services/supplier-registry-service.js"
+      ]
+    },
     "services/commercial-category-agreement.js": {
       "role": "frozen-commercial-object-supplier-category-agreement",
       "domain": "catalog",
@@ -150888,6 +152970,8 @@
         "doctrine:private_client_conversation",
         "impact:market-delegation",
         "impact:notifications",
+        "routes/client-requests.js",
+        "services/client-request-treatment-service.js",
         "services/conversation-photo-sanitizer.js",
         "services/market-delegation-client-request-service.js"
       ]
@@ -155176,7 +157260,8 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
-        "services/financial-journal.js"
+        "services/financial-journal.js",
+        "services/fx-authority.js"
       ],
       "directUsedBy": [
         "routes/admin-finance-accounting-workspace.js",
@@ -155230,6 +157315,7 @@
         "services/dashboard-commerce.js",
         "services/dashboard-finance-canonical.js",
         "services/financial-journal.js",
+        "services/fx-authority.js",
         "services/signal-service.js"
       ]
     },
@@ -155307,7 +157393,9 @@
         "currency_parities",
         "fx_pegs",
         "fx_rate_observations",
-        "fx_public_reference_quotes"
+        "fx_public_reference_quotes",
+        "markets",
+        "orders"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -155331,6 +157419,8 @@
         "db:fx_pegs",
         "db:fx_public_reference_quotes",
         "db:fx_rate_observations",
+        "db:markets",
+        "db:orders",
         "doctrine:eur_is_the_pivot",
         "doctrine:fail_closed",
         "doctrine:no_float_arithmetic",
@@ -155349,6 +157439,7 @@
         "services/economic-cost-center-read-model.js",
         "services/economic-cost-commitment-service.js",
         "services/economic-cost-post-actual-service.js",
+        "services/financial-journal-reporting.js",
         "services/financial-journal.js",
         "services/fx-chain-service.js",
         "services/fx-engine-rates.js",
@@ -156314,6 +158405,7 @@
         "middleware/require-market-execution-capability.js",
         "routes/purchasing.js",
         "services/documents/pdf-renderer.js",
+        "services/product-sheet-draft-service.js",
         "services/purchasing-cj-grouped-execution.js",
         "services/purchasing-engagement-service.js",
         "services/purchasing-grouped-service.js",
@@ -156466,7 +158558,8 @@
         "routes/scan-terminal.js",
         "services/hub-dispatch-station.js",
         "services/hub-opaque-labels.js",
-        "services/international-shipment-journey.js"
+        "services/international-shipment-journey.js",
+        "services/market-team-mode-service.js"
       ]
     },
     "services/hub-box-shipment-service.js": {
@@ -158816,6 +160909,7 @@
         "services/documents/refund-receipt.js",
         "services/order-item-refund-settlement.js",
         "services/paypal-client.js",
+        "services/refund-desk-service.js",
         "services/refund-intent-ledger.js",
         "services/refund-intent-reconciliation.js",
         "services/sav-ledger-refund.js",
@@ -158886,6 +160980,7 @@
         "impact:refunds",
         "routes/admin/orders.js",
         "services/n27-remnant-cancellation-service.js",
+        "services/refund-desk-service.js",
         "services/refund-intent-ledger.js"
       ]
     },
@@ -158951,7 +161046,8 @@
         "local_cash_refund_authorizations",
         "local_cash_refund_payouts",
         "refunds",
-        "cash_custody_movements"
+        "cash_custody_movements",
+        "markets"
       ],
       "dbWrite": [
         "local_cash_refund_authorizations",
@@ -158985,6 +161081,7 @@
         "db:local_cash_refund_authorizations",
         "db:local_cash_refund_payouts",
         "db:local_item_refund_reservations",
+        "db:markets",
         "db:order_items",
         "db:orders",
         "db:refunds",
@@ -159001,7 +161098,9 @@
         "migrations/417_fable_cash_refund_custody_handoff.sql",
         "routes/admin/orders.js",
         "routes/relay-dashboard.js",
-        "services/documents/refund-receipt.js"
+        "services/documents/refund-receipt.js",
+        "services/market-team-mode-service.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/local-item-refund-reservation.js": {
@@ -159082,7 +161181,8 @@
         "impact:refunds",
         "migrations/416_fable_local_item_refund_reservations.sql",
         "routes/admin/orders.js",
-        "services/n27-remnant-cancellation-service.js"
+        "services/n27-remnant-cancellation-service.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/local-mobile-refund-handoff.js": {
@@ -159137,7 +161237,9 @@
         "impact:refunds",
         "migrations/418_fable_manual_mobile_money_refund.sql",
         "routes/admin/orders.js",
-        "services/documents/refund-receipt.js"
+        "services/documents/refund-receipt.js",
+        "services/market-team-mode-service.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/local-relay-receipt-service.js": {
@@ -159744,6 +161846,50 @@
         "services/market-provisioning-service.js"
       ]
     },
+    "services/market-central-authority.js": {
+      "role": "market-central-authority",
+      "domain": "market-delegation",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "services/market-supplier-service.js",
+        "services/market-delegation-local-stock-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "users",
+        "markets",
+        "market_operating_assignments"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "admin_is_central_authority",
+        "database_role_not_browser_claim",
+        "actor_is_always_traced"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "catalog",
+        "local-stock"
+      ],
+      "mustCheck": [
+        "db:market_operating_assignments",
+        "db:markets",
+        "db:users",
+        "doctrine:actor_is_always_traced",
+        "doctrine:admin_is_central_authority",
+        "doctrine:database_role_not_browser_claim",
+        "impact:catalog",
+        "impact:local-stock",
+        "impact:market-delegation",
+        "services/market-delegation-local-stock-service.js",
+        "services/market-supplier-service.js"
+      ]
+    },
     "services/market-commercial-price-service.js": {
       "role": "market-commercial-price-decision-owner",
       "domain": "market-autonomy",
@@ -160085,6 +162231,8 @@
       "ownedFiles": [],
       "dbRead": [
         "client_requests",
+        "client_request_consultations",
+        "conversation_messages",
         "markets",
         "products",
         "product_skus",
@@ -160113,6 +162261,7 @@
         "dashboard"
       ],
       "mustCheck": [
+        "db:client_request_consultations",
         "db:client_requests",
         "db:conversation_attachments",
         "db:conversation_messages",
@@ -160127,6 +162276,7 @@
         "impact:market-delegation",
         "impact:notifications",
         "routes/client-requests.js",
+        "services/client-request-treatment-service.js",
         "services/conversation-service.js",
         "services/market-delegation-read-authority.js",
         "services/market-delegation-service.js"
@@ -160313,6 +162463,7 @@
       "directDependsOn": [
         "services/local-stock-service.js",
         "services/market-delegation-service.js",
+        "services/market-central-authority.js",
         "services/market-delegation-team-service.js"
       ],
       "directUsedBy": [],
@@ -160369,6 +162520,7 @@
         "impact:market-delegation",
         "routes/market-local-stock.js",
         "services/local-stock-service.js",
+        "services/market-central-authority.js",
         "services/market-delegation-service.js",
         "services/market-delegation-team-service.js",
         "services/product-sheet-service.js"
@@ -160805,6 +162957,7 @@
         "services/market-payment-account-service.js",
         "services/market-provisioning-service.js",
         "services/market-supplier-service.js",
+        "services/market-team-mode-service.js",
         "services/market-transport-sale-rate-command.js",
         "services/order-read-authorization.js",
         "services/relay-dashboard-queries.js",
@@ -161251,6 +163404,7 @@
         "services/market-ready-to-sell-projection.js",
         "services/order-checkout-service.js",
         "services/pricing-market-corridor.js",
+        "services/product-kit-service.js",
         "services/product-sellable-service.js",
         "services/public-cart-quote-service.js",
         "services/shared-cart-creation.js",
@@ -162014,6 +164168,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/market-central-authority.js",
         "services/market-delegation-team-service.js",
         "services/market-delegation-service.js",
         "services/supplier-registry-service.js"
@@ -162077,10 +164232,82 @@
         "impact:sourcing",
         "routes/admin/system.js",
         "routes/market-delegation-supplier.js",
+        "services/market-central-authority.js",
         "services/market-delegation-service.js",
         "services/market-delegation-team-service.js",
+        "services/product-kit-service.js",
+        "services/product-sheet-draft-service.js",
         "services/product-sheet-service.js",
         "services/supplier-registry-service.js"
+      ]
+    },
+    "services/market-team-mode-service.js": {
+      "role": "market-team-mode-authority",
+      "domain": "market-control-plane",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/market-delegation-service.js",
+        "migrations/524_market_team_mode.sql"
+      ],
+      "directUsedBy": [
+        "routes/admin-market-control-plane.js",
+        "services/cash-custody-service.js",
+        "services/hub-box-custody-scans.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "markets",
+        "market_team_modes",
+        "solo_operation_reviews",
+        "v_solo_operations",
+        "users"
+      ],
+      "dbWrite": [
+        "market_team_modes",
+        "solo_operation_reviews"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "team_by_default",
+        "one_person_can_finish",
+        "facts_not_declarations",
+        "reviewed_not_erased"
+      ],
+      "impactAreas": [
+        "refunds",
+        "cash",
+        "logistics",
+        "market-control-plane"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:market_team_modes",
+        "db:markets",
+        "db:solo_operation_reviews",
+        "db:users",
+        "db:v_solo_operations",
+        "doctrine:facts_not_declarations",
+        "doctrine:one_person_can_finish",
+        "doctrine:reviewed_not_erased",
+        "doctrine:team_by_default",
+        "impact:cash",
+        "impact:logistics",
+        "impact:market-control-plane",
+        "impact:refunds",
+        "migrations/524_market_team_mode.sql",
+        "routes/admin-market-control-plane.js",
+        "services/cash-custody-service.js",
+        "services/hub-box-custody-scans.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/market-delegation-service.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/market-transport-sale-rate-command.js": {
@@ -162501,7 +164728,8 @@
         "impact:refunds",
         "routes/admin/orders.js",
         "services/item-refund-reservation-service.js",
-        "services/local-item-refund-reservation.js"
+        "services/local-item-refund-reservation.js",
+        "services/refund-desk-service.js"
       ]
     },
     "services/notification-service.js": {
@@ -164173,7 +166401,9 @@
         "services/order-checkout-service.js"
       ],
       "ownedFiles": [],
-      "dbRead": [],
+      "dbRead": [
+        "markets"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "doctrines": [],
@@ -164184,6 +166414,7 @@
         "loyalty"
       ],
       "mustCheck": [
+        "db:markets",
         "impact:checkout",
         "impact:loyalty",
         "impact:notifications",
@@ -167848,6 +170079,71 @@
         "utils/logger.js"
       ]
     },
+    "services/product-kit-service.js": {
+      "role": "product-kit-service",
+      "domain": "catalog",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/catalog-public-view.js",
+        "services/market-local-price-resolution-service.js",
+        "services/market-supplier-service.js"
+      ],
+      "directUsedBy": [
+        "routes/product-kits.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "markets",
+        "users",
+        "products",
+        "product_kits",
+        "product_kit_items",
+        "product_kit_markets",
+        "orders",
+        "order_items"
+      ],
+      "dbWrite": [
+        "product_kits",
+        "product_kit_items",
+        "product_kit_markets"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "kit_is_a_list_not_a_stock_product",
+        "item_price_is_the_only_price",
+        "server_market_visibility"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation",
+        "boutique"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:markets",
+        "db:order_items",
+        "db:orders",
+        "db:product_kit_items",
+        "db:product_kit_markets",
+        "db:product_kits",
+        "db:products",
+        "db:users",
+        "doctrine:item_price_is_the_only_price",
+        "doctrine:kit_is_a_list_not_a_stock_product",
+        "doctrine:server_market_visibility",
+        "impact:boutique",
+        "impact:catalog",
+        "impact:market-delegation",
+        "routes/product-kits.js",
+        "services/catalog-public-view.js",
+        "services/market-local-price-resolution-service.js",
+        "services/market-supplier-service.js"
+      ]
+    },
     "services/product-media-storage.js": {
       "role": "product-media-storage",
       "domain": "catalog",
@@ -167873,6 +170169,7 @@
         "doctrine:resolve_before_behavior_change",
         "routes/admin-catalog-workspace.js",
         "routes/products.js",
+        "services/product-sheet-draft-service.js",
         "services/sourcing-human-supplier-qualification.js"
       ]
     },
@@ -168012,6 +170309,62 @@
         "services/order-checkout-item-resolution.js",
         "services/product-admin-service.js",
         "services/product-sku-service.js"
+      ]
+    },
+    "services/product-sheet-draft-service.js": {
+      "role": "product-sheet-draft-service",
+      "domain": "catalog",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/hub-authorization-service.js",
+        "services/market-supplier-service.js",
+        "services/product-media-storage.js",
+        "middleware/require-sourcing-global-authority.js"
+      ],
+      "directUsedBy": [
+        "routes/product-sheet-drafts.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "markets",
+        "users",
+        "product_sheet_drafts",
+        "product_sheet_draft_files"
+      ],
+      "dbWrite": [
+        "product_sheet_drafts",
+        "product_sheet_draft_files"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "one_product_one_sheet",
+        "draft_is_not_a_product",
+        "destination_chosen_at_publication"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:markets",
+        "db:product_sheet_draft_files",
+        "db:product_sheet_drafts",
+        "db:users",
+        "doctrine:destination_chosen_at_publication",
+        "doctrine:draft_is_not_a_product",
+        "doctrine:one_product_one_sheet",
+        "impact:catalog",
+        "impact:market-delegation",
+        "middleware/require-sourcing-global-authority.js",
+        "routes/product-sheet-drafts.js",
+        "services/hub-authorization-service.js",
+        "services/market-supplier-service.js",
+        "services/product-media-storage.js"
       ]
     },
     "services/product-sheet-service.js": {
@@ -170006,6 +172359,117 @@
         "db:sourcing_candidates",
         "doctrine:no_implicit_publication",
         "doctrine:refinery_prepares_catalog_registers_market_decides"
+      ]
+    },
+    "services/refund-desk-service.js": {
+      "role": "refund-desk-orchestrator",
+      "domain": "refunds",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/item-refund-reservation-service.js",
+        "services/item-refund-psp-orchestrator.js",
+        "services/local-item-refund-reservation.js",
+        "services/n27-remnant-cancellation-service.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/market-team-mode-service.js"
+      ],
+      "directUsedBy": [
+        "routes/refund-desk.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "orders",
+        "users",
+        "relais",
+        "markets",
+        "products",
+        "order_items",
+        "local_item_refund_reservations",
+        "local_cash_refund_authorizations",
+        "local_mobile_refund_handoffs",
+        "order_item_refund_reservations",
+        "refund_execution_intents",
+        "mobile_money_transactions",
+        "cash_collections",
+        "cash_custody_movements"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "local-item-refund-reservation",
+          "tables": [
+            "local_item_refund_reservations"
+          ]
+        },
+        {
+          "via": "item-refund-reservation-service",
+          "tables": [
+            "order_item_refund_reservations",
+            "refund_execution_intents"
+          ]
+        },
+        {
+          "via": "local-cash-refund-handoff",
+          "tables": [
+            "local_cash_refund_authorizations",
+            "local_cash_refund_payouts"
+          ]
+        },
+        {
+          "via": "local-mobile-refund-handoff",
+          "tables": [
+            "local_mobile_refund_handoffs"
+          ]
+        }
+      ],
+      "doctrines": [
+        "no_parallel_money_writer",
+        "refund_to_original_payer",
+        "proof_of_shortage_required",
+        "operator_never_types_an_identifier"
+      ],
+      "impactAreas": [
+        "refunds",
+        "cash",
+        "payments"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:cash_collections",
+        "db:cash_custody_movements",
+        "db:local_cash_refund_authorizations",
+        "db:local_cash_refund_payouts",
+        "db:local_item_refund_reservations",
+        "db:local_mobile_refund_handoffs",
+        "db:markets",
+        "db:mobile_money_transactions",
+        "db:order_item_refund_reservations",
+        "db:order_items",
+        "db:orders",
+        "db:products",
+        "db:refund_execution_intents",
+        "db:relais",
+        "db:users",
+        "doctrine:no_parallel_money_writer",
+        "doctrine:operator_never_types_an_identifier",
+        "doctrine:proof_of_shortage_required",
+        "doctrine:refund_to_original_payer",
+        "impact:cash",
+        "impact:payments",
+        "impact:refunds",
+        "routes/refund-desk.js",
+        "services/item-refund-psp-orchestrator.js",
+        "services/item-refund-reservation-service.js",
+        "services/local-cash-refund-handoff.js",
+        "services/local-item-refund-reservation.js",
+        "services/local-mobile-refund-handoff.js",
+        "services/market-team-mode-service.js",
+        "services/n27-remnant-cancellation-service.js"
       ]
     },
     "services/refund-evidence-verifier.js": {
@@ -174261,6 +176725,12 @@
           ]
         },
         {
+          "via": "catalog-product-mutation-service",
+          "tables": [
+            "products"
+          ]
+        },
+        {
           "via": "sourcing-candidate-actions",
           "tables": [
             "sourcing_candidates",
@@ -174940,6 +177410,7 @@
         "impact:sourcing",
         "routes/admin-sourcing-workspace.js",
         "services/catalog-to-validate.js",
+        "services/client-request-treatment-service.js",
         "services/market-supplier-service.js",
         "services/product-sheet-service.js",
         "services/sourcing-candidate-actions.js",
@@ -180510,6 +182981,14 @@
       "writers": [
         "routes/cash.js",
         "services/cash-deposit-service.js"
+      ]
+    },
+    {
+      "table": "client_requests",
+      "writerCount": 2,
+      "writers": [
+        "services/client-request-treatment-service.js",
+        "services/market-delegation-client-request-service.js"
       ]
     },
     {

@@ -21,6 +21,7 @@ function fakeDb(stage='hub_ready',prior=false,transport={}) {
       if(sql.startsWith('SELECT actor_id,session_token FROM hub_task_leases')&&sql.endsWith('FOR UPDATE')){
         expect(args).toEqual([MARKET,'shipping','KM-SHIP-01']);return {rows:[]};
       }
+      if(sql.includes('public.market_solo'))return {rows:[{solo:transport.solo===true}]};
       if(sql.includes('FROM international_shipments WHERE reference='))return {rows:[{id:SHIP,stage,...transport}]};
       if(sql.includes('FROM hub_scan_labels l'))return {rows:[{
         id:LABEL,target_type:'COMBOX',physical_unit_id:BOX,market_id:MARKET,relais_id:RELAY
@@ -68,6 +69,11 @@ test('Hub and transitaire acceptance require two independent actors',async()=>{
   await expect(
     service.confirmBoxScan(market,actor('agent_transitaire'),'KM-SHIP-01',input('CARRIER_ACCEPTED'),fakeDb('handed_over',true)),
   ).rejects.toMatchObject({code:'CUSTODY_DUAL_ACTOR_REQUIRED'});
+});
+test('marché « Seul » : la même personne remet et prend en charge, chaque scan reste exigé',async()=>{
+  const scan=prior=>service.confirmBoxScan(market,actor('admin'),'KM-SHIP-01',input('CARRIER_ACCEPTED'),fakeDb('handed_over',prior,{solo:true}));
+  await expect(scan(true)).resolves.toMatchObject({event_type:'CARRIER_ACCEPTED',confirmed:true});
+  await expect(scan(false)).rejects.toMatchObject({code:'CUSTODY_PRIOR_SCAN_REQUIRED'});
 });
 
 test.each([[false,'historique sans QR'],[true,'COMBOX ou article QR attribué']])(

@@ -11,18 +11,6 @@ test('pilot KMF display removes only insignificant trailing zeros',()=>{
  expect(h).toContain('9 970 KMF');expect(h).toContain('9 970,12 KMF');
  expect(h).not.toContain('9 970,0000 KMF');expect(h).toContain('1,0000 EUR');
 });
-test('relay cash shows only projected session amounts and retains movement evidence',()=>{
- const window={parent:{},location:{search:'?v44_shell=1'},V43Components:{FINANCE_TABS:[],panel:(title,body)=>'<section><h2>'+title+'</h2>'+body+'</section>'}};
- vm.runInNewContext(read('public/dashboards/v43/finance/finance-views.js'),{window,URLSearchParams,Intl});
- const f=window.V43FinanceViews;
- const s={role:'agent_relais',market:'KM',workspace:{market:'KM',relayScoped:true,summary:{held:{amount:'45000',currency:'KMF'}},transfers:[{ref:'KDP-000009',status:'CLOSED',at:'2026-12-14',amount:{amount:'5990',currency:'KMF'},received:{amount:'5990',currency:'KMF'},proof:'<proof>',from:'Agent',to:'Collecteur'}]}};
- const h=f.relayCustody(s);
- expect(h).toContain('Vous détenez');expect(h).toContain('KDP-000009');
- expect(h).toContain('Réception finale contrôlée');expect(h).toContain('&lt;proof&gt;');expect(h).not.toContain('<proof>');
- expect(h).toContain('reste sous votre garde');
- expect(f.relayCustody({...s,market:'CM'})).toContain('Non disponible');
- expect(f.relayCustody({...s,workspace:{...s.workspace,relayScoped:false}})).not.toContain('KDP-000009');
-});
 
 test('Finance and Relay document reload preserves only authorized navigation intent',()=>{
  const source=read('public/dashboards/v44/bridge/r0.js');

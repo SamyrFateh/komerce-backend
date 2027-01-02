@@ -47,7 +47,7 @@ describePg('Fable F1 — cash proof, handoff and settlement (real PG)',()=>{
     try{
       const create=[
         'CREATE TABLE users(id uuid PRIMARY KEY,role text,relais_id uuid)',
-        'CREATE TABLE markets(id uuid PRIMARY KEY,currency text)',
+        'CREATE TABLE markets(id uuid PRIMARY KEY,currency text,minor_unit integer NOT NULL DEFAULT 0)',
         'CREATE TABLE relais(id uuid PRIMARY KEY,market_id uuid)',
         'CREATE TABLE orders(id uuid PRIMARY KEY,market_id uuid,relais_id uuid,payment_status text)',
         'CREATE TABLE order_items(id uuid PRIMARY KEY,order_id uuid,quantity integer,qty_collected integer DEFAULT 0,qty_refunded integer DEFAULT 0)',
@@ -135,7 +135,7 @@ describePg('Fable F1 — cash proof, handoff and settlement (real PG)',()=>{
     await expect(approve(A,{originalPayerProofRef:'short'})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_PROOF_REQUIRED'});
     const a=await approve();
     await expect(approve(B,{identityCheckProofRef:'SOMETHING-ELSE-1234'})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_AUTH_CONFLICT'});
-    await expect(begin(a.authorizationId,B,{actor:{id:adminId,role:'admin'}})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_ACTOR_FORBIDDEN'});
+    await expect(begin(a.authorizationId,B,{actor:{id:adminId,role:'admin'}})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_WRONG_HOLDER'});
     await begin(a.authorizationId);
     await expect(confirm(a.authorizationId,B,{actor:{id:adminId,role:'agent_relais'}})).rejects.toMatchObject({code:'LOCAL_CASH_REFUND_WRONG_HOLDER'});
   });

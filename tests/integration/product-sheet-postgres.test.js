@@ -279,6 +279,38 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     expect(rows).toEqual([{ label: '38', n: 2 }, { label: '39', n: 5 }]);
   });
 
+  test('la Direction finit seule un produit local : création et validation dans le pays, tracées à son nom ; un faux rôle est refusé', async () => {
+    const direction = { actorUserId: (await db.query("INSERT INTO users (full_name, email, role) VALUES ('Direction', $1, 'admin') RETURNING id", [`direction-${tag}@example.test`])).rows[0].id, actorRole: 'admin', marketCode: 'CG' };
+    const body = { ...five(), name: `Direction ${tag}`, supplier_name: `Vendeur direction ${tag}` }, files = { photos: [`https://ik.imagekit.io/test/${tag}-direction.png`] };
+    const made = await local.create(direction, { ...body, name: `Direction CG ${tag}`, supplier_name: `Vendeur CG ${tag}` }, files);
+    expect(made.status).toBe('TO_APPROVE');
+    const { rows: [offer] } = await db.query('SELECT o.created_by, o.status, m.code FROM supplier_local_offers o JOIN products p ON p.id = o.product_id JOIN markets m ON m.id = o.market_id WHERE p.product_ref = $1', [made.product_ref]);
+    expect(offer).toMatchObject({ created_by: direction.actorUserId, status: 'APPROVED', code: 'CG' });
+    expect((await review.readProduct(made.product_ref, direction)).only_market).toBeTruthy();
+    const { rows: [fake] } = await db.query("INSERT INTO users (full_name, email, role) VALUES ('Faux', $1, 'client') RETURNING id", [`faux-${tag}@example.test`]);
+    await expect(local.create({ actorUserId: fake.id, actorRole: 'admin', marketCode: 'CG' }, body, files)).rejects.toMatchObject({ status: 403 });
+  });
+
+  test('couleurs et tailles : seules les variantes disponibles existent, chaque couleur garde ses photos, le prix suit la bonne variante', async () => {
+    const combo = (Couleur, Taille, quantity, price) => ({ label: 'ignoré', options: { Taille, Couleur }, quantity, price });
+    const variants = [combo('Bordeaux', 'S', 3), combo('Bordeaux', 'M', 5), combo('Bleu nuit', 'M', 2, 4500)];
+    const photos = ['bordeaux', 'bleu', 'commune'].map(x => `https://ik.imagekit.io/test/${tag}-${x}.png`);
+    const body = { ...five(), name: `Kasaka ${tag}`, supplier_name: `Couture ${tag}` };
+    for (const bad of [[{ options: { Couleur: 'Vert' }, quantity: 1 }, combo('Vert', 'S', 1)], [{ options: { Couleur: 'Vert', Modèle: 'Long' }, quantity: 1 }], [{ options: { Autre: 'x' }, quantity: 1 }], [combo('Vert', 'S', 1), combo('vert', 's', 1)]])
+      await expect(local.create(actor('CG'), { ...body, variants: JSON.stringify(bad) }, { photos })).rejects.toMatchObject({ status: 422 });
+    const made = await local.create(actor('CG'), { ...body, variants: JSON.stringify(variants), photo_variants: '["Bordeaux","Bleu nuit",""]' }, { photos });
+    expect(made.status).toBe('TO_APPROVE');
+    const { rows } = await db.query(`SELECT k.variant_combo AS combo, o.quantity_available AS n, o.unit_price::float8 AS price, (SELECT array_agg(m.url) FROM product_sku_media x JOIN catalog_media m ON m.id = x.media_id WHERE x.sku_id = k.id) AS photos
+      FROM supplier_local_offers o JOIN product_skus k ON k.id = o.sku_id JOIN products p ON p.id = o.product_id WHERE p.product_ref = $1 ORDER BY k.variant_combo->>'Couleur', k.variant_combo->>'Taille'`, [made.product_ref]);
+    expect(rows).toEqual([
+      { combo: { Couleur: 'Bleu nuit', Taille: 'M' }, n: 2, price: 4500, photos: [photos[1]] },
+      { combo: { Couleur: 'Bordeaux', Taille: 'M' }, n: 5, price: 4000, photos: [photos[0]] },
+      { combo: { Couleur: 'Bordeaux', Taille: 'S' }, n: 3, price: 4000, photos: [photos[0]] }]);
+    const sheetView = await review.readProduct(made.product_ref, actor('CG'));
+    expect(Object.fromEntries(sheetView.choices.map(c => [c.axis, [...c.values].sort()]))).toEqual({ Couleur: ['Bleu nuit', 'Bordeaux'], Taille: ['M', 'S'] });
+    expect(sheetView.photos).toHaveLength(3);
+  });
+
   test('la Direction utilise la même fiche : fournisseur créé dans le registre, stock annoncé, poids demandé mais jamais inventé', async () => {
     const direction = { actorUserId: id.user, actorRole: 'admin' };
     const made = await local.create(direction, { ...five(), name: `Lanterne ${tag}`, supplier_name: `Souk ${tag}`, price: '12', currency: 'AED' }, { photos: [`https://ik.imagekit.io/test/${tag}-4.png`] });
@@ -293,6 +325,42 @@ suite('Fiche du produit local (PostgreSQL)', () => {
     expect(next.suppliers[0]).toMatchObject({ name: `Souk ${tag}`, used: true, currency: 'AED' });
     expect(next.shelves.find(x => x.subcategory === 't-paniers')).toMatchObject({ customs_label: 'Vannerie', estimated_weight_kg: 0.7 });
     await expect(local.create(direction, { ...five(), supplier_name: `Souk ${tag}`, currency: 'AED' }, { photos: ['https://ik.imagekit.io/test/x.png'] })).rejects.toMatchObject({ status: 409 });
+  });
+
+  test('la saisie fait foi : rayon et description gardés même si la douane est reconnue dès l’import ; le Hub n’est pas proposé comme vendeur', async () => {
+    const direction = { actorUserId: id.user, actorRole: 'admin' }, text = 'Ensemble brodé avec son voile. Se porte aux mariages, trois pièces';
+    await db.query('INSERT INTO customs_categories (key, label, default_weight_kg, classification_terms) VALUES ($1, $2, 0.5, $3::jsonb) ON CONFLICT (key) DO NOTHING', ['t-kazaka', 'Habits', '{"kazaka":20}']);
+    const made = await local.create(direction, { ...five(), name: `Kazaka ${tag}`, supplier_name: `Atelier kazaka ${tag}`, price: '40', currency: 'EUR', description: text }, { photos: [`https://ik.imagekit.io/test/${tag}-k.png`] });
+    expect(made.status).toBe('TO_APPROVE');
+    expect(await review.readProduct(made.product_ref)).toMatchObject({ name: `Kazaka ${tag}`, description: text, category: shelf.category, subcategory: shelf.subcategory });
+    const hub = await one("SELECT id FROM suppliers WHERE system_key = 'central_hub'");
+    expect((await local.readForm(direction)).suppliers.some(s => s.id === hub?.id)).toBe(false);
+  });
+
+  test('mettre en vente : une seule suite mène de la fiche au prix actif, achat local comme achat Hub', async () => {
+    const { run } = require('../../public/dashboards/v44/bridge/sell-now.js');
+    const corridor = require('../../services/pricing-market-corridor'), draft = require('../../services/market-commercial-price-service'), activation = require('../../services/market-local-price-activation-service');
+    const market = await one("SELECT * FROM markets WHERE code='CG'"), who = { id: id.user, role: 'admin' };
+    const form = await local.readForm(actor('CG')), hubForm = await local.readForm({ actorUserId: id.user, actorRole: 'admin' });
+    expect(form.relais).toContainEqual({ id: id.relaisCG, name: `R${tag}CG` });
+    expect(hubForm.customs).toContainEqual({ key: 't-vannerie', label: 'Vannerie' });
+    for (const where of ['CG', null]) {
+      const a = where ? actor(where) : { actorUserId: id.user, actorRole: 'admin' };
+      const made = await local.create(a, { ...five(), name: `Vente ${where || 'Hub'} ${tag}`, supplier_name: `Vente ${where || 'Hub'} ${tag}`, price: where ? '4000' : '20', currency: 'AED' }, { photos: [`https://res.cloudinary.com/x/${tag}-vente-${where || 'hub'}.webp`] });
+      expect(made.product_id).toBe((await one('SELECT id FROM products WHERE product_ref=$1', [made.product_ref])).id);
+      const call = async (url, body) => {
+        if (url.endsWith('/validate')) return review.validateProduct(made.product_ref, body, who, where ? a : null);
+        if (url.startsWith('/r/')) return review.readProduct(made.product_ref, where ? a : null);
+        if (url.startsWith('/l/')) return local.read(a, made.product_id);
+        if (url.endsWith('price-preview')) return corridor.previewMarketPrice({ market, productRef: made.product_ref, amount: body.amount });
+        if (url.endsWith('/activate')) return activation.activateLocalPrice({ market, productRef: made.product_ref, actorId: id.user, reason: body.reason });
+        return draft.setMarketPriceDraft({ market, productRef: made.product_ref, amount: body.amount, reason: body.reason, actorId: id.user });
+      };
+      const out = await run({ call, send: (url, body, key) => local.receive(a, made.product_id, body, key), key: `vente-${tag}-${where}`, reviewUrl: '/r', localBase: where ? '/l' : null, priceBase: '/p/', verdict: v => ({ text: JSON.stringify(v) }) },
+        { ref: made.product_ref, productId: made.product_id, name: `Vente ${where || 'Hub'} ${tag}`, description: '', category: shelf.category, subcategory: shelf.subcategory, relais: id.relaisCG, prices: [{ market: 'CG', name: 'Congo', currency: 'XAF', amount: 60000 }] });
+      expect(out).toMatchObject({ stage: null, reason: null, held: [], sold: [{ market: 'CG', amount: 60000 }] });
+      expect(await one('SELECT is_active, lifecycle_status FROM products WHERE id=$1', [made.product_id])).toMatchObject({ is_active: true, lifecycle_status: 'active' });
+    }
   });
 
   test('rayon et dessins proposés depuis un nom français ; incohérences signalées, jamais décidées', async () => {

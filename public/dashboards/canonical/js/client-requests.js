@@ -4,16 +4,22 @@
  * @domain        dashboard
  * @layer         ui-workspace
  * @owner         public/dashboards/canonical/js/client-requests.js
- * @purpose       Market client requests and explicitly shared Hub conversations.
+ * @purpose       Poste agent des demandes clientes (marché) et dossiers partagés avec le Hub.
  * @impact-areas  dashboard, market-delegation, notifications
  */
 'use strict';
 (function(global){
-  const MOTIFS={auto_parts:'Pièces automobiles',express:'Livraison express',other:'Autre recherche'};
-  const STATUS={new:'Nouvelle',in_progress:'En cours',closed:'Clôturée'};
-  const EVENTS={hub_shared:'Partagé avec le Hub',hub_revoked:'Accès Hub révoqué',started:'Prise en charge',closed:'Dossier clôturé',reopened:'Dossier rouvert',callback:'Rappel effectué'};
-  function node(tag,text,cls){const n=global.document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
-  function button(text,action){const b=node('button',text,'kmc-workspace-action is-secondary');b.type='button';b.addEventListener('click',action);return b}
+  const EVENTS={hub_shared:'Partagé avec le Hub',hub_revoked:'Accès Hub révoqué',started:'Prise en charge',closed:'Demande clôturée',reopened:'Demande rouverte',callback:'Rappel effectué',qualified:'Éléments',forwarded:'Fournisseur',supplier_reply:'Réponse notée'};
+  const CHANNELS=[['whatsapp','WhatsApp'],['email','E-mail'],['other','Autre canal']];
+  const OUTCOMES=[['confirmed','Article confirmé'],['more','Demande une précision'],['unavailable','Ne peut pas confirmer']];
+  const CURRENCIES=['USD','EUR','AED','CNY','KMF','XAF'];
+  const MAX_PHOTOS=6,MAX=5*1024*1024;
+  const doc=()=>global.document;
+  function node(tag,text,cls){const n=doc().createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+  function button(text,action,primary=false){const b=node('button',text,'kmc-workspace-action'+(primary?'':' is-secondary'));b.type='button';b.addEventListener('click',action);return b}
+  function field(label,input){const l=node('label',label,'kmc-cr-field');l.append(input);return l}
+  function choice(options,empty){const s=node('select');if(empty){const o=node('option',empty);o.value='';s.append(o)}for(const [v,t] of options){const o=node('option',t);o.value=v;s.append(o)}return s}
+  function entry(type,attrs={}){const i=node(type==='area'?'textarea':'input');if(type!=='area')i.type=type;Object.assign(i,attrs);return i}
   async function request(url,method='GET',body){
     const headers={Accept:'application/json'};
     if(body!=null&&!(body instanceof global.FormData)){headers['Content-Type']='application/json';body=JSON.stringify(body)}
@@ -22,103 +28,164 @@
     if(!res.ok)throw Object.assign(new Error(data.error||'Demande indisponible.'),{status:res.status});
     return data;
   }
+  /** Redresse et allège : le serveur retire l'orientation de la photo. */
+  async function preparePhoto(file){
+    if(typeof global.createImageBitmap!=='function'){if(file.size>MAX)throw Error('Photo de plus de 5 Mo.');return file}
+    let bitmap;try{bitmap=await global.createImageBitmap(file)}catch{throw Error('Photo non lisible : '+file.name)}
+    try{const ratio=Math.min(1,2560/Math.max(bitmap.width,bitmap.height)),c=node('canvas');c.width=Math.max(1,Math.round(bitmap.width*ratio));c.height=Math.max(1,Math.round(bitmap.height*ratio));
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bitmap,0,0,c.width,c.height);
+      const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));if(!blob||blob.size>MAX)throw Error('Photo trop volumineuse.');return new global.File([blob],'photo.jpg',{type:'image/jpeg'})
+    }finally{bitmap.close()}
+  }
+  function picker(say){
+    const box=node('div',null,'kmc-cr-picker'),input=entry('file',{accept:'image/*',multiple:true,hidden:true}),shown=node('div',null,'kmc-cr-photos');let photos=[];
+    const add=button('Joindre des photos',()=>input.click());
+    const draw=()=>{shown.replaceChildren(...photos.map(p=>{const t=node('span',null,'kmc-cr-photo'),i=node('img');i.src=p.url;i.alt='Photo à joindre';const x=button('×',()=>{global.URL.revokeObjectURL(p.url);photos=photos.filter(o=>o!==p);draw()});x.setAttribute('aria-label','Retirer la photo');t.append(i,x);return t}));add.disabled=photos.length>=MAX_PHOTOS};
+    input.addEventListener('change',async()=>{const files=[...input.files];input.value='';say('');for(const f of files){if(photos.length>=MAX_PHOTOS){say('Maximum 6 photos par envoi.');break}try{const file=await preparePhoto(f);photos.push({file,url:global.URL.createObjectURL(file)})}catch(e){say(e.message)}}draw()});
+    box.append(add,input,shown);return {box,files:()=>photos.map(p=>p.file),clear:()=>{photos.forEach(p=>global.URL.revokeObjectURL(p.url));photos=[];draw()}}
+  }
+  function modal(title,content,action,run){
+    const d=node('dialog',null,'kmc-cr-dialog'),say=node('p',null,'kmc-workspace-note');say.setAttribute('role','alert');d.setAttribute('aria-label',title);
+    const ok=button(action,async()=>{ok.disabled=true;say.textContent='';try{await run();d.close()}catch(e){say.textContent=e.message}finally{ok.disabled=false}},true);
+    const foot=node('div',null,'kmc-client-request-actions');foot.append(button('Annuler',()=>d.close()),ok);
+    d.append(node('h3',title),...content,say,foot);d.addEventListener('close',()=>d.remove());doc().body.append(d);d.showModal();return {d,say:t=>{say.textContent=t}}
+  }
+  const enlarge=src=>{const d=node('dialog',null,'kmc-cr-dialog is-photo'),i=node('img');i.src=src;i.alt='Photo agrandie';d.append(i,button('Fermer',()=>d.close()));d.addEventListener('close',()=>d.remove());doc().body.append(d);d.showModal()};
+  function photo(src){const b=node('button',null,'kmc-cr-photo'),i=node('img');b.type='button';b.setAttribute('aria-label','Agrandir la photo');i.src=src;i.alt='Photo jointe';i.loading='lazy';b.append(i);b.addEventListener('click',()=>enlarge(src));return b}
+  function stage(r){
+    if(r.status==='closed')return 'Clôturée';
+    if(r.qualification==='more')return 'Complément attendu';
+    const outcome=r.consultation?r.consultation.outcome:r.outcome;
+    if(outcome==='confirmed')return 'Article confirmé';
+    if(r.handling==='supplier')return outcome==='unavailable'?'Fournisseur sans solution':'En attente du fournisseur';
+    return r.status==='new'?'À traiter':'En cours';
+  }
+  const day=v=>new Date(v).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   async function mount({root,marketCode=null,hub=false}={}){
     if(!root||(!hub&&!marketCode))return;
     const base=hub?'/api/hub/client-requests':'/api/markets/'+encodeURIComponent(marketCode)+'/client-requests';
     const detailPath=ref=>base+'/'+encodeURIComponent(ref);
     const section=node('section',null,'kmc-section kmc-client-requests');
     section.dataset.clientRequests=hub?'hub':'market';
-    let selected=null,generation=0,busy=false,timer=null;
-    const heading=node('h2',hub?'Demandes partagées avec le Hub':'Demandes clients — On Demand');
-    const list=node('div',null,'kmc-client-requests-list');
-    const detail=node('div',null,'kmc-client-requests-detail');
+    let selected=null,generation=0,busy=false,timer=null,rows=[],oldest=null,filter='all';
+    const head=node('div',null,'kmc-cr-head'),board=node('div',null,'kmc-cr-board'),side=node('div',null,'kmc-cr-side');
+    const list=node('div',null,'kmc-client-requests-list'),detail=node('div',null,'kmc-client-requests-detail');
     const note=node('p',null,'kmc-workspace-note');note.setAttribute('role','status');
-    const refresh=button('Actualiser',()=>loadList());
-    section.append(heading,refresh,list,detail,note);
+    head.append(node('h2',hub?'Demandes partagées avec le Hub':'Demandes clientes'),button('Actualiser',()=>loadList()));
+    const search=entry('search',{placeholder:'Rechercher une demande'});search.setAttribute('aria-label','Rechercher une demande');search.addEventListener('input',drawList);
+    const filters=node('div',null,'kmc-cr-filters');
+    for(const [key,label] of [['all','Toutes'],['new','À traiter'],['in_progress','En cours']]){const b=button(label,()=>{filter=key;for(const x of filters.children)x.setAttribute('aria-pressed',String(x===b));drawList()});b.setAttribute('aria-pressed',String(key==='all'));filters.append(b)}
+    side.append(search,filters,list);detail.append(node('p','Choisissez une demande.','kmc-workspace-empty'));board.append(side,detail);section.append(head,board,note);
     const clearDetail=()=>{generation++;selected=null;detail.replaceChildren();if(timer)clearInterval(timer);timer=null};
     const alive=g=>root.isConnected&&generation===g;
-    let oldest=null;
+    function drawList(){
+      const term=search.value.trim().toLowerCase();list.replaceChildren();
+      const shown=rows.filter(r=>(filter==='all'||r.status===filter)&&(r.reference+' '+(r.preview||'')).toLowerCase().includes(term));
+      if(!shown.length)list.append(node('p',hub?'Aucune demande partagée.':rows.length?'Aucune demande ne correspond.':'Aucune demande cliente.'));
+      for(const r of shown){const b=node('button',null,'kmc-cr-row');b.type='button';b.dataset.requestRef=r.reference;b.setAttribute('aria-current',String(r.reference===selected));
+        b.append(node('strong',r.preview||'Demande en photo'),node('small',r.reference.slice(0,10)+' · '+day(r.created_at)),node('span',stage(r),'kmc-cr-state'));b.addEventListener('click',()=>open(r.reference));list.append(b)}
+      if(rows.length&&rows.length%50===0)list.append(button('Demandes précédentes',()=>loadList(true)));
+    }
     async function loadList(append=false){
       try{
         const data=await request(base+(append&&oldest?'?before='+encodeURIComponent(oldest):''));
         if(!root.isConnected)return;
         if(!section.isConnected)root.append(section);
-        const rows=data.requests||[];
-        if(!append)list.replaceChildren();
-        list.querySelector('[data-more]')?.remove();
-        if(!rows.length&&!append)list.append(node('p',hub?'Aucune demande partagée.':'Aucune demande client.'));
-        for(const r of rows){
-          const b=button((MOTIFS[r.motif]||r.motif)+' · '+(STATUS[r.status]||r.status)+' · '+r.reference.slice(0,10),()=>open(r.reference));b.dataset.requestRef=r.reference;list.append(b)
-        }
-        oldest=rows.at(-1)?.reference||null;
-        if(rows.length===50){const more=button('Demandes précédentes',()=>loadList(true));more.dataset.more='1';list.append(more)}
-        note.textContent='';
+        rows=append?rows.concat(data.requests||[]):data.requests||[];oldest=rows.at(-1)?.reference||null;drawList();note.textContent='';
       }catch(err){if(!root.isConnected)return;if(err.status===403){clearDetail();section.remove();return}if(!section.isConnected)root.append(section);note.textContent=err.message}
     }
     function renderMessages(log,ref,messages,channel,prepend=false){
-      const fragment=global.document.createDocumentFragment();
+      const fragment=doc().createDocumentFragment();
       for(const m of messages){
-        if(m.visibility!==channel)continue;
-        const row=node('article',null,'kmc-client-request-message'+(m.author_side==='staff'?' is-staff':''));
+        // Les étapes internes se lisent dans le fil ; les notes internes restent dans leur onglet.
+        const step=!hub&&channel==='client'&&m.event_type!=='message';
+        if(m.visibility!==channel&&!step)continue;
+        const row=node('article',null,'kmc-client-request-message'+(m.event_type!=='message'?' is-event':m.author_side==='staff'?' is-staff':''));
         row.dataset.messageId=m.id;
-        row.append(node('small',m.author_side==='client'?'Client':m.event_type==='message'?'Personnel':'Événement interne'));
-        if(m.event_type!=='message')row.append(node('strong',EVENTS[m.event_type]||'Événement'));
+        row.append(node('small',(m.event_type!=='message'?'Interne · '+(EVENTS[m.event_type]||'Événement'):m.author_side==='client'?'Client':'Komerce')+' · '+day(m.created_at)));
         if(m.body)row.append(node('p',m.body));
-        for(const a of m.attachments||[]){const img=node('img');img.src=detailPath(ref)+'/attachments/'+encodeURIComponent(a.id);img.alt='Photo jointe';img.loading='lazy';row.append(img)}
+        if(m.attachments?.length){const g=node('div',null,'kmc-cr-photos');for(const a of m.attachments)g.append(photo(detailPath(ref)+'/attachments/'+encodeURIComponent(a.id)));row.append(g)}
         fragment.append(row);
       }
       if(prepend)log.prepend(fragment);else{log.replaceChildren(fragment);log.scrollTop=log.scrollHeight}
     }
     async function open(ref){
-      clearDetail();selected=ref;const g=generation;
-      const title=node('h3','Dossier '+ref.slice(0,10)),status=node('p');
-      const actions=node('div',null,'kmc-client-request-actions'),tabs=node('div',null,'kmc-client-request-actions');
+      clearDetail();selected=ref;drawList();const g=generation;
+      const title=node('h3'),status=node('span',null,'kmc-cr-state'),actions=node('div',null,'kmc-client-request-actions'),gate=node('div',null,'kmc-cr-gate'),tabs=node('div',null,'kmc-cr-filters');
+      const top=node('div',null,'kmc-cr-top');top.append(title,status,actions);
       const log=node('div',null,'kmc-client-request-thread');log.setAttribute('role','log');
-      const composer=node('form',null,'kmc-client-request-compose');
-      const input=node('textarea');input.rows=2;input.maxLength=2000;input.placeholder='Votre message';input.setAttribute('aria-label','Votre message');
-      const files=node('input');files.type='file';files.accept='image/jpeg,image/png,image/webp';files.multiple=true;files.setAttribute('aria-label','Photos privées');
-      const send=node('button','Envoyer','kmc-workspace-action');send.type='submit';composer.append(input,files,send);
-      let channel=hub?'internal':'client',data=null,last='',loading=false,older=false,cursor=null;
       const msg=node('p',null,'kmc-workspace-note');msg.setAttribute('role','status');
-      const earlier=button('Messages précédents',async()=>{if(!cursor)return;try{const page=await request(detailPath(ref)+'?before='+encodeURIComponent(cursor));if(alive(g)){const rows=page.messages||[];cursor=rows[0]?.id||null;earlier.disabled=rows.length<100;older=true;renderMessages(log,ref,rows,channel,true)}}catch(err){msg.textContent=err.message}});
-      detail.replaceChildren(title,status,actions,tabs,earlier,log,composer,msg);
+      const composer=node('form',null,'kmc-client-request-compose'),input=entry('area',{rows:2,maxLength:2000});
+      const pick=picker(t=>{msg.textContent=t}),send=node('button','Envoyer','kmc-workspace-action');send.type='submit';composer.append(input,pick.box,send);
+      let channel=hub?'internal':'client',data=null,last='',loading=false,older=false,cursor=null;
+      const earlier=button('Messages précédents',async()=>{if(!cursor)return;try{const page=await request(detailPath(ref)+'?before='+encodeURIComponent(cursor));if(alive(g)){const more=page.messages||[];cursor=more[0]?.id||null;earlier.hidden=more.length<100;older=true;renderMessages(log,ref,more,channel,true)}}catch(err){msg.textContent=err.message}});
+      detail.replaceChildren(top,gate,tabs,earlier,log,composer,msg);
+      const act=async(suffix,method,body)=>{data=await request(detailPath(ref)+suffix,method,body);if(alive(g)){paint(true);await loadList()}};
+      async function mutate(suffix,method,body){if(busy)return;busy=true;try{await request(detailPath(ref)+suffix,method,body);if(alive(g)){await load(true);await loadList()}}catch(err){if(alive(g))msg.textContent=err.message}finally{busy=false}}
+      async function step(suffix,body){if(busy)return;busy=true;msg.textContent='';try{await act(suffix,'POST',body)}catch(err){if(alive(g))msg.textContent=err.message}finally{busy=false}}
+      async function forward(){
+        let options;try{options=(await request('/api/markets/'+encodeURIComponent(marketCode)+'/client-request-suppliers')).suppliers}catch(err){msg.textContent=err.message;return}
+        if(!options.length){msg.textContent='Aucun fournisseur actif pour ce marché. Ajoutez-en un dans Fournisseurs.';return}
+        const supplier=choice(options.map(s=>[s.id,s.name]),'Choisir un fournisseur'),via=choice(CHANNELS,'Choisir un canal'),text=entry('area',{rows:4,maxLength:1800});
+        const mine=(data.messages||[]).filter(m=>m.author_side==='client');
+        text.value=mine.map(m=>m.body).filter(b=>b&&b!=='Je souhaite être rappelé.').join('\n');
+        const photos=node('div',null,'kmc-cr-photos'),urls=mine.flatMap(m=>m.attachments||[]).map(a=>detailPath(ref)+'/attachments/'+encodeURIComponent(a.id));photos.append(...urls.map(photo));
+        const tools=node('div',null,'kmc-client-request-actions');
+        const save=button('Enregistrer les photos',()=>urls.forEach((u,i)=>{const a=node('a');a.href=u;a.download='demande-'+ref.slice(2,10)+'-'+(i+1);doc().body.append(a);a.click();a.remove()}));save.disabled=!urls.length;
+        const wa=button('Ouvrir WhatsApp',()=>{const phone=String(options.find(s=>s.id===supplier.value)?.phone||'').replace(/\D/g,'');if(!phone){box.say('Ce fournisseur n’a pas de numéro enregistré.');return}global.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text.value),'_blank','noopener')});
+        tools.append(button('Copier le texte',async()=>{try{await global.navigator.clipboard.writeText(text.value);box.say('Texte copié.')}catch{box.say('Copie impossible : sélectionnez le texte.')}}),save,wa);
+        const box=modal('Transmettre au fournisseur',[field('Fournisseur',supplier),field('Canal utilisé',via),field('Texte à transmettre',text),photos,tools,node('p','Envoyez le texte et les photos par votre canal, puis confirmez ici. Komerce n’envoie rien à votre place. Retirez toute donnée personnelle.','kmc-workspace-note')],'C’est transmis',()=>{if(!supplier.value||!via.value)throw Error('Choisissez le fournisseur et le canal.');return act('/forward','POST',{supplier_id:supplier.value,channel:via.value,text:text.value})});
+      }
+      function answer(){
+        const manual=data.request.handling==='manual',outcome=choice(OUTCOMES),label=entry('text',{maxLength:300,placeholder:'Article, modèle, référence'});
+        const cost=entry('number',{min:'0.01',step:'0.01'}),currency=choice(CURRENCIES.map(c=>[c,c])),weight=entry('number',{min:'0.001',step:'0.001'}),delay=entry('number',{min:'1',step:'1'}),valid=entry('number',{min:'1',step:'1'}),safety=choice([['no','Non'],['yes','Oui']],'Choisir'),words=entry('area',{rows:2,maxLength:1200});
+        const pics=picker(t=>box.say(t)),line=node('div',null,'kmc-cr-line'),line2=node('div',null,'kmc-cr-line'),full=node('div',null,'kmc-cr-full');
+        line.append(field('Coût fournisseur',cost),field('Monnaie',currency),field('Poids (kg)',weight));line2.append(field('Délai (jours)',delay),field('Offre tenue (jours)',valid),field('Touche à la sécurité ?',safety));
+        full.append(field('Article confirmé',label),pics.box,line,line2);
+        outcome.addEventListener('change',()=>{full.hidden=outcome.value!=='confirmed'});
+        const box=modal(manual?'Article trouvé':'Réponse du fournisseur',[...(manual?[]:[field('Réponse',outcome)]),full,field('Ses mots, ses conditions',words)],'Enregistrer',()=>{
+          const b=new global.FormData(),put=(k,v)=>b.append(k,v);put('outcome',outcome.value);put('note',words.value);
+          if(outcome.value==='confirmed'){for(const [k,v] of [['item_label',label],['cost_amount',cost],['cost_currency',currency],['weight_kg',weight],['delay_days',delay],['valid_days',valid],['safety_critical',safety]])put(k,v.value);for(const f of pics.files())b.append('photos',f)}
+          return act('/supplier-reply','POST',b)});
+      }
       function paint(force=false){
-        const r=data.request;const canWrite=hub||r.can_handle===true;
-        status.textContent=(MOTIFS[r.motif]||r.motif)+' · '+(STATUS[r.status]||r.status);
-        actions.replaceChildren();
+        const r=data.request,canWrite=hub||r.can_handle===true,openCase=r.status!=='closed';
+        title.textContent='Demande '+ref.slice(0,10);status.textContent=stage(r);
+        actions.replaceChildren();gate.replaceChildren();gate.hidden=true;
         if(!hub&&canWrite){
-          if(/^\+[0-9]{8,15}$/.test(r.callback_phone||'')){const a=node('a','Rappeler le client','kmc-workspace-action is-secondary');a.href='tel:'+r.callback_phone;actions.append(a)}
-          if(r.status!=='closed'){
-            if(r.status==='new')actions.append(button('Prendre en charge',()=>mutate('/reopen','POST',{})));
-            actions.append(button(r.hub_shared?'Révoquer le partage Hub':'Partager avec le Hub',()=>mutate('/hub-share',r.hub_shared?'DELETE':'POST',{})));
-            const reason=node('input');reason.placeholder='Motif de clôture';reason.maxLength=2000;reason.setAttribute('aria-label','Motif de clôture');
-            actions.append(reason,button('Clôturer',()=>{if(!reason.value.trim()){msg.textContent='Précisez le motif de clôture.';return}mutate('/close','POST',{reason:reason.value})}));
-          }else{
-            if(r.hub_shared)actions.append(button('Révoquer le partage Hub',()=>mutate('/hub-share','DELETE',{})));
-            actions.append(button('Rouvrir',()=>mutate('/reopen','POST',{})));
+          if(openCase){
+            const waiting=r.handling==='supplier'&&r.consultation&&!r.consultation.outcome,ready=r.qualification==='sufficient';
+            if(waiting||r.handling==='manual')actions.append(button(waiting?'Noter sa réponse':'Article trouvé',answer,true));
+            const go=button(r.handling==='supplier'?'Retransmettre':'Transmettre au fournisseur',()=>{if(!ready){msg.textContent='Dites d’abord si les éléments sont suffisants.';return}void forward()},ready&&!waiting&&r.handling!=='manual'&&r.consultation?.outcome!=='confirmed');actions.append(go);
+            if(r.handling!=='manual')actions.append(button('Traiter moi-même',()=>step('/take',{})));
+            gate.hidden=false;gate.append(node('strong','Éléments suffisants pour traiter la demande ?'));
+            for(const [v,t] of [['sufficient','Suffisants'],['more','Demander un complément']]){const b=button(t,async()=>{await step('/qualification',{value:v});if(v==='more'&&alive(g)){channel='client';paint(true);input.focus()}});b.setAttribute('aria-pressed',String(r.qualification===v));gate.append(b)}
           }
+          if(/^\+[0-9]{8,15}$/.test(r.callback_phone||'')){const a=node('a','Rappeler le client','kmc-workspace-action is-secondary');a.href='tel:'+r.callback_phone;actions.append(a)}
+          const more=node('details',null,'kmc-cr-more');more.append(node('summary','Plus'));
+          if(openCase||r.hub_shared)more.append(button(r.hub_shared?'Révoquer le partage Hub':'Partager avec le Hub',()=>mutate('/hub-share',r.hub_shared?'DELETE':'POST',{})));
+          if(openCase){const reason=entry('text',{placeholder:'Motif de clôture',maxLength:2000});reason.setAttribute('aria-label','Motif de clôture');more.append(reason,button('Clôturer',()=>{if(!reason.value.trim()){msg.textContent='Précisez le motif de clôture.';return}mutate('/close','POST',{reason:reason.value})}))}
+          else more.append(button('Rouvrir',()=>mutate('/reopen','POST',{})));
+          actions.append(more);
         }
         composer.hidden=!canWrite||r.status==='closed';
         tabs.replaceChildren();
-        if(!hub)for(const [v,label] of [['client','Conversation client'],['internal','Échanges internes']]){const b=button(label,()=>{channel=v;older=false;paint(true)});b.setAttribute('aria-pressed',String(channel===v));tabs.append(b)}
+        if(!hub)for(const [v,t] of [['client','Conversation'],['internal','Notes internes']]){const b=button(t,()=>{channel=v;older=false;paint(true)});b.setAttribute('aria-pressed',String(channel===v));tabs.append(b)}
         else tabs.append(node('small','Canal interne uniquement. Aucun accès aux messages, photos ou coordonnées du client.'));
-        const rows=data.messages||[];
-        const signature=JSON.stringify([channel,rows.map(m=>[m.id,m.attachments?.map(a=>a.id)])]);
-        if(force||signature!==last){if(!older||force){renderMessages(log,ref,rows,channel);cursor=rows[0]?.id||null;earlier.disabled=rows.length<100;older=false}else{const known=new Set([...log.children].map(e=>e.dataset.messageId));const temp=node('div');renderMessages(temp,ref,rows.filter(m=>!known.has(m.id)),channel);log.append(...temp.children)}last=signature}
+        const toClient=channel==='client';input.placeholder=toClient?'Votre réponse au client…':'Note interne, invisible du client…';input.setAttribute('aria-label',toClient?'Réponse au client':'Note interne');composer.classList.toggle('is-internal',!toClient);
+        const messages=data.messages||[],signature=JSON.stringify([channel,messages.map(m=>[m.id,m.attachments?.map(a=>a.id)])]);
+        if(force||signature!==last){if(!older||force){renderMessages(log,ref,messages,channel);cursor=messages[0]?.id||null;earlier.hidden=messages.length<100;older=false}else{const known=new Set([...log.children].map(e=>e.dataset.messageId));const temp=node('div');renderMessages(temp,ref,messages.filter(m=>!known.has(m.id)),channel);log.append(...temp.children)}last=signature}
       }
       async function load(force=false){
         if(loading)return;loading=true;
-        try{const result=await request(detailPath(ref));if(!alive(g))return;const old=data;data=result;const changed=!old||JSON.stringify(old.request)!==JSON.stringify(data.request)||JSON.stringify(old.messages)!==JSON.stringify(data.messages);if(force||changed)paint(force);msg.textContent=''}
-        catch(err){if(alive(g)){msg.textContent=err.message;if([401,403,404].includes(err.status)){if(timer)clearInterval(timer);timer=null;actions.replaceChildren();tabs.replaceChildren();log.replaceChildren();composer.hidden=true;earlier.disabled=true}}}finally{loading=false}
+        try{const result=await request(detailPath(ref));if(!alive(g))return;const old=data;data=result;const changed=!old||JSON.stringify(old)!==JSON.stringify(data);if(force||changed)paint(force);if(force)msg.textContent=''}
+        catch(err){if(alive(g)){msg.textContent=err.message;if([401,403,404].includes(err.status)){if(timer)clearInterval(timer);timer=null;for(const e of [actions,gate,tabs,log])e.replaceChildren();composer.hidden=true;earlier.hidden=true}}}finally{loading=false}
       }
-      async function mutate(suffix,method,body){
-        if(busy)return;busy=true;try{await request(detailPath(ref)+suffix,method,body);if(alive(g)){await load(true);await loadList()}}catch(err){if(alive(g))msg.textContent=err.message}finally{busy=false}
-      }
-      composer.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const photos=[...files.files];if(!input.value.trim()&&!photos.length){msg.textContent='Écrivez un message ou ajoutez une photo.';return}if(photos.length>3||photos.some(f=>f.size>5*1024*1024)){msg.textContent='Maximum 3 photos de 5 Mo.';return}
+      composer.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const photos=pick.files();if(!input.value.trim()&&!photos.length){msg.textContent='Écrivez un message ou ajoutez une photo.';return}
         const body=new global.FormData();body.append('body',input.value);body.append('visibility',channel);for(const file of photos)body.append('photos',file);
-        busy=true;send.disabled=true;try{await request(detailPath(ref)+'/messages','POST',body);if(alive(g)){input.value='';files.value='';await load(true);await loadList()}}catch(err){if(alive(g))msg.textContent=err.message}finally{busy=false;send.disabled=false}
+        busy=true;send.disabled=true;try{await request(detailPath(ref)+'/messages','POST',body);if(alive(g)){input.value='';pick.clear();await load(true);await loadList()}}catch(err){if(alive(g))msg.textContent=err.message}finally{busy=false;send.disabled=false}
       });
-      await load(true);if(alive(g))timer=setInterval(()=>{if(!alive(g)){clearInterval(timer);timer=null;return}if(global.document.visibilityState==='visible'&&!busy)load()},30000);
+      await load(true);if(alive(g))timer=setInterval(()=>{if(!alive(g)){clearInterval(timer);timer=null;return}if(doc().visibilityState==='visible'&&!busy)load()},30000);
     }
     await loadList();
     const requested=new URLSearchParams(global.location.search).get('client_request_ref');

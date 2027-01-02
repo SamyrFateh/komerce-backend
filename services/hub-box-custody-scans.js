@@ -131,7 +131,7 @@ async function confirmBoxScan(market,actor,reference,input={},database=db){
         'SELECT actor_id FROM hub_box_custody_scans WHERE shipment_id=$1 AND box_unit_id=$2 AND event_type=$3',
         [shipment.id,box.id,STEPS[step].prior]);
       if(!prior.length)deny(409,'CUSTODY_PRIOR_SCAN_REQUIRED','Confirmation précédente de la COMBOX manquante');
-      if(step==='CARRIER_ACCEPTED'&&String(prior[0].actor_id)===String(actor.id))
+      if(step==='CARRIER_ACCEPTED'&&String(prior[0].actor_id)===String(actor.id)&&!(await require('./market-team-mode-service').isSolo(q,market.id)))
         deny(409,'CUSTODY_DUAL_ACTOR_REQUIRED','Remise Hub et acceptation transitaire doivent être confirmées par deux acteurs distincts');
     }
     const transport=step==='CARRIER_DEPARTED'?await departureEvidence(q,shipment,input):null;

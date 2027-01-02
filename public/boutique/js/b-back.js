@@ -32,6 +32,8 @@ const LAYERS = [
     dom.searchInput.blur();
   } },
   { id: 'tab', external: true, isOpen: () => /\bk-view-(?!shop\b)/.test(document.body.className) },
+  // Mon Komerce sur téléphone : « Mon compte » ramène d'abord à « Mes demandes ».
+  { id: 'account-space', isOpen: () => Boolean($('.k-komerce-view.show[data-space="account"]')) && document.body.classList.contains('k-kmc-account'), close: () => press('[data-kmc-space="requests"]') },
   { id: 'product', external: true, isOpen: () => Boolean(dom.modalOverlay?.classList.contains('open')) },
   { id: 'size-guide', isOpen: () => Boolean($('.k-sg-overlay.is-open')), close: () => press('.k-sg-close') },
   { id: 'cart', isOpen: () => Boolean(dom.cartDrawer?.classList.contains('open')), close: () => press('#k-cart-close') },
@@ -40,6 +42,7 @@ const LAYERS = [
   { id: 'order', isOpen: () => Boolean(dom.orderModal?.classList.contains('open')), close: () => press('.ck-modal-back-btn--header', '#k-order-close') },
   { id: 'relay', isOpen: () => Boolean($('.ck-relais-overlay.is-open')), close: () => press('.ck-relais-overlay.is-open .ck-relais-sheet-x') },
   { id: 'help', isOpen: () => Boolean($('dialog.k-help[open]')), close: () => $('dialog.k-help[open]').close() },
+  { id: 'kit', isOpen: () => Boolean($('dialog.k-kit-dialog[open]')), close: () => $('dialog.k-kit-dialog[open]').close() },
   { id: 'advisor', isOpen: () => Boolean($('dialog.k-on-demand[open]')), close: () => $('dialog.k-on-demand[open]').close() },
   { id: 'identity', isOpen: () => Boolean($('.k-id-overlay:not(.k-id-overlay--out)')), close: () => press('.k-id-overlay:not(.k-id-overlay--out) .k-id-close') },
 ];

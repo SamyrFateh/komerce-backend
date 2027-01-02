@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-31T08:41:01.068Z",
+  "generatedAt": "2027-01-01T20:17:58.068Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1108,
-    "protected": 1051,
-    "public": 57,
+    "total": 1140,
+    "protected": 1082,
+    "public": 58,
     "unprotected": 0,
     "admin_no_guard": 0,
     "unknown": 0
@@ -196,6 +196,12 @@
       "kind": "EXPECTED_PUBLIC",
       "evidence": "routes/payments-paypal.js; tests/unit/payments-paypal.test.js; features/payments.feature.js",
       "rationale": "Étape PayPal du checkout navigateur ; l’autorité montant/commande est résolue côté serveur, pas depuis le client."
+    },
+    {
+      "key": "GET /api/product-kits/public",
+      "kind": "EXPECTED_PUBLIC",
+      "evidence": "routes/product-kits.js; tests/unit/product-kits.test.js",
+      "rationale": "Assemblages autour d’un article public : seuls des produits déjà visibles en boutique, au prix local, sans auteur, client ni nombre de commandes."
     },
     {
       "key": "GET /api/products/{id}/detail",
@@ -1482,6 +1488,13 @@
       ]
     },
     {
+      "key": "PUT /api/admin/markets/{marketCode}/team-mode",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "PUT /api/admin/markets/{marketCode}/transport-sale-rates/{rateKey}",
       "level": "PROTECTED",
       "roles": [
@@ -1497,6 +1510,20 @@
     },
     {
       "key": "GET /api/admin/markets/central-authority",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/solo-operations/review",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/markets/team-modes",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4567,9 +4594,7 @@
       "key": "GET /api/client-requests",
       "level": "PROTECTED",
       "roles": [
-        "client",
-        "admin",
-        "agent_hub"
+        "client"
       ]
     },
     {
@@ -6048,12 +6073,22 @@
       "roles": []
     },
     {
+      "key": "GET /api/markets/{code}/client-request-suppliers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "GET /api/markets/{code}/client-requests/{ref}/attachments/{id}",
       "level": "PROTECTED",
       "roles": []
     },
     {
       "key": "POST /api/markets/{code}/client-requests/{ref}/close",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/forward",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6073,7 +6108,22 @@
       "roles": []
     },
     {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/qualification",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/markets/{code}/client-requests/{ref}/reopen",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/supplier-reply",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/take",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6086,9 +6136,7 @@
       "key": "GET /api/markets/{code}/client-requests",
       "level": "PROTECTED",
       "roles": [
-        "client",
-        "admin",
-        "agent_hub"
+        "client"
       ]
     },
     {
@@ -6709,6 +6757,86 @@
       ]
     },
     {
+      "key": "DELETE /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-kits/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/products",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/public",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits/together",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-kits",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/product-sheet-drafts/{id}/files/{key}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts/{id}/files/{key}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-sheet-drafts/{id}/files/{key}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-sheet-drafts/{id}/video",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/product-sheet-drafts/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-sheet-drafts/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts/destinations",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "GET /api/products/{id}/detail",
       "level": "PUBLIC",
       "roles": []
@@ -7160,6 +7288,65 @@
       ]
     },
     {
+      "key": "POST /api/refund-desk/{id}/assign",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/refund-desk/{id}/confirm-send",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/refund-desk/{id}/give",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "POST /api/refund-desk/{id}/prepare-send",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/refund-desk/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/refund-desk/order/{reference}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/refund-desk",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "POST /api/refund-desk",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/relais/{id}",
       "level": "PUBLIC",
       "roles": []
@@ -7239,14 +7426,16 @@
       "key": "POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/confirm",
       "level": "PROTECTED",
       "roles": [
-        "agent_relais"
+        "agent_relais",
+        "admin"
       ]
     },
     {
       "key": "POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/start",
       "level": "PROTECTED",
       "roles": [
-        "agent_relais"
+        "agent_relais",
+        "admin"
       ]
     },
     {

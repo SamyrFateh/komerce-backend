@@ -44,7 +44,7 @@ for (const role of ['agent_relais', 'finance', 'market_operator', 'admin']) {
       if (path === base) {
         reads++;
         return route.fulfill({ json: { scope: { code: 'KM', relay_scoped: agent }, deposits: [],
-          custody: { transfers: agent && !proof ? [] : [deposit], holders: [],
+          custody: { transfers: agent && !proof ? [] : [deposit], holders: agent ? [{ holder_id: actor, full_name: 'Agent', balance_kmf: 500 }] : [],
             recipients: agent ? [{ user_id: actionId, full_name: 'Collecteur habilité' }] : [], destinations: [] } } });
       }
       if (path === base + '/custody/actions') return route.fulfill({ json: {
@@ -82,11 +82,8 @@ for (const role of ['agent_relais', 'finance', 'market_operator', 'admin']) {
       return route.abort();
     });
 
-    const prompts = agent ? ['1', 'KMF', '500', 'BORD-1', ''] : receiving ? ['500', 'PREUVE-1'] : ['500'];
-    page.on('dialog', async dialog => {
-      if (dialog.type() === 'prompt') await dialog.accept(prompts.shift());
-      else await dialog.accept();
-    });
+    // Aucun geste d'argent ne passe par une fenêtre du navigateur.
+    const dialogs = []; page.on('dialog', async dialog => { dialogs.push(dialog.message()); await dialog.dismiss(); });
     await page.goto('https://cash-r4.test/admin#cash');
     const cash = page.locator('[data-v44-custody]');
     await expect(cash).toBeVisible();
@@ -96,6 +93,8 @@ for (const role of ['agent_relais', 'finance', 'market_operator', 'admin']) {
       await expect(action('create-cash-deposit')).toBeVisible();
       await expect(action('record-custody-receipt')).toHaveCount(0);
       await expect(action('control-final-reception')).toHaveCount(0);
+      const card = cash.locator('.kmc-cash-gesture');
+      await card.getByLabel('Somme remise (KMF)').fill('500'); await card.getByLabel('N° du reçu ou du bordereau (facultatif)').fill('BORD-1');
       await action('create-cash-deposit').click();
       await expect(cash.locator('[data-workspace-feedback]')).toContainText('Remise annoncée');
       expect(writes).toHaveLength(1);
@@ -109,6 +108,7 @@ for (const role of ['agent_relais', 'finance', 'market_operator', 'admin']) {
     }
     await expect(action('create-cash-deposit')).toHaveCount(0);
     await expect(action(receiving ? 'control-final-reception' : 'record-custody-receipt')).toHaveCount(0);
+    if (receiving) await cash.getByLabel('N° du bordereau ou de la transaction').fill('PREUVE-1');
     await action(receiving ? 'record-custody-receipt' : 'control-final-reception').click();
     await expect(cash.locator('[data-workspace-feedback]')).toContainText(
       receiving ? 'Réception enregistrée.' : 'Réception finale contrôlée');
@@ -118,6 +118,6 @@ for (const role of ['agent_relais', 'finance', 'market_operator', 'admin']) {
       body: receiving ? { outcome: 'received', received_amount: 500, proof_ref: 'PREUVE-1' } : { controlled_kmf: 500 },
     });
     expect(proofReads).toBe(1);
-    expect(reads).toBeGreaterThan(1);
+    expect(reads).toBeGreaterThan(1); expect(dialogs).toEqual([]);
   });
 }

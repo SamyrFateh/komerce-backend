@@ -68,19 +68,43 @@
     }
     const nativeRelayPage = relayPage;
     let savSlot = null, savWritePending = false;
-    // V44_RELAY_ORDER_LEASE_V1: explicit take/release, per-order and per-post.
+    // V44_RELAY_ORDER_LEASE_V2 : la réservation se prend et se rend autour du geste, sans bouton. Seule l'occupation par quelqu'un d'autre se voit.
     const orderLeaseToken=crypto.randomUUID();
-    let orderHeld=null,orderBusy=false;const orderViews=new Set();
-    const orderKey=(kind,ref)=>kind+':'+ref;
-    function orderEndpoint(kind,ref){return '/api/relay/task-leases/'+encodeURIComponent(kind)+'/'+encodeURIComponent(ref);}
-    async function orderLeaseCall(kind,ref,operation){const headers={'Accept':'application/json','X-Hub-Task-Session':orderLeaseToken};const opts={credentials:'same-origin',headers};if(operation){opts.method='POST';headers['Content-Type']='application/json';opts.body=JSON.stringify({operation});}const r=await fetch(orderEndpoint(kind,ref),opts);if(!r.ok)throw Error('Réservation indisponible ('+r.status+').');return r.json();}
-    function orderOwn(v){return v.known&&v.row?.mine===true&&Date.parse(v.row.expires_at)>Date.now()&&orderHeld===orderKey(v.kind,v.ref);}
-    function paintOrder(v){if(!v.bar.isConnected)return;const own=orderOwn(v),other=v.known&&v.row&&Date.parse(v.row.expires_at)>Date.now()&&!v.row.mine;v.bar.dataset.mine=String(own);v.bar.dataset.occupied=String(Boolean(own||other));v.status.textContent=v.error||(!v.known?'Vérification…':own?'Pris en charge par vous':other?'Pris en charge par '+v.row.owner:orderHeld?'Libérez le dossier en cours.':'Disponible · consultation libre');v.claim.hidden=own||Boolean(other);v.claim.disabled=orderBusy||v.pending||!v.known||Boolean(other)||Boolean(orderHeld&&orderHeld!==orderKey(v.kind,v.ref));v.release.hidden=!own;v.release.disabled=orderBusy||v.pending||!own;for(const b of v.controls()){if(!b)continue;if(!own){if(!b.hasAttribute('data-v44-order-blocked')){b.dataset.v44OrderBase=String(b.disabled);b.dataset.v44OrderBlocked='true';}b.disabled=true;}else if(b.hasAttribute('data-v44-order-blocked')){b.disabled=b.dataset.v44OrderBase==='true';delete b.dataset.v44OrderBase;delete b.dataset.v44OrderBlocked;}}}
-    async function refreshOrder(v,operation){if(!v.bar.isConnected||orderBusy||v.pending)return;v.pending=true;v.error='';if(operation)orderBusy=true;paintOrder(v);try{const key=orderKey(v.kind,v.ref);if(operation==='claim'){if(orderHeld&&orderHeld!==key)throw Error('Libérez le dossier en cours.');await orderLeaseCall(v.kind,v.ref,'claim');orderHeld=key;v.renewed=Date.now();}else if(operation==='release'){await orderLeaseCall(v.kind,v.ref,'release');if(orderHeld===key)orderHeld=null;}else if(orderOwn(v)&&Date.now()-v.renewed>30000){await orderLeaseCall(v.kind,v.ref,'renew');v.renewed=Date.now();}const data=await orderLeaseCall(v.kind,v.ref);v.known=true;v.row=data.lease||null;if(orderHeld===key&&!v.row?.mine)orderHeld=null;}catch(e){v.known=false;v.error=e.message;}finally{v.pending=false;if(operation)orderBusy=false;for(const item of orderViews)paintOrder(item);}}
-    function mountOrderLease(host,kind,ref,controls){if(!host||!ref)return null;const prev=[...orderViews].find(v=>v.host===host&&v.kind===kind);if(prev?.ref===ref&&prev.bar.isConnected){paintOrder(prev);return prev;}if(prev){if(orderHeld===orderKey(prev.kind,prev.ref)&&prev.ref!==ref){prev.status.textContent='Libérez le dossier en cours.';return prev;}prev.bar.remove();orderViews.delete(prev);}const bar=document.createElement('div');bar.className='panel';bar.dataset.v44RelayOrderLease=kind;const status=document.createElement('p');status.setAttribute('role','status');const claim=document.createElement('button'),release=document.createElement('button');for(const b of [claim,release]){b.type='button';b.className='btn';}claim.dataset.v44OrderClaim='true';release.dataset.v44OrderRelease='true';claim.textContent='Prendre en charge';release.textContent='Libérer';bar.append(status,claim,release);host.prepend(bar);const v={host,bar,status,claim,release,kind,ref,controls,known:false,row:null,renewed:0};orderViews.add(v);claim.onclick=()=>void refreshOrder(v,'claim');release.onclick=()=>void refreshOrder(v,'release');paintOrder(v);void refreshOrder(v);return v;}
-    function orderLeaseView(kind,ref){return [...orderViews].find(v=>v.kind===kind&&v.ref===ref&&v.bar.isConnected);}
-    async function orderLeaseSend(kind,ref,send,url,options){const v=orderLeaseView(kind,ref);if(!v||!orderOwn(v)||orderBusy)throw Error('Prenez en charge ce dossier.');const headers=new Headers(options.headers);headers.set('X-Hub-Task-Session',orderLeaseToken);orderBusy=true;try{const r=await send(url,{...options,headers});if(r.ok){try{await orderLeaseCall(kind,ref,'release');orderHeld=null;v.row=null;}catch{v.known=false;v.error='Enregistré ; libération à confirmer.';}}return r;}finally{orderBusy=false;paintOrder(v);void refreshOrder(v);}}
-    setInterval(()=>{for(const v of orderViews){if(!v.bar.isConnected){orderViews.delete(v);continue;}paintOrder(v);void refreshOrder(v);}},3000);
+    let orderBusy=false;const orderViews=new Set();
+    async function orderLeaseCall(kind,ref,operation){
+      const headers={'Accept':'application/json','X-Hub-Task-Session':orderLeaseToken},opts={credentials:'same-origin',headers};
+      if(operation){opts.method='POST';headers['Content-Type']='application/json';opts.body=JSON.stringify({operation});}
+      const r=await fetch('/api/relay/task-leases/'+encodeURIComponent(kind)+'/'+encodeURIComponent(ref),opts);
+      if(!r.ok)throw Error(r.status===409?'Quelqu’un traite déjà ce dossier.':'Dossier momentanément indisponible. Réessayez.');
+      return r.json();
+    }
+    function paintOrder(v){
+      if(!v.bar.isConnected)return;
+      const other=v.row&&v.row.mine!==true&&Date.parse(v.row.expires_at)>Date.now();
+      v.bar.hidden=!other;v.bar.textContent=other?v.row.owner+' traite déjà ce dossier.':'';
+      for(const b of v.controls()){if(!b)continue;
+        if(other&&!b.hasAttribute('data-v44-order-blocked')){b.dataset.v44OrderBlocked=String(b.disabled);b.disabled=true;}
+        else if(!other&&b.hasAttribute('data-v44-order-blocked')){b.disabled=b.dataset.v44OrderBlocked==='true';delete b.dataset.v44OrderBlocked;}}
+    }
+    async function refreshOrder(v){if(!v.bar.isConnected||orderBusy||v.pending)return;v.pending=true;try{v.row=(await orderLeaseCall(v.kind,v.ref)).lease||null;}catch{v.row=null;}finally{v.pending=false;paintOrder(v);}}
+    function mountOrderLease(host,kind,ref,controls){
+      if(!host||!ref)return null;
+      const prev=[...orderViews].find(v=>v.host===host&&v.kind===kind);
+      if(prev?.ref===ref&&prev.bar.isConnected){paintOrder(prev);return prev;}
+      if(prev){prev.bar.remove();orderViews.delete(prev);}
+      const bar=document.createElement('p');bar.hidden=true;bar.dataset.v44RelayOrderLease=kind;bar.setAttribute('role','status');host.prepend(bar);
+      const v={host,bar,kind,ref,controls,row:null};orderViews.add(v);void refreshOrder(v);return v;
+    }
+    async function orderLeaseSend(kind,ref,send,url,options){
+      if(orderBusy)throw Error('Un envoi est déjà en cours.');
+      orderBusy=true;
+      try{
+        await orderLeaseCall(kind,ref,'claim');
+        const headers=new Headers(options.headers);headers.set('X-Hub-Task-Session',orderLeaseToken);
+        try{return await send(url,{...options,headers});}finally{await orderLeaseCall(kind,ref,'release').catch(()=>{});}
+      }finally{orderBusy=false;for(const v of orderViews)void refreshOrder(v);}
+    }
+    setInterval(()=>{for(const v of orderViews){if(!v.bar.isConnected)orderViews.delete(v);else void refreshOrder(v);}},10000);
 
     relayPage = () => S.relayTab === 'tracking'
       ? v43Nav() + '<section class="card" data-v44-relay-tracking></section>'
@@ -97,7 +121,7 @@
       const refundLink=document.createElement('a');
       refundLink.href='/g8-remboursements.html';refundLink.target='_top';
       refundLink.className='kmc-link-primary';refundLink.dataset.g8RefundLink='true';
-      refundLink.textContent='Remboursements espèces autorisés';
+      refundLink.textContent='Rendre l’argent d’un remboursement';
       refundLink.addEventListener('click',event=>{if(savWritePending){event.preventDefault();tell('Terminez le geste SAV en cours.',true);}});
       const actions=document.createElement('div');actions.className='v44-sav-actions';actions.append(refundLink);
       const returnHost=document.createElement('div');slot.append(actions,returnHost);
@@ -127,7 +151,7 @@
     }
     let trackingSlot=null, trackingRevision=0, openingOperation=false, historyReference='';
     // Parent navigation may not abandon a physical control or an in-flight writer.
-    window.KomerceV44RelayCanLeave=()=>!orderHeld&&!orderBusy&&!session.active()&&!state._relay.receiptDraft&&!savWritePending&&!openingOperation&&!window.V43HubGestures.isBusy?.();
+    window.KomerceV44RelayCanLeave=()=>!orderBusy&&!session.active()&&!state._relay.receiptDraft&&!savWritePending&&!openingOperation&&!window.V43HubGestures.isBusy?.();
     // Open a native operational reader, never a transaction. The exact
     // order must still qualify in the fresh, scoped operational projection.
     async function openCounterOrder(reference, expected) {
@@ -376,9 +400,7 @@
       if (tab() !== 'tri' || state._relay.receiptDraft || session.active()) return;
       const rows = state._relay.workspace?.markets[initialMarket]?.localReceiptPending;
       const cards = rows?.map(row => '<article class="relay-order-card" data-v44-local-receipt="' + esc(row.ref) + '"><h3>' + esc(row.ref) + '</h3><p>Articles : ' + esc(row.items ?? 'Non disponible') + '</p>' +
-        '<label><input type="checkbox" data-local-proof> Articles physiquement reçus et contrôlés</label>' +
-        '<label>Référence ou observation <input type="text" maxlength="500" data-local-note></label>' +
-        btn('Attester la réception', 'relay-local-receipt', row.ref, 'good') + '</article>').join('');
+        btn(Number(row.items)>1?'J’ai reçu et contrôlé les '+Number(row.items)+' articles':'J’ai reçu et contrôlé l’article', 'relay-local-receipt', row.ref, 'good') + '</article>').join('');
       const block = status('Réception locale directe', rows == null ? '<p>File serveur non disponible.</p>' : cards || '<p>Aucune commande locale en attente de réception physique.</p>');
       // Une commande qui attend passe avant les KomBox ; une file vide ou illisible reste en bas.
       const first = rows?.length && [...app.querySelectorAll('section.card')].find(node => node.querySelector('.relay-tile'));
@@ -388,21 +410,25 @@
     function drawReceipt() {
       const draft = state._relay.receiptDraft;
       if (!draft || tab() !== 'tri') return;
-      const block = status('Tri physique · ' + esc(draft.box),
-        (window.V44RelayReceiptLease?'<div class="panel" data-v44-relay-receipt-lease><p role="status" data-v44-relay-lease-status>Vérification de la disponibilité…</p><button type="button" class="btn" data-v44-relay-lease-claim disabled>Prendre en charge</button><button type="button" class="btn" data-v44-relay-lease-release hidden>Libérer</button></div>':'')+
-        '<p>' + draft.scans.length + ' / ' + draft.items.reduce((sum, item) => sum + item.expected, 0) + ' scanné(s)</p>' +
+      const expected=draft.items.reduce((sum, item) => sum + item.expected, 0), complete=draft.scans.length===expected;
+      const block = status('Recevoir la KomBox ' + esc(draft.box),
+        (window.V44RelayReceiptLease?'<p role="status" data-v44-relay-receipt-lease hidden></p>':'')+
+        '<p><strong>' + draft.scans.length + ' sur ' + expected + '</strong> article(s) scanné(s)</p>' +
         list(draft.items.map(item => '<span class="v44-sort-letter" aria-label="Lettre de tri">'+esc(typeof item.repere==='string'&&/^[A-Z](?:[A-HJ-NP-Z2-9]{2})?$/.test(item.repere)?item.repere[0]:'—')+'</span> <strong>'+esc(item.product)+'</strong> · '+
           draft.scans.filter(scan => scan.itemId === item.itemId).length + ' / ' + item.expected)) +
-        '<label>Référence de preuve <input id="v43ReceiptProof" value="' + esc(draft.proof) + '"></label>' +
-        '<label><input id="v43ReceiptGap" type="checkbox"' + (draft.gap ? ' checked' : '') + '> Clôturer avec écart (pièce manquante ou KOMBOX vide)</label>' +
-        btn('Confirmer le contrôle de cette KOMBOX', 'relay-finish', draft.box, 'good', !draft.scans.length && !draft.gap) +
-        btn('Quitter le contrôle', 'relay-receipt-cancel'));
+        (complete?'':'<label><input id="v43ReceiptGap" type="checkbox"' + (draft.gap ? ' checked' : '') + '> Il manque quelque chose</label>' +
+        '<label data-v44-receipt-why' + (draft.gap ? '' : ' hidden') + '>Que manque-t-il ? <input id="v43ReceiptProof" maxlength="240" value="' + esc(draft.proof) + '"></label>') +
+        btn(draft.gap&&!complete?'Terminer avec un manque':'C’est reçu', 'relay-finish', draft.box, 'good', !complete && !draft.gap) +
+        btn('Quitter', 'relay-receipt-cancel'));
       // Le contrôle ouvert passe devant la liste des KomBox.
       const before = [...app.querySelectorAll('section.card')].find(node => node.querySelector('.relay-tile'));
       if (before) before.insertAdjacentHTML('beforebegin', block); else app.insertAdjacentHTML('beforeend', block);
-      // KOMBOX vide : l'écart coché suffit, aucun article à scanner.
-      const gapBox = app.querySelector('#v43ReceiptGap'), finish = app.querySelector('[data-do="relay-finish"]');
-      gapBox?.addEventListener?.('change', () => { if (finish) finish.disabled = !draft.scans.length && !gapBox.checked; });
+      // KOMBOX vide ou incomplète : l'écart déclaré, avec son motif, suffit.
+      const gapBox = app.querySelector('#v43ReceiptGap'), finish = app.querySelector('[data-do="relay-finish"]'), why = app.querySelector('[data-v44-receipt-why]');
+      gapBox?.addEventListener?.('change', () => { draft.gap = gapBox.checked; if (why) why.hidden = !gapBox.checked; if (finish) { finish.disabled = !gapBox.checked; finish.textContent = gapBox.checked ? 'Terminer avec un manque' : 'C’est reçu'; } });
+      // Pendant la réception, seule la KomBox ouverte compte : la liste revient après.
+      app.querySelector('[data-do="relay-finish"]')?.closest?.('section')?.setAttribute('data-v44-receipt-card','');
+      if (before?.style) before.style.display = 'none';
       window.V44RelayReceiptLease?.mount(app.querySelector('[data-v44-relay-receipt-lease]'));
     }
 
@@ -489,6 +515,8 @@
       if (physical()) {
         const nav = app.querySelector('.v43-nav');
         const scanner = app.querySelector('.scannerbar');
+        // Ce compteur reste à zéro au relais : le serveur compte, pas lui.
+        const idle = scanner?.querySelector('.scan-last'); if (idle) idle.style.display = 'none';
         if (scanner && nav) (app.querySelector('.km-relais-tabs')||nav).after(scanner);
         app.querySelectorAll('.dispatch-qr,.v38-flow').forEach(node => node.remove());
         app.querySelectorAll('.dispatch-meta p').forEach(node => {
@@ -568,7 +596,12 @@
         history?.addEventListener('click',event=>{const link=event.target.closest('[data-v44-history-reference]');if(!link||!trackingAccess||tab()!=='history')return;historyReference=link.dataset.v44HistoryReference;action('v43-tab','tracking',link);});
       }
       if(tab()==='cash'){
-        const b=app.querySelector('[data-do="v43-confirm-cash"]');if(b){const host=b.parentElement;mountOrderLease(host,'relay_cash',b.dataset.id||v43SelectedOrder,()=>[b]);}
+        const b=app.querySelector('[data-do="v43-confirm-cash"]');if(b){
+          // Le bouton dit la somme comptée : appuyer vaut constat, la case à cocher n'ajoutait rien.
+          const due=orders().find(order=>order.ref===(b.dataset.id||v43SelectedOrder));
+          app.querySelector('#v43CashConfirmed')?.closest('label')?.remove();
+          if(due?.amount?.amount!=null)b.textContent='J’ai reçu et compté '+amountLabel(due.amount);
+          const host=b.parentElement;mountOrderLease(host,'relay_cash',b.dataset.id||v43SelectedOrder,()=>[b]);}
       }
       if (tab() === 'sav') mountSav();
       else savSlot = null;
@@ -582,9 +615,9 @@
     };
 
     window.V44RelayCashLeaseSend=(req,send)=>{const ref=decodeURIComponent(req.url.split('/').slice(-2,-1)[0]||'');return (url,options)=>{if(url!==req.url||req.method!=='POST'||!url.endsWith('/confirm-cash'))throw Error('Action cash hors périmètre.');return orderLeaseSend('relay_cash',ref,send,url,options);};};
+    // À l'ordinateur, la réception s'ouvre douchette prête ; au téléphone, le clavier ne s'impose pas.
+    const readyToScan = id => id === 'tri' && Boolean(window.matchMedia?.('(pointer:fine)').matches);
     action = (name, id, button) => {
-      if(orderHeld&&((['v43-tab','relay-tab'].includes(name)&&id!==tab())||name==='v43-back-client'||name==='v43-cash-open'||name==='v43-order')){tell('Libérez le dossier en cours.',true);return;}
-      if(name==='v43-confirm-cash'&&!orderOwn(orderLeaseView('relay_cash',id)||{})){tell('Prenez en charge cet encaissement.',true);return;}
       // A history snapshot is never an operational authorization. Route
       // any legacy tab intent through the guarded fresh-reader transition.
       if(state._relay.historyOnly&&name==='relay-tab')return action('v43-tab',id,button);
@@ -619,7 +652,7 @@
           if(trackingSlot)trackingSlot.textContent='Lecture du poste opérationnel…';
           trackingSlot=null;
           Promise.resolve(trackingAccess.load(id)).then(()=>{
-            S.relayTab=id;scannerEnabled=false;render();
+            S.relayTab=id;scannerEnabled=readyToScan(id);render();if(scannerEnabled)scannerFocus();
           }).catch(()=>{tell('Lecture du poste impossible. Réessayez.',true);render();})
             .finally(()=>{openingOperation=false;});
           return;
@@ -637,6 +670,7 @@
         scannerFocus();
         return;
       }
+      if (name === 'v43-tab' && readyToScan(id)) { nativeAction(name, id, button); scannerEnabled = true; render(); scannerFocus(); return; }
       return nativeAction(name, id, button);
     };
     processPhoneScan = () => physical() && $('#phoneScan') && action('phone-submit', '', app.querySelector('[data-do="phone-submit"]'));

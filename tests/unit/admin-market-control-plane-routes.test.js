@@ -22,6 +22,7 @@ describe('admin market control plane — lecture centrale + provisioning', () =>
     const nonPostMutations = source.match(/router\.(?:put|patch|delete)\('[^']+'/g) || [];
     expect(nonPostMutations).toEqual([
       "router.put('/:marketCode/storefront'",
+      "router.put('/:marketCode/team-mode'",
       "router.put('/:marketCode/transport-sale-rates/:rateKey'"
     ]);
     expect(source).toMatch(/router\.put\('\/:marketCode\/transport-sale-rates\/:rateKey', \.\.\.centralAdmin/);

@@ -89,27 +89,28 @@ test('la V44 reçoit la KOMBOX et remet la commande payée via V35', async ({ pa
     actor: { id: 'relay-actor' },
   });
   const cashBar = frame.locator('[data-v44-relay-order-lease=relay_cash]');
-  await expect(cash).toBeDisabled();
-  await cashBar.locator('[data-v44-order-claim]').click();
-  await expect(cashBar).toHaveAttribute('data-mine', 'true');
+  // Un seul bouton, qui dit la somme : ni réservation à demander, ni case à cocher.
+  await expect(cashBar).toHaveText('');
+  await expect(cashBar).toBeHidden();
+  await expect(frame.locator('#v43CashConfirmed')).toHaveCount(0);
+  await expect(cash).toHaveText(/^J’ai reçu et compté .*500/);
   await cash.click();
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await menu('receipt').click();
   await expect(app.locator('.scannerbar')).toBeVisible();
   await expect(app.locator('.scannerbar')).toHaveCSS('position', 'static');
   await expect(frame.locator('#scanDock')).toBeHidden();
-  await button('phone-toggle').click();
-  await expect(frame.locator('#phoneScan')).toBeVisible();
+  // À l'ordinateur, la douchette est prête dès l'ouverture.
+  await expect(frame.locator('#phoneScan')).toBeFocused();
   await expect(frame.locator('#scanDock')).toBeHidden();
   await scan('KB-TEST-1');
   await expect(toast).toContainText('KOMBOX reconnue');
   const receiptBar = frame.locator('[data-v44-relay-receipt-lease]');
   await expect(button('relay-finish')).toBeDisabled();
-  await receiptBar.locator('[data-v44-relay-lease-claim]').click();
-  await expect(receiptBar).toHaveAttribute('data-mine', 'true');
+  await expect(receiptBar).toBeHidden();
   await scan('L1');
-  await expect(app).toContainText('1 / 1 scanné(s)');
-  await frame.locator('#v43ReceiptProof').fill('BORD-1');
+  await expect(app).toContainText('1 sur 1 article(s) scanné(s)');
+  await expect(frame.locator('#v43ReceiptProof')).toHaveCount(0);
   await button('relay-finish').click();
   await expect(app).toContainText('Réception attestée');
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
@@ -197,6 +198,28 @@ test('SAV canonique V44 : recherche, reprise et formulaire lisibles sans écritu
     await expect(create.getByRole('textbox', { name: 'Commentaire SAV' })).toHaveValue('Commentaire de contrôle');
   }
   expect(writes).toEqual([]);
+});
+
+test('retour au comptoir : une fiche, demande puis reprise enchaînées', async ({ page }) => {
+  const ref = 'KTEST01', sent = []; let requests = [];
+  const api = apiFromRows([{ ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: true, amount: 500, facts: { ready: 0, handed: 1, total: 1 }, items: [{ name: 'Article test', qty: 1 }] }], { relayName: 'Relais B', market: 'KM' });
+  const leases = taskLeases(['/api/relay/task-leases/relay_sav/' + ref]);
+  await mountRelay(page, { api, relay: { ...RELAY, name: 'Relais B', market_code: 'KM' }, writes: [], v44: true, leases });
+  await page.route(/\/api\/relay\/returns\/eligible\?/, route => route.fulfill({ json: { order: { reference: ref }, items: [{ id: 'item-1', product_name: 'Article test', remaining_returnable: 1 }] } }));
+  await page.route(/\/api\/relay\/returns(?:\/intake)?$/, route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { requests } });
+    const path = new URL(route.request().url()).pathname, body = route.request().postDataJSON(); sent.push([path.split('/').at(-1), body]);
+    if (path.endsWith('/intake')) { requests = requests.map(r => ({ ...r, receipt_id: 'rc', received_quantity: 1 })); return route.fulfill({ status: 201, json: { receipt: { id: 'rc' } } }); }
+    requests = [{ id: 'sav-' + sent.length, order_reference: ref, product_name: 'Article test', return_quantity: 1, return_reason: body.reason, status: 'open' }]; return route.fulfill({ status: 201, json: { request: { id: requests[0].id } } });
+  });
+  await page.locator('[data-v44-post-sidebar] [data-v44-mock-entry=exceptions]').click();
+  const root = page.frameLocator('#integrated-host iframe').locator('[data-relay-return-requests]'), form = root.locator('[data-relay-return-create]'), said = root.locator('[data-relay-return-feedback]');
+  const find = async () => { await root.locator('[data-relay-return-reference]').fill(ref); await root.getByRole('button', { name: 'Rechercher', exact: true }).click(); await expect(form).toBeVisible(); };
+  await find(); await form.locator('[data-relay-return-take]').click(); expect(sent).toEqual([]);
+  await form.locator('[data-relay-return-state]').selectOption('opened'); await form.locator('[data-relay-return-take]').click();
+  await expect(said).toContainText('Article repris et mis de côté');
+  expect(sent).toEqual([['returns', { order_reference: ref, order_item_id: 'item-1', quantity: 1, reason: 'defective', note: '' }], ['intake', { request_id: 'sav-1', condition_code: 'opened', storage_zone: null, observation: 'Article repris au comptoir · Emballage ouvert' }]]);
+  expect(leases.operations.map(x => x.operation)).toEqual(['claim', 'release', 'claim', 'release']);
 });
 
 test('V44 suivi par commande : données personnelles uniquement après demande et effacement',async({page})=>{

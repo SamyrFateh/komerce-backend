@@ -42,7 +42,7 @@
       deposits: ($w.deposits || []).map($d => ({ ref: nz($d.deposit_ref), amount: cash($d, 'amount_kmf'), method: nz($d.deposit_method), status: nz($d.status), at: nz($d.deposited_at), relay: nz($d.relais_name), agent: nz($d.agent_name) })),
       collections: ($w.collections || []).map($c => ({ order: nz($c.order_ref), amount: cash($c, 'amount_kmf'), at: nz($c.confirmed_at), relay: nz($c.relais_name) })),
       uncollected: ($w.uncollected || []).map($u => ({ order: nz($u.order_ref), amount: cash($u, 'total_kmf'), status: nz($u.status), at: nz($u.created_at), relay: nz($u.relais_name) })),
-      invoices: ($w.invoices || []).map($i => ({ number: nz($i.invoice_number), order: nz($i.order_ref), kmf: money($i.total_kmf, 'KMF'), eur: money($i.total_eur, 'EUR'), mode: nz($i.payment_mode), status: nz($i.payment_status), at: nz($i.created_at) })),
+      invoices: ($w.invoices || []).map($i => ({ number: nz($i.invoice_number), order: nz($i.order_ref), kmf: cash($i, 'total_kmf'), eur: money($i.total_eur, 'EUR'), mode: nz($i.payment_mode), status: nz($i.payment_status), at: nz($i.created_at) })),
     };
   }
   const native = $l => ($l.native || []).map($n => ({ currency: nz($n.currency), total: nz($n.total) }));
@@ -64,9 +64,11 @@
   }
   function hubInvoice($b) {
     if (!$b) return null;
-    const $v = $b.invoice || null, $t = $b.statement || null;
-    return { invoice: $v ? { status: nz($v.status), amountKmf: nz($v.amount_kmf), paidAt: nz($v.paid_at), reference: nz($v.payment_reference), outstanding: $v.balance ? nz($v.balance.hub_receivable_kmf) : null } : null,
-      statement: $t ? { totalKmf: nz($t.total_kmf), coverage: $t.coverage ? nz($t.coverage.status) : null, truncated: $t.truncated === true } : null, canIssue: $b.can_issue === true };
+    const $v = $b.invoice || null, $t = $b.statement || null, $l = $b.local_currency_projection || null;
+    // Hors Comores : montants dans la monnaie du marché, projetés par le serveur.
+    const shown = v => (v == null ? null : $l ? nz($l.amounts?.[String(v)]) : v);
+    return { currency: $l ? $l.currency : 'KMF', invoice: $v ? { status: nz($v.status), amountKmf: nz(shown($v.amount_kmf)), paidAt: nz($v.paid_at), reference: nz($v.payment_reference), outstanding: $v.balance ? nz(shown($v.balance.hub_receivable_kmf)) : null } : null,
+      statement: $t ? { totalKmf: nz(shown($t.total_kmf)), coverage: $t.coverage ? nz($t.coverage.status) : null, truncated: $t.truncated === true } : null, canIssue: $b.can_issue === true };
   }
   /** Preuves PSP : on ne conserve que la référence, les montants et l'état déclaré par le PSP ; noms, e-mails et derniers chiffres de carte ne sont pas projetés. */
   function psp($p, market) {
@@ -93,8 +95,12 @@
       !Array.isArray(r.recent) || r.recent.length > 20 || r.recent.length > r.count ||
       r.recent.some(x => !x || typeof x.order_reference !== 'string' || !validMoney(x.amount_kmf) ||
         typeof x.refund_method !== 'string' || typeof x.completed_at !== 'string')) return null;
-    return { count: r.count, total: money(r.total_kmf, 'KMF'), from: p.from, to: p.to, timezone: p.timezone || null,
-      rows: r.recent.map(x => ({ order: x.order_reference, amount: money(x.amount_kmf, 'KMF'), method: x.refund_method, at: x.completed_at })) };
+    // Monnaie du marché telle que projetée par le serveur (`display_amounts`) ; à défaut la base, annoncée comme telle.
+    const currency = fin.scope.market.currency, shown = (node, key) => node.display_amounts?.currency === currency ? node.display_amounts.values?.[key] : null;
+    const local = !!currency && currency !== 'KMF' && shown(r, 'total_kmf') != null && r.recent.every(x => shown(x, 'amount_kmf') != null);
+    const amount = (node, key) => local ? money(shown(node, key), currency) : money(node[key], 'KMF');
+    return { count: r.count, currency: local ? currency : 'KMF', total: amount(r, 'total_kmf'), from: p.from, to: p.to, timezone: p.timezone || null,
+      rows: r.recent.map(x => ({ order: x.order_reference, amount: amount(x, 'amount_kmf'), method: x.refund_method, at: x.completed_at })) };
   }
   function economicClosing(fin, market) {
     if (fin?.scope?.mode !== 'market' || fin.scope.market?.code !== market || fin.data_quality?.scope_enforced !== true) return null;

@@ -42,6 +42,7 @@ const ENTRIES = [
   R('orders', 'commandes'), R('purchase_orders', 'achats fournisseur'),
   R('provider_health_hourly', 'compteurs horaires de telemetrie prestataires (trafic de recette), sans FK'), R('provider_health_state', 'etat de sante prestataires derive du trafic de recette, sans FK'),
   R('client_requests', 'dossiers On Demand de recette, activité client indépendante des commandes'),
+  V('client_request_consultations', 'consultations fournisseur des dossiers On Demand, enfants FK de client_requests'),
   V('conversation_messages', 'messages des dossiers On Demand de recette, enfants FK de client_requests'),
   V('conversation_attachments', 'photos privées de recette, enfants FK de conversation_messages'), 
   
@@ -57,7 +58,7 @@ const ENTRIES = [
   R('hub_physical_units', 'unites Hub'), R('hub_physical_unit_placements', 'unites Hub'), R('hub_custody_events', 'garde Hub'),
   R('hub_purchase_allocations', 'allocations Hub'),
   R('cash_collections', 'cash'), R('cash_deposits', 'cash'), R('cash_deposit_allocations', 'cash'),
-  R('cash_custody_receipts', 'cash'), R('cash_custody_losses', 'cash'), 
+  R('cash_custody_receipts', 'cash'), R('solo_operation_reviews', 'relectures des gestes menés seul'), R('cash_custody_losses', 'cash'), 
   R('market_settlements', 'reglements marche'), R('market_settlement_events', 'reglements marche'),
   R('signals', 'signaux de decision'), R('baskets', 'paniers'), R('recipients', 'destinataires'), R('cart_shares', 'partages panier'),
   R('shared_carts', 'paniers partages'), R('shared_cart_items', 'paniers partages'), 
@@ -70,6 +71,11 @@ const ENTRIES = [
   R('catalog_product_quality_notes', 'observations SAV et qualité historisées, purgées avec les produits de recette'),
   V('catalog_sheet_revisions', 'historique et brouillons des fiches, enfants des produits de recette, conservés en activity'),
   V('catalog_sheet_revision_media', 'médias privés des révisions catalogue, conservés en activity'),
+  R('product_sheet_drafts', 'fiches produit commencées, conservées en activity avec le catalogue'),
+  R('product_kits', 'kits composés dans l’Atelier, conservés en activity avec le catalogue'),
+  V('product_kit_items', 'articles des kits, conservés en activity avec leur kit'),
+  V('product_kit_markets', 'marchés de vente des kits, conservés en activity avec leur kit'),
+  V('product_sheet_draft_files', 'photos et justificatifs privés des fiches commencées, conservés en activity'),
   V('economic_sku_rail_selection_events', 'retraits versionnes des variantes de recette, purges avec leurs SKU hors mode activity'),
   R('catalog_product_sale_holds', 'gel qualité de produits de recette, purgé sans toucher les référentiels globaux'),
   R('relay_product_return_receipts', 'preuves de retour SAV des commandes de recette, purgeables avec les litiges de test'),
@@ -141,7 +147,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('hub_station_settings', 'reglages du responsable Hub ; configuration', true),
   S('hub_sort_lanes', 'voies de tri : celle d un relais de test part avec lui (FK CASCADE), les autres sont conservees'),
   F('market_eco_step_validations', 'preuves ECO append-only par marche ; conservation dans tous les modes'),
-  F('market_cash_control_policies', 'politiques de controle cash'), F('market_cash_destinations', 'destinations cash'),
+  F('market_cash_control_policies', 'politiques de controle cash'), F('market_team_modes', 'reglage seul ou en equipe'), F('market_cash_destinations', 'destinations cash'),
   F('market_central_collection_modes', 'modes de collecte centrale'), F('market_payment_providers', 'fournisseurs de paiement par marche'),
   F('market_payment_accounts', 'comptes de paiement par marche (configuration)', true),
   F('market_transport_sale_rates', 'tarifs de transport marche'),
@@ -234,8 +240,8 @@ const FIXTURE_ROOT_TABLES = Object.freeze(['users', 'relais', 'partners']);
 const ACTIVITY_PRESERVED_GROUPS = Object.freeze({
   catalogue: `products product_skus product_variants product_attributes product_suppliers product_content_profile product_content_sections
     product_sku_physical_codes catalog_field_overrides catalog_field_sync_state catalog_enrichment_runs catalog_publication_decision_audit
-    catalog_stock_sync_state catalog_product_sale_holds catalog_sheet_revisions local_stock local_stock_variants supplier_local_offers local_stock_economic_lots`,
-  medias: 'catalog_sheet_revision_media catalog_media catalog_media_recovery_audit catalog_media_visual_fr_reviews product_sku_media',
+    catalog_stock_sync_state catalog_product_sale_holds catalog_sheet_revisions product_sheet_drafts product_kits product_kit_items product_kit_markets local_stock local_stock_variants supplier_local_offers local_stock_economic_lots`,
+  medias: 'catalog_sheet_revision_media product_sheet_draft_files catalog_media catalog_media_recovery_audit catalog_media_visual_fr_reviews product_sku_media',
   prix: `product_market_exposure product_market_price_drafts product_market_price_draft_events economic_sku_rail_selection_events pricing_strategies pricing_strategy_history
     price_history competitor_prices market_price_observations market_price_observation_events`,
   sourcing: `supplier_catalog_imports supplier_catalog_sync_checkpoints supplier_catalog_import_rejections import_runtime_runs

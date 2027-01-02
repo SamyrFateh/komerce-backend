@@ -5,9 +5,151 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Petites demandes du propriétaire — tenue à jour à chaque nouvelle demande
+
+| Demande | Statut au 01/01/2027 |
+|---|---|
+| KMF aux Comores seulement ; XAF au Cameroun et au Congo | En cours (entrée ci-dessous) |
+| Total des commandes payées bloquées, par marché | Fait : Pilotage, par marché (branche `claude/bloquees-par-marche`) |
+| Preuve que les messages du relais arrivent au client | À faire |
+| Demandes d'assistance : statut, échéance, affectation | À faire (recouvrement possible avec #6045) |
+| Onglets compacts | En cours (#6042) |
+| Kits | En cours (#5427, branche `opus/kits`) |
+| Promo datée et séries limitées | Décrites dans #5427, sans PR |
+| Autorisation d'un test PayPal pour la recette client KM | Attend le propriétaire |
+| Sauvegarde de la base (offre Railway) | Attend le propriétaire |
+| Brouillon de fiche produit, page « Mon Komerce », alerte achat bloqué à 96 h, commentaires Hub | Fait |
+
+## Devise par marché : plus de KMF hors Comores — 01/01/2027 (Claude)
+
+**Responsable** : Claude. Branche `claude/devise-par-marche`. Périmètre : affichage boutique et libellé de devise de la fiche client.
+**Règle (propriétaire)** : KMF aux Comores seulement, XAF au Cameroun et au Congo. Les noms internes `*_kmf` et la base de calcul du moteur ne changent pas.
+**Fait** : panier réduit, rail « Près de vous », Mon Komerce (crédit, documents, choix de devise), aucun montant tant que les taux ne sont pas chargés, fiche client 360.
+**Lot 2 (relais)** : encaissements et remises en monnaie locale (`/api/cash/collections` et `/deposits`).
+**Lot 3 (Finance)** : factures en monnaie locale ; le reste de l'écran marché l'était déjà.
+**Lot 4 (Comptabilité)** : Journal › Rapprochements et le signal associé affichent les montants en monnaie locale (verdict inchangé, calculé sur la base) — écart trouvé au contrôle Chromium. Vérifiés sans autre KMF hors Comores : boutique staging CM/CG, Pilotage, Finance, relais, pièces et garde des espèces (copie locale).
+**Lot 5** : rapport des remboursements finalisés en monnaie du marché.
+**Lot 6 (branche `claude/kmf-restes`)** : gestes de correction centraux (pertes, contre-passations, factures internes Hub, refacturation), Atelier économique, garde des espèces, mention PSP, et messages clients ou relais (SMS de paiement au relais, reçu de retrait, étiquette colis, annulation, backorder, invendus, confirmations d'encaissement). Vérifié par la suite unitaire complète et un balayage Chromium des 21 écrans d'un marché XAF.
+**Reste** : la liste « Monnaie » du prix d'achat fournisseur (Catalogue) propose AED, EUR, USD, KMF, PLN et pas XAF (devise d'achat, filière fournisseur : décision et changement séparés) ; anciens documents émis sans montant natif, laissés tels quels.
+
+## Stripe et PayPal au Cameroun et au Congo — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/paiement-en-ligne-marches`.** Décision du propriétaire le 01/01/2027 : les pays paient par Stripe et PayPal comme les Comores.
+**Livré :** migration 528 (autorisation CM et CG, mêmes comptes marchands Komerce que KM ; DJ reste à décider à son ouverture). Carte fermée partout, même aux Comores : Railway nomme la clé `STRIPE_PUBLIC_KEY`, le code exigeait `STRIPE_PUBLISHABLE_KEY` ; les deux noms sont lus. Le client de recette guidée peut payer en ligne, sur staging et avec un prestataire en mode test seulement.
+**N26a, essai 1 (run 53182152433, KM-EX01-C8N4X00) :** paiement par carte PASS ; arrêt à l'achat. L'écran n'accordait l'achat simulé qu'aux commandes en espèces, alors que le serveur accepte toute commande de recette. Aligné (branche `claude/n26a-achat-carte`) ; l'annulation d'un achat reste réservée aux espèces.
+**N26a : PASS sur staging, 12/12 (runs 53185916212 puis 53186974701, KM-EX01-C8N4X00).** Carte de test Stripe ; une lampe manquante au relais ; 10,15 EUR rendus sur la capture d'origine, accord du propriétaire le 01/01/2027. Oracle : une réservation, un remboursement, un reçu, aucun avoir.
+**Reste NOT_PROVEN :** PayPal (paiement et remboursement), carte au Cameroun et au Congo, retrait de la seconde lampe.
+
+## N26a : remboursement partiel par carte sur le nouvel écran — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/n26a-nouvel-ecran`.** Accord du propriétaire le 01/01/2027.
+**Constat :** le graphe G6 de N26a partait d'une commande en espèces, sans manque : il ne pouvait jamais réussir. N26a se joue maintenant dans `v44-commande-complete-staging.yml`, scénario « N26a » : le propriétaire paie la commande par carte de test, le robot mène l'import, déclare une pièce manquante au relais et lit la somme. Rien ne part sans la somme approuvée en entrée.
+**Oracle inchangé sur le fond :** capture d'origine, un seul remboursement, quantité et reçu. **Corrigé au passage :** la fenêtre ne se fermait pas après un remboursement par carte.
+**Prochaine action :** commande de 2 articles payée par carte sur le site de recette, puis lancement. **État : PASS le 01/01/2027** (voir « Stripe et PayPal au Cameroun et au Congo »).
+
+## Retrait des anciennes recettes de remboursement — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/retrait-recettes-remboursement`.** Accord du propriétaire le 01/01/2027. Retirés : recettes G8 et G6d, leurs préparations, configurations et trois workflows manuels ; elles pilotaient l'ancien écran ou exigeaient des remboursements désactivés. Ils restent dans l'historique Git.
+**Gardés :** N26a et N27, qui font partie des 46 scénarios de certification.
+**Site de recette :** les trois interrupteurs `FABLE_LOCAL_*` sont activés depuis le 01/01/2027 (accord du propriétaire).
+
+## Demandes clientes : le poste agent (lot 2) — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/poste-agent-demandes`. Migration 530.** Maquette PC V3 validée par le propriétaire (#5427), même écran pour tous les besoins, à la place de l'ancien, dans Clients.
+**Gestes :** dire si les éléments suffisent ou demander un complément ; traiter soi-même ou transmettre à un fournisseur du marché ; noter sa réponse (article, photo, coût, poids, délai, durée de l'offre, sécurité).
+**Tenu en base :** une réponse notée ne se modifie plus ; coût et fournisseur ne sortent jamais vers le client ; un marché ne voit que ses fournisseurs.
+**Komerce n'envoie rien au fournisseur :** l'agent copie le texte, enregistre les photos, ouvre WhatsApp, puis confirme.
+**Prouvé :** PostgreSQL réel (droits, refus, isolement) ; parcours agent dans Chromium sur vraies routes et vraie base, connexion simulée. **Non prouvé :** site de recette, vrai fournisseur.
+**Suite :** lot 3, proposition au client avec prix du moteur économique ; lot 4, passage en commande.
+## Film « Une commande complète » refait — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/retours-simples` (#6034, qui contient #6033).** Le film montrait l'ancien achat, l'ancienne douane et l'ancien relais. Il a été refilmé sur le banc (commande mixte, Comores, données fictives) : 13 étapes, 6 minutes, chapitres recalés.
+**Simplification des processus : lots terminés.** 
+
+## Retour client au comptoir : une fiche — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/retours-simples`.** Même accord du propriétaire.
+**Client présent avec l'article :** rechercher, choisir pourquoi et l'état, « J'ai repris l'article ». La demande et la reprise s'enregistrent l'une après l'autre ; si la seconde échoue, le dossier reste ouvert juste en dessous. **Sans l'article :** « Le client ne l'a pas avec lui », puis reprise plus tard.
+**Disparu :** le constat de dix caractères à rédiger, la quantité quand il n'y a qu'un article.
+**Inchangé :** un seul retour par article remis, article mis de côté hors vente, remboursement décidé par la direction. L'état doit être choisi, jamais supposé.
+**Joué, Chromium, banc :** N25 (double reprise refusée), N26 (avoir unique).
+
+## Espèces et règlements : une carte par geste — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/especes-simples` (#6033). Migration 526.** Même accord du propriétaire.
+**Espèces :** « Je remets cette somme », « J'ai reçu et compté », « C'est juste, clôturer ». Un formulaire sur la page au lieu de quatre à cinq fenêtres du navigateur ; la monnaie est celle du marché. L'agent relais a une seule page de caisse au lieu de deux onglets.
+**« Seul » :** un dépôt en banque se fait en un formulaire (somme, bordereau) ; la réception et le contrôle suivent. **Corrigé :** l'écran cachait ces deux gestes à la personne seule, alors que le réglage #6026 les autorise.
+**Règlement du marché :** dû, payé, reçu. La demande du pays n'est plus une condition (migration 526) ; les codes READY/PAID et les clés ont disparu de l'écran.
+**Inchangé :** la garde ne change qu'à la réception, plafonds, contrôle par une autre personne « En équipe », reprise sans double écriture, référence de paiement obligatoire, réception confirmée par le marché.
+**Joué, Chromium, banc :** remise agent vers responsable, dépôt seul clôturé, règlement complet de 12 500 XAF. **PostgreSQL réel :** cycle du règlement 21/21. **À rejouer sur environnement isolé :** `tests/e2e-cash/cash-custody-multiuser.spec.js`, réaligné, non exécuté.
+
+## Onglets sur téléphone : retour et titre sur une ligne — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/onglets-retour`.** Demande du propriétaire, capture à l'appui.
+**Commandes, Partages, Favoris, Komerce :** la flèche de retour et le titre tiennent sur une ligne ; le titre ne se répète plus dessous.
+**Bouton retour du téléphone :** dans Mon Komerce, « Mon compte » ramène à « Mes demandes », puis à l'écran d'avant.
+**Compteur sur les cartes :** 84 × 28 px au lieu de 92 × 34, il ne mord plus sur le prix ; zone de toucher de 44 px de haut conservée.
+**Inchangé :** ordinateur. **Non prouvé :** vrai téléphone, site de recette.
+
+## Mon Komerce sur téléphone : deux espaces — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/komerce-deux-espaces` (#6038, fusionnée).** Proposition du propriétaire.
+**« Mes demandes »** s'ouvre en premier et ne montre que les demandes : en déposer une, et les dernières avec leur état. **« Mon compte »** réunit crédit, documents, profil, retrait et sécurité, aide.
+**Sur ordinateur :** rien ne change, tout reste côte à côte. **Non prouvé :** vrai téléphone, site de recette.
+
+## Page Komerce : mes demandes d'abord, le reste replié — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/page-komerce` (#6035, fusionnée).** Demande du propriétaire : pas de nouvel onglet, optimiser la page existante.
+**Maintenant :** « Mes demandes » en tête (déposer, voir), le crédit en clair, puis documents, profil, retrait et sécurité repliés, et l'aide.
+**Corrigé :** un crédit en XAF s'affichait « 0 KMF » ; chaque solde se lit dans sa monnaie.
+**Inchangé :** onglets, bulle du conseiller, formulaires et contrôles de sécurité. **Non prouvé :** vrai téléphone, site de recette.
+
+## Demandes clientes : montrer, envoyer, échanger (lot 1) — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/demande-cliente-photos` (#6032, fusionnée, servie sur le site de recette ; écran validé par le propriétaire).** Maquette mobile V2 validée par le propriétaire (#5427), un seul parcours pour tous les besoins, pièces auto et moto en premier usage.
+**Avant :** trois étapes, choix d'un sujet, questions. **Maintenant :** un écran ; une photo suffit, six au plus, commentaire facultatif, puis la conversation, avec « Appelez-moi ».
+**Corrigé :** une photo de téléphone pouvait arriver couchée, le serveur retirant son orientation. Elle est désormais redressée et réduite à 2560 px avant l'envoi.
+**Prouvé :** six photos sur PostgreSQL réel, septième refusée. Écran joué dans Chromium avec réponses simulées. **Non prouvé :** vrai téléphone, site de recette.
+**Suite, non commencée :** lot 2, poste agent et fournisseur ; lot 3, proposition et accord ; lot 4, passage en commande. La voie « achat sur commande à stock zéro » est désactivée dans le code (`central-hub-on-order.js`) : le lot 4 ne peut pas s'appuyer dessus.
+
+## Comptoir relais : encaisser et recevoir sans détour — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/relais-simples` (#6031, fusionnée, servie sur le site de recette).** Même accord du propriétaire.
+**Encaisser :** un bouton, « J'ai reçu et compté 15 000 XAF ». **Stock local :** un bouton, « J'ai reçu et contrôlé les 2 articles ».
+**KomBox :** la scanner, scanner chaque article, « C'est reçu ». Le scan est la preuve. Un manque se déclare en clair ; sans cela, le bouton reste fermé tant qu'une pièce n'est pas scannée.
+**Disparu au relais :** « Prendre en charge » / « Libérer » (encaissement, KomBox, retours), cases de confirmation, référence de preuve à inventer, « Activer le scanner » à l'ordinateur, compteur de scans toujours à zéro.
+**Inchangé :** une seule personne à la fois par dossier (réservation automatique, l'autre voit qui traite), remise au client avec code et scan, ouverture d'un incident sur manque.
+
+## Transitaire et douane : un geste à la fois — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/transit-douane-simples` (#6030, fusionnée, servie sur le site de recette).** Même accord du propriétaire (« continue tranquillement et merge tes parcours »).
+**Transitaire :** recevoir (un scan par KomBox), charger (un scan par KomBox) puis noter le départ, annoncer l'arrivée. La dernière KomBox scannée fait avancer l'expédition. Au téléphone, la caméra vaut scan quand l'appareil sait lire un QR.
+**Douane :** « C'est dédouané » en une fois (valeur, droits, quittance, bon à enlever) puis « C'est parti au relais ». Si le bon à enlever arrive plus tard, les droits s'enregistrent seuls.
+**Disparu :** « Prendre en charge » sur ces deux postes (la réservation se prend et se rend toute seule), les justificatifs à inventer, la saisie en KMF pour un marché en XAF. Le montant saisi reste dans la trace ; le grand livre garde des KMF, convertis par l'autorité de change.
+**Inchangé :** ordre des étapes, preuve par KomBox, retenue en douane, refus du serveur affichés tels quels. Le départ d'une KomBox n'est plus scanné à part : le serveur n'exige que le chargement de toutes et le départ de l'expédition.
+**Joué, Chromium, banc, Cameroun :** deux commandes importées complètes (15/15), N11, N12, N17, N18. **Non prouvé :** vraie douchette, caméra d'un vrai téléphone, site de recette.
+
+## Remboursements : une référence, un article, l'argent rendu — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/remboursements-simples` (#6029, fusionnée, servie sur le site de recette). Migration 525.** Maquette montrée le 01/01/2027, accord du propriétaire (« continue tranquillement et merge tes parcours »).
+**Avant :** cinq outils, identifiants et « empreinte SHA-256 » à saisir, trois preuves à rédiger. **Maintenant :** rechercher la commande, choisir l'article, rendre l'argent par le moyen utilisé pour payer. Une seule liste, sur la page Argent et pour l'agent relais.
+**Corrigé :** le remboursement en espèces n'existait qu'en KMF ; il se fait dans la monnaie du marché, au montant payé d'origine. Un article déclaré manquant par le relais restait « en route » dans l'outil de reliquat, donc sans issue.
+**Inchangé :** les écritures existantes, la preuve du manquant, la caisse jamais négative, une seule sortie, l'interrupteur de chaque moyen de paiement, le PSP réservé au bac à sable.
+**Prouvé, PostgreSQL réel :** espèces et Mobile Money, seul et en équipe, sommes fausses et secondes sorties refusées. **Joué, Chromium, banc :** 10 000 KMF (direction puis agent) et 15 000 XAF (direction seule).
+**Non prouvé :** carte et PayPal par ce nouvel écran ; site de recette tant que les interrupteurs `FABLE_LOCAL_*` n'y sont pas confirmés.
+
+## Réglage « Seul » ou « En équipe » par marché — 01/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/seul-ou-equipe` (#6026, fusionnée, servie sur le site de recette). Migration 524.** Décision du propriétaire le 01/01/2027 : petite entreprise, chaque processus doit pouvoir être mené par une seule personne et rester prêt pour une équipe.
+**Réglage :** page Marchés, direction seulement, historique conservé. Sans choix, « En équipe » : rien ne change.
+**« Seul » lève la deuxième personne sur cinq gestes :** remboursement en espèces, remboursement Mobile Money, réception et contrôle d'un dépôt d'espèces, activation d'un compte de dépôt, remise Hub vers transitaire. Montants, preuves, soldes et ordre des étapes restent tenus en base.
+**À relire :** `v_solo_operations` lit les faits ; une relecture s'ajoute, rien ne s'efface.
+**Prouvé, PostgreSQL réel :** refus en équipe et passage seul pour les quatre gestes d'argent, dont la remise refusée sans détenir la somme. Remise au transitaire : test unitaire. Écran joué sur le banc, ordinateur et téléphone.
+**Reste :** les écrans de remboursement et d'espèces ne profitent pas encore du mode « Seul » ; ils sont refaits dans la suite, chacun sur maquette : remboursements, transitaire et douane, relais, espèces et règlements, retours. Film « Une commande complète » à refaire une fois à la fin : il montre l'ancien achat.
+
 ## L'achat fournisseur en trois étapes — 01/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/achat-3-etapes`.** Le propriétaire a vécu l'enchaînement comme non naturel ; accord donné le 01/01/2027 sur maquette (« oui absolument, on rend simple »).
+**Responsable : Claude. Branche `claude/achat-3-etapes` (#6025, fusionnée, servie sur le site de recette).** Le propriétaire a vécu l'enchaînement comme non naturel ; accord donné le 01/01/2027 sur maquette (« oui absolument, on rend simple »).
 **Avant :** préparer, autoriser, lancer, noter l'envoi, confirmer, autoriser le règlement. **Maintenant :** « Commander » (articles, moyen, devis, un bouton), « Le fournisseur a répondu » (prérempli), « Autoriser le règlement » (montant et facture repris).
 **Inchangé au serveur :** accord d'achat, lancement, envoi et règlement restent des écritures distinctes, avec auteur, date, plafond et réservation du dossier. Si « Commander » s'arrête en route, le dossier reprend où il en est.
 **Joué, Chromium, banc :** deux commandes import Cameroun complètes, 15 étapes sur 15 ; refus N11 et N12 ; reprise après coupure jouée ; téléphone et ordinateur relus.
@@ -68,7 +210,11 @@
 - **Responsable :** Opus. Prochaine action : contre-lecture de GPT, qualification de la nuit rouge, puis argent et exploitation. Le propriétaire a choisi : ouverture KM, CG et CM ensemble ; vendeurs « Komerce Congo » (CG) et « Komerce Cameroun » (CM), immatriculation à fournir. Reste à choisir : moyens de paiement.
 - **Textes par pays (#6011) :** fusionné ; certification de nuit rejouée, 37/37.
 - **Facture par pays (Opus, PR en cours) :** vendeur du marché figé à l'émission, mentions manquantes signalées ; total des espèces en XAF hors Comores ; articles de nouveau listés dans le PDF. Prix des lignes en XAF gardés par la commande, wallet facturé à son montant exact (il affichait 0). Fusionné (#6013), en ligne. Reste : identités légales à fournir.
-- **Devis par pays (Opus, PR en cours) :** le PDF affichait des KMF au Cameroun et au Congo ; il reprend le prix exact du marché, comme l'écran.
+- **Devis par pays (Opus, #6020 fusionnée, en ligne) :** le PDF affichait des KMF au Cameroun et au Congo ; il reprend le prix exact du marché, comme l'écran.
+- **Kits autour d'un article (Opus, PR en cours, branche `opus/kits`) :** décision du propriétaire du 01/01/2027 : on part d'un article et Komerce propose l'assemblage ; le client ajoute et enlève librement, rien n'est figé. Livré : onglet « Kits » de l'Atelier (Direction et responsables, mise en vente par pays), bloc dans la fiche produit, ajout au panier en une fois. Un kit composé porte son nom ; « Souvent achetés ensemble » n'apparaît que pour de vrais achats (trois commandes au moins dans le pays). Chaque article garde son prix : commande, stock, Hub et remboursements inchangés. Migration 529. Même PR : Atelier refait à la demande du propriétaire (« on sait mieux faire ») : étapes En cours → À valider → Prix à fixer et produits en photo, à la place des trois colonnes ; marchés de test masqués. Corrigé aussi après la première vraie création (KPR-000275) : rayon choisi perdu quand la douane est reconnue dès l'import, description tronquée à la relecture, Hub proposé à tort comme vendeur. **Ensuite, prioritaire : parcours en un seul écran pour qui a tous les droits (créer, valider, prix, mise en vente)**, puis : classer les trois tables dans le nettoyage du staging après mise à jour du schéma ; vitrine des kits à l'accueil ; prix réduit de kit ; promo datée.
+- **Atelier produits, lot 2 (Opus, fusionné, #6043, branche `opus/atelier-tableau`) :** demandé par le propriétaire le 01/01/2027. L'entrée « Catalogue » du menu devient « Atelier produits » et s'ouvre sur un tableau En cours → À valider → Mise en vente, pour la Direction (Hub et pays réunis) et le responsable de marché ; un geste par carte, retour au tableau ; fiche inchangée, aucun nouveau droit. Les deux tables des brouillons sont classées dans le nettoyage du staging. Hors lot : poste Hub inchangé. **Suite demandée par le propriétaire : offres et packs créés dans l'Atelier sur le même modèle** ; proposition à publier en revue sur #5427 avant tout code.
+- **Atelier produits, lot 1 (Opus, fusionné, #6036) :** décision du propriétaire du 01/01/2027 : la fiche actuelle est gardée ; un seul module pour tous ceux qui peuvent créer ; Hub ou Local se choisit à la publication. Livré : brouillon incomplet sur le serveur, partagé selon la sortie ; « Publier par » ; transmission à l'équipe habilitée. Décision du propriétaire du 01/01/2027 : la Direction peut finir seule un produit local (fournisseurs du pays, réception du stock local), rôle relu en base et auteur tracé ; les droits des responsables ne changent pas. Après mise en ligne : classer `product_sheet_drafts` et `product_sheet_draft_files` dans `golden-staging-clean-policy.json` avec le rafraîchissement du schéma. Lot 2 : entrée de menu et tableau En cours, À valider, Mise en vente.
+- **Variantes et brouillons de la fiche produit (Opus, #6027 fusionnée, en ligne, branche `opus/variantes-simples`) :** saisie gardée en continu dans le navigateur et reprise en entier ; brouillon toujours proposé ; un refus s'affiche près du bouton (il était caché dans l'onglet Photos) ; couleurs ou modèles, et tailles disponibles pour chacun ; liste tapée ou collée ; photos rattachées ou communes ; 30 photos et 60 variantes au plus ; fichier vidéo déposé dès la création, à regarder avant validation. Pas de personnalisation client dans ce lot.
 - **Sauvegarde :** refusée par Railway, l'espace n'est pas sur l'offre Pro. Décision du propriétaire attendue.
 
 ## Lien d'activation : messages justes — 31/12/2026 (Claude)

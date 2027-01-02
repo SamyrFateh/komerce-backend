@@ -1,13 +1,13 @@
 # Boutique 360 — carte d'architecture front (générée)
 
 > ⚠️ Généré par `scripts/gen-boutique-360.js`. Ne pas éditer à la main.
-> Régénéré le 2026-12-31T08:05:48.471Z.
+> Régénéré le 2027-01-01T22:28:38.855Z.
 > Couplage par **bus d'événements**. Couture backend par **endpoints → contrat OpenAPI**.
 
 ## Synthèse
 
-- Modules JS : **117** (117 headés) · Événements bus : **27** · Bundles CSS : **7**
-- Endpoints appelés : **72** — 🔴 0 hors contrat · ⚪ 49 non prouvés · 🔵 27 dynamiques
+- Modules JS : **118** (118 headés) · Événements bus : **27** · Bundles CSS : **7**
+- Endpoints appelés : **73** — 🔴 0 hors contrat · ⚪ 50 non prouvés · 🔵 27 dynamiques
 - Santé bus : 0 émission(s) orpheline(s), 0 écouteur(s) orphelin(s), 0 non déclaré(s)
 
 ## 1. Couture API → backend (résolue au contrat OpenAPI)
@@ -64,7 +64,8 @@
 | `/api/pickup/client-session/relays` | b-withdrawals | ⚪ non prouvé |
 | `/api/pickup/customer-regenerate` | b-tracking | 🔵 dynamique |
 | `/api/pickup/reveal-once` | b-tracking | 🔵 dynamique |
-| `/api/products` | b-cart, komerce-api | 🔵 dynamique |
+| `/api/product-kits/public` | b-pdp-kit | ⚪ non prouvé |
+| `/api/products` | b-cart, b-pdp-kit, komerce-api | 🔵 dynamique |
 | `/api/products/{id}` | komerce-api | 🔵 dynamique |
 | `/api/products/{id}/detail{id}` | b-modal-product-detail-bootstrap | 🔵 dynamique |
 | `/api/providers-services/inquiries` | providers-services-api | 🔵 dynamique |
@@ -105,9 +106,9 @@
 | `favorites:view-refresh` | b-catalog | b-favs | 🟢 sain |
 | `komerce:show` | b-komerce | b-nav | 🟢 sain |
 | `modal:close` | b-checkout, b-modal-cart | b-modal-core | 🟢 sain |
-| `modal:closed` | b-modal-core | b-modal-discovery-detail, b-modal-image-ux, b-modal-product-detail-bootstrap, b-modal-video, discovery-rail, group-side-cart, local-stock-badge-mount | 🟢 sain (propriétaire: modal-product) |
+| `modal:closed` | b-modal-core | b-modal-discovery-detail, b-modal-image-ux, b-modal-product-detail-bootstrap, b-modal-video, b-pdp-kit, discovery-rail, group-side-cart, local-stock-badge-mount | 🟢 sain (propriétaire: modal-product) |
 | `modal:composition-synced` | b-modal-product-detail-bootstrap | b-modal-core, b-modal-desktop-enhancers, b-modal-suggestions | 🟢 sain (propriétaire: modal-product) |
-| `modal:detail-ready` | b-modal-product-detail-bootstrap | b-modal-cart, b-modal-product, b-modal-suggestions, local-stock-badge-mount | 🟢 sain |
+| `modal:detail-ready` | b-modal-product-detail-bootstrap | b-modal-cart, b-modal-product, b-modal-suggestions, b-pdp-kit, local-stock-badge-mount | 🟢 sain |
 | `modal:discovery-opened` | b-modal-core | b-modal-discovery-detail | 🟢 sain (propriétaire: catalog) |
 | `modal:open` | b-cart, b-checkout, b-modal-nav, b-modal-suggestions, boutique, group-side-cart | b-modal-core, b-product-open-contract | 🟢 sain |
 | `modal:opened` | b-modal-core | b-modal-desktop-enhancers, b-modal-product-detail-bootstrap, b-pdp-curation-suggestions, boutique | 🟢 sain (propriétaire: modal-product) |
@@ -184,6 +185,7 @@ graph LR
   b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"] -->|modal:detail-ready| b_modal_cart["b-modal-cart"]
   b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"] -->|modal:detail-ready| b_modal_product["b-modal-product"]
   b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"] -->|modal:detail-ready| b_modal_suggestions["b-modal-suggestions"]
+  b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"] -->|modal:detail-ready| b_pdp_kit["b-pdp-kit"]
   b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"] -->|modal:detail-ready| local_stock_badge_mount["local-stock-badge-mount"]
   b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_modal_cart["b-modal-cart"]
   b_modal_desktop_product["b-modal-desktop-product"] -->|modal:selection-rendered| b_modal_product["b-modal-product"]
@@ -202,6 +204,7 @@ graph LR
   b_modal_core["b-modal-core"] -->|modal:closed| b_modal_image_ux["b-modal-image-ux"]
   b_modal_core["b-modal-core"] -->|modal:closed| b_modal_product_detail_bootstrap["b-modal-product-detail-bootstrap"]
   b_modal_core["b-modal-core"] -->|modal:closed| b_modal_video["b-modal-video"]
+  b_modal_core["b-modal-core"] -->|modal:closed| b_pdp_kit["b-pdp-kit"]
   b_modal_core["b-modal-core"] -->|modal:closed| discovery_rail["discovery-rail"]
   b_modal_core["b-modal-core"] -->|modal:closed| group_side_cart["group-side-cart"]
   b_modal_core["b-modal-core"] -->|modal:closed| local_stock_badge_mount["local-stock-badge-mount"]
@@ -227,7 +230,7 @@ graph LR
 |---|---|---|---|---|---|
 | `modal:opened` | modal-product | b-modal-core | b-modal-desktop-enhancers, b-modal-product-detail-bootstrap, b-pdp-curation-suggestions, boutique | value | 🟢 propriété saine |
 | `modal:discovery-opened` | catalog | b-modal-core | b-modal-discovery-detail | value | 🟢 propriété saine |
-| `modal:closed` | modal-product | b-modal-core | b-modal-discovery-detail, b-modal-image-ux, b-modal-product-detail-bootstrap, b-modal-video, discovery-rail, group-side-cart, local-stock-badge-mount | none | 🟢 propriété saine |
+| `modal:closed` | modal-product | b-modal-core | b-modal-discovery-detail, b-modal-image-ux, b-modal-product-detail-bootstrap, b-modal-video, b-pdp-kit, discovery-rail, group-side-cart, local-stock-badge-mount | none | 🟢 propriété saine |
 | `modal:composition-synced` | modal-product | b-modal-product-detail-bootstrap | b-modal-core, b-modal-desktop-enhancers, b-modal-suggestions | none | 🟢 propriété saine |
 | `discovery:request` | catalog | discovery-actions | discovery-inquiry | value | 🟢 propriété saine |
 | `on-demand:open` | notifications-client | b-notifications | b-on-demand | value | 🟢 propriété saine |
@@ -238,7 +241,7 @@ graph LR
 |---|---|
 | `css/dist/critical-home.css` | `critical-home` |
 | `css/dist/base.css` | `tokens`, `reset`, `layout`, `hero`, `hero-ultra-mobile`, `mobile-shell-convergence` |
-| `css/dist/components.css` | `categories`, `category-cutout-navigation`, `products`, `product-image-loading`, `discovery-rail`, `modal-shell`, `modal-media`, `modal-product`, `modal-product-lot4-hybrid`, `modal-desktop-density`, `modal-mobile-canonical`, `simple-facts`, `modal-enriched-content`, `modal-cart-sku-guard`, `cart`, `interactions`, `modal-mobile-suggestion-actions`, `modal-product-polish`, `modal-suggestion-filter`, `modal-suggestion-card-polish`, `hero-cart-proxy`, `shared-list-side-cart`, `shared-list-side-cart-responsive`, `shared-list-library-remove`, `shared-list-lists-tab`, `identity`, `paypal`, `mobile-money`, `wallet`, `komerce`, `notifications`, `checkout-vertical-rail`, `mobile-catalog-convergence`, `mobile-cart-convergence`, `on-demand` |
+| `css/dist/components.css` | `categories`, `category-cutout-navigation`, `products`, `product-image-loading`, `discovery-rail`, `modal-shell`, `modal-media`, `modal-product`, `modal-product-lot4-hybrid`, `modal-desktop-density`, `modal-mobile-canonical`, `simple-facts`, `modal-enriched-content`, `modal-cart-sku-guard`, `cart`, `interactions`, `modal-mobile-suggestion-actions`, `modal-product-polish`, `modal-suggestion-filter`, `modal-suggestion-card-polish`, `pdp-kit`, `hero-cart-proxy`, `shared-list-side-cart`, `shared-list-side-cart-responsive`, `shared-list-library-remove`, `shared-list-lists-tab`, `identity`, `paypal`, `mobile-money`, `wallet`, `komerce`, `notifications`, `checkout-vertical-rail`, `mobile-catalog-convergence`, `mobile-cart-convergence`, `on-demand` |
 | `css/dist/desktop.css` | `boutique-desktop`, `side-cart-desktop-polish`, `category-cutout-navigation-desktop`, `responsive-desktop-matrix` |
 | `css/dist/checkout-desktop-v2.css` | `checkout-desktop-v2` |
 | `css/dist/discovery-desktop-v2.css` | `discovery-desktop-v2` |

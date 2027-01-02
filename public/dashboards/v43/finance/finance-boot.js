@@ -90,8 +90,8 @@
       }
       return;
     }
-    if(tab==='Gérer les remboursements'){
-      const host=main.querySelector('#v43-refund-actions'),controller=window.KomerceG8RefundOperator;
+    if(tab==='Gérer les remboursements'||state.market==='ALL'){
+      const host=main.querySelector('#v43-refund-actions'),controller=window.KomerceRefundDesk;
       if(host&&controller&&window.V43FinanceViews.refundEligible(state)){
         void controller.mount({root:host,document,fetch,expectedRole:state.role,onBusyChange:v=>{posting=v;}}).catch(()=>{
           if(host.isConnected)host.textContent='Opérations de remboursement indisponibles.';
@@ -108,14 +108,14 @@
         });
       return;
     }
-    if (tab === 'Gérer les remises' && state.workspace && state.market !== 'ALL') {
+    if ((tab === 'Gérer les remises' || tab === 'Garde cash' && state.role === 'agent_relais') && state.workspace && state.market !== 'ALL') {
       const host=main.querySelector('#v43-custody-actions');
       const market = state.market;
       mountLegacyPanel(host, '/dashboards/canonical/js/finance-accounting-workspace.js', async () => {
         const mount=window.KomerceCanonicalFinanceAccountingWorkspace?.mountCustodyActions;
         if (!mount) throw Error('Contrôleur de garde indisponible');
         await mount({root:host,document,fetch,marketCode:market,
-          confirm:window.confirm.bind(window),prompt:window.prompt.bind(window),
+          confirm:window.confirm.bind(window),
           onCentralDecision:()=>{if(!posting&&!busy&&!legacyLoading){tab='Contre-écritures de garde';draw();}},
           recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID()},
           onBusyChange:value=>{posting=value;}});

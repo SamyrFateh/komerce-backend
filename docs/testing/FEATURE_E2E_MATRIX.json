@@ -1270,8 +1270,8 @@
         ]
       },
       "tests": {
-        "declared": 30,
-        "proofs": 30,
+        "declared": 32,
+        "proofs": 32,
         "byCategory": {
           "unit": [
             "tests/unit/local-mobile-refund-handoff.test.js",
@@ -1280,6 +1280,7 @@
             "tests/unit/item-refund-reservation-service.test.js",
             "tests/unit/local-item-refund-reservation.test.js",
             "tests/unit/g8-remboursements.test.js",
+            "tests/unit/refund-desk-service.test.js",
             "tests/unit/n27-remnant-cancellation-service.test.js",
             "tests/unit/g6-negative-scenarios.test.js",
             "tests/unit/g6-n26b-compensation-screen.test.js",
@@ -1306,10 +1307,11 @@
             "tests/e2e-api/refunds.durable-intent-ledger.e2e.test.js"
           ],
           "integration": [
-            "tests/integration/fable-cash-refund-handoff-postgres.test.js"
+            "tests/integration/fable-cash-refund-handoff-postgres.test.js",
+            "tests/integration/refund-desk-postgres.test.js"
           ],
           "autre": [
-            "tests/staging-canonical/g8-refunds-readonly.spec.js"
+            "tests/e2e/refund-desk.spec.js"
           ]
         },
         "missingFiles": []
@@ -1698,7 +1700,6 @@
             "tests/unit/v43-custody-terminal-closure.test.js",
             "tests/unit/v43-psp-market-scope.test.js",
             "tests/unit/v43-refund-export-boundaries.test.js",
-            "tests/unit/v43-g8-shared-mount.test.js",
             "tests/unit/v43-supplier-settlement-persistence.test.js",
             "tests/unit/dashboard-cache.test.js",
             "tests/unit/dashboard-clients-route.test.js",
@@ -1729,6 +1730,7 @@
           "autre": [
             "tests/staging-canonical/market-visibility-mono.spec.js",
             "tests/staging-business/market-chromium-real-readonly.spec.js",
+            "tests/e2e/shipment-steps.spec.js",
             "tests/e2e/purchasing-workspace.spec.js",
             "tests/e2e/v43-b4-pixel.spec.js",
             "tests/e2e/v43-catalogue.spec.js",
@@ -2542,7 +2544,7 @@
       "domain": "market-delegation",
       "lifecycle": "staging",
       "lot": 4,
-      "exposedRoutes": 73,
+      "exposedRoutes": 78,
       "invariants": {
         "declared": 46,
         "executable": 46,
@@ -2596,8 +2598,8 @@
         ]
       },
       "tests": {
-        "declared": 68,
-        "proofs": 69,
+        "declared": 69,
+        "proofs": 70,
         "byCategory": {
           "unit": [
             "tests/unit/session-capabilities-service.test.js",
@@ -2660,6 +2662,7 @@
             "tests/unit/dispute-mutation-service.test.js"
           ],
           "integration": [
+            "tests/integration/client-request-treatment-postgres.test.js",
             "tests/integration/on-demand-conversations.test.js",
             "tests/integration/retired-mark-ordered-capability-postgres.test.js"
           ],
@@ -2898,11 +2901,13 @@
         "tests": []
       },
       "tests": {
-        "declared": 13,
-        "proofs": 13,
+        "declared": 16,
+        "proofs": 16,
         "byCategory": {
           "unit": [
             "tests/unit/central-market-operation-service.test.js",
+            "tests/unit/market-team-mode-panel.test.js",
+            "tests/unit/market-team-mode-service.test.js",
             "tests/unit/dj-canonical-activation.test.js",
             "tests/unit/market-control-plane-service.test.js",
             "tests/unit/admin-market-control-plane-routes.test.js",
@@ -2915,6 +2920,9 @@
             "tests/unit/market-control-plane-lifecycle-gate.test.js",
             "tests/unit/cm-cg-market-delegation-audit.test.js"
           ],
+          "integration": [
+            "tests/integration/market-team-mode-postgres.test.js"
+          ],
           "e2e-api": [
             "tests/e2e-api/market-control-plane.provision-to-first-order.e2e.test.js"
           ]
@@ -2923,7 +2931,6 @@
       },
       "status": "PROVEN",
       "gaps": [
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
         "6/6 invariant(s) non exécutable(s)."
       ]
     },

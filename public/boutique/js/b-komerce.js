@@ -34,11 +34,12 @@
  */
 
 import { forgetGuest } from './session-hint.js';
-import { apiGet, apiPut, apiDelete, apiDownload } from './b-utils.js';
+import { apiGet, apiPut, apiDelete, apiDownload, fmt, marketCurrency } from './b-utils.js';
 import { getCurrentIdentity, requireIdentity, restoreIdentity } from './b-identity.js';
 import { bus } from './b-bus.js';
 import { loadPasskeySecurity } from './b-passkey-security.js';
 import { withStepUpRetry } from './b-passkey-step-up.js';
+import { renderRecentRequests } from './b-on-demand.js';
 
 // ── État interne ───────────────────────────────────────────────────────────────
 
@@ -96,19 +97,32 @@ function ensureShell() {
       <h2 class="k-kmc-title">Mon Komerce</h2>
       <p class="k-kmc-subtitle">Compte personnel protégé</p>
     </header>
+    <div class="k-kmc-spaces" role="group" aria-label="Espaces de Mon Komerce">
+      <button type="button" data-kmc-space="requests" aria-pressed="true">Mes demandes</button>
+      <button type="button" data-kmc-space="account" aria-pressed="false">Mon compte</button>
+    </div>
     <div class="k-kmc-page-grid">
       <div class="k-kmc-col-primary">
-        <section id="k-kmc-documents-block" class="k-kmc-block" aria-label="Mes documents"></section>
+        <section id="k-kmc-requests-block" class="k-kmc-block k-kmc-requests" aria-label="Mes demandes">
+          <svg class="k-kmc-requests-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><path d="M12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg>
+          <div><strong>Mes demandes</strong><p>Montrez-nous en photo ce que vous cherchez.</p></div>
+          <button type="button" class="k-kmc-action-btn" data-on-demand="new">Déposer une demande</button>
+          <button type="button" class="k-kmc-action-btn k-kmc-action-btn--secondary" data-on-demand>Voir mes demandes</button>
+          <div id="k-kmc-requests-list" class="k-kmc-requests-list"></div>
+        </section>
         <section id="k-kmc-wallet-block" class="k-kmc-block k-kmc-block--compact" aria-label="Mon crédit"></section>
-        <section id="k-kmc-requests-block" class="k-kmc-block" aria-label="Mes demandes"><strong>Votre conseiller Komerce</strong><p>Retrouvez vos demandes et vos échanges.</p><button type="button" class="k-kmc-action-btn" data-on-demand>Mes conversations</button></section>
-        <section class="k-kmc-block" aria-label="Aide et informations"><strong>Aide et informations</strong><p>Comment ça marche, points de retrait et questions fréquentes.</p><button type="button" class="k-kmc-action-btn" data-help="how">Ouvrir l’aide</button></section>
+        <details class="k-kmc-fold"><summary>Mes documents</summary><section id="k-kmc-documents-block" class="k-kmc-block" aria-label="Mes documents"></section></details>
       </div>
       <div class="k-kmc-col-secondary">
-        <section id="k-kmc-profile-block" class="k-kmc-block" aria-label="Mon profil"></section>
-        <section id="k-kmc-security-block" class="k-kmc-block" aria-label="Retrait et sécurité"></section>
+        <details class="k-kmc-fold"><summary>Mon profil</summary><section id="k-kmc-profile-block" class="k-kmc-block" aria-label="Mon profil"></section></details>
+        <details class="k-kmc-fold"><summary>Retrait et sécurité</summary><section id="k-kmc-security-block" class="k-kmc-block" aria-label="Retrait et sécurité"></section></details>
+        <button type="button" class="k-kmc-help" data-help="how">Aide et informations</button>
       </div>
     </div>
   `;
+
+  el.querySelectorAll('[data-kmc-space]').forEach((button) => button.addEventListener('click', () => showSpace(button.dataset.kmcSpace)));
+  showSpace('requests', el);
 
   const anchor = document.getElementById('k-track-view')
     || document.getElementById('k-fav-view')
@@ -117,6 +131,22 @@ function ensureShell() {
   else document.body.appendChild(el);
 
   return el;
+}
+
+/** Téléphone : un espace à la fois. Ordinateur : les deux restent côte à côte (CSS). */
+function showSpace(space, view = document.getElementById('k-komerce-view')) {
+  if (!view) return;
+  view.dataset.space = space;
+  // Observé par b-back.js ; sur ordinateur les deux espaces sont visibles, il n'y a rien à quitter.
+  document.body.classList.toggle('k-kmc-account', space === 'account' && Boolean(window.matchMedia?.('(max-width: 899px)').matches));
+  view.querySelectorAll('[data-kmc-space]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.kmcSpace === space)));
+}
+
+// Sans session, seule l'invitation à s'identifier reste visible : les rubriques n'ont rien à montrer.
+function setGate(on) {
+  document.getElementById('k-komerce-view')?.classList.toggle('is-gated', on);
+  const fold = document.getElementById('k-kmc-documents-block')?.closest('details');
+  if (fold) fold.open = on;
 }
 
 // ── États partagés ────────────────────────────────────────────────────────────
@@ -146,6 +176,8 @@ function renderBlockError(block, err, onRetry) {
 }
 
 function renderSessionExpired() {
+  setGate(true);
+  document.getElementById('k-kmc-requests-list')?.replaceChildren();
   const walletBlock  = document.getElementById('k-kmc-wallet-block');
   const documentsBlock = document.getElementById('k-kmc-documents-block');
   const profileBlock = document.getElementById('k-kmc-profile-block');
@@ -173,12 +205,15 @@ function renderSessionExpired() {
 
 function focusRequestedBlock(focus) {
   if (focus !== 'wallet') return;
+  showSpace('account');
   requestAnimationFrame(() => {
     document.getElementById('k-kmc-wallet-block')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 }
 
 function renderIdentityRequired({ focus = null } = {}) {
+  setGate(true);
+  document.getElementById('k-kmc-requests-list')?.replaceChildren();
   const documentsBlock = document.getElementById('k-kmc-documents-block');
   const walletBlock  = document.getElementById('k-kmc-wallet-block');
   const profileBlock = document.getElementById('k-kmc-profile-block');
@@ -222,7 +257,11 @@ function renderIdentityRequired({ focus = null } = {}) {
 // ── Bloc wallet compact ───────────────────────────────────────────────────────
 
 function renderWalletBlock(block, wallet) {
-  const balance = Number(wallet?.balance_kmf ?? 0);
+  // Un solde par monnaie : un crédit en XAF ne doit jamais s'afficher « 0 KMF ».
+  const credits = (Array.isArray(wallet?.balances) ? wallet.balances : [])
+    .map(({ currency, balance: value }) => ({ currency, value: Number(value) }))
+    .filter(({ value }) => value > 0);
+  const balance = Number(wallet?.balance_kmf ?? 0) || credits[0]?.value || 0;
   const expiry = fmtDateFr(wallet?.expires_at);
   block.replaceChildren();
 
@@ -234,7 +273,9 @@ function renderWalletBlock(block, wallet) {
   const summary = document.createElement('div');
   summary.className = 'k-kmc-wallet-summary';
   const amount = document.createElement('strong');
-  amount.textContent = `${balance.toLocaleString('fr-FR')} KMF`;
+  amount.textContent = credits.length
+    ? credits.map(({ currency, value }) => `${value.toLocaleString('fr-FR')} ${currency}`).join(' · ')
+    : (balance > 0 ? fmt(balance, 'KMF') : '0');
   const detail = document.createElement('span');
   detail.textContent = balance > 0
     ? (expiry ? `Utilisable jusqu’au ${expiry}` : 'Solde disponible')
@@ -296,7 +337,7 @@ function renderDocumentsBlock(block, documents) {
     const meta = document.createElement('small');
     const parts = [fmtDateFr(documentRow.issued_at)];
     if (documentRow.amount_kmf != null) {
-      parts.push(`${Number(documentRow.amount_kmf).toLocaleString('fr-FR')} KMF`);
+      parts.push(fmt(documentRow.amount_kmf, 'KMF'));
     }
     meta.textContent = parts.filter(Boolean).join(' · ');
     info.append(name, reference, meta);
@@ -356,10 +397,18 @@ async function loadDocumentsBlock(block) {
 
 // ── Bloc profil (nom + devise + email lecture seule + WhatsApp du compte) ──────
 
+const LOCAL_CURRENCY_LABELS = {
+  KMF: 'Franc comorien (KMF)',
+  XAF: 'Franc CFA (XAF)',
+  DJF: 'Franc djiboutien (DJF)',
+};
+
 function renderProfileBlock(block, me) {
   const phone     = maskPhone(me?.phone);
   const fullName0 = me?.full_name || '';
-  const currency0 = me?.currency_pref === 'EUR' ? 'EUR' : 'KMF';
+  // La valeur enregistrée 'KMF' signifie « monnaie locale » : seul son libellé dépend du marché.
+  const local = marketCurrency();
+  const currency0 = me?.currency_pref === 'EUR' || local === 'EUR' ? 'EUR' : 'KMF';
 
   staticHtml(block)`
     <form class="k-kmc-form" id="k-kmc-profile-form" novalidate>
@@ -380,7 +429,7 @@ function renderProfileBlock(block, me) {
       <label class="k-kmc-field">
         <span>Devise d’affichage</span>
         <select id="k-kmc-currency">
-          <option value="KMF">Franc comorien (KMF)</option>
+          <option value="KMF"></option>
           <option value="EUR">Euro (EUR)</option>
         </select>
       </label>
@@ -402,6 +451,9 @@ function renderProfileBlock(block, me) {
   if (emailField) emailField.hidden = !me?.email;
   if (emailInput) emailInput.value = String(me?.email || '');
   if (phoneInput) phoneInput.value = phone || '—';
+  const localOption = curSelect.querySelector('option[value="KMF"]');
+  if (local === 'EUR') localOption.remove();
+  else localOption.textContent = LOCAL_CURRENCY_LABELS[local] || local;
   curSelect.value = currency0;
 
   let pendingSubmit = false;
@@ -614,6 +666,8 @@ async function _loadAndRender(seq) {
   const profileBlock = document.getElementById('k-kmc-profile-block');
   const secBlock     = document.getElementById('k-kmc-security-block');
   if (!walletBlock || !documentsBlock || !profileBlock || !secBlock) return;
+  setGate(false);
+  renderRecentRequests(document.getElementById('k-kmc-requests-list'));
 
   [walletBlock, documentsBlock, profileBlock, secBlock].forEach((block) => { block.hidden = false; });
 
@@ -660,6 +714,7 @@ export async function openMonKomerce({ focus = null } = {}) {
   // 1. Monter et afficher le shell sans provoquer d'effet de bord d'authentification.
   const el = ensureShell();
   el.classList.add('show');
+  showSpace(focus === 'wallet' ? 'account' : 'requests');
 
   // 2. Synchroniser la navigation (b-nav.js écoute 'komerce:show').
   bus.emit('komerce:show');

@@ -18,10 +18,11 @@
  * cart-product-summary.js directement : cette façade garde la liberté de
  * refactorer l'implémentation interne du panier sans propager le couplage.
  */
-import { quickAdd, quickRemove, openCartWithHighlight } from './b-cart.js';
+import { addToCart, quickAdd, quickRemove, openCartWithHighlight } from './b-cart.js';
 import { getProductCartSummary } from './cart-product-summary.js';
 
 export {
+  addToCart,
   quickAdd,
   quickRemove,
   openCartWithHighlight,

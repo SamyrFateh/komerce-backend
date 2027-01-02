@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-31T08:41:00.205Z",
+  "generatedAt": "2027-01-01T20:17:56.752Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1111,
+  "count": 1143,
   "routes": [
     {
       "method": "GET",
@@ -1676,6 +1676,16 @@
       ]
     },
     {
+      "method": "PUT",
+      "fullPath": "/api/admin/markets/:marketCode/team-mode",
+      "mountPrefix": "/api/admin/markets",
+      "localPath": "/:marketCode/team-mode",
+      "routeFile": "routes/admin-market-control-plane.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/admin/markets/:marketCode/transport-sale-rates",
       "mountPrefix": "/api/admin/markets",
@@ -1700,6 +1710,26 @@
       "fullPath": "/api/admin/markets/central-authority",
       "mountPrefix": "/api/admin/markets",
       "localPath": "/central-authority",
+      "routeFile": "routes/admin-market-control-plane.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/markets/solo-operations/review",
+      "mountPrefix": "/api/admin/markets",
+      "localPath": "/solo-operations/review",
+      "routeFile": "routes/admin-market-control-plane.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/markets/team-modes",
+      "mountPrefix": "/api/admin/markets",
+      "localPath": "/team-modes",
       "routeFile": "routes/admin-market-control-plane.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -8321,6 +8351,16 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/markets/:code/client-request-suppliers",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-request-suppliers",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/markets/:code/client-requests",
       "mountPrefix": "/api",
       "localPath": "/markets/:code/client-requests",
@@ -8360,6 +8400,16 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/forward",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/forward",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "DELETE",
       "fullPath": "/api/markets/:code/client-requests/:ref/hub-share",
       "mountPrefix": "/api",
@@ -8391,9 +8441,39 @@
     },
     {
       "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/qualification",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/qualification",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
       "fullPath": "/api/markets/:code/client-requests/:ref/reopen",
       "mountPrefix": "/api",
       "localPath": "/markets/:code/client-requests/:ref/reopen",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/supplier-reply",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/supplier-reply",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/take",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/take",
       "routeFile": "routes/client-requests.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -9414,6 +9494,166 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/product-kits",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/product-kits/:id",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/:id",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits/:id",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/:id",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-kits/:id",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/:id",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits/products",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/products",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits/public",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/public",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-kits/together",
+      "mountPrefix": "/api/product-kits",
+      "localPath": "/together",
+      "routeFile": "routes/product-kits.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/product-sheet-drafts/:id",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts/:id",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-sheet-drafts/:id",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/product-sheet-drafts/:id/files/:key",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id/files/:key",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts/:id/files/:key",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id/files/:key",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-sheet-drafts/:id/files/:key",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id/files/:key",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-sheet-drafts/:id/video",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/:id/video",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts/destinations",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/destinations",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/products",
       "mountPrefix": "/api/products",
       "localPath": "/",
@@ -10075,6 +10315,86 @@
       "mountPrefix": "/api/purchasing",
       "localPath": "/suppliers/:id/map",
       "routeFile": "routes/purchasing.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/refund-desk",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/refund-desk/:id",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk/:id/assign",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id/assign",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk/:id/confirm-send",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id/confirm-send",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk/:id/give",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id/give",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/refund-desk/:id/prepare-send",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/:id/prepare-send",
+      "routeFile": "routes/refund-desk.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/refund-desk/order/:reference",
+      "mountPrefix": "/api/refund-desk",
+      "localPath": "/order/:reference",
+      "routeFile": "routes/refund-desk.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

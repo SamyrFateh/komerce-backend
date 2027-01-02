@@ -64,18 +64,16 @@ for (const financePosting of [true, false]) {
   });
 }
 
-test('Finance : les remises historiques ne chargent leur contrôleur et autorité que sur ouverture explicite', async ({ page }) => {
+test('Finance : le contrôleur de garde et ses habilitations ne se chargent qu’à l’ouverture des remises', async ({ page }) => {
   const reads=[], writes=[], assets=[];
   page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/finance-accounting-workspace.js')) assets.push(req.url());});
   await mount(page,'finance',{role:'admin',reads,writes});
   await expect(page.locator('#main')).toContainText('Flux financiers');
+  expect(assets).toEqual([]);
+  expect(reads.some(url=>url.includes('/custody/actions'))).toBe(false);
   await page.locator('#other-actions details > summary').click();
   await page.locator('#other-actions button[data-tab="Gérer les remises"]').click();
   const panel=page.locator('details[data-v43-finance-legacy="custody"]');
-  await expect(panel).toBeVisible();
-  expect(assets).toEqual([]);
-  expect(reads.some(url=>url.includes('/custody/actions'))).toBe(false);
-  await panel.locator('summary').click();
   await expect(panel).toContainText('Garde non disponible ou accès refusé.');
   expect(assets).toHaveLength(1);
   expect(reads.some(url=>url.includes('/custody/actions'))).toBe(true);
@@ -111,8 +109,9 @@ test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019o
   const proofs = () => reads.filter(u => u.startsWith('/api/admin/finance/stripe-proofs'));
   expect(proofs()).toEqual([]);
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80');
-  await expect(page.locator('#main')).toContainText('Base comptable historique');
-  await expect(page.locator('#main')).toContainText('n’est pas le montant natif du marché');
+  // Marché CM : aucune référence à la base KMF, réservée aux Comores.
+  await expect(page.locator('#main')).toContainText('Ce n’est pas le relevé bancaire du mois');
+  await expect(page.locator('#main')).not.toContainText('KMF');
   await tab(page, 'Rapprochements'); await tab(page, 'PSP');
   expect(proofs().length).toBeGreaterThanOrEqual(1);
   expect(new Set(proofs()).size).toBe(1);

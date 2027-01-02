@@ -77,9 +77,6 @@ module.exports = {
       // Debt Zero D5 (2026-12) — workflows rattachés d’après les scripts et tests qu’ils exécutent.
       '.github/workflows/g3-isolated-local-chromium-relay.yml',
       '.github/workflows/g6-cleanup-hub-offline.yml',
-      '.github/workflows/g8-isolated-positive.yml',
-      '.github/workflows/g8-staging-positive.yml',
-      '.github/workflows/g8-staging-readonly-browser.yml',
       '.github/workflows/hub-domain-chromium.yml',
       '.github/workflows/hub-h1h9-closure-sonnet.yml',
       '.github/workflows/hub-scan-first-staging.yml',
@@ -628,6 +625,7 @@ module.exports = {
       { fn: 'recordPhysicalUnitOutcome', file: 'services/hub-physical-identity.js' },
     ],
     consumes: [
+      'market-control-plane (réglage « Seul » ou « En équipe » du marché, lu avant d’exiger une deuxième personne)',
       'sourcing (global-task-leases consomme le scope fournisseur canonique loadScope pour une réservation ; sans autorité de qualification propre)',
       'supplier-connectivity (lecture de remotePreflightRequirement pour afficher les canaux d’achat éligibles dans le dossier Hub, sans appel fournisseur)',
       'customs (lien documentaire international : le service douane possède seul la déclaration des droits et taxes ; le Hub orchestre sa transaction)',

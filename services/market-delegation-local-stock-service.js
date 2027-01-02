@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        actor user, market code, product_id, relais_id, qty_received, proof_ref, Idempotency-Key
  * @outputs       local_stock_row, receipt_audit, exposure_row
- * @depends       services/local-stock-service.js, services/market-delegation-service.js, services/market-delegation-team-service.js
+ * @depends       services/local-stock-service.js, services/market-delegation-service.js, services/market-central-authority.js, services/market-delegation-team-service.js
  * @db-read       supplier_local_offers, suppliers, products, product_skus, relais, local_stock, market_delegation_audit, catalog_global_access_grants, markets
  * @db-write      none
  * @db-write-via:local-stock-service local_stock
@@ -28,6 +28,7 @@
 const localStock = require('./local-stock-service');
 const { audit } = require('./market-delegation-service');
 const { resolveAuthorization } = require('./market-delegation-team-service');
+const { resolveCentralAuthorization } = require('./market-central-authority');
 
 const CAPABILITY = 'local_offer.manage';
 const POOL_LOCATION = 'KM_MAIN';
@@ -38,9 +39,7 @@ function err(code, message, status) {
 }
 
 async function authorize(db, { actorUserId, actorRole, marketCode }) {
-  if (actorRole === 'admin') {
-    throw err('LOCAL_STOCK_COUNTRY_LEAD_ONLY', 'Réservé au responsable pays du marché.', 403);
-  }
+  if (actorRole === 'admin') return resolveCentralAuthorization(db, { userId: actorUserId, marketCode, requiredCapability: CAPABILITY });
   return resolveAuthorization(db, { userId: actorUserId, marketCode, requiredCapability: CAPABILITY });
 }
 

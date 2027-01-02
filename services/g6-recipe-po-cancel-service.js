@@ -16,17 +16,23 @@ const {resolveRecipePurchaseOrderAlerts}=require('../utils/alerts');
 const UUID = /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const SCOPE = 'G6-BUYER';
 function reject(status,code,message){const e=new Error(message||code);e.status=status;e.code=code;return e;}
-function assertPeers(rows){
+function assertScope(rows){
   if(!rows.length)throw reject(409,'G6_PO_NO_ORDERS','PO sans commande vérifiable : refus');
   if(rows.some(r=>r.simulation_scope!==SCOPE))throw reject(403,'G6_PO_MIXED_SCOPE','PO partagée avec une commande non G6 : refus');
-  if(rows.some(r=>r.payment_mode!=='cash_relais'))throw reject(403,'G6_PO_NON_CASH','PO non exclusivement cash relais : refus');
   return [...new Set(rows.map(r=>r.order_id))];
 }
+function assertPeers(rows){
+  const orders=assertScope(rows);
+  if(rows.some(r=>r.payment_mode!=='cash_relais'))throw reject(403,'G6_PO_NON_CASH','PO non exclusivement cash relais : refus');
+  return orders;
+}
+/** Achat simulé : la portée de recette suffit, quel que soit le paiement du client (même règle que l'envoi et la confirmation).
+ * L'annulation d'un achat, elle, reste réservée aux commandes en espèces (assertPeers). */
 async function readEligibility(poId,q=db){
   const {rows}=await q.query(`SELECT o.id AS order_id,o.simulation_scope,o.payment_mode
     FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id
     JOIN orders o ON o.id=oi.order_id WHERE pl.purchase_order_id=$1 ORDER BY pl.id`,[poId]);
-  try{return {eligible:assertPeers(rows).length>0};}catch(error){return {eligible:false,reason:error.code||'G6_PO_NOT_ELIGIBLE'};}
+  try{return {eligible:assertScope(rows).length>0,cancellable:rows.every(r=>r.payment_mode==='cash_relais')};}catch(error){return {eligible:false,reason:error.code||'G6_PO_NOT_ELIGIBLE'};}
 }
 async function cancelRecipePo(poId,{actor,reason}={}){
   if(!UUID.test(String(poId||'')))throw reject(400,'G6_PO_INVALID_ID');

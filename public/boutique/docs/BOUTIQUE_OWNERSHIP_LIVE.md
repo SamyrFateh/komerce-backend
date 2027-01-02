@@ -63,6 +63,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-desktop-upgrade.js` | 3 | 4 | 0/0 | Side-cart desktop |
 | `b-modal-suggestions.js` | 6 | 0 | 3/2 | Modal produit |
 | `b-favs.js` | 5 | 0 | 1/0 | Carte produit, Grille produits, Bottom-nav mobile, Section catalogue |
+| `b-on-demand.js` | 4 | 1 | 2/0 | Carte produit, Grille produits |
 | `b-paypal.js` | 5 | 0 | 0/0 | — |
 | `b-home-premium-v1.js` | 4 | 0 | 2/0 | Hero, Chips catégories |
 | `b-modal-discovery-detail.js` | 4 | 0 | 2/0 | Modal produit |
@@ -72,7 +73,6 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `local-stock-badge.js` | 4 | 0 | 0/0 | — |
 | `b-catalog-desktop-enhancers.js` | 0 | 3 | 1/0 | Header, Chips catégories |
 | `b-modal-cart.js` | 1 | 2 | 3/1 | Modal produit |
-| `b-on-demand.js` | 2 | 1 | 2/0 | Carte produit, Grille produits |
 | `b-passkey-enrollment.js` | 3 | 0 | 0/0 | — |
 | `b-passkey-login.js` | 3 | 0 | 0/0 | — |
 | `b-pdp-draft-preview.js` | 3 | 0 | 1/0 | Modal produit, Side-cart desktop |
@@ -85,6 +85,7 @@ Tri par volume d'écriture (DOM + CSS injecté). Les modules en tête sont les o
 | `b-desktop-global-cart-access.js` | 0 | 1 | 0/0 | Modal produit, Side-cart desktop, Panier |
 | `b-desktop-sidebar.js` | 1 | 0 | 0/1 | Chips catégories |
 | `b-help.js` | 1 | 0 | 0/0 | — |
+| `b-pdp-kit.js` | 1 | 0 | 2/0 | Modal produit |
 | `b-store.js` | 0 | 1 | 1/2 | Modal produit, Panier, Grille produits, Hero |
 | `b-withdrawals.js` | 1 | 0 | 0/0 | — |
 | `local-stock-badge-mount.js` | 1 | 0 | 2/0 | Modal produit |
@@ -108,6 +109,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | critical-home.css | 900px, 899px, 1200px | 🔴 899px |
 | hero-ultra-mobile.css | 899px | 🔴 899px |
 | interactions.css | 899px | 🔴 899px |
+| komerce.css | 899px, 900px | 🔴 899px |
 | layout.css | 899px, 900px, 1200px | 🔴 899px |
 | mobile-cart-convergence.css | 899px | 🔴 899px |
 | mobile-catalog-convergence.css | 899px | 🔴 899px |
@@ -121,6 +123,7 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | modal-shell.css | 900px, 899px, 1200px | 🔴 899px |
 | notifications.css | 899px | 🔴 899px |
 | on-demand.css | 899px | 🔴 899px |
+| pdp-kit.css | 899px | 🔴 899px |
 | products.css | 900px, 1200px, 899px | 🔴 899px |
 | reset.css | 900px, 899px | 🔴 899px |
 | service-detail.css | 899px, 900px | 🔴 899px |
@@ -133,7 +136,6 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | discovery-rail.css | 900px | ✅ |
 | hero-cart-proxy.css | 900px | ✅ |
 | identity.css | 900px | ✅ |
-| komerce.css | 900px | ✅ |
 | modal-desktop-density.css | 1200px | ✅ |
 | modal-product-lot4-hybrid.css | 900px, 1200px | ✅ |
 | responsive-desktop-matrix.css | 900px, 1200px | ✅ |
@@ -171,9 +173,9 @@ Charte projet : **un seul breakpoint, 900px** (1200px toléré). Tout le reste e
 | Indicateur | Valeur | Cible |
 |------------|:------:|:-----:|
 | Composants en multipropriété CSS | 8 | 0 |
-| Modules JS écrivant le DOM | 53 | ≤ 5 |
+| Modules JS écrivant le DOM | 54 | ≤ 5 |
 | Breakpoints distincts | 5 | ≤ 2 |
-| Violations breakpoint | 27 | 0 |
+| Violations breakpoint | 29 | 0 |
 | `!important` | 17 | < 5 |
 
 *Quand toutes les cibles sont vertes, la boutique est sous contrôle : chaque composant a un owner unique et un seul système de breakpoints.*

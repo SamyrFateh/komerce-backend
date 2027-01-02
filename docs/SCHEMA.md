@@ -48,13 +48,13 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 294 | Vérifié sur le dump live Railway. |
-| Vues | 21 | Vérifié sur le dump live Railway. |
+| Tables | 302 | Vérifié sur le dump live Railway. |
+| Vues | 22 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 593 | Performance + contraintes uniques |
-| Foreign keys | 673 | Cohérence relationnelle |
-| Fonctions | 185 | Fonctions présentes dans le dump live Railway. |
-| Triggers | 258 | Triggers présents dans le dump live Railway. |
+| Index | 599 | Performance + contraintes uniques |
+| Foreign keys | 693 | Cohérence relationnelle |
+| Fonctions | 189 | Fonctions présentes dans le dump live Railway. |
+| Triggers | 262 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
 
 ---
@@ -179,7 +179,7 @@ Voir invariants I-05 et I-06 dans `ZONE_IMPACT.md`. Source de vérité : `servic
 | `market_payment_providers` | Providers Mobile Money autorisés par marché, sans credential persistée ; l'activation métier reste distincte de la configuration secrète runtime. **Migration 169 — promue le 2026-09-07 (schema-promote, dump live verifie).** |
 | `mobile_money_transactions` | Tentatives et transactions Mobile Money idempotentes ; snapshot provider, marché, MSISDN, devise/montant et statut externe avant confirmation canonique paiement→stock. **Migration 169 — promue le 2026-09-07 (schema-promote, dump live verifie).** |
 | `cash_confirmation_controls` | État transactionnel partagé des confirmations cash ; snapshot 1/2 approbations, acteurs distincts, finalisation atomique avec la vérité de paiement. **Migration 199 — promue le 2026-09-10 (schema-promote, dump live verifie).** |
-| `market_settlements` | Vérité de règlement du Market Operating Assignment ; snapshot amount + currency immuable et cycle READY -> REQUESTED -> PAID -> RECEIVED, sans payout implicite. **Migration 208 — promue le 2026-09-10 (schema-promote, dump live verifie).** |
+| `market_settlements` | Vérité de règlement du Market Operating Assignment ; snapshot amount + currency immuable et cycle READY -> (REQUESTED) -> PAID -> RECEIVED, sans payout implicite ; depuis la migration 526 (`intended_migration_schema`) la demande du pays est facultative : READY peut passer à PAID, jamais à RECEIVED. **Migration 208 — promue le 2026-09-10 (schema-promote, dump live verifie).** |
 | `market_settlement_events` | Journal financier append-only du lifecycle settlement ; UPDATE et DELETE interdits, distinct de market_delegation_audit. **Migration 208 — promue le 2026-09-10 (schema-promote, dump live verifie).** |
 | `cash_custody_receipts` | Faits append-only de réception d'une remise non historique : RECEIVED/REFUSED par le destinataire désigné, CONTROL par un acteur indépendant (clôture), REVERSAL en contre-écriture motivée. Montant annoncé distinct du montant reçu, devise et taux figés ; un transfert accepté déplace la responsabilité sur le seul montant reçu, une réception finale ne clôt qu'après contrôle. **Migration 289 — promue le 2026-10-16 (schema-promote, dump live verifie).** |
 | `cash_custody_losses` | Décisions centrales de perte (LOSS) et leurs contre-écritures (LOSS_REVERSAL), append-only : décideur distinct du détenteur, motif obligatoire, jamais déduites d'un montant reçu ; le détenteur ne peut pas devenir négatif. **Migration 289 — promue le 2026-10-16 (schema-promote, dump live verifie).** |
@@ -409,7 +409,7 @@ Trigger `trg_customs_anomaly` détecte les anomalies de taux.
 | `market_delegation_audit` | Journal append-only des mutations de délégation, distinct des faits économiques. **Migration 194 — promue le 2026-09-09 (schema-promote, dump live verifie).** |
 | `market_team_invitations` | Invitations d’équipe expirantes pour un Market Operating Assignment ; seul le hash SHA-256 du token est persisté et les capabilities demandées sont revalidées à l’acceptation. **Migration 196 — promue le 2026-09-09 (schema-promote, dump live verifie).** **Migration 277 (`intended_migration_schema`)** : + `phone_e164` TEXT nullable pour le destinataire WhatsApp au format E.164, + `channel` EMAIL|WHATSAPP, + `invited_by_user_id` pour tracer l’invitant central ou membre, + `grants_operating_lead` pour porter explicitement l’intention de désignation sans créer de capability implicite ; email peut être nullable lorsque le canal est WHATSAPP. |
 | `market_cash_control_policies` | Politique de contrôle cash définie par le partenaire pour son assignment ; cash activé/désactivé et mode SINGLE ou DUAL_ALWAYS. **Migration 198 — promue le 2026-09-10 (schema-promote, dump live verifie).** **Migration 288 (2026-10-11, `intended_migration_schema`)** : + `custody_max_days` INTEGER nullable (1–365), délai de garde des espèces du Market ; `NULL` = défaut central ; toujours borné par la limite centrale côté service. |
-| `client_requests` | Dossier privé client-marché, état, motif et partage explicite Hub. **Migration 457 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
+| `client_requests` | Dossier privé client-marché, état, motif et partage explicite Hub. **migration 530 (intended_migration_schema)** : + `qualification` (`pending`, `more`, `sufficient`) et `handling` (`manual`, `supplier`, NULL avant prise en charge). **Migration 457 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 | `conversation_messages` | Messages et événements internes ou visibles client, rattachés au dossier. **Migration 457 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 | `conversation_attachments` | Photos privées, empreinte, type MIME, taille et échéance de purge. **Migration 457 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 
@@ -760,6 +760,12 @@ Migration 300 ajoute `customs_shipment_fees.post_closure` (boolean, défaut fals
 
 `customs_shipment_parcel_events` is an append-only journal of parcel attach/detach events on an open customs shipment (groupage). Every event carries actor, date and a mandatory reason; UPDATE/DELETE are refused. It deliberately has no foreign key (like `customs_shipment_financial_audit`) so the evidence survives deactivation. Cost lines are re-allocated by the existing conserving allocator in the same transaction; prices and margin writers are untouched.
 
+
+<!-- schema-pending: client_request_consultations (migration 530) -->
+| Table | Intention |
+|---|---|
+| `client_request_consultations` | Une consultation par transmission à un fournisseur, ou par article trouvé directement par l'agent (`channel='manual'`, sans fournisseur). Porte la réponse : issue, article, coût et monnaie, poids, délai, validité, sécurité, message interne et ses photos. Une réponse notée ne se modifie plus ; une correction passe par une nouvelle consultation. Jamais projetée vers le client. |
+<!-- /schema-pending -->
 
 <!-- schema-pending: customs_shipment_holds (migration 421) -->
 ### Customs shipment holds (migration 421 — intended_migration_schema)
@@ -1267,6 +1273,41 @@ Colonnes ajoutées au glossaire Catalogue (migration 517, intended_migration_sch
 
 <!-- /schema-pending -->
 
+<!-- schema-pending: product_sheet_drafts (migration 527) -->
+### Fiches produit commencees (intended_migration_schema)
+
+`product_sheet_drafts` garde une saisie incomplete hors du catalogue : contenu, version, auteur et sortie (`destination_market_id` NULL = Hub). Supprimee une fois la fiche creee.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_sheet_draft_files (migration 527) -->
+### Fichiers des fiches commencees (intended_migration_schema)
+
+`product_sheet_draft_files` garde photos et justificatifs en base, prives ; la video va au stockage media.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_kits (migration 529) -->
+### Kits (intended_migration_schema)
+
+`product_kits` garde le nom, la description, la version et l auteur d un assemblage de produits (`owner_market_id` NULL = Direction). Ni stock ni prix propre.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_kit_items (migration 529) -->
+### Articles des kits (intended_migration_schema)
+
+`product_kit_items` liste les produits du kit, leur quantite et s ils sont coches d avance.
+
+<!-- /schema-pending -->
+
+<!-- schema-pending: product_kit_markets (migration 529) -->
+### Marches de vente des kits (intended_migration_schema)
+
+`product_kit_markets` une ligne = kit en vente dans ce marche, avec son auteur.
+
+<!-- /schema-pending -->
+
 Migrations 518 a 521 : verification PostgreSQL en CI puis staging. Appliquer avant activation du code dependant. Rollback applicatif sans suppression automatique des donnees.
 
 <!-- schema-pending: markets.legal_seller, invoices.seller_snapshot (migration 522, intended_migration_schema; not yet live) -->
@@ -1286,3 +1327,16 @@ Migrations 518 a 521 : verification PostgreSQL en CI puis staging. Appliquer ava
 `invoices.payment_breakdown` (JSONB, nullable) fige chaque paiement réel : `method`, `amount`, `currency`, `minor_unit`. NULL pour l'existant : aucune conversion après coup.
 
 <!-- /schema-pending -->
+
+### « Seul » ou « En équipe » par marché (intended_migration_schema)
+
+
+
+
+La règle « validateur distinct » de `local_cash_refund_authorizations`, `local_mobile_refund_handoffs`, `cash_custody_receipts` et `market_cash_destinations` passe des contraintes aux déclencheurs : inchangée en `TEAM`, levée en `SOLO`. Montants, devises, preuves et soldes restent contrôlés dans les deux cas.
+
+| Objet | Rôle |
+|---|---|
+| `market_team_modes` | (ajout seul) garde chaque réglage : `market_id`, `mode` (`SOLO` ou `TEAM`), `set_by`, `set_at`. La dernière ligne d'un marché fait foi ; aucune ligne = `TEAM`. `market_solo(market_id)` est la seule lecture à utiliser avant d'exiger une deuxième personne. |
+| `v_solo_operations` | lit dans les faits les gestes sensibles menés par une seule personne : remboursement en espèces ou Mobile Money, contrôle d'un dépôt, activation d'un compte de dépôt, remise d'une KomBox. |
+| `solo_operation_reviews` | (ajout seul, clé `kind` + `ref_id`) note qui a relu une opération et quand. Une relecture n'efface ni ne valide l'opération. |

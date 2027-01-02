@@ -115,22 +115,15 @@ function dialogs(page, answers) {
     return value == null ? dialog.dismiss() : dialog.accept(String(value));
   });
 }
-const pick = needle => message => {
-  const line = message.split('\n').find(l => l.includes(needle));
-  if (!line) throw new Error(`option introuvable « ${needle} » dans : ${message}`);
-  return line.split('.')[0];
-};
-
 // Tous les acteurs jouent leurs gestes dans « Gérer les remises », l'écran de caisse du back-office actuel.
 const CASH = '/dashboards/v43/finance/index.html?v44_shell=1';
 async function goto(key) {
   const { page } = sessions[key];
   await page.goto(CASH);
-  const tab = page.locator('[data-tab="Gérer les remises"]').first();
-  await tab.waitFor({ state: 'attached', timeout: 15000 });
-  await tab.evaluate(e => e.click());
+  // L'agent relais a une seule page de caisse ; les autres ouvrent « Remises et dépôts ».
+  if (key !== 'agent') { const tab = page.locator('[data-tab="Gérer les remises"]').first(); await tab.waitFor({ state: 'attached', timeout: 15000 }); await tab.evaluate(e => e.click()); }
   await page.locator('details[data-v43-finance-legacy="custody"]').evaluate(e => { e.open = true; });
-  await expect(page.getByRole('heading', { name: 'Garde des espèces' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: key === 'agent' ? 'Mes remises' : 'Garde des espèces' })).toBeVisible({ timeout: 15000 });
   return page;
 }
 async function shot(key, name) {
@@ -142,21 +135,27 @@ const step = (name, detail = {}) => report.steps.push({ name, ok: true, ...detai
 const settled = page => expect(page.locator('[data-workspace-feedback]').first()).not.toHaveText(/^\s*$/, { timeout: 15000 });
 async function declareViaUi(key, targetNeedle, currency, amount) {
   const page = sessions[key].page;
-  dialogs(page, [pick(targetNeedle), currency, String(amount), '', '']);
+  const card = page.locator('.kmc-cash-gesture', { has: page.locator('[data-workspace-action="create-cash-deposit"]') }), to = card.getByLabel('À qui');
+  await to.selectOption({ label: (await to.locator('option').allInnerTexts()).find(t => t.includes(targetNeedle)) });
+  await card.getByLabel(`Somme remise (${currency})`).fill(String(amount));
   const created = page.waitForResponse(r => /\/deposits$/.test(r.url()) && r.request().method() === 'POST');
   await page.locator('[data-workspace-action="create-cash-deposit"]').click();
   const res = await created;
   expect(res.status()).toBe(201);
   const ref = JSON.stringify(await res.json()).match(/KDP-\d+/)[0];
   await settled(page);
+  rowHint[ref] = Number(amount).toLocaleString('fr-FR').replace(/\s/g, ' ');
   return ref;
 }
+/** Plusieurs remises en attente : la carte se reconnaît à sa somme. */
+const rowHint = {};
 const rowOf = (page, ref) => page.locator('tr', { hasText: ref }).first();
 async function act(key, ref, action, answers, urlPart) {
   const page = sessions[key].page;
-  dialogs(page, answers);
+  const card = page.locator('.kmc-cash-gesture', { has: page.locator(`[data-workspace-action="${action}"]`) }).filter({ hasText: rowHint[ref] || '' }).first(), inputs = card.locator('input:visible');
+  for (const [i, value] of answers.entries()) if (value !== '') await inputs.nth(i).fill(String(value));
   const done = page.waitForResponse(r => r.url().includes(urlPart) && r.request().method() === 'POST');
-  await rowOf(page, ref).locator(`[data-workspace-action="${action}"]`).click();
+  await card.locator(`[data-workspace-action="${action}"]`).click();
   const response = await done;
   await settled(page);
   return response;
@@ -189,8 +188,8 @@ async function ownCash() {
   const { page } = sessions.agent;
   await page.goto(CASH);
   const card = page.locator('body');
-  await expect(card).toContainText('Solde de ma session', { timeout: 15000 });
-  return num((await card.innerText()).split('Solde de ma session')[1].match(/-?[\d\s\u00a0\u202f]+/)[0]);
+  await expect(card).toContainText('Vous détenez', { timeout: 15000 });
+  return num((await card.innerText()).split('Vous détenez')[1].match(/-?[\d\s\u00a0\u202f]+/)[0]);
 }
 const post = (key, urlPath, data) => api(sessions[key].context.request, 'POST', urlPath, data);
 const marketApi = suffix => `/api/admin/workspaces/accounting/market/${MARKET()}/${suffix}`;

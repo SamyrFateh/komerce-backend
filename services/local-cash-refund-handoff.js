@@ -8,7 +8,7 @@
  * @outputs       independent approval, nonrepeatable handoff, atomic custody outflow / refunds / qty / receipt
  * @depends       db, services/documents/refund-receipt.js, migrations/417_fable_cash_refund_custody_handoff.sql
  * @used-by       routes/admin/orders.js
- * @db-read       orders, local_item_refund_reservations, cash_collections, users, relais, local_cash_refund_authorizations, local_cash_refund_payouts, refunds, cash_custody_movements
+ * @db-read       orders, local_item_refund_reservations, cash_collections, users, relais, local_cash_refund_authorizations, local_cash_refund_payouts, refunds, cash_custody_movements, markets
  * @db-write      local_cash_refund_authorizations, local_cash_refund_payouts
  * @db-write-via:local-cash-refund-payout-trigger order_items, refunds
  * @db-txn        order lock, approval lock, cash_custody_lock, balance nonnegative, receipt before COMMIT
@@ -39,6 +39,11 @@ function requireRole(actor, role) {
   uuid(actor && actor.id, 'acteur');
   if (actor.role !== role) fail('LOCAL_CASH_REFUND_ACTOR_FORBIDDEN', 'Rôle requis : ' + role, 403);
 }
+// L'administrateur ne remet les espèces que s'il en est le détenteur autorisé, donc en mode « Seul ».
+function requireHandler(actor) {
+  uuid(actor && actor.id, 'acteur');
+  if (!['agent_relais', 'admin'].includes(actor.role)) fail('LOCAL_CASH_REFUND_ACTOR_FORBIDDEN', 'Rôle requis : agent_relais', 403);
+}
 async function transaction(db, fn) {
   const client = await db.getClient();
   let open = false;
@@ -63,10 +68,10 @@ async function lockOrderForReservation(c, reservationId, orderId, itemId) {
     fail('LOCAL_CASH_REFUND_RESERVATION_NOT_FOUND', 'Réservation hors commande', 404);
   await c.query('SELECT id FROM orders WHERE id=$1 FOR UPDATE', [orderId]);
   const { rows: [r] } = await c.query(
-    'SELECT r.*, o.payment_status, o.relais_id FROM local_item_refund_reservations r ' +
-    'JOIN orders o ON o.id=r.order_id WHERE r.id=$1 AND r.order_id=$2 AND r.order_item_id=$3',
+    'SELECT r.*, o.payment_status, o.relais_id, m.currency AS market_currency, m.minor_unit AS market_minor_unit FROM local_item_refund_reservations r ' +
+    'JOIN orders o ON o.id=r.order_id JOIN markets m ON m.id=r.market_id WHERE r.id=$1 AND r.order_id=$2 AND r.order_item_id=$3',
     [reservationId, orderId, itemId]);
-  if (!r || r.payment_mode !== 'cash_relais' || r.currency !== 'KMF' || Number(r.minor_unit) !== 0
+  if (!r || r.payment_mode !== 'cash_relais' || r.currency !== r.market_currency || Number(r.minor_unit) !== Number(r.market_minor_unit)
       || r.status !== 'reserved' || r.payment_status !== 'paid')
     fail('LOCAL_CASH_REFUND_SOURCE_INVALID', 'Seule une dette cash attestée et payée est admissible');
   return r;
@@ -82,7 +87,7 @@ async function lockAuthorization(c, authId, orderId, itemId) {
   return { auth: row, r };
 }
 function checkHolder(auth, actor) {
-  requireRole(actor, 'agent_relais');
+  requireHandler(actor);
   if (String(auth.holder_id) !== String(actor.id))
     fail('LOCAL_CASH_REFUND_WRONG_HOLDER', 'Seul le détenteur autorisé peut remettre les espèces', 403);
 }
@@ -95,9 +100,11 @@ async function authorizeCashRefund({ orderId, orderItemId, reservationId, holder
   const origin=proof(originalPayerProofRef,'Preuve du payeur original'),
     identity=proof(identityCheckProofRef,'Contrôle contradictoire de l identité');
   if (origin===identity) fail('LOCAL_CASH_REFUND_DISTINCT_EVIDENCE_REQUIRED','Deux preuves distinctes requises');
-  if (hid===String(actor.id)) fail('LOCAL_CASH_REFUND_DUAL_ACTOR_REQUIRED','Validateur et détenteur distincts');
+  const alone=hid===String(actor.id);
   return transaction(db, async c => {
     const r = await lockOrderForReservation(c,rid,oid,iid);
+    if (alone && !(await require('./market-team-mode-service').isSolo(c,r.market_id)))
+      fail('LOCAL_CASH_REFUND_DUAL_ACTOR_REQUIRED','Validateur et détenteur distincts');
     const { rows: [cc] } = await c.query(
       'SELECT id FROM cash_collections WHERE id=$1::uuid AND order_id=$2 AND relais_id=$3',
       [r.capture_ref,oid,r.relais_id]);
@@ -105,7 +112,7 @@ async function authorizeCashRefund({ orderId, orderItemId, reservationId, holder
     const { rows: [holder] } = await c.query(
       "SELECT u.id FROM users u JOIN relais rel ON rel.id=u.relais_id WHERE u.id=$1 AND u.role='agent_relais' AND rel.market_id=$2",
       [hid,r.market_id]);
-    if (!holder) fail('LOCAL_CASH_REFUND_HOLDER_SCOPE','Détenteur non habilité sur le marché',403);
+    if (!holder && !alone) fail('LOCAL_CASH_REFUND_HOLDER_SCOPE','Détenteur non habilité sur le marché',403);
     const { rows: [prior] } = await c.query(
       'SELECT * FROM local_cash_refund_authorizations WHERE reservation_id=$1 FOR UPDATE',[rid]);
     if (prior) {
@@ -124,7 +131,7 @@ async function authorizeCashRefund({ orderId, orderItemId, reservationId, holder
 }
 
 async function beginCashHandoff({ orderId, orderItemId, authorizationId, actor, db = defaultDb }) {
-  requireRole(actor,'agent_relais');
+  requireHandler(actor);
   const oid=uuid(orderId,'orderId'),iid=uuid(orderItemId,'orderItemId'),aid=uuid(authorizationId,'authorizationId');
   return transaction(db, async c => {
     const { auth }=await lockAuthorization(c,aid,oid,iid);
@@ -145,7 +152,7 @@ async function beginCashHandoff({ orderId, orderItemId, authorizationId, actor, 
 
 async function confirmCashHandoff({ orderId, orderItemId, authorizationId,
   signedReceiptRef, payerSignatureProofRef, witnessProofRef, actor, db = defaultDb }) {
-  requireRole(actor,'agent_relais');
+  requireHandler(actor);
   const oid=uuid(orderId,'orderId'),iid=uuid(orderItemId,'orderItemId'),aid=uuid(authorizationId,'authorizationId'),
     signed=proof(signedReceiptRef,'Quittance signée'),signature=proof(payerSignatureProofRef,'Preuve signature payeur'),
     witness=proof(witnessProofRef,'Preuve témoin');

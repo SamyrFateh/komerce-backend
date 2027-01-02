@@ -80,29 +80,12 @@
   };
   const transportStages = ['handed_over','forwarder_received','in_transit'];
   const pastStages = ['forwarder_received','in_transit','arrived','customs_released','local_delivery','relay_received'];
-  const transportFilters = [['handed_over','À réceptionner'],['forwarder_received','À charger / à expédier'],['in_transit','En transit']];
+  const transportFilters = [['handed_over','À recevoir'],['forwarder_received','À faire partir'],['in_transit','En route']];
   function transportRows(rows, mode, filter) {
     if (!Array.isArray(rows)) return [];
     return rows.filter(row => row?.reference && (mode==='history' ? pastStages.includes(row.stage) : transportStages.includes(row.stage)) &&
       (mode!=='work'||!filter||row.stage===filter));
   }
-  function carrierAction(detail) {
-    const ship=detail?.shipment;
-    if(!ship)return null;
-    if(ship.stage==='in_transit')return 'transition';
-    const boxes=detail.box_journey?.boxes;
-    if(!Array.isArray(boxes)||boxes.some(box=>!Array.isArray(box.proofs)))return null;
-    const complete=event=>boxes.every(box=>box.proofs.some(p=>p.event_type===event));
-    if(ship.stage==='handed_over')return boxes.length&&!complete('CARRIER_ACCEPTED')?'CARRIER_ACCEPTED':'transition';
-    if(ship.stage==='forwarder_received'){
-      if(boxes.length&&!complete('CARRIER_LOADED'))return 'CARRIER_LOADED';
-      if((!ship.tracking_reference&&!ship.bill_of_lading_ref)||(ship.transport_mode==='sea'&&!ship.container_reference))return 'tracking';
-      if(boxes.length&&!complete('CARRIER_DEPARTED'))return 'CARRIER_DEPARTED';
-      return 'transition';
-    }
-    return null;
-  }
-  window.KomerceV44TransportNextAction=carrierAction;
   window.KomerceV44Transport = (state, reference, presentation, options={}) => {
     if (!state.transit || !['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) {
       return '<p role="status">Lecture des expéditions indisponible.</p>';
@@ -126,11 +109,11 @@
     // The existing reader still uses its select and button as internal routing
     // controls. When the clickable queue exists they are not user-facing.
     const readerFields=post&&queue?search+queue+'<div hidden aria-hidden="true">'+ref+'</div>':search+queue+ref;
-    const reader = controls('readJourney', mode==='history'?'Dossiers avec prise en charge attestée':post?'Expéditions':'Dossiers internationaux', readerFields, 'Ouvrir le dossier', !reference && !rows.length).replace('<section data-wform="readJourney">','<section data-wform="readJourney"'+(post&&queue?' data-v44-transport-queue-only':'')+'>').replace(post&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" class="primary" data-w="readJourney"');
+    const empty = post && Array.isArray(state.journeys) && !rows.length;
+    const reader = empty ? '<section data-wform="readJourney"><p role="status" data-w-out>' + (filter || mode === 'history' ? 'Aucune expédition dans cette liste.' : 'Aucune expédition à traiter.') + '</p></section>' : controls('readJourney', mode==='history'?'Dossiers avec prise en charge attestée':post?'Expéditions':'Dossiers internationaux', readerFields, 'Ouvrir le dossier', !reference && !rows.length).replace('<section data-wform="readJourney">','<section data-wform="readJourney"'+(post&&queue?' data-v44-transport-queue-only':'')+'>').replace(post&&queue?'class="primary" data-w="readJourney"':'__no_match__','hidden aria-hidden="true" class="primary" data-w="readJourney"');
     const heading = post ? '<div data-v44-transport-current="'+escape(mode)+'"><div class="v44-transport-menu tabs"'+(state.role==='agent_transitaire'?' hidden aria-hidden="true" style="display:none!important"':'')+'>'+
       [['work','Transport en cours'],['history','Historique transport']].map(([key,label])=>'<button type="button" data-v44-transport-view="'+key+'" aria-pressed="'+(mode===key)+'">'+label+'</button>').join('')+'</div>'+
-      (mode==='work'?'<div class="v44-transport-metrics">'+transportFilters.map(([stage,label])=>'<button type="button" data-v44-transport-filter="'+stage+'" aria-pressed="'+(filter===stage)+'"><strong>'+ (Array.isArray(state.journeys)?transportRows(state.journeys,'work',stage).length:'Non disponible')+'</strong><span>'+label+'</span></button>').join('')+'</div><p class="muted">Chargement et départ sont distingués dans les preuves par KOMBOX du dossier, pas dans le compteur global.</p>':'')+
-      '<p class="muted">'+(mode==='history'?'Consultation des prises en charge attestées, sans intervention.':'Dossiers sous responsabilité transitaire.')+' · 100 derniers dossiers au maximum.</p></div>' : '';
+      (mode==='work'?'<div class="v44-transport-metrics">'+transportFilters.map(([stage,label])=>'<button type="button" data-v44-transport-filter="'+stage+'" aria-pressed="'+(filter===stage)+'"><strong>'+ (Array.isArray(state.journeys)?transportRows(state.journeys,'work',stage).length:'Non disponible')+'</strong><span>'+label+'</span></button>').join('')+'</div>':'<p class="muted">Les 100 dernières expéditions au plus.</p>')+'</div>' : '';
     const layout = (left,right) => heading + workspace(left,right,Boolean(reference&&active===reference&&state.role==='agent_hub'&&ship?.stage==='hub_ready'));
     // Historical per-parcel action is distinct from international custody.
     const parcels = (state.transit.ready || []).concat(state.transit.inTransit || []).filter(row => row.parcel)
@@ -139,7 +122,7 @@
       controls('confirmTransit', 'Confirmer le transit d’un colis', pick('reference', 'Colis', parcels, 'Aucun colis à confirmer sur ce marché') +
         input('notes', 'Notes'), 'Confirmer le transit du colis', !parcels.length) + '</section>';
     if (!active || (reference && reference !== active)) {
-      return layout(reader, '<p role="status">Ouvrez un dossier pour voir son responsable et les actions attendues.</p>' + legacy);
+      return layout(reader, (empty ? '' : '<p role="status">' + (post ? 'Ouvrez une expédition.' : 'Ouvrez un dossier pour voir son responsable et les actions attendues.') + '</p>') + legacy);
     }
     const stage = ship.stage;
     const task = taskLabels[stage];
@@ -182,17 +165,7 @@
       const next=known?(handed===boxes.length?transition:scanForm):'<p role="status">Manifeste non disponible. Actualisez le dossier.</p>';
       return layout(reader,context+(known?'<p class="v44-handover-count">'+handed+' / '+boxes.length+' KOMBOX remises</p>':'')+'<div data-v44-transport-primary>'+next+'</div>'+details+history+legacy);
     }
-    if(post){
-      const next=carrierAction(state.journey);
-      const labels={CARRIER_ACCEPTED:'Réceptionner une KOMBOX',CARRIER_LOADED:'Charger une KOMBOX',CARRIER_DEPARTED:'Attester le départ de la KOMBOX'};
-      const primary=labels[next]?controls('boxScan',labels[next],
-        actionRef+hidden('event_type',next)+(next==='CARRIER_DEPARTED'&&sea?seal:'')+
-        input('qr_code','QR de la KOMBOX','required')+input('proof_ref','Justificatif du scan physique','maxlength="240"')+
-        checkbox('confirmed','Je confirme le geste physique après scan'),'Confirmer le scan',false)
-        :next==='tracking'?tracking:next==='transition'?transition:'<p role="status">Preuves de garde non disponible. Actualisez le dossier.</p>';
-      return layout(reader,context+'<div data-v44-transport-primary>'+primary+'</div>'+details+history+
-        (tracking&&next!=='tracking'?'<details class="v44-logistics-secondary"><summary>Actualiser le suivi du transport</summary>'+tracking+'</details>':'')+legacy);
-    }
+    if(post)return layout(reader,context+'<div data-v44-transport-primary data-v44-shipment-steps="transport"></div>'+details+history+legacy);
     return layout(reader, context + (stage === 'forwarder_received' ? tracking : '') + scanForm + transition +
       (stage === 'in_transit' ? '<details class="v44-logistics-secondary"><summary>Actualiser le suivi du transport</summary>' + tracking + '</details>' : '') + details + history + legacy);
   };

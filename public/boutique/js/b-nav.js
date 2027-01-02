@@ -284,10 +284,15 @@ bus.on('komerce:show', () => { activateNavTab('komerce'); switchView('komerce');
 /**
  * Branche la bottom nav mobile + les boutons nav desktop.
  */
+// Téléphone : retour et titre sur une seule ligne, les mêmes pour tous les onglets.
+const TAB_TITLES = { track: 'Mes commandes', shares: 'Mes partages', fav: 'Mes favoris', komerce: 'Mon Komerce' };
+
 export function activateNavTab(tab) {
   document.querySelectorAll('.k-bnav-item, .k-header-nav-btn').forEach((item) => {
     item.classList.toggle('active', !!tab && item.dataset.tab === tab);
   });
+  const title = document.getElementById('k-secondary-title');
+  if (title) title.textContent = TAB_TITLES[tab] || '';
 }
 
 // G-03 — Onglets dans l'historique : retour Android = onglet précédent, puis Boutique.

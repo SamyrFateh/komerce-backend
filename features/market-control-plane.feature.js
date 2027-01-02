@@ -72,12 +72,19 @@ module.exports = {
       'services/market-provisioning-service.js',
       'services/central-market-operation-service.js',
       'services/market-delivery-proof-service.js',
+      'services/market-team-mode-service.js',
     ],
     routes: [
       'routes/admin-market-control-plane.js',
     ],
+    migrations: [
+      'migrations/524_market_team_mode.sql',
+    ],
     tests: [
       'tests/unit/central-market-operation-service.test.js',
+      'tests/integration/market-team-mode-postgres.test.js',
+      'tests/unit/market-team-mode-panel.test.js',
+      'tests/unit/market-team-mode-service.test.js',
       'tests/unit/dj-canonical-activation.test.js',
       'tests/unit/market-control-plane-service.test.js',
       'tests/unit/admin-market-control-plane-routes.test.js',
@@ -112,6 +119,9 @@ module.exports = {
       'decision_signal_global_access_grants: R',
       'pricing_global_access_grants: R',
       'sourcing_global_access_grants: R',
+      'market_team_modes: RW',
+      'solo_operation_reviews: RW',
+      'v_solo_operations: R',
     ],
   },
 

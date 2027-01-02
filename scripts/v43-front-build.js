@@ -164,8 +164,8 @@ for (const [id, row] of Object.entries(coverage)) {
 }
 // ---- Finance & comptabilité : page propre (tokens + feuille du shell V43), rendu et lectures propres à V43 : aucun calcul. ----
 const financePage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Finance &amp; comptabilité V43</title>'
-  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
-  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/v43-assistant.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-invoice-actions.js"></script><script src="/dashboards/v43/finance/market-settlement-actions.js"></script><script src="/dashboards/v43/finance/custody-reversal-actions.js"></script><script src="/dashboards/v43/finance/cash-policy-actions.js"></script><script src="/js/g8-remboursements.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
+  + '<link rel="stylesheet" href="/css/refund-desk.css"><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
+  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/v43-assistant.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-invoice-actions.js"></script><script src="/dashboards/v43/finance/market-settlement-actions.js"></script><script src="/dashboards/v43/finance/custody-reversal-actions.js"></script><script src="/dashboards/v43/finance/cash-policy-actions.js"></script><script src="/js/refund-desk.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
 
 // ---- Finance : rendu extrait de la référence (statements repris par nom + transformations bornées, manifeste de provenance). ----
 const { extractFinanceReference, extractFinanceFrame } = require('./lib/v43-finance-reference');
@@ -331,6 +331,7 @@ function b5Page(id,title,subtitle){
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main>'
     + '<script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script>'
     + (id==='providers'?'<script src="/dashboards/v43/providers/partners-actions.js"></script>':'')
+    + (id==='markets'?'<script src="/dashboards/v43/markets/market-team-mode.js"></script>':'')
     + '<script src="/dashboards/v43/b5-boot.js?v=261223-users-open-1"></script></body></html>\n';
 }
 for (const [id, value] of Object.entries(b5Outputs)) {
@@ -353,6 +354,7 @@ writes['purchase/index.html'] = '<!doctype html><html lang="fr"><head><meta char
   + '</head><body><main id="main"><div class="heading"><div class="grow"><h1>'+purchaseTitle[0]+'</h1><div class="sub">'+purchaseTitle[1]+'</div></div></div></main>'
   + '<script src="/dashboards/v43/purchase/purchase-boot.js"></script></body></html>\n';
 writes['purchase/purchase-boot.js'] = fs.readFileSync(path.join(__dirname,'v43-front','purchase-boot.js'));
+writes['markets/market-team-mode.js']=fs.readFileSync(path.join(__dirname,'v43-front','market-team-mode.js'));
 writes['providers/partners-actions.js']=fs.readFileSync(path.join(__dirname,'v43-front','partners-actions.js'));
 for (const f of ['b5-adapter.js','b5-boot.js','b5-legacy-frame.js']) writes[f] = fs.readFileSync(path.join(__dirname,'v43-front',f));
 
