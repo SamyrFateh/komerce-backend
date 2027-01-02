@@ -41,6 +41,8 @@ const visible = async (req, res, next) => {
 
 router.use(authenticate);
 router.get('/destinations', handle(req => drafts.destinations(req.user)));
+router.get('/suppliers', handle(req => drafts.listSuppliers(req.user)));
+router.post('/suppliers', handle(req => drafts.createSupplier(req.user, req.body)));
 router.get('/', handle(req => drafts.list(req.user)));
 router.get('/:id', handle(req => drafts.read(req.user, req.params.id)));
 router.post('/:id', handle(req => drafts.save(req.user, req.params.id, req.body)));
