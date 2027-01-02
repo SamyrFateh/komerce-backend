@@ -45957,6 +45957,10 @@
                 "targetFile": "services/market-supplier-service.js"
               },
               {
+                "sourceFileId": "services/product-destination-service.js",
+                "targetFile": "services/supplier-source-resolution.js"
+              },
+              {
                 "sourceFileId": "tests/unit/allegro-golden-preflight-contract.test.js",
                 "targetFile": "services/purchasing-trigger-service.js"
               },

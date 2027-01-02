@@ -369,6 +369,7 @@ async function buildWorkspace(query = {}) {
       category: query.category,
       subcategory: query.subcategory,
       status: query.status,
+      france: query.france,
       limit: query.catalog_limit || 50,
       offset: query.catalog_offset || 0,
     }),

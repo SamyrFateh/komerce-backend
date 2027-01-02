@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        db_or_transaction_executor, product_ref, enabled, excluded_sku_ids, server_resolved_actor
  * @outputs       product_destination_eligibility
- * @depends       db.js
+ * @depends       db.js, services/supplier-source-resolution.js
  * @used-by       routes/admin-catalog-workspace.js
- * @db-read       products, product_skus, product_destination_eligibility
+ * @db-read       products, product_skus, product_suppliers, suppliers, product_destination_eligibility
  * @db-write      product_destination_eligibility
  * @db-txn        caller_transaction_preserved
  * @doctrine      missing_eligibility_is_disabled, catalog_stays_unique_exposure_is_projection, eligibility_is_not_availability
@@ -18,8 +18,11 @@
 'use strict';
 
 const db = require('../db');
+const { hasEligibleSourceSql, realSupplierSql } = require('./supplier-source-resolution');
 
 const DESTINATION = 'FR';
+// Circuit du Hub de Dubaï : source centrale admissible ; jamais un fournisseur de marché ni un stock local seul.
+const HUB_SOURCED = `(${hasEligibleSourceSql({ productSql: 'p.id' })} OR ${realSupplierSql('p.id', 'NULL::text', 'p.procurement_supplier_id')})`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function fail(status, code, message) {
@@ -46,6 +49,7 @@ async function view(executor, id, productRef, row) {
     })),
     product_ref: productRef,
     destination: DESTINATION,
+    decided: Boolean(row), // faux = pas encore étudié, à distinguer d'un refus
     enabled: row ? row.enabled === true : false,
     excluded_sku_ids: row ? row.excluded_sku_ids : [],
   };
@@ -74,6 +78,10 @@ async function decide(productRef, body, actorId, executor = db) {
       'SELECT COUNT(*)::int AS n FROM product_skus WHERE product_id = $1 AND id = ANY($2::uuid[])', [id, unique]);
     if (found.n !== unique.length) fail(400, 'destination_excluded_skus_invalid', 'Une variante n’appartient pas à ce produit.');
   }
+  if (enabled) {
+    const { rows: [hub] } = await executor.query(`SELECT 1 AS ok FROM products p WHERE p.id = $1 AND ${HUB_SOURCED}`, [id]);
+    if (!hub) fail(409, 'destination_hub_source_required', 'Ce produit ne passe pas par le Hub de Dubaï : livraison France impossible.');
+  }
   const { rows: [row] } = await executor.query(
     `INSERT INTO product_destination_eligibility (product_id, destination_code, enabled, excluded_sku_ids, decided_by)
      VALUES ($1, $2, $3, $4::uuid[], $5)
@@ -85,4 +93,26 @@ async function decide(productRef, body, actorId, executor = db) {
   return view(executor, id, productRef, row);
 }
 
-module.exports = { read, decide };
+/** Décision groupée depuis la liste. Conserve les variantes exclues ; rend les produits refusés (hors Hub ou inconnus). */
+async function decideMany(body, actorId, executor = db) {
+  const { enabled, product_refs: refs } = body || {};
+  if (typeof enabled !== 'boolean') fail(400, 'destination_enabled_required', 'Indiquez si les produits sont autorisés.');
+  if (!Array.isArray(refs) || !refs.length || refs.length > 100 || !refs.every(ref => typeof ref === 'string' && ref)) {
+    fail(400, 'destination_products_invalid', 'Sélectionnez de 1 à 100 produits.');
+  }
+  const unique = [...new Set(refs)];
+  const { rows } = await executor.query(
+    `WITH saved AS (
+       INSERT INTO product_destination_eligibility (product_id, destination_code, enabled, decided_by)
+       SELECT p.id, $2, $3, $4 FROM products p
+        WHERE p.product_ref = ANY($1::text[]) AND ($3 = FALSE OR ${HUB_SOURCED})
+       ON CONFLICT (product_id, destination_code)
+       DO UPDATE SET enabled = EXCLUDED.enabled, decided_by = EXCLUDED.decided_by, decided_at = now()
+       RETURNING product_id)
+     SELECT p.product_ref FROM saved JOIN products p ON p.id = saved.product_id`,
+    [unique, DESTINATION, enabled, actorId]);
+  const updated = rows.map(row => row.product_ref);
+  return { enabled, updated, refused: unique.filter(ref => !updated.includes(ref)) };
+}
+
+module.exports = { read, decide, decideMany };

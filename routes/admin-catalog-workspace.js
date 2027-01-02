@@ -192,6 +192,10 @@ router.post('/products/:productRef/deactivate', async (req, res, next) => {
 });
 
 // « Livraison France » : décision de la Direction, distincte de l'exposition marché.
+router.post('/france', async (req, res, next) => {
+  try { res.json(await destinations.decideMany(req.body, req.user.id)); }
+  catch (err) { sendError(err, res, next); }
+});
 router.get('/products/:productRef/france', async (req, res, next) => {
   try { res.json(await destinations.read(req.params.productRef)); }
   catch (err) { sendError(err, res, next); }
