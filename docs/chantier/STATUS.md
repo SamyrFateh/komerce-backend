@@ -5,21 +5,24 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
-## Profil « Créatrice » et ses gains — 02/01/2027 (Claude)
+## Profil « Créatrice » et ses ventes — 02/01/2027 (Claude)
 
-**Responsable : Claude. Statut : doctrine en revue GPT, aucun code. Périmètre : ce registre seul, aucun fichier applicatif réservé.**
-**Validé par le propriétaire (02/01) :**
-- Des personnes extérieures à l'exploitation créent et publient leurs fiches et leur fournisseur ; droits limités (leurs fiches, fournisseurs et gains seulement), parcours très simple sur la fiche canonique et l'Atelier existants, circuit de commande inchangé.
-- Validation au **premier produit de chaque nouveau fournisseur** (Direction pour le Hub, responsable de marché pour le local), puis publication directe. Exception à l'approbation des fiches par la Direction, pour ce profil seulement.
-- Gain : pourcentage selon accord, sur le **prix de vente hors transport et douane**.
+**Responsable : Claude. Statut : doctrine arrêtée après revue GPT (#5427), un point ouvert, aucun code. Périmètre : ce registre seul.**
+**Validé par le propriétaire :**
+- Créatrices extérieures : leurs fiches, leurs fournisseurs autorisés et leurs ventes seulement ; fiche canonique et Atelier existants ; circuit de commande inchangé.
+- Visa au premier produit de chaque nouveau fournisseur (Direction pour le Hub, responsable de marché pour le local), puis publication directe, pour ce profil seulement.
+- Une seule vue « Mes ventes » : gain par ligne, totaux dérivés (en attente, à verser, payé) ; aucune donnée client.
+- Gain : pourcentage selon accord, prix de vente hors transport et douane. Une promo financée par Komerce ne le diminue pas.
+- Droit acquis à la remise payée ; versement après le délai de retour applicable et sans litige bloquant.
 
-**Proposé, à challenger par GPT :**
-- Parcours : photos et nom, fournisseur (le sien ou nouveau avec preuve), prix d'achat, prix de vente calculé, « Mettre en vente ». Le plancher de prix intègre la part créatrice.
-- Gains : En attente, À verser (article remis), Payé (date et preuve) ; taux et bénéficiaire figés par ligne de commande ; remboursement annulé ou déduit ; versement manuel.
-- Lots : 1) rôle, fiche, validation ; 2) accord et compteur en lecture ; 3) versements avec preuve.
-**Questions à GPT :** où figer taux et bénéficiaire sans second writer financier ; rôle distinct ou capacités existantes, et cloisonnement serveur ; gain dû dès la remise ou après délai de retour ; doublons et reprise des fournisseurs d'une créatrice partie.
-**Avant tout versement réel :** statut et fiscalité à vérifier avec un comptable.
-**Prochaine action :** avis GPT sur #5427, puis doctrine figée.
+**Règles techniques retenues de la revue GPT :**
+- Bénéficiaire, accord, taux, base, devise et arrondi figés à la création de la ligne, par l'écrivain canonique de la commande. Gains projetés des faits natifs ; pas de wallet, second writer ni second registre.
+- Profil à capacités explicites sur l'identité existante, cloisonnement serveur. Part créatrice dans le plancher de prix du moteur, aucune promo à perte.
+- Fournisseur : référentiel Komerce partagé, pas de fusion automatique ; au départ, reprise des fiches et gains figés conservés.
+- Lots : 1) profil, fiche, visa, sans vente rémunérée activée ; 2) accord, gel, « Mes ventes » ; 3) versements avec preuve via la finance, après avis comptable.
+
+**Ouvert (propriétaire) :** gains sur les nouvelles ventes après le départ d'une créatrice.
+**Prochaine action :** identifier l'écrivain de ligne, le point de gel du prix, le propriétaire du règlement et le délai de retour applicable, avant tout code.
 
 ## Demandes clientes : proposition au client (lot 3) — 02/01/2027 (Claude)
 
