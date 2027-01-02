@@ -114,6 +114,7 @@
 **Bouton retour du téléphone :** dans Mon Komerce, « Mon compte » ramène à « Mes demandes », puis à l'écran d'avant.
 **Barre unique (02/01, branche `claude/barre-unique-onglets`) :** hors boutique, retour et titre remplacent le logo et la loupe ; le panier reste.
 **Flèche de retour (02/01, branche `claude/fleche-retour`) :** vraie flèche vert foncé dans une pastille de 36 px, zone de toucher de 44 px.
+**Carte des Favoris (02/01, branche `claude/carte-favoris`) :** photo carrée pleine largeur sur téléphone, grille alignée sur le texte ; boutique inchangée.
 **Compteur sur les cartes :** 84 × 28 px au lieu de 92 × 34, il ne mord plus sur le prix ; zone de toucher de 44 px de haut conservée.
 **Inchangé :** ordinateur. **Non prouvé :** vrai téléphone, site de recette.
 

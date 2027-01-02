@@ -8919,6 +8919,10 @@ body.cart-open .k-hero { pointer-events: none; }
   .k-secondary-back:active span { background: var(--green-dark-text); color: var(--white); }
   .k-secondary-title { display: block; margin: 0; font-size: 19px; font-weight: 700; color: var(--text); }
   .k-fav-view, .k-track-view { padding-top: 12px; }
+  /* Favoris : photo carrée qui remplit la carte, grille alignée sur le texte. */
+  .k-fav-content #k-fav-grid { padding-inline: 0; }
+  .k-fav-content #k-fav-grid .k-card-img-wrap { aspect-ratio: 1; max-height: none; border-radius: 14px; overflow: hidden; }
+  .k-fav-content #k-fav-grid .k-card-img { height: 100%; border-radius: 14px; }
   .k-secondary-page-head h2, .k-secondary-page-eyebrow, .k-kmc-header { display: none; }
 }
 .k-track-orders-panel h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }
