@@ -1993,6 +1993,12 @@ body:has(#k-page-scroll.k-pager-active) {
   .k-header-actions { flex: 0 0 auto; }
 }
 
+/* Téléphone, hors boutique : le retour et le titre (cart.css) prennent cette place. */
+@media (max-width: 899px) {
+  body[class*="k-view-"]:not(.k-view-shop) .k-logo,
+  body[class*="k-view-"]:not(.k-view-shop) .k-search { visibility: hidden; }
+}
+
 
 /* ── hero.css ────────────────────────────────────────────── */
 /* ═══════════════════════════════════════════════════════════════

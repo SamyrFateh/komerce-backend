@@ -24,6 +24,7 @@
   min-height: 60vh;
 }
 .k-komerce-view.show { display: block; }
+@media (max-width: 899px) { .k-komerce-view { padding-top: 10px; } }
 
 /* ── Header ──────────────────────────────────────────────────────── */
 .k-kmc-header {
