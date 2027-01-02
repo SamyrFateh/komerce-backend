@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 941,
-    "filesWithFullHeaders": 848,
+    "scannedCodeFiles": 942,
+    "filesWithFullHeaders": 849,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 941,
+    "filesWithAnyHeaders": 942,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2662,
-    "edges": 12939,
-    "dbTables": 307,
-    "doctrines": 960,
+    "graphNodes": 2666,
+    "edges": 12962,
+    "dbTables": 308,
+    "doctrines": 962,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -76,7 +76,7 @@
     "authorization": 1,
     "logistics,purchasing": 1,
     "incident-management": 5,
-    "market-autonomy": 4,
+    "market-autonomy": 5,
     "markets": 1,
     "payments": 1,
     "supplier-connectivity": 4,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 150,
     "entrypoint": 1,
-    "service": 585,
+    "service": 586,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -129,7 +129,7 @@
     "validators": 1
   },
   "byCriticality": {
-    "critical": 135,
+    "critical": 136,
     "medium": 171,
     "high": 529,
     "low": 104,
@@ -8105,6 +8105,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -28371,7 +28373,9 @@
       ],
       "depends": [],
       "usedBy": [
-        "services/client-request-proposal-service.js"
+        "services/client-request-proposal-service.js",
+        "services/market-timed-promotion-service.js",
+        "routes/admin-pricing-workspace.js"
       ],
       "dbRead": [
         "market_feature_switches",
@@ -28536,7 +28540,9 @@
         "product_market_price_drafts",
         "product_skus",
         "product_variants",
-        "product_market_exposure"
+        "product_market_exposure",
+        "market_timed_promotions",
+        "market_feature_switches"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -29406,6 +29412,62 @@
         "cash",
         "logistics",
         "market-control-plane"
+      ],
+      "version": "2027-01"
+    },
+    {
+      "id": "services/market-timed-promotion-service.js",
+      "file": "services/market-timed-promotion-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "market-timed-promotion-service",
+      "domain": "market-autonomy",
+      "layer": "service",
+      "criticality": "critical",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "server-resolved market",
+        "product reference",
+        "local amount",
+        "window",
+        "actor"
+      ],
+      "outputs": [
+        "planned or cancelled promotion; cost floor stays internal"
+      ],
+      "depends": [
+        "db.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-resolution-service.js",
+        "services/market-feature-switch-service.js",
+        "services/pricing-engine.js",
+        "services/pricing-cdr.js"
+      ],
+      "usedBy": [
+        "routes/admin-pricing-workspace.js"
+      ],
+      "dbRead": [
+        "market_timed_promotions",
+        "markets"
+      ],
+      "dbWrite": [
+        "market_timed_promotions"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "owns"
+      ],
+      "doctrine": [
+        "never_below_variable_cost",
+        "off_by_default",
+        "normal_price_returns_by_itself"
+      ],
+      "impactAreas": [
+        "pricing",
+        "catalog",
+        "checkout",
+        "dashboard"
       ],
       "version": "2027-01"
     },
@@ -48009,6 +48071,11 @@
       "table": "ceiling_template_capabilities"
     },
     {
+      "id": "db:market_timed_promotions",
+      "type": "db-table",
+      "table": "market_timed_promotions"
+    },
+    {
       "id": "db:market_central_collection_modes",
       "type": "db-table",
       "table": "market_central_collection_modes"
@@ -51727,6 +51794,16 @@
       "id": "doctrine:reviewed_not_erased",
       "type": "doctrine",
       "doctrine": "reviewed_not_erased"
+    },
+    {
+      "id": "doctrine:never_below_variable_cost",
+      "type": "doctrine",
+      "doctrine": "never_below_variable_cost"
+    },
+    {
+      "id": "doctrine:normal_price_returns_by_itself",
+      "type": "doctrine",
+      "doctrine": "normal_price_returns_by_itself"
     },
     {
       "id": "doctrine:transport_sale_price_not_freight_cost",
@@ -68356,6 +68433,18 @@
       "to": "services/market-local-price-activation-service.js",
       "type": "depends",
       "label": "services/market-local-price-activation-service.js"
+    },
+    {
+      "from": "routes/admin-pricing-workspace.js",
+      "to": "services/market-timed-promotion-service.js",
+      "type": "depends",
+      "label": "services/market-timed-promotion-service.js"
+    },
+    {
+      "from": "routes/admin-pricing-workspace.js",
+      "to": "services/market-feature-switch-service.js",
+      "type": "depends",
+      "label": "services/market-feature-switch-service.js"
     },
     {
       "from": "routes/admin-pricing-workspace.js",
@@ -103452,6 +103541,18 @@
       "label": "services/client-request-proposal-service.js"
     },
     {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "services/market-feature-switch-service.js",
+      "type": "uses",
+      "label": "services/market-timed-promotion-service.js"
+    },
+    {
+      "from": "routes/admin-pricing-workspace.js",
+      "to": "services/market-feature-switch-service.js",
+      "type": "uses",
+      "label": "routes/admin-pricing-workspace.js"
+    },
+    {
       "from": "services/market-feature-switch-service.js",
       "to": "db:market_feature_switches",
       "type": "db-read",
@@ -103750,6 +103851,18 @@
       "to": "db:product_market_exposure",
       "type": "db-read",
       "label": "product_market_exposure"
+    },
+    {
+      "from": "services/market-local-price-resolution-service.js",
+      "to": "db:market_timed_promotions",
+      "type": "db-read",
+      "label": "market_timed_promotions"
+    },
+    {
+      "from": "services/market-local-price-resolution-service.js",
+      "to": "db:market_feature_switches",
+      "type": "db-read",
+      "label": "market_feature_switches"
     },
     {
       "from": "services/market-local-price-resolution-service.js",
@@ -105342,6 +105455,108 @@
       "to": "impact:market-control-plane",
       "type": "impact",
       "label": "market-control-plane"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "services/market-commercial-price-service.js",
+      "type": "depends",
+      "label": "services/market-commercial-price-service.js"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "services/market-local-price-resolution-service.js",
+      "type": "depends",
+      "label": "services/market-local-price-resolution-service.js"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "services/market-feature-switch-service.js",
+      "type": "depends",
+      "label": "services/market-feature-switch-service.js"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "services/pricing-engine.js",
+      "type": "depends",
+      "label": "services/pricing-engine.js"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "services/pricing-cdr.js",
+      "type": "depends",
+      "label": "services/pricing-cdr.js"
+    },
+    {
+      "from": "routes/admin-pricing-workspace.js",
+      "to": "services/market-timed-promotion-service.js",
+      "type": "uses",
+      "label": "routes/admin-pricing-workspace.js"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "db:market_timed_promotions",
+      "type": "db-read",
+      "label": "market_timed_promotions"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "db:market_timed_promotions",
+      "type": "db-write",
+      "label": "market_timed_promotions"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "doctrine:never_below_variable_cost",
+      "type": "doctrine",
+      "label": "never_below_variable_cost"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "doctrine:off_by_default",
+      "type": "doctrine",
+      "label": "off_by_default"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "doctrine:normal_price_returns_by_itself",
+      "type": "doctrine",
+      "label": "normal_price_returns_by_itself"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "impact:pricing",
+      "type": "impact",
+      "label": "pricing"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "impact:checkout",
+      "type": "impact",
+      "label": "checkout"
+    },
+    {
+      "from": "services/market-timed-promotion-service.js",
+      "to": "impact:dashboard",
+      "type": "impact",
+      "label": "dashboard"
     },
     {
       "from": "services/market-transport-sale-rate-command.js",
@@ -142177,6 +142392,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -142279,8 +142496,10 @@
         "services/market-commercial-price-service.js",
         "services/market-cost-attribution-service.js",
         "services/market-delegation-service.js",
+        "services/market-feature-switch-service.js",
         "services/market-local-price-activation-service.js",
         "services/market-operation-guard.js",
+        "services/market-timed-promotion-service.js",
         "services/pricing-floor-forecast-preview.js",
         "services/pricing-market-corridor.js",
         "services/pricing-market-decision-policy.js",
@@ -162393,7 +162612,8 @@
         "routes/admin-pricing-workspace.js",
         "services/market-control-plane.js",
         "services/market-local-price-activation-service.js",
-        "services/market-local-price-state-transition.js"
+        "services/market-local-price-state-transition.js",
+        "services/market-timed-promotion-service.js"
       ]
     },
     "services/market-control-plane.js": {
@@ -163698,7 +163918,9 @@
       "purpose": null,
       "directDependsOn": [],
       "directUsedBy": [
-        "services/client-request-proposal-service.js"
+        "services/client-request-proposal-service.js",
+        "services/market-timed-promotion-service.js",
+        "routes/admin-pricing-workspace.js"
       ],
       "ownedFiles": [],
       "dbRead": [
@@ -163724,8 +163946,10 @@
         "doctrine:off_by_default",
         "impact:dashboard",
         "impact:market-delegation",
+        "routes/admin-pricing-workspace.js",
         "routes/client-requests.js",
-        "services/client-request-proposal-service.js"
+        "services/client-request-proposal-service.js",
+        "services/market-timed-promotion-service.js"
       ]
     },
     "services/market-lifecycle-service.js": {
@@ -163857,7 +164081,9 @@
         "product_market_price_drafts",
         "product_skus",
         "product_variants",
-        "product_market_exposure"
+        "product_market_exposure",
+        "market_timed_promotions",
+        "market_feature_switches"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -163876,6 +164102,8 @@
       "mustCheck": [
         "bootstrap/storefront-pages.js",
         "db.js",
+        "db:market_feature_switches",
+        "db:market_timed_promotions",
         "db:markets",
         "db:product_market_exposure",
         "db:product_market_price_drafts",
@@ -163897,6 +164125,7 @@
         "services/discovery-rail-composer.js",
         "services/market-local-price-activation-service.js",
         "services/market-ready-to-sell-projection.js",
+        "services/market-timed-promotion-service.js",
         "services/order-checkout-service.js",
         "services/pricing-market-corridor.js",
         "services/product-kit-service.js",
@@ -164803,6 +165032,63 @@
         "services/local-mobile-refund-handoff.js",
         "services/market-delegation-service.js",
         "services/refund-desk-service.js"
+      ]
+    },
+    "services/market-timed-promotion-service.js": {
+      "role": "market-timed-promotion-service",
+      "domain": "market-autonomy",
+      "criticality": "critical",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/market-commercial-price-service.js",
+        "services/market-local-price-resolution-service.js",
+        "services/market-feature-switch-service.js",
+        "services/pricing-engine.js",
+        "services/pricing-cdr.js"
+      ],
+      "directUsedBy": [
+        "routes/admin-pricing-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "market_timed_promotions",
+        "markets"
+      ],
+      "dbWrite": [
+        "market_timed_promotions"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "never_below_variable_cost",
+        "off_by_default",
+        "normal_price_returns_by_itself"
+      ],
+      "impactAreas": [
+        "pricing",
+        "catalog",
+        "checkout",
+        "dashboard"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:market_timed_promotions",
+        "db:markets",
+        "doctrine:never_below_variable_cost",
+        "doctrine:normal_price_returns_by_itself",
+        "doctrine:off_by_default",
+        "impact:catalog",
+        "impact:checkout",
+        "impact:dashboard",
+        "impact:pricing",
+        "routes/admin-pricing-workspace.js",
+        "services/market-commercial-price-service.js",
+        "services/market-feature-switch-service.js",
+        "services/market-local-price-resolution-service.js",
+        "services/pricing-cdr.js",
+        "services/pricing-engine.js"
       ]
     },
     "services/market-transport-sale-rate-command.js": {
@@ -169417,6 +169703,7 @@
         "services/cost-component-market-service.js",
         "services/fx-engine-rates.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
         "services/pricing-engine.js",
         "services/pricing-market-corridor.js",
         "utils/rates.js"
@@ -169567,6 +169854,7 @@
         "services/client-request-proposal-service.js",
         "services/local-stock-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
         "services/order-cost-snapshot.js",
         "services/pricing-cdr.js",
         "services/pricing-dashboard.js",

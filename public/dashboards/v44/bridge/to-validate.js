@@ -973,6 +973,8 @@
    mediaGallery(right,{photos:galleryPhotos,video:item.video||null,readOnly:true,onSelect:url=>refreshPreview.select(url),el,btn,win});
    el('span',active?'Prix actuel : '+money(advised,currency):advised==null?'Pas de prix conseillé pour ce produit.':'Prix conseillé : '+money(advised,currency),right,'tv-note');
    const answer=el('p','',right,'tv-verdict');answer.setAttribute('role','status');
+   // Promo datée : seulement sur un produit en vente ; le bloc reste absent tant qu'elle n'est pas activée.
+   if(active){const slot=el('div',null,right,'tv-promo');void loadModule(win,'V44Promo','promo.js','La promo ne se charge pas. Rechargez la page.').then(()=>win.V44Promo.mount(slot,{el,btn,call,say,money,amountOf,url:PRICE+encodeURIComponent(market)+'/products/'+encodeURIComponent(item.product_ref)+'/promotion',switchUrl:PRICE+encodeURIComponent(market)+'/features/dated-promo'})).catch(e=>say(e.message,true));}
    const rival=el('span','',right,'tv-note');rival.hidden=true;
    const actions=el('div',null,sheet.footer,'tv-actions'),base=PRICE+encodeURIComponent(market)+'/products/'+encodeURIComponent(item.product_ref)+'/local-price';
    let checked=null,busy=false,held=true,turn=0,timer=null;

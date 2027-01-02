@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-02T01:08:48.584Z",
+  "generatedAt": "2027-01-02T02:05:58.061Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1148,
+  "count": 1152,
   "routes": [
     {
       "method": "GET",
@@ -4454,6 +4454,16 @@
       ]
     },
     {
+      "method": "PUT",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/features/dated-promo",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/features/dated-promo",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/price-observations",
       "mountPrefix": "/api/admin/workspaces/pricing",
@@ -4538,6 +4548,36 @@
       "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/products/:productRef/local-price/reset",
       "mountPrefix": "/api/admin/workspaces/pricing",
       "localPath": "/market/:marketCode/products/:productRef/local-price/reset",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/products/:productRef/promotion",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/products/:productRef/promotion",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/products/:productRef/promotion",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/products/:productRef/promotion",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/products/:productRef/promotion/cancel",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/products/:productRef/promotion/cancel",
       "routeFile": "routes/admin-pricing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

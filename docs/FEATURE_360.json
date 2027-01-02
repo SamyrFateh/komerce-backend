@@ -7795,7 +7795,7 @@
             ]
           },
           "dash": {
-            "count": 384,
+            "count": 385,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9610,6 +9610,11 @@
               {
                 "declared": "dashboards/v44/bridge/post-navigation.js",
                 "resolvedPath": "public/dashboards/v44/bridge/post-navigation.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/promo.js",
+                "resolvedPath": "public/dashboards/v44/bridge/promo.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11715,7 +11720,7 @@
             ]
           }
         },
-        "totalFiles": 792,
+        "totalFiles": 793,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -26446,7 +26451,7 @@
             ]
           },
           "services": {
-            "count": 4,
+            "count": 5,
             "files": [
               {
                 "declared": "services/market-commercial-price-service.js",
@@ -26466,6 +26471,11 @@
               {
                 "declared": "services/market-local-price-state-transition.js",
                 "resolvedPath": "services/market-local-price-state-transition.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-timed-promotion-service.js",
+                "resolvedPath": "services/market-timed-promotion-service.js",
                 "status": "resolved-in-technical-graph"
               }
             ]
@@ -26531,7 +26541,7 @@
             ]
           }
         },
-        "totalFiles": 45,
+        "totalFiles": 46,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -26540,6 +26550,10 @@
       },
       "ownership": {
         "ownsTables": [
+          {
+            "table": "market_timed_promotions",
+            "resolution": "declared-table-owner"
+          },
           {
             "table": "product_market_price_draft_events",
             "resolution": "declared-table-owner"
@@ -26550,6 +26564,12 @@
           }
         ],
         "writesTables": [
+          {
+            "table": "market_timed_promotions",
+            "mode": "RW",
+            "lifecycleOwner": "market-autonomy",
+            "ownershipStatus": "owner"
+          },
           {
             "table": "product_market_price_draft_events",
             "mode": "W",
@@ -26567,6 +26587,10 @@
           {
             "table": "currency_parities",
             "lifecycleOwner": "market"
+          },
+          {
+            "table": "market_feature_switches",
+            "lifecycleOwner": "market-delegation"
           },
           {
             "table": "markets",
@@ -26589,6 +26613,10 @@
       "data": {
         "ownsTables": [
           {
+            "table": "market_timed_promotions",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_market_price_draft_events",
             "resolution": "declared-table-owner"
           },
@@ -26598,6 +26626,12 @@
           }
         ],
         "writesTables": [
+          {
+            "table": "market_timed_promotions",
+            "mode": "RW",
+            "lifecycleOwner": "market-autonomy",
+            "ownershipStatus": "owner"
+          },
           {
             "table": "product_market_price_draft_events",
             "mode": "W",
@@ -26615,6 +26649,10 @@
           {
             "table": "currency_parities",
             "lifecycleOwner": "market"
+          },
+          {
+            "table": "market_feature_switches",
+            "lifecycleOwner": "market-delegation"
           },
           {
             "table": "markets",
@@ -26696,7 +26734,9 @@
           "provider": "market-delegation",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "interface"
+            "static-code",
+            "interface",
+            "data-read"
           ]
         },
         {
@@ -29381,7 +29421,9 @@
           "consumer": "market-autonomy",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "interface"
+            "static-code",
+            "interface",
+            "data-read"
           ]
         },
         {

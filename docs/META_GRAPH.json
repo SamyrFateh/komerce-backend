@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-02T01:10:19.283Z",
+  "generatedAt": "2027-01-02T02:06:00.760Z",
   "sources": {
     "backend": {
-      "nodes": 2662
+      "nodes": 2666
     },
     "boutique": {
       "modules": 118,
@@ -14,7 +14,7 @@
       "canonicalEdges": 401
     },
     "contract": {
-      "endpoints": 1044
+      "endpoints": 1047
     }
   },
   "summary": {
@@ -2849,6 +2849,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -2887,6 +2889,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -2925,6 +2929,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -2963,6 +2969,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -3017,6 +3025,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -3056,6 +3066,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -3995,6 +4007,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -4033,6 +4047,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",

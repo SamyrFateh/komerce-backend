@@ -13,6 +13,10 @@
 **Prouvé :** PostgreSQL réel et parcours Chromium agent puis client, en local. **Non prouvé :** site de recette, vrai fournisseur.
 **Suite (Claude) :** lot 4 passage en commande, promo datée, série limitée, puis scan complet et recette guidée.
 
+## Promo datée — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/promo-datee`, migration 532.** Prix barré par pays avec début et fin, réglé dans la fiche d'un produit en vente. Jamais sous le coût variable, prix bas à confirmer. **Interrupteur `dated_promo` éteint par défaut.** Prouvé en local dans Chromium (atelier puis boutique). Non prouvé : site de recette.
+
 ## Petites demandes du propriétaire — tenue à jour à chaque nouvelle demande
 
 | Demande | Statut au 01/01/2027 |

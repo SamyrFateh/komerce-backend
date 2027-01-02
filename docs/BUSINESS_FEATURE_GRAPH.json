@@ -6984,6 +6984,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/promo.js",
+        "resolvedPath": "public/dashboards/v44/bridge/promo.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/sell-now.js",
         "resolvedPath": "public/dashboards/v44/bridge/sell-now.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -19768,6 +19775,13 @@
         "category": "services",
         "declared": "services/market-local-price-state-transition.js",
         "resolvedPath": "services/market-local-price-state-transition.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-autonomy",
+        "category": "services",
+        "declared": "services/market-timed-promotion-service.js",
+        "resolvedPath": "services/market-timed-promotion-service.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -50474,6 +50488,10 @@
                 "targetFile": "services/market-local-price-activation-service.js"
               },
               {
+                "sourceFileId": "routes/admin-pricing-workspace.js",
+                "targetFile": "services/market-timed-promotion-service.js"
+              },
+              {
                 "sourceFileId": "tests/unit/pricing-market-corridor.test.js",
                 "targetFile": "services/market-local-price-resolution-service.js"
               }
@@ -50524,6 +50542,10 @@
               {
                 "sourceFileId": "routes/admin-pricing-workspace.js",
                 "targetFile": "middleware/require-market-delegated-capability.js"
+              },
+              {
+                "sourceFileId": "routes/admin-pricing-workspace.js",
+                "targetFile": "services/market-feature-switch-service.js"
               },
               {
                 "sourceFileId": "routes/admin-pricing-workspace.js",
@@ -54282,6 +54304,14 @@
                 "targetFile": "services/pricing-market-corridor.js"
               },
               {
+                "sourceFileId": "services/market-timed-promotion-service.js",
+                "targetFile": "services/pricing-engine.js"
+              },
+              {
+                "sourceFileId": "services/market-timed-promotion-service.js",
+                "targetFile": "services/pricing-cdr.js"
+              },
+              {
                 "sourceFileId": "tests/unit/market-catalog-pricing-list.test.js",
                 "targetFile": "services/pricing-engine.js"
               },
@@ -54360,6 +54390,10 @@
               },
               {
                 "sourceFileId": "services/market-local-price-state-transition.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/market-timed-promotion-service.js",
                 "targetFile": "db.js"
               },
               {
@@ -54448,6 +54482,15 @@
         "from": "market-autonomy",
         "to": "market-delegation",
         "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/market-timed-promotion-service.js",
+                "targetFile": "services/market-feature-switch-service.js"
+              }
+            ]
+          },
           {
             "channel": "interface",
             "evidence": [
@@ -54600,6 +54643,15 @@
                 "endpoint": "/api/market-delegation/team/invitations/{id}/accept",
                 "routeFile": "routes/market-delegation-team.js",
                 "consumerFileId": "public/dashboards/canonical/js/team-invite.js"
+              }
+            ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "market_feature_switches",
+                "mode": "R"
               }
             ]
           }
@@ -64130,7 +64182,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2927
+        "filesObserved": 2929
       },
       "boutique": {
         "filesObserved": 236,
@@ -67764,6 +67816,34 @@
       "lifecycleOwner": "market-autonomy",
       "resolution": "declared-table-owner"
     },
+    "market_timed_promotions": {
+      "writers": [
+        {
+          "feature": "market-autonomy",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "market-autonomy",
+      "resolution": "declared-table-owner"
+    },
+    "market_feature_switches": {
+      "writers": [
+        {
+          "feature": "market-delegation",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [
+        "market-autonomy"
+      ],
+      "lifecycleOwner": "market-delegation",
+      "resolution": "declared-table-owner"
+    },
     "market_operating_assignments": {
       "writers": [
         {
@@ -68042,19 +68122,6 @@
       "resolution": "declared-table-owner"
     },
     "client_request_proposals": {
-      "writers": [
-        {
-          "feature": "market-delegation",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "market-delegation",
-      "resolution": "declared-table-owner"
-    },
-    "market_feature_switches": {
       "writers": [
         {
           "feature": "market-delegation",
@@ -69107,8 +69174,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 822,
-        "technicalNodesOwned": 822,
+        "technicalNodesTotal": 823,
+        "technicalNodesOwned": 823,
         "technicalOrphans": 0
       },
       "dash": {
