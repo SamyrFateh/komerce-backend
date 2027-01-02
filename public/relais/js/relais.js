@@ -430,7 +430,7 @@ const R = (() => {
   async function clientAbsent() {
     try {
       await api.patch('/api/relay/orders/' + _order.order.id + '/client-absent', {});
-      toast('👤 Client absent enregistré', 'success');
+      toast('👤 Noté : client pas encore venu', 'success');
       const d = await api.get('/api/relay/orders/' + _order.order.id);
       _order = d; renderDetail(d);
     } catch(e) { toast(e.error||'Erreur', 'error'); }

@@ -9,7 +9,8 @@
  * @depends       services/relay-return-request-service.js, services/relay-product-return-intake-service.js, db.js, middleware/auth.js, middleware/require-market-delegated-role.js, middleware/require-market-delegated-capability.js, services/live-projection.js, services/local-cash-refund-handoff.js, services/relay-dashboard-queries.js, services/relay-order-task-leases.js, services/relay-return-compensation-service.js, services/simulation-visibility.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, orders, local_cash_refund_authorizations, local_item_refund_reservations
- * @db-write      order_comments, order_incidents
+ * @db-write      order_comments
+ * @db-write-via:order-report-service order_incidents
  * @db-write-via:dispute-mutation-service disputes; catalog-product-quality-service catalog_product_quality_notes; relay-product-return-intake-service relay_product_return_receipts
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change, capability_is_the_authority_not_role, relay_id_is_server_boundary
@@ -45,6 +46,7 @@ const { attachAuthorizedMarketsForCapability, requireMarketDelegatedCapability }
 const log = require('../utils/logger').child({ module: 'relay-dashboard' });
 const { getDashboardKPIs, getOrders, getOrderDetail, getRelayOperationalIncidents, getRelayTracking, revealRelayTrackingIdentity } = require('../services/relay-dashboard-queries');
 const relayReturns = require('../services/relay-return-request-service');
+const orderReports = require('../services/order-report-service');
 const returnIntake = require('../services/relay-product-return-intake-service');
 const relayOrderLeases=require('../services/relay-order-task-leases');
 function relayOrderLeaseInput(req){return {kind:req.params.kind,reference:req.params.reference,actor:req.user,token:req.get('X-Hub-Task-Session'),operation:req.body?.operation};}
@@ -359,11 +361,7 @@ router.post('/orders/:id/incident', ...relaySupervise, validateIncidentBody, res
     const order = await assertOrderBelongsToRelais(req, res, req.params.id);
     if (!order) return;
 
-    const { rows: [incident] } = await db.query(`
-      INSERT INTO order_incidents (order_id, reporter_id, reporter_name, type, description, priority)
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING *
-    `, [order.id, req.user.id, req.user.full_name, type, description || null, priority || 'normal']);
+    const incident = await orderReports.create(db, { orderId: order.id, type, description: description || null, priority: priority || 'normal', actor: req.user });
 
     log.info(`[RELAY] 🚨 Incident ${incident.id} créé — commande ${order.reference} — type: ${type}`);
     res.status(201).json({ success: true, incident });
@@ -394,11 +392,7 @@ router.post('/orders/:id/escalate', ...relaySupervise, validateEscalateBody, res
     const order = await assertOrderBelongsToRelais(req, res, req.params.id);
     if (!order) return;
 
-    const { rows: [incident] } = await db.query(`
-      INSERT INTO order_incidents (order_id, reporter_id, reporter_name, type, description, priority)
-      VALUES ($1, $2, $3, 'autre', $4, $5)
-      RETURNING *
-    `, [order.id, req.user.id, req.user.full_name, `⚠️ ESCALADE HUB: ${reason.trim()}`, priority || 'high']);
+    const incident = await orderReports.create(db, { orderId: order.id, type: 'autre', description: `⚠️ ESCALADE HUB: ${reason.trim()}`, priority: priority || 'high', actor: req.user, handler: 'hub' });
 
     await db.query(`
       INSERT INTO order_comments (order_id, author_id, author_name, author_role, text)
@@ -420,18 +414,15 @@ router.patch('/orders/:id/client-absent', ...relaySupervise, resolveOrderMarket,
       return res.status(422).json({ error: 'Seules les commandes "available" peuvent être marquées client absent' });
     }
 
-    await db.query(`
-      INSERT INTO order_incidents (order_id, reporter_id, reporter_name, type, description, priority)
-      VALUES ($1, $2, $3, 'client_absent', $4, 'normal')
-    `, [order.id, req.user.id, req.user.full_name, `Client absent — relancé par ${req.user.full_name}`]);
+    await orderReports.create(db, { orderId: order.id, type: 'client_absent', actor: req.user });
 
     await db.query(`
       INSERT INTO order_comments (order_id, author_id, author_name, author_role, text)
-      VALUES ($1, $2, $3, $4, 'Client absent — relance programmée')
+      VALUES ($1, $2, $3, $4, 'Client pas encore venu')
     `, [order.id, req.user.id, req.user.full_name, req.user.role]);
 
     log.info(`[RELAY] 👤 Client absent — commande ${order.reference}`);
-    res.json({ success: true, message: 'Client marqué absent, relance programmée' });
+    res.json({ success: true, message: 'Noté : client pas encore venu. Appelez-le ou écrivez-lui depuis « Signalements ».' });
   } catch(err) { next(err); }
 });
 

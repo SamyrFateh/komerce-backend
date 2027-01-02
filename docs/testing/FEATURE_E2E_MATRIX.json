@@ -1446,7 +1446,7 @@
       "domain": "dashboard",
       "lifecycle": "production",
       "lot": 3,
-      "exposedRoutes": 217,
+      "exposedRoutes": 223,
       "invariants": {
         "declared": 34,
         "executable": 18,
@@ -1472,8 +1472,8 @@
         ]
       },
       "tests": {
-        "declared": 313,
-        "proofs": 313,
+        "declared": 316,
+        "proofs": 316,
         "byCategory": {
           "unit": [
             "tests/unit/golden-recipe-staging-tools.test.js",
@@ -1715,6 +1715,8 @@
             "tests/unit/hub-dashboard-route.test.js",
             "tests/unit/partners.test.js",
             "tests/unit/relay-dashboard-route.test.js",
+            "tests/unit/order-reports.test.js",
+            "tests/unit/v44-order-reports.test.js",
             "tests/unit/dashboard-logistics.test.js",
             "tests/unit/dashboard-metrics-index.test.js",
             "tests/unit/system.test.js",
@@ -1790,7 +1792,8 @@
             "tests/integration/dashboard-market-scope-isolation.test.js",
             "tests/integration/txg03-hub-dashboard.test.js",
             "tests/integration/relay-operational-incidents-postgres.test.js",
-            "tests/integration/dashboard-orders-real-db.test.js"
+            "tests/integration/dashboard-orders-real-db.test.js",
+            "tests/integration/order-reports-postgres.test.js"
           ],
           "e2e-api": [
             "tests/e2e-api/dashboard.control-chain-golden.e2e.test.js",

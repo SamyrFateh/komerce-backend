@@ -181,7 +181,7 @@ describe('V44 — distribution HTTP des ponts applicatifs autorisés', () => {
   const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   const assets = ['r0.js', 'hub.js', 'relay.js', 'transport.js', 'customs.js', 'shipment-steps.js', 'mobile.js',
     'offer-approval.js', 'offer-continuity.js', 'human-supplier-qualification.js', 'sourcing-sources.js', 'suppliers-cockpit.js', 'to-validate.js', 'kits.js', 'sell-now.js', 'global-access-admin.js',
-    'logistics-presentation.js', 'post-navigation.js', 'hub-post.js', 'hub-desk.js']
+    'logistics-presentation.js', 'post-navigation.js', 'hub-post.js', 'hub-desk.js', 'order-reports.js']
     .map(name => '/dashboards/v44/bridge/' + name);
   function app() {
     const server = express();
