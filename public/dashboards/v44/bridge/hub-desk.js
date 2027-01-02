@@ -9,7 +9,7 @@
  // Refus du serveur dits en clair, avec la suite à donner. Un code inconnu reste visible.
  const REFUSALS={MANUAL_CONFIRM_PRICE_REVIEW_REQUIRED:'Le prix diffère du prix prévu. Signalez-le dans « Anomalies » : la Direction décide.',MANUAL_CONFIRM_AMOUNT_REVIEW_REQUIRED:'Le montant payé diffère du prix prévu. Signalez-le dans « Anomalies » : la Direction décide.',MANUAL_CONFIRM_CHANNEL_REQUIRED:'Choisissez le canal de l’achat.',MANUAL_CONFIRM_PROOF_REQUIRED:'Indiquez le justificatif de l’achat.',MANUAL_CONFIRM_IDENTITY_MISMATCH:'Cet article n’est pas rattaché à ce fournisseur. Complétez l’offre dans « Fiches produits ».'};
  const refusal=(out,status)=>out?.code==='PURCHASE_ORDER_SUBMIT_REFUSED'?'L’offre du fournisseur n’est pas valable pour cet achat. Corrigez-la dans « Fiches produits », ou abandonnez l’achat.'+(why=>why.length?' Motif : '+why.join(', '):'')([...new Set((out.verdicts||[]).filter(v=>!v.ready).map(v=>v.reason||v.status).filter(Boolean))]):REFUSALS[out?.code]||(!out?.error?'Demande refusée ('+status+').':/^[A-Z0-9_]+$/.test(out.error)?'Action refusée par le serveur. Code : '+out.error:out.error);
- const TABS=[['faire','À faire'],['achats','Tous les achats'],['suivi','Commandes au Hub'],['histo','Historique'],['produits','Fiches produits']];
+ const TABS=[['faire','À faire'],['achats','Ordres d’achat'],['suivi','Commandes au Hub'],['histo','Historique'],['produits','Fiches produits']];
  const MARKET={KM:'Comores',CM:'Cameroun',CG:'Congo'};
  const DAY=864e5;
  const channelName=k=>k==='api'?'Automatique':(CHANNELS.find(([x])=>x===k)||[])[1]||'';
@@ -65,7 +65,7 @@
   /** La preuve déjà donnée à la validation du fournisseur n'est pas redemandée. */
   const offerProof=lines=>lines.length&&lines.every(l=>l.offer_approved_at)?'Offre fournisseur validée le '+new Date(lines.map(l=>l.offer_approved_at).sort()[0]).toLocaleDateString('fr-FR'):'';
  /** Un chiffre d'onglet dit toujours ce qu'il compte. */
- const badge=(key,n)=>n+({faire:n>1?' actions':' action',achats:' en cours',suivi:n>1?' commandes':' commande'}[key]||'');
+ const badge=(key,n)=>'('+n+')';
  /** Le même bandeau partout : les étapes, et celle où l'on est. L'achat a les siennes, la commande client va jusqu'au client. */
  const PO_STEPS=['Commander','Réponse','Règlement','En attente de réception'],ORDER_STEPS=['Achat','En attente de réception','Carton','Départ','Client'];
  function poStep(p){
@@ -109,7 +109,7 @@
   let officer=role==='agent_hub';const full=role!=='market_operator';
   let data=null,busy=false,tab=null;const view={achats:{q:'',f:''},suivi:{q:'',f:''},histo:{q:''}};
 
-  const head=el('header',null,host,'hd-head'),title=el('div',null,head);el('h1','Hub',title);el('p',full?'Achats, suivi et historique · l’entrepôt est géré par les agents':'Suivi de vos commandes au Hub',title);
+  const head=el('header',null,host,'hd-head'),title=el('div',null,head);el('h1','Hub',title);el('p',full?'Ordres d’achat aux fournisseurs · l’entrepôt est géré par les agents':'Suivi de vos commandes au Hub',title);
   const bar=el('div',null,host,'tabs hd-tabs');bar.setAttribute('role','group');bar.setAttribute('aria-label','Rubriques du Hub');
   const status=el('p','',host,'hd-status');status.setAttribute('role','status');const body=el('div',null,host,'hd-body');
   const say=(text,bad=false)=>{const live=doc.querySelector('.hd-dialog[open] .hd-status')||status;live.textContent=text;live.classList.toggle('is-bad',bad);};
@@ -122,7 +122,7 @@
    data={grants:admin?.viewer_grants||{},purchases:(admin?.purchase_orders||[]).filter(p=>mine(p.market)),groups:toBuy(open,market),orders:(board?.orders||[]).filter(o=>mine(o.market)),warehouse:market==='ALL'?warehouse:warehouse&&{...warehouse,exceptions:warehouse.exceptions.filter(e=>e.market===market)}};
   }
   const can=kind=>officer&&data.grants[kind]===true;
-  const tabs=()=>TABS.filter(([k])=>full?k!=='produits'||role==='agent_hub':k==='suivi');
+  const tabs=()=>TABS.filter(([k])=>full?k!=='suivi'&&(k!=='produits'||role==='agent_hub'):k==='suivi');
   function draw(){
    const active=data.purchases.filter(p=>nextStep(p).key!=='fini'),numbers={faire:todo(data).length,achats:active.length+data.groups.length,suivi:data.orders.length,histo:'',produits:''};
    const wanted=openTab||tab||remembered;openTab=null;tab=tabs().some(([k])=>k===wanted)?wanted:tabs()[0][0];remembered=tab;bar.replaceChildren();
@@ -165,14 +165,14 @@
   function faire(active){
    const flow=el('div',null,body,'km-accesses');
    const n=key=>active.filter(p=>key.includes(nextStep(p).key)).length,left=active.filter(p=>['regler','attendre'].includes(nextStep(p).key)).reduce((s,p)=>s+Math.max(0,Number(p.expected||0)-Number(p.received||0)),0);
-   for(const [label,sub,value,go] of [['À acheter','commandes payées, sans achat',data.groups.length,'achats'],['À terminer','commandes commencées',n(['commander','envoyer']),'achats'],['Réponse fournisseur','achats envoyés',n(['confirmer']),'achats'],['Pièces à recevoir','sur les achats confirmés',left,'suivi']]){const b=btn(null,flow,()=>{tab=go;draw();},'km-access'),t=el('span',label,b);el('small',sub,t);el('strong',String(value),b);}
+   for(const [label,sub,value,go] of [['À acheter','commandes clients payées, sans ordre d’achat',data.groups.length,'achats'],['À terminer','ordres d’achat commencés',n(['commander','envoyer']),'achats'],['Réponse fournisseur','ordres envoyés',n(['confirmer']),'achats'],['Pièces à recevoir','sur les ordres confirmés',left,'suivi']]){const b=btn(null,flow,()=>{tab=go;draw();},'km-access'),t=el('span',label,b);el('small',sub,t);el('strong',String(value),b);}
    const rows=todo(data),{s}=card('À faire maintenant');
    table(s,['Dossier','Ce qui attend','Depuis','Action'],rows.map(r=>tr=>{cell(tr,r.ref,r.sub);chip(r.text,r.tone,el('td',null,tr));el('td',since(r.age),tr);btn([officer||r.kind!=='po'?r.label:'Consulter','hub.a-faire'],el('td',null,tr),()=>open(r),'hd-btn');}),'Rien n’attend. Les achats sont à jour.');
   }
   function achats(active){
-   const buy=card('Commandes payées à acheter');
+   const buy=card('Commandes clients à acheter');
    table(buy.s,['Fournisseur','Commandes','Pièces','Payées depuis','Action'],data.groups.map(g=>tr=>{cell(tr,g.supplier_name,place(g.market_code));el('td',[...new Set(g.lines.map(l=>l.order_reference))].join(', '),tr);el('td',String(g.lines.reduce((n,l)=>n+Number(l.effective_quantity||0),0)),tr);el('td',since(days(g.lines.map(l=>l.created_at).sort()[0])),tr);btn([can('purchase_commitment')?'Commander':'Consulter','hub.preparer'],el('td',null,tr),()=>prepare(g),'hd-btn');}),'Toutes les commandes payées ont leur achat.');
-   const run=card('Achats en cours'),list=el('div',null,run.s);
+   const run=card('Ordres d’achat en cours'),list=el('div',null,run.s);
    const redraw=()=>{list.replaceChildren();table(list,['Achat','Fournisseur','Pièces','Montant','État','Action'],active.map(p=>({p,s:nextStep(p)})).filter(({p,s})=>(!view.achats.f||s.text===view.achats.f)&&match(view.achats.q,poRef(p.id),p.supplier,place(p.market))).map(({p,s})=>tr=>{cell(tr,poRef(p.id),place(p.market));el('td',p.supplier,tr);el('td',Number(p.received)?p.received+' reçue(s) sur '+p.expected:String(p.expected??''),tr);el('td',p.commitment_decision?money(p.commitment_decision.amount,p.commitment_decision.currency):'À commander',tr);chip(s.text,s.tone,el('td',null,tr));btn([officer?s.label:'Consulter','hub.achat-ouvrir'],el('td',null,tr),()=>void dossier(p),'hd-btn');}),'Aucun achat ne correspond.');};
    search(run.top,view.achats,'Achat, fournisseur, pays…',redraw,{label:'État',all:'Tous les états',values:[...new Set(active.map(p=>nextStep(p).text))]});redraw();
   }
@@ -304,7 +304,7 @@
    troubles(content,{p,lines,anomalies,url});journal(content,{notes,url,p});
    const papers=el('div',null,actions,'hd-secondary');const wa=/^wa_url:(https:\/\/wa\.me\/\S+)$/.exec(po.notes||'');if(wa&&step.key==='confirmer'){const a=el('a','Ouvrir WhatsApp',papers,'hd-btn');a.href=wa[1];a.target='_blank';a.rel='noopener noreferrer';}
    if(c){const a=el('a','Bon de commande',papers,'hd-btn');a.href=url+'/commitment-pdf';a.setAttribute('download','');}
-   if(can('purchase_commitment')&&po.status==='draft'){const b=btn(['Abandonner','hub.abandonner'],papers,()=>{if(win.confirm('Abandonner ce brouillon ? Les articles reviennent dans « Commandes payées à acheter ».'))void act(send=>send(url+'/discard',{}),{button:b,done:'Brouillon abandonné. Les articles sont de nouveau à acheter.'});},'hd-btn');}
+   if(can('purchase_commitment')&&po.status==='draft'){const b=btn(['Abandonner','hub.abandonner'],papers,()=>{if(win.confirm('Abandonner ce brouillon ? Les articles reviennent dans « Commandes clients à acheter ».'))void act(send=>send(url+'/discard',{}),{button:b,done:'Brouillon abandonné. Les articles sont de nouveau à acheter.'});},'hd-btn');}
   }
   function action(key,{p,d,url,lease,work,actions,expected,currencies}){
    const po=d.purchase_order,again={lease,reopen:()=>p.id},primary=(label,geste,fn)=>{const b=btn([label,geste],actions,guarded(()=>fn(b)),'hd-btn is-primary');return b;};
