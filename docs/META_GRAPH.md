@@ -1,19 +1,19 @@
 # Méta-graphe des coutures — les 3 territoires
 
 > ⚠️ Généré par `scripts/gen-meta-graph.js`. Ne pas éditer à la main.
-> Régénéré le 2027-01-02T03:03:28.462Z.
+> Régénéré le 2027-01-02T08:19:20.838Z.
 > Clé de voûte : le contrat OpenAPI. Chaque endpoint consommé est remonté
 > jusqu'à sa route backend → services → tables (`x-route-file`).
 
 ## Sources cousues
 
-- Backend : **2673** nœuds · Contrat : **1049** endpoints
+- Backend : **2676** nœuds · Contrat : **1050** endpoints
 - Boutique : **118** modules, 73 endpoints
 - Dashboards : **35** modules, 99 arêtes d'appel
 
 ## Synthèse des coutures
 
-- Endpoints consommés par au moins un front : **219**
+- Endpoints consommés par au moins un front : **220**
 - 🔗 Endpoints **partagés** (boutique + dashboards) : **5** — rayon de casse amplifié
 - 🔴 Coutures **fantômes** (front → hors contrat) : **0**
 - ⚠️ Tables touchées par **les deux** fronts : **28**

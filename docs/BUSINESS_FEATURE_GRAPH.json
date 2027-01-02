@@ -48163,7 +48163,7 @@
               },
               {
                 "endpoint": "/api/markets/{id}/features/client-ordering",
-                "routeFile": "routes/market-local-stock.js",
+                "routeFile": "routes/client-requests.js",
                 "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
               },
               {
@@ -48736,6 +48736,11 @@
                 "endpoint": "/api/admin/workspaces/sourcing/candidates/{id}/confirm-boutique-category",
                 "routeFile": "routes/admin-sourcing-workspace.js",
                 "consumerFileId": "public/dashboards/canonical/js/sourcing-workspace.js"
+              },
+              {
+                "endpoint": "/api/admin/workspaces/sourcing/client-requests/{id}/supplier",
+                "routeFile": "routes/admin-sourcing-workspace.js",
+                "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
               },
               {
                 "endpoint": "/api/admin/workspaces/sourcing/products/{id}/update",
@@ -63029,6 +63034,10 @@
               {
                 "sourceFileId": "tests/unit/catalog-product-route-canary.test.js",
                 "targetFile": "services/catalog-product-route-canary.js"
+              },
+              {
+                "sourceFileId": "tests/unit/admin-sourcing-workspace-route.test.js",
+                "targetFile": "services/product-media-storage.js"
               },
               {
                 "sourceFileId": "tests/unit/sourcing-candidate-actions.test.js",
