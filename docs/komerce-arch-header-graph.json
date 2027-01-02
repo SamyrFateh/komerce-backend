@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 949,
-    "filesWithFullHeaders": 856,
+    "scannedCodeFiles": 950,
+    "filesWithFullHeaders": 857,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 949,
+    "filesWithAnyHeaders": 950,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2683,
-    "edges": 13064,
-    "dbTables": 308,
-    "doctrines": 971,
+    "graphNodes": 2687,
+    "edges": 13073,
+    "dbTables": 309,
+    "doctrines": 973,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 163,
+    "catalog": 164,
     "notification": 23,
     "auth": 15,
     "market-delegation": 55,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 151,
     "entrypoint": 1,
-    "service": 591,
+    "service": 592,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 2,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 138,
     "medium": 171,
-    "high": 531,
+    "high": 532,
     "low": 104,
     "standard": 3,
     "unknown": 2
@@ -19787,6 +19787,52 @@
         "market-authorization"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "services/creator-profile-service.js",
+      "file": "services/creator-profile-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "creator-profile-service",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "db_or_transaction_executor",
+        "user_id",
+        "market_code",
+        "server_resolved_actor"
+      ],
+      "outputs": [
+        "creator_profile_row"
+      ],
+      "depends": [],
+      "usedBy": [
+        "routes/admin/users.js"
+      ],
+      "dbRead": [
+        "creator_profiles",
+        "markets",
+        "users"
+      ],
+      "dbWrite": [
+        "creator_profiles"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller_transaction_preserved"
+      ],
+      "doctrine": [
+        "explicit_attachment_grants_no_authority",
+        "revoke_not_delete"
+      ],
+      "impactAreas": [
+        "catalog",
+        "admin-dashboard"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "services/credential-action-store.js",
@@ -48193,6 +48239,11 @@
       "table": "cost_component_market_override_events"
     },
     {
+      "id": "db:creator_profiles",
+      "type": "db-table",
+      "table": "creator_profiles"
+    },
+    {
       "id": "db:customs_effective_rates",
       "type": "db-table",
       "table": "customs_effective_rates"
@@ -50781,6 +50832,16 @@
       "id": "doctrine:global_model_is_base_market_override_is_effective_value",
       "type": "doctrine",
       "doctrine": "global_model_is_base_market_override_is_effective_value"
+    },
+    {
+      "id": "doctrine:explicit_attachment_grants_no_authority",
+      "type": "doctrine",
+      "doctrine": "explicit_attachment_grants_no_authority"
+    },
+    {
+      "id": "doctrine:revoke_not_delete",
+      "type": "doctrine",
+      "doctrine": "revoke_not_delete"
     },
     {
       "id": "doctrine:credential_secret_never_persisted_in_cleartext",
@@ -88010,6 +88071,60 @@
       "to": "impact:market-authorization",
       "type": "impact",
       "label": "market-authorization"
+    },
+    {
+      "from": "routes/admin/users.js",
+      "to": "services/creator-profile-service.js",
+      "type": "uses",
+      "label": "routes/admin/users.js"
+    },
+    {
+      "from": "services/creator-profile-service.js",
+      "to": "db:creator_profiles",
+      "type": "db-read",
+      "label": "creator_profiles"
+    },
+    {
+      "from": "services/creator-profile-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/creator-profile-service.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/creator-profile-service.js",
+      "to": "db:creator_profiles",
+      "type": "db-write",
+      "label": "creator_profiles"
+    },
+    {
+      "from": "services/creator-profile-service.js",
+      "to": "doctrine:explicit_attachment_grants_no_authority",
+      "type": "doctrine",
+      "label": "explicit_attachment_grants_no_authority"
+    },
+    {
+      "from": "services/creator-profile-service.js",
+      "to": "doctrine:revoke_not_delete",
+      "type": "doctrine",
+      "label": "revoke_not_delete"
+    },
+    {
+      "from": "services/creator-profile-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/creator-profile-service.js",
+      "to": "impact:admin-dashboard",
+      "type": "impact",
+      "label": "admin-dashboard"
     },
     {
       "from": "services/credential-action-store.js",
@@ -144754,6 +144869,7 @@
         "impact:market",
         "middleware/auth.js",
         "services/central-user-operation-service.js",
+        "services/creator-profile-service.js",
         "services/credential-action-store.js",
         "services/credential-invitation-email.js",
         "services/global-authority-grants-admin.js",
@@ -155676,6 +155792,46 @@
         "impact:pricing",
         "routes/admin-pricing-workspace.js",
         "services/pricing-cdr.js"
+      ]
+    },
+    "services/creator-profile-service.js": {
+      "role": "creator-profile-service",
+      "domain": "catalog",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "routes/admin/users.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "creator_profiles",
+        "markets",
+        "users"
+      ],
+      "dbWrite": [
+        "creator_profiles"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "explicit_attachment_grants_no_authority",
+        "revoke_not_delete"
+      ],
+      "impactAreas": [
+        "catalog",
+        "admin-dashboard"
+      ],
+      "mustCheck": [
+        "db:creator_profiles",
+        "db:markets",
+        "db:users",
+        "doctrine:explicit_attachment_grants_no_authority",
+        "doctrine:revoke_not_delete",
+        "impact:admin-dashboard",
+        "impact:catalog",
+        "routes/admin/users.js"
       ]
     },
     "services/credential-action-store.js": {

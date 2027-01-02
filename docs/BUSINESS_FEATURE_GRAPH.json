@@ -3267,6 +3267,13 @@
       {
         "feature": "catalog",
         "category": "migrations",
+        "declared": "services/creator-profile-service.js",
+        "resolvedPath": "services/creator-profile-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
         "declared": "migrations/529_product_kits.sql",
         "resolvedPath": "migrations/529_product_kits.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -46778,6 +46785,10 @@
                 "targetFile": "services/catalog-to-validate.js"
               },
               {
+                "sourceFileId": "routes/admin/users.js",
+                "targetFile": "services/creator-profile-service.js"
+              },
+              {
                 "sourceFileId": "routes/admin-product-360.js",
                 "targetFile": "services/product-360.js"
               },
@@ -64531,7 +64542,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2944
+        "filesObserved": 2945
       },
       "boutique": {
         "filesObserved": 236,
@@ -65697,12 +65708,17 @@
       "resolution": "declared-table-owner"
     },
     "creator_profiles": {
-      "writers": [],
-      "readers": [
-        "catalog"
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
       ],
-      "lifecycleOwner": null,
-      "resolution": "no-declared-writer"
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
     },
     "product_kits": {
       "writers": [
@@ -69523,8 +69539,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 830,
-        "technicalNodesOwned": 830,
+        "technicalNodesTotal": 831,
+        "technicalNodesOwned": 831,
         "technicalOrphans": 0
       },
       "dash": {
