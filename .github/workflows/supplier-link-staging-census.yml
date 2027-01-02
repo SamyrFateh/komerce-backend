@@ -35,3 +35,22 @@ jobs:
             for (let i = 0; i < Math.min(rows.length, 200); i += 40) say("units-" + (i / 40 + 1), rows.slice(i, i + 40));
             say("paid-without-line", r.paid_import_without_purchase_line.map(x => x.order_ref));
           '
+      - name: Totals behind the zeros (read only)
+        run: |
+          node -e '
+            const { Client } = require("pg");
+            (async () => {
+              const c = new Client({ connectionString: process.env.DATABASE_URL });
+              await c.connect();
+              await c.query("BEGIN READ ONLY");
+              const { rows: [t] } = await c.query(`
+                SELECT (SELECT count(*)::int FROM products) AS products,
+                       (SELECT count(*)::int FROM products WHERE is_active AND is_available) AS on_sale,
+                       (SELECT count(*)::int FROM products p WHERE is_active AND is_available AND inventory_model = $1
+                          AND EXISTS (SELECT 1 FROM product_skus k WHERE k.product_id = p.id AND k.is_active AND k.stock > 0)) AS on_sale_with_stock,
+                       (SELECT count(*)::int FROM orders) AS orders`, ["SKU"]);
+              console.log("::notice title=totals::" + JSON.stringify(t));
+              await c.query("ROLLBACK");
+              await c.end();
+            })().catch(e => { console.error(e.message); process.exit(1); });
+          '
