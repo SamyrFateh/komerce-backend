@@ -6,12 +6,14 @@
  * @criticality   high
  * @inputs        authenticated client, market agent or Hub actor
  * @outputs       authorized private dossier, message, attachment
- * @depends       middleware/auth.js, middleware/require-verified-identity.js, middleware/rate-limit.js, middleware/upload.js, services/market-delegation-client-request-service.js, services/client-request-treatment-service.js, services/conversation-service.js, services/signal-service.js, services/client-notification-service.js
+ * @depends       middleware/auth.js, middleware/require-verified-identity.js, middleware/rate-limit.js, middleware/upload.js, services/market-delegation-client-request-service.js, services/client-request-treatment-service.js, services/client-request-proposal-service.js, services/market-feature-switch-service.js, services/conversation-service.js, services/signal-service.js, services/client-notification-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-delegation-client-request-service client_requests
  * @db-write-via:client-request-treatment-service client_requests, client_request_consultations
+ * @db-write-via:client-request-proposal-service client_request_proposals, conversation_messages
+ * @db-write-via:market-feature-switch-service market_feature_switches
  * @db-write-via:conversation-service conversation_messages, conversation_attachments
  * @db-write-via:signal-service signals
  * @db-write-via:client-notification-service client_notifications
@@ -31,6 +33,11 @@ const {validateMagicBytes}=require('../middleware/upload');
 const {MAX_PHOTOS}=require('../services/conversation-service');
 const requestService=require('../services/market-delegation-client-request-service');
 const treatment=require('../services/client-request-treatment-service');
+const proposals=require('../services/client-request-proposal-service');
+const requests=require('../services/market-delegation-client-request-service');
+const clientOrders=require('../services/client-request-order-service');
+const {runOrderCheckout}=require('../services/order-checkout-service');
+const switches=require('../services/market-feature-switch-service');
 const {upsertSignal,resolveSignalForEntity}=require('../services/signal-service');
 const {emitClientRequestReply}=require('../services/client-notification-service');
 const router=express.Router();
@@ -67,6 +74,11 @@ async function answered(q,row,message){
   await resolveSignalForEntity(signalKey(row),q);
   await emitClientRequestReply({dbClient:q,userId:row.user_id,requestId:row.id,reference:row.reference,messageId:message.id});
 }
+async function marketDossier(q,input){
+  const data=await treatment.read(q,input);
+  data.request.commercial=await proposals.forMarket(q,input);
+  return data;
+}
 router.post('/client-requests',...clientAuth,clientRequestLimiter,photoUpload,wrap(async(req,res)=>{
   verifyFields(req,['market','motif','product_id','sku_id','body']);
   const b=req.body||{};
@@ -81,7 +93,12 @@ function listHandler(scope){return wrap(async(req,res)=>{
     return resultResponse(res,{requests});
   });}
 function readHandler(scope){return wrap(async(req,res)=>{
-    const data=await db.withTransaction(q=>requestService.read(q,{...params(req,scope),before:cursor(req,'messages')}));
+    const data=await db.withTransaction(async q=>{
+      const input=params(req,scope);
+      const dossier=await requestService.read(q,{...input,before:cursor(req,'messages')});
+      if(scope==='client'){dossier.request.proposal=await proposals.forClient(q,input);dossier.request.ordering=await clientOrders.state(q,await requests.find(q,await requests.authority(q,input.actor,'client'),input.ref));}
+      return dossier;
+    });
     return resultResponse(res,data);
   });}
 function postHandler(scope){return wrap(async(req,res)=>{
@@ -106,13 +123,54 @@ router.get('/client-requests/:ref',...clientAuth,readHandler('client'));
 router.post('/client-requests/:ref/messages',...clientAuth,clientRequestLimiter,photoUpload,postHandler('client'));
 router.get('/client-requests/:ref/attachments/:id',...clientAuth,attachmentHandler('client'));
 router.get('/markets/:code/client-requests',...marketAuth,listHandler('market'));
-router.get('/markets/:code/client-requests/:ref',...marketAuth,wrap(async(req,res)=>resultResponse(res,await db.withTransaction(q=>treatment.read(q,{...params(req,'market'),before:cursor(req,'messages')})))));
+router.get('/markets/:code/client-requests/:ref',...marketAuth,wrap(async(req,res)=>resultResponse(res,await db.withTransaction(q=>marketDossier(q,{...params(req,'market'),before:cursor(req,'messages')})))));
 router.post('/markets/:code/client-requests/:ref/messages',...marketAuth,clientRequestLimiter,photoUpload,postHandler('market'));
 router.get('/markets/:code/client-requests/:ref/attachments/:id',...marketAuth,attachmentHandler('market'));
+// Proposition au client (interrupteur par marché, éteint par défaut).
+router.get('/markets/:code/client-requests/:ref/proposal-preview',...marketAuth,wrap(async(req,res)=>resultResponse(res,await db.withTransaction(q=>proposals.preview(q,params(req,'market'))))));
+router.post('/markets/:code/client-requests/:ref/proposal',...marketAuth,clientRequestLimiter,photoUpload,treat(['amount','label','delay_days','risk_acknowledged','safety_professional'],async(q,input,req)=>{
+  const sent=await proposals.send(q,{...input,body:req.body,files:req.files||[]});
+  await answered(q,sent.row,sent.message);
+}));
+router.post('/markets/:code/client-requests/:ref/proposal-withdrawal',...marketAuth,clientRequestLimiter,treat([],async(q,input)=>{
+  const done=await proposals.withdraw(q,input);
+  await answered(q,done.row,done.message);
+}));
+router.put('/markets/:code/features/client-ordering',...marketAuth,clientRequestLimiter,wrap(async(req,res)=>{
+  verifyFields(req,['enabled']);
+  return resultResponse(res,await db.withTransaction(q=>switches.set(q,{actor:actor(req),market:req.params.code,feature:clientOrders.FEATURE,enabled:req.body?.enabled})));
+}));
+// Après l'accord : la fiche réservée est préparée, puis la commande passe par le parcours normal.
+router.post('/client-requests/:ref/order',...clientAuth,clientRequestLimiter,wrap(async(req,res)=>{
+  verifyFields(req,['version','relais_id']);
+  const ready=await db.withTransaction(q=>clientOrders.prepare(q,{...params(req,'client'),version:req.body?.version}));
+  const relais=String(req.body?.relais_id||'');
+  const body={items:[{product_id:ready.product_id,quantity:1}],relais_id:relais,payment_mode:'cash_relais'};
+  // Le total du serveur est calculé d'abord : jamais plus que le prix accepté par le client.
+  const quote=await runOrderCheckout({user:req.user,body,previewOnly:true});
+  if(!quote.ok)return res.status(quote.status).json(quote.body);
+  if(Number(quote.preview.total_market_amount)>ready.amount+0.01)return res.status(409).json({code:'PROPOSAL_PRICE_MISMATCH',error:'Le total a changé. Votre conseiller vous envoie une nouvelle proposition.'});
+  const result=await runOrderCheckout({user:req.user,body:{...body,expected_total_kmf:quote.preview.total_kmf},idempotencyKey:`proposal-${ready.proposal_id}-${relais}`.slice(0,100)});
+  if(!result.ok)return res.status(result.status).json(result.body);
+  return res.status(result.replayed?200:201).json({order_reference:result.order.reference,cash_ref_code:result.order.cash_ref_code});
+}));
+router.put('/markets/:code/features/client-proposals',...marketAuth,clientRequestLimiter,wrap(async(req,res)=>{
+  verifyFields(req,['enabled']);
+  return resultResponse(res,await db.withTransaction(q=>switches.set(q,{actor:actor(req),market:req.params.code,feature:proposals.FEATURE,enabled:req.body?.enabled})));
+}));
+router.post('/client-requests/:ref/proposal',...clientAuth,clientRequestLimiter,wrap(async(req,res)=>{
+  verifyFields(req,['version','decision']);
+  return resultResponse(res,await db.withTransaction(async q=>{
+    const input=params(req,'client');
+    const done=await proposals.decide(q,{...input,version:req.body?.version,decision:req.body?.decision});
+    if(done.changed)await awaiting(q,done.row);
+    return {proposal:await proposals.forClient(q,input)};
+  }));
+}));
 // Traitement par l'agent : chaque geste rend le dossier à jour, relu au serveur.
 function treat(allowed,work){return wrap(async(req,res)=>{
   verifyFields(req,allowed);
-  return resultResponse(res,await db.withTransaction(async q=>{const input=params(req,'market');await work(q,input,req);return treatment.read(q,input)}));
+  return resultResponse(res,await db.withTransaction(async q=>{const input=params(req,'market');await work(q,input,req);return marketDossier(q,input)}));
 });}
 router.get('/markets/:code/client-request-suppliers',...marketAuth,wrap(async(req,res)=>resultResponse(res,{suppliers:await db.withTransaction(q=>treatment.suppliers(q,params(req,'market')))})));
 router.post('/markets/:code/client-requests/:ref/qualification',...marketAuth,clientRequestLimiter,treat(['value'],(q,input,req)=>treatment.qualify(q,{...input,value:req.body?.value})));

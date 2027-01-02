@@ -48,13 +48,13 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 302 | Vérifié sur le dump live Railway. |
+| Tables | 305 | Vérifié sur le dump live Railway. |
 | Vues | 22 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 599 | Performance + contraintes uniques |
-| Foreign keys | 693 | Cohérence relationnelle |
-| Fonctions | 189 | Fonctions présentes dans le dump live Railway. |
-| Triggers | 262 | Triggers présents dans le dump live Railway. |
+| Index | 602 | Performance + contraintes uniques |
+| Foreign keys | 703 | Cohérence relationnelle |
+| Fonctions | 190 | Fonctions présentes dans le dump live Railway. |
+| Triggers | 263 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
 
 ---
@@ -194,7 +194,7 @@ Voir invariants I-05 et I-06 dans `ZONE_IMPACT.md`. Source de vérité : `servic
 
 | Table | Rôle |
 |---|---|
-| `products` | Catalogue produit. **Migration 095 (2026-07-02, `verified_live_schema` — vérifié live Railway)** : + `repack_volume_cm3` (NUMERIC, nullable — volume constaté après repack hub) et `repack_exempt` (BOOLEAN NOT NULL DEFAULT FALSE — exclusion doctrinale posée par admin). Doctrine : `docs/doctrine/DOCTRINE_DENSITE_VALEUR.md`. Aucune contrainte bloquante. **Migration 096 (2026-07-02, `verified_live_schema` — vérifié live Railway)** : `fragility` (texte) devient la SOURCE UNIQUE du tag manipulation (valeurs conseillées : fragile, electronique, sensible_chaleur, sensible_humidite) ; `is_fragile` DÉPRÉCIÉE, backfillée, drop planifié `migrations/scheduled/097` (exécutable 2026-07-16). Doctrine : `docs/doctrine/DOCTRINE_NON_CONFORMITE.md` §3. **Migration 098 (2026-07-03, `verified_live_schema`)** : + 5 colonnes de cuisine raffinerie, invisibles boutique — `name_source`, `description_source`, `source_locale`, `content_source` (connector_raw | ai_enriched | manual, backfill legacy = manual), `enrichment_version`. Doctrine : `docs/doctrine/DOCTRINE_CATALOGUE.md` §4-5. **Migration 104 (2026-07-12, `verified_live_schema`)** : + `inventory_model` TEXT NOT NULL DEFAULT `LEGACY_VARIANTS`, CHECK (`LEGACY_VARIANTS` | `SKU`). La bascule vers SKU est explicite et atomique ; jamais déduite de l’existence de lignes dans `product_skus`. **Migration 245 (2026-09-26, `intended_migration_schema`)** : + `boutique_category_key` et `boutique_subcategory_key` TEXT nullable. Ces deux champs portent uniquement la taxonomie de merchandising/navigation ; `products.category` conserve sa responsabilité économique/douanière historique. La lecture publique préfère les champs boutique lorsqu’ils sont présents et retombe sur `category/subcategory` pour les produits historiques. **Migration 301 (2026-10-17, `intended_migration_schema`)** : + `target_margin_pct` NUMERIC(5,2) nullable, CHECK 0 ≤ x < 100 — marge cible commerciale du produit ; NULL = marge par défaut de la catégorie puis `finance_config.target_marge_brute_pct`. Référence d’écart du pilotage par la marge ; aucun prix existant modifié ; la marge cible du moment est figée dans `order_item_cost_imputations.cost_breakdown`. **Migration 403** : `procurement_supplier_id` nullable vers l’identité fournisseur/Hub d’approvisionnement ; distincte du vendeur externe, du provider et de Supplier Order Identity, héritée en lecture par variantes et SKU. |
+| `products` | Catalogue produit. **Migration 095 (2026-07-02, `verified_live_schema` — vérifié live Railway)** : + `repack_volume_cm3` (NUMERIC, nullable — volume constaté après repack hub) et `repack_exempt` (BOOLEAN NOT NULL DEFAULT FALSE — exclusion doctrinale posée par admin). Doctrine : `docs/doctrine/DOCTRINE_DENSITE_VALEUR.md`. Aucune contrainte bloquante. **Migration 096 (2026-07-02, `verified_live_schema` — vérifié live Railway)** : `fragility` (texte) devient la SOURCE UNIQUE du tag manipulation (valeurs conseillées : fragile, electronique, sensible_chaleur, sensible_humidite) ; `is_fragile` DÉPRÉCIÉE, backfillée, drop planifié `migrations/scheduled/097` (exécutable 2026-07-16). Doctrine : `docs/doctrine/DOCTRINE_NON_CONFORMITE.md` §3. **Migration 098 (2026-07-03, `verified_live_schema`)** : + 5 colonnes de cuisine raffinerie, invisibles boutique — `name_source`, `description_source`, `source_locale`, `content_source` (connector_raw | ai_enriched | manual, backfill legacy = manual), `enrichment_version`. Doctrine : `docs/doctrine/DOCTRINE_CATALOGUE.md` §4-5. **Migration 104 (2026-07-12, `verified_live_schema`)** : + `inventory_model` TEXT NOT NULL DEFAULT `LEGACY_VARIANTS`, CHECK (`LEGACY_VARIANTS` | `SKU`). La bascule vers SKU est explicite et atomique ; jamais déduite de l’existence de lignes dans `product_skus`. **Migration 245 (2026-09-26, `intended_migration_schema`)** : + `boutique_category_key` et `boutique_subcategory_key` TEXT nullable. Ces deux champs portent uniquement la taxonomie de merchandising/navigation ; `products.category` conserve sa responsabilité économique/douanière historique. La lecture publique préfère les champs boutique lorsqu’ils sont présents et retombe sur `category/subcategory` pour les produits historiques. **Migration 301 (2026-10-17, `intended_migration_schema`)** : + `target_margin_pct` NUMERIC(5,2) nullable, CHECK 0 ≤ x < 100 — marge cible commerciale du produit ; NULL = marge par défaut de la catégorie puis `finance_config.target_marge_brute_pct`. Référence d’écart du pilotage par la marge ; aucun prix existant modifié ; la marge cible du moment est figée dans `order_item_cost_imputations.cost_breakdown`. **Migration 403** : `procurement_supplier_id` nullable vers l’identité fournisseur/Hub d’approvisionnement ; distincte du vendeur externe, du provider et de Supplier Order Identity, héritée en lecture par variantes et SKU.  **Migration 533 (2027-01-02, `intended_migration_schema`)** : + `reserved_request_id` UUID unique nullable (identifiant d’une `client_requests`, sans FK), fiche réservée à la demande d’un client, jamais listée en boutique. |
 | `product_variants` | Variantes (taille, couleur). |
 | `product_suppliers` | Lien produit ↔ fournisseurs. **Migration 239 (2026-09-17, `intended_migration_schema`)** : `supplier_price_aed` devient nullable et explicitement legacy pour les routes SKU/SOI ; le mapping conserve l'autorité sur le fournisseur opérationnel, pas sur le prix natif de la Canonical Unit. **Migration 395 (`intended_migration_schema`)** : index unique partiel `ux_product_suppliers_active_priority (product_id, priority) WHERE is_active AND deleted_at IS NULL` — une priorité par produit parmi les associations actives, donc résolution du fournisseur d'achat jamais ambiguë (`services/supplier-source-resolution.js`) ; la migration échoue explicitement si des doublons existent. |
 | `baskets` | Paniers (différents `basket_type`). |
@@ -760,6 +760,24 @@ Migration 300 ajoute `customs_shipment_fees.post_closure` (boolean, défaut fals
 
 `customs_shipment_parcel_events` is an append-only journal of parcel attach/detach events on an open customs shipment (groupage). Every event carries actor, date and a mandatory reason; UPDATE/DELETE are refused. It deliberately has no foreign key (like `customs_shipment_financial_audit`) so the evidence survives deactivation. Cost lines are re-allocated by the existing conserving allocator in the same transaction; prices and margin writers are untouched.
 
+
+<!-- schema-pending: market_timed_promotions (migration 532) -->
+| Table | Intention |
+|---|---|
+| `market_timed_promotions` | Prix de promo par pays et produit, avec début et fin. Lu seulement si l'interrupteur `dated_promo` du pays est allumé ; jamais sous le coût variable. |
+<!-- /schema-pending -->
+
+<!-- schema-pending: market_feature_switches (migration 531) -->
+| Table | Intention |
+|---|---|
+| `market_feature_switches` | Interrupteurs d'activation d'une fonction par marché. Aucune ligne = fonction éteinte. Réglé par l'administrateur central seul. |
+<!-- /schema-pending -->
+
+<!-- schema-pending: client_request_proposals (migration 531) -->
+| Table | Intention |
+|---|---|
+| `client_request_proposals` | Propositions commerciales envoyées au client sur sa demande : version, montant, délai, validité, décision. Une proposition envoyée ne se réécrit pas ; seule la décision s'inscrit, une fois. Coûts et planchers restent internes. |
+<!-- /schema-pending -->
 
 <!-- schema-pending: client_request_consultations (migration 530) -->
 | Table | Intention |

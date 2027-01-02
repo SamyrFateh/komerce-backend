@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2027-01-01T20:17:58.068Z",
+  "generatedAt": "2027-01-02T02:15:00.598Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1140,
-    "protected": 1082,
+    "total": 1151,
+    "protected": 1093,
     "public": 58,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -3407,6 +3407,11 @@
       "roles": []
     },
     {
+      "key": "PUT /api/admin/workspaces/pricing/market/{marketCode}/features/dated-promo",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/price-observations/{observationRef}/deactivate",
       "level": "PROTECTED",
       "roles": []
@@ -3448,6 +3453,21 @@
     },
     {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
       "level": "PROTECTED",
       "roles": []
     },
@@ -4582,6 +4602,18 @@
     },
     {
       "key": "POST /api/client-requests/{ref}/messages",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/client-requests/{ref}/order",
+      "level": "PROTECTED",
+      "roles": [
+        "client"
+      ]
+    },
+    {
+      "key": "POST /api/client-requests/{ref}/proposal",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6108,6 +6140,21 @@
       "roles": []
     },
     {
+      "key": "GET /api/markets/{code}/client-requests/{ref}/proposal-preview",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/proposal-withdrawal",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/proposal",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/markets/{code}/client-requests/{ref}/qualification",
       "level": "PROTECTED",
       "roles": []
@@ -6138,6 +6185,16 @@
       "roles": [
         "client"
       ]
+    },
+    {
+      "key": "PUT /api/markets/{code}/features/client-ordering",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/markets/{code}/features/client-proposals",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure",

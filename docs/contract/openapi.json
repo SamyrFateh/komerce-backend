@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 0,
-    "total_routes": 1034,
+    "total_routes": 1049,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -23178,6 +23178,236 @@
         }
       }
     },
+    "/api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "can_switch": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "current_price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "promotion": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "can_switch": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "current_price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "promotion": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "can_switch": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "current_price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "promotion": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/features/dated-promo": {
+      "put": {
+        "summary": "PUT /api/admin/workspaces/pricing/market/{marketCode}/features/dated-promo",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "feature": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price/price-preview": {
       "post": {
         "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price/price-preview",
@@ -42135,10 +42365,355 @@
         }
       }
     },
+    "/api/markets/{code}/client-requests/{ref}/proposal-preview": {
+      "get": {
+        "summary": "GET /api/markets/{code}/client-requests/{ref}/proposal-preview",
+        "x-route-file": "routes/client-requests.js",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "floor": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "safe": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "recommended": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "label": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "delay_days": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "safety_critical": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/markets/{code}/client-requests/{ref}/proposal": {
+      "post": {
+        "summary": "POST /api/markets/{code}/client-requests/{ref}/proposal",
+        "x-route-file": "routes/client-requests.js",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "request": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "messages": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/markets/{code}/client-requests/{ref}/proposal-withdrawal": {
+      "post": {
+        "summary": "POST /api/markets/{code}/client-requests/{ref}/proposal-withdrawal",
+        "x-route-file": "routes/client-requests.js",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "request": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "messages": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/markets/{code}/features/client-ordering": {
+      "put": {
+        "summary": "PUT /api/markets/{code}/features/client-ordering",
+        "x-route-file": "routes/market-local-stock.js",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "feature": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/client-requests/{ref}/order": {
+      "post": {
+        "summary": "POST /api/client-requests/{ref}/order",
+        "x-route-file": "routes/client-requests.js",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "order_reference": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "cash_ref_code": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/markets/{code}/features/client-proposals": {
+      "put": {
+        "summary": "PUT /api/markets/{code}/features/client-proposals",
+        "x-route-file": "routes/client-requests.js",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "feature": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/client-requests/{ref}/proposal": {
+      "post": {
+        "summary": "POST /api/client-requests/{ref}/proposal",
+        "x-route-file": "routes/client-requests.js",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "proposal": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/markets/{code}/client-request-suppliers": {
       "get": {
         "summary": "GET /api/markets/{code}/client-request-suppliers",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -42177,7 +42752,7 @@
     "/api/markets/{code}/client-requests/{ref}/qualification": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/qualification",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -42228,7 +42803,7 @@
     "/api/markets/{code}/client-requests/{ref}/take": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/take",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -42279,7 +42854,7 @@
     "/api/markets/{code}/client-requests/{ref}/forward": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/forward",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -42330,7 +42905,7 @@
     "/api/markets/{code}/client-requests/{ref}/supplier-reply": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/supplier-reply",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -47041,279 +47616,6 @@
         }
       }
     },
-    "/api/product-kits/public": {
-      "get": {
-        "summary": "GET /api/product-kits/public",
-        "x-route-file": "routes/product-kits.js",
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "description": "Champs observés (source: service-read)",
-                  "type": "object",
-                  "properties": {
-                    "kits": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/product-kits": {
-      "get": {
-        "summary": "GET /api/product-kits",
-        "x-route-file": "routes/product-kits.js",
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "description": "Champs observés (source: service-read)",
-                  "type": "object",
-                  "properties": {
-                    "kits": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "markets": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/product-kits/products": {
-      "get": {
-        "summary": "GET /api/product-kits/products",
-        "x-route-file": "routes/product-kits.js",
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "description": "Champs observés (source: service-read)",
-                  "type": "object",
-                  "properties": {
-                    "products": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/product-kits/together": {
-      "get": {
-        "summary": "GET /api/product-kits/together",
-        "x-route-file": "routes/product-kits.js",
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "description": "Champs observés (source: service-read)",
-                  "type": "object",
-                  "properties": {
-                    "products": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/product-kits/{id}": {
-      "get": {
-        "summary": "GET /api/product-kits/{id}",
-        "x-route-file": "routes/product-kits.js",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "description": "Champs observés (source: service-read)",
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "kit_ref": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "name": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "description": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "revision": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "items": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "published": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "markets": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      },
-      "post": {
-        "summary": "POST /api/product-kits/{id}",
-        "x-route-file": "routes/product-kits.js",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "description": "Champs observés (source: service-read)",
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "kit_ref": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "revision": {
-                      "type": "string",
-                      "x-observed": true
-                    },
-                    "published": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      },
-      "delete": {
-        "summary": "DELETE /api/product-kits/{id}",
-        "x-route-file": "routes/product-kits.js",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Succès",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "x-contract-status": "service-read",
-                  "description": "Champs observés (source: service-read)",
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "string",
-                      "x-observed": true
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests — rate limit exceeded"
-          }
-        }
-      }
-    },
     "/api/product-sheet-drafts/destinations": {
       "get": {
         "summary": "GET /api/product-sheet-drafts/destinations",
@@ -47667,6 +47969,279 @@
                   "type": "object",
                   "properties": {
                     "content": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/product-kits/public": {
+      "get": {
+        "summary": "GET /api/product-kits/public",
+        "x-route-file": "routes/product-kits.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "kits": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/product-kits": {
+      "get": {
+        "summary": "GET /api/product-kits",
+        "x-route-file": "routes/product-kits.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "kits": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "markets": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/product-kits/products": {
+      "get": {
+        "summary": "GET /api/product-kits/products",
+        "x-route-file": "routes/product-kits.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/product-kits/together": {
+      "get": {
+        "summary": "GET /api/product-kits/together",
+        "x-route-file": "routes/product-kits.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/product-kits/{id}": {
+      "get": {
+        "summary": "GET /api/product-kits/{id}",
+        "x-route-file": "routes/product-kits.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "kit_ref": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "name": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "description": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "revision": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "items": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "published": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "markets": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/product-kits/{id}",
+        "x-route-file": "routes/product-kits.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "kit_ref": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "revision": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "published": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "delete": {
+        "summary": "DELETE /api/product-kits/{id}",
+        "x-route-file": "routes/product-kits.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
                       "type": "string",
                       "x-observed": true
                     }

@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated_pricing_operator, resolved_market_code, business_refs, pricing_payload, governed_market_decision_policy, structure_cost_event, allocation_policies, attribution_reason
  * @outputs       canonical_pricing_projection, market_cost_projection, read_only_p0_cost_audit, market_decision_projection, market_price_decisions, market_corridor_projection, activation_preview, action_results, structure_cost_event_fact, structure_cost_event_history, market_cost_attribution_journal
- * @depends       db.js, middleware/auth.js, middleware/require-pricing-global-authority.js, middleware/require-market-delegated-capability.js, services/pricing-workspace.js, services/cost-component-market-service.js, services/pricing-market-decision-policy.js, services/pricing-market-decision-projection.js, services/pricing-market-corridor.js, services/market-commercial-price-service.js, services/market-local-price-activation-service.js, services/pricing-period-structure.js, services/market-cost-attribution-service.js, services/economic-cost-center-read-model.js, services/economic-cost-budget-service.js, services/economic-cost-commitment-service.js, services/economic-cost-post-actual-service.js, services/economic-cost-reference-service.js
+ * @depends       db.js, middleware/auth.js, middleware/require-pricing-global-authority.js, middleware/require-market-delegated-capability.js, services/pricing-workspace.js, services/cost-component-market-service.js, services/pricing-market-decision-policy.js, services/pricing-market-decision-projection.js, services/pricing-market-corridor.js, services/market-commercial-price-service.js, services/market-local-price-activation-service.js, services/market-timed-promotion-service.js, services/market-feature-switch-service.js, services/pricing-period-structure.js, services/market-cost-attribution-service.js, services/economic-cost-center-read-model.js, services/economic-cost-budget-service.js, services/economic-cost-commitment-service.js, services/economic-cost-post-actual-service.js, services/economic-cost-reference-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       markets, products, product_market_exposure, pricing_global_access_grants, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, charges, economic_structure_cost_events, users
  * @db-write      none
@@ -36,6 +36,8 @@ const pricingMarketCorridor = require('../services/pricing-market-corridor');
 const forecastPreview = require('../services/pricing-floor-forecast-preview');
 const marketCommercialPrice = require('../services/market-commercial-price-service');
 const marketLocalPriceActivation = require('../services/market-local-price-activation-service');
+const timedPromotions = require('../services/market-timed-promotion-service');
+const featureSwitches = require('../services/market-feature-switch-service');
 const marketDelegationCatalog = require('../services/market-delegation-catalog-service');
 const pricingPeriodStructure = require('../services/pricing-period-structure');
 const marketChargeReference = require('../services/market-structure-charge-reference');
@@ -581,6 +583,22 @@ router.post('/market/:marketCode/price-observations/:observationRef/deactivate',
 });
 
 // Read-only preview of the human-entered price. No draft write and no browser market authority.
+// Promo datée : même autorité que l’activation d’un prix pays. La lecture du coût reste serveur.
+const promo = work => async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await work({ ...(req.body || {}), market: req.workspaceMarket, productRef: req.params.productRef, actor: req.user }));
+  } catch (error) { handleError(error, res, next); }
+};
+router.get('/market/:marketCode/products/:productRef/promotion', requireCatalogPriceCapability('pricing.read'), requireCatalogPriceCapability('catalog.expose'), promo(input => timedPromotions.read(input)));
+router.post('/market/:marketCode/products/:productRef/promotion', requireCatalogPriceCapability('pricing.activate'), requireCatalogPriceCapability('catalog.expose'), promo(input => timedPromotions.plan(input)));
+router.post('/market/:marketCode/products/:productRef/promotion/cancel', requireCatalogPriceCapability('pricing.activate'), requireCatalogPriceCapability('catalog.expose'), promo(input => timedPromotions.cancel(input)));
+router.put('/market/:marketCode/features/dated-promo', requireCatalogPriceCapability('pricing.read'), async (req, res, next) => {
+  try {
+    res.json(await featureSwitches.set(db, { actor: req.user, market: req.workspaceMarket.code, feature: timedPromotions.FEATURE, enabled: req.body && req.body.enabled }));
+  } catch (error) { handleError(error, res, next); }
+});
+
 router.post('/market/:marketCode/products/:productRef/local-price/price-preview',
   requireCatalogPriceCapability('pricing.read'), async (req, res, next) => {
     try {

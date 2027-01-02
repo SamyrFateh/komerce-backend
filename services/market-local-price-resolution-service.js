@@ -8,7 +8,7 @@
  * @outputs       effective_kmf_price, local_price_metadata, repriced_checkout_total
  * @depends       db.js, utils/currency.js, services/product-sellable-service.js, services/catalog-market-exposure-service.js
  * @used-by       routes/products.js, routes/catalog-product-detail.js, services/order-checkout-service.js, services/shared-cart-creation.js, services/market-local-price-activation-service.js
- * @db-read       markets, products, product_market_price_drafts, product_skus, product_variants, product_market_exposure
+ * @db-read       markets, products, product_market_price_drafts, product_skus, product_variants, product_market_exposure, market_timed_promotions, market_feature_switches
  * @db-write      none
  * @db-txn        participates_in_caller_transaction_when_executor_is_provided
  * @doctrine      only_LOCAL_ACTIVE_is_buyer_effective, market_from_server_context, granular_sku_prices_fail_closed
@@ -99,13 +99,30 @@ function effectiveLocalPrice(amount, minorUnit, product = {}, now = new Date()) 
   return Math.round((base * (1 - Number(product.promo_pct) / 100) + Number.EPSILON) * factor) / factor;
 }
 
+const TIMED_PROMO_SQL = `LEFT JOIN LATERAL (
+         SELECT t.amount AS timed_amount, t.ends_at AS timed_ends_at
+           FROM market_timed_promotions t
+           JOIN market_feature_switches s ON s.market_id = t.market_id AND s.feature = 'dated_promo' AND s.enabled
+          WHERE t.market_id = d.market_id AND t.product_id = d.product_id AND t.currency = d.currency
+            AND t.cancelled_at IS NULL AND t.starts_at <= now() AND t.ends_at > now()
+          LIMIT 1) tp ON TRUE`;
+
+/** Promo datée du pays : retenue seulement si elle est sous le prix que l’acheteur paierait déjà. */
+async function withTimedPromotion(decision, current) {
+  const timed = Number(decision.timed_amount);
+  if (!(timed > 0) || timed >= current.local) return { ...current, timed: false };
+  return { local: timed, kmf: await projectLocalToKmf(timed, decision.currency), timed: true };
+}
+
 async function resolveActiveProductMarketPricing(executor = db, { marketId, product }) {
   if (!marketId || !product?.id) return null;
 
   const { rows } = await executor.query(
-    `SELECT d.amount, d.currency, d.status, d.active_at, m.currency AS market_currency, m.minor_unit AS market_minor_unit
+    `SELECT d.amount, d.currency, d.status, d.active_at, m.currency AS market_currency, m.minor_unit AS market_minor_unit,
+            tp.timed_amount, tp.timed_ends_at
        FROM product_market_price_drafts d
        JOIN markets m ON m.id = d.market_id AND m.is_active = TRUE
+       ${TIMED_PROMO_SQL}
       WHERE d.market_id = $1::uuid
         AND d.product_id = $2::uuid
         AND d.status = 'LOCAL_ACTIVE'
@@ -121,8 +138,12 @@ async function resolveActiveProductMarketPricing(executor = db, { marketId, prod
 
   await assertProductPriceShapeCompatible(executor, product.id);
   const baseUnitPriceKmf = await projectLocalToKmf(decision.amount, decision.currency);
-  const effectiveUnitPriceKmf = applyCanonicalPromotion(baseUnitPriceKmf, product);
-  const effectiveLocalAmount = effectiveLocalPrice(decision.amount, decision.market_minor_unit, product);
+  const applied = await withTimedPromotion(decision, {
+    local: effectiveLocalPrice(decision.amount, decision.market_minor_unit, product),
+    kmf: applyCanonicalPromotion(baseUnitPriceKmf, product),
+  });
+  const effectiveUnitPriceKmf = applied.kmf;
+  const effectiveLocalAmount = applied.local;
 
   return {
     source: PRICE_STATUSES.ACTIVE,
@@ -251,11 +272,12 @@ async function applyActiveMarketPricesToCatalogRows(executor = db, { marketCode,
 
   const productIds = [...new Set(products.map(product => product.id).filter(Boolean))];
   const { rows: decisions } = await executor.query(
-    `SELECT product_id, amount, currency, active_at
-       FROM product_market_price_drafts
-      WHERE market_id = $1::uuid
-        AND product_id = ANY($2::uuid[])
-        AND status = 'LOCAL_ACTIVE'`,
+    `SELECT d.product_id, d.amount, d.currency, d.active_at, tp.timed_amount, tp.timed_ends_at
+       FROM product_market_price_drafts d
+       ${TIMED_PROMO_SQL}
+      WHERE d.market_id = $1::uuid
+        AND d.product_id = ANY($2::uuid[])
+        AND d.status = 'LOCAL_ACTIVE'`,
     [market.id, productIds]
   );
   const markNotDecisional = (product) => ({
@@ -301,11 +323,18 @@ async function applyActiveMarketPricesToCatalogRows(executor = db, { marketCode,
       throw new MarketCommercialPriceError(409, 'market_local_price_currency_mismatch', 'Décision locale active incohérente avec la devise du marché.');
     }
     const baseUnitPriceKmf = await projectLocalToKmf(decision.amount, decision.currency);
-    const effectiveUnitPriceKmf = applyCanonicalPromotion(baseUnitPriceKmf, product);
-    const effectiveLocalAmount = effectiveLocalPrice(decision.amount, market.minor_unit, product);
+    const applied = await withTimedPromotion(decision, {
+      local: effectiveLocalPrice(decision.amount, market.minor_unit, product),
+      kmf: applyCanonicalPromotion(baseUnitPriceKmf, product),
+    });
+    const effectiveUnitPriceKmf = applied.kmf;
+    const effectiveLocalAmount = applied.local;
     const promoApplied = effectiveLocalAmount < Number(decision.amount);
     output.push({
       ...product,
+      // La boutique affiche déjà le badge et le prix barré à partir de ces trois champs.
+      ...(applied.timed ? { is_promo: true, promo_until: decision.timed_ends_at,
+        promo_pct: Math.max(1, Math.round((1 - effectiveLocalAmount / Number(decision.amount)) * 100)) } : {}),
       price_kmf: effectiveUnitPriceKmf,
       purchasable: true,
       market_price_source: PRICE_STATUSES.ACTIVE,

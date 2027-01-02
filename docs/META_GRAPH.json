@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-01T20:18:00.568Z",
+  "generatedAt": "2027-01-02T03:03:28.462Z",
   "sources": {
     "backend": {
-      "nodes": 2656
+      "nodes": 2673
     },
     "boutique": {
       "modules": 118,
@@ -11,14 +11,14 @@
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 399
+      "canonicalEdges": 402
     },
     "contract": {
-      "endpoints": 1039
+      "endpoints": 1049
     }
   },
   "summary": {
-    "endpointsConsumed": 217,
+    "endpointsConsumed": 219,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -368,6 +368,8 @@
       "services": [
         "services/market-delegation-client-request-service.js",
         "services/client-request-treatment-service.js",
+        "services/client-request-proposal-service.js",
+        "services/market-feature-switch-service.js",
         "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
@@ -2356,9 +2358,47 @@
       ],
       "inContract": true,
       "status": "UNKNOWN",
+      "routeFile": "routes/client-requests.js",
+      "services": [
+        "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
+        "services/client-request-proposal-service.js",
+        "services/market-feature-switch-service.js",
+        "services/conversation-service.js",
+        "services/signal-service.js",
+        "services/client-notification-service.js"
+      ],
+      "tables": []
+    },
+    "/api/markets/{id}/features/client-ordering": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/client-requests.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
       "routeFile": "routes/market-local-stock.js",
       "services": [
         "services/market-delegation-local-stock-service.js"
+      ],
+      "tables": []
+    },
+    "/api/markets/{id}/features/client-proposals": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/client-requests.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/client-requests.js",
+      "services": [
+        "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
+        "services/client-request-proposal-service.js",
+        "services/market-feature-switch-service.js",
+        "services/conversation-service.js",
+        "services/signal-service.js",
+        "services/client-notification-service.js"
       ],
       "tables": []
     },
@@ -2822,6 +2862,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -2860,6 +2902,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -2898,6 +2942,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -2936,6 +2982,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -2990,6 +3038,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -3029,6 +3079,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -3968,6 +4020,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",
@@ -4006,6 +4060,8 @@
         "services/pricing-market-corridor.js",
         "services/market-commercial-price-service.js",
         "services/market-local-price-activation-service.js",
+        "services/market-timed-promotion-service.js",
+        "services/market-feature-switch-service.js",
         "services/pricing-period-structure.js",
         "services/market-cost-attribution-service.js",
         "services/economic-cost-center-read-model.js",

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-01T20:17:56.752Z",
+  "generatedAt": "2027-01-02T02:50:31.494Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1143,
+  "count": 1154,
   "routes": [
     {
       "method": "GET",
@@ -4454,6 +4454,16 @@
       ]
     },
     {
+      "method": "PUT",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/features/dated-promo",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/features/dated-promo",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/price-observations",
       "mountPrefix": "/api/admin/workspaces/pricing",
@@ -4538,6 +4548,36 @@
       "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/products/:productRef/local-price/reset",
       "mountPrefix": "/api/admin/workspaces/pricing",
       "localPath": "/market/:marketCode/products/:productRef/local-price/reset",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/products/:productRef/promotion",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/products/:productRef/promotion",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/products/:productRef/promotion",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/products/:productRef/promotion",
+      "routeFile": "routes/admin-pricing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/pricing/market/:marketCode/products/:productRef/promotion/cancel",
+      "mountPrefix": "/api/admin/workspaces/pricing",
+      "localPath": "/market/:marketCode/products/:productRef/promotion/cancel",
       "routeFile": "routes/admin-pricing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -6128,6 +6168,26 @@
       "fullPath": "/api/client-requests/:ref/messages",
       "mountPrefix": "/api",
       "localPath": "/client-requests/:ref/messages",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/client-requests/:ref/order",
+      "mountPrefix": "/api",
+      "localPath": "/client-requests/:ref/order",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/client-requests/:ref/proposal",
+      "mountPrefix": "/api",
+      "localPath": "/client-requests/:ref/proposal",
       "routeFile": "routes/client-requests.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -8441,6 +8501,36 @@
     },
     {
       "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/proposal",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/proposal",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/markets/:code/client-requests/:ref/proposal-preview",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/proposal-preview",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/markets/:code/client-requests/:ref/proposal-withdrawal",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/client-requests/:ref/proposal-withdrawal",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
       "fullPath": "/api/markets/:code/client-requests/:ref/qualification",
       "mountPrefix": "/api",
       "localPath": "/markets/:code/client-requests/:ref/qualification",
@@ -8474,6 +8564,26 @@
       "fullPath": "/api/markets/:code/client-requests/:ref/take",
       "mountPrefix": "/api",
       "localPath": "/markets/:code/client-requests/:ref/take",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "PUT",
+      "fullPath": "/api/markets/:code/features/client-ordering",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/features/client-ordering",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "PUT",
+      "fullPath": "/api/markets/:code/features/client-proposals",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/features/client-proposals",
       "routeFile": "routes/client-requests.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

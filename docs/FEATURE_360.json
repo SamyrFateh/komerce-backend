@@ -3875,7 +3875,7 @@
             ]
           },
           "services": {
-            "count": 103,
+            "count": 104,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -3985,6 +3985,11 @@
               {
                 "declared": "services/catalog-overrides.js",
                 "resolvedPath": "services/catalog-overrides.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/catalog-private-product-service.js",
+                "resolvedPath": "services/catalog-private-product-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5550,7 +5555,7 @@
             ]
           }
         },
-        "totalFiles": 565,
+        "totalFiles": 566,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,
@@ -7795,7 +7800,7 @@
             ]
           },
           "dash": {
-            "count": 381,
+            "count": 385,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8893,8 +8898,23 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/clients/client-requests.css",
+                "resolvedPath": "public/dashboards/v43/clients/client-requests.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/clients/client-requests.js",
+                "resolvedPath": "public/dashboards/v43/clients/client-requests.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/clients/clients-case-actions.js",
                 "resolvedPath": "public/dashboards/v43/clients/clients-case-actions.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/clients/clients-requests.js",
+                "resolvedPath": "public/dashboards/v43/clients/clients-requests.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9595,6 +9615,11 @@
               {
                 "declared": "dashboards/v44/bridge/post-navigation.js",
                 "resolvedPath": "public/dashboards/v44/bridge/post-navigation.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/promo.js",
+                "resolvedPath": "public/dashboards/v44/bridge/promo.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11700,7 +11725,7 @@
             ]
           }
         },
-        "totalFiles": 789,
+        "totalFiles": 793,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -26431,7 +26456,7 @@
             ]
           },
           "services": {
-            "count": 4,
+            "count": 6,
             "files": [
               {
                 "declared": "services/market-commercial-price-service.js",
@@ -26451,6 +26476,16 @@
               {
                 "declared": "services/market-local-price-state-transition.js",
                 "resolvedPath": "services/market-local-price-state-transition.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-private-price-service.js",
+                "resolvedPath": "services/market-private-price-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-timed-promotion-service.js",
+                "resolvedPath": "services/market-timed-promotion-service.js",
                 "status": "resolved-in-technical-graph"
               }
             ]
@@ -26516,7 +26551,7 @@
             ]
           }
         },
-        "totalFiles": 45,
+        "totalFiles": 47,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -26525,6 +26560,10 @@
       },
       "ownership": {
         "ownsTables": [
+          {
+            "table": "market_timed_promotions",
+            "resolution": "declared-table-owner"
+          },
           {
             "table": "product_market_price_draft_events",
             "resolution": "declared-table-owner"
@@ -26535,6 +26574,12 @@
           }
         ],
         "writesTables": [
+          {
+            "table": "market_timed_promotions",
+            "mode": "RW",
+            "lifecycleOwner": "market-autonomy",
+            "ownershipStatus": "owner"
+          },
           {
             "table": "product_market_price_draft_events",
             "mode": "W",
@@ -26552,6 +26597,10 @@
           {
             "table": "currency_parities",
             "lifecycleOwner": "market"
+          },
+          {
+            "table": "market_feature_switches",
+            "lifecycleOwner": "market-delegation"
           },
           {
             "table": "markets",
@@ -26574,6 +26623,10 @@
       "data": {
         "ownsTables": [
           {
+            "table": "market_timed_promotions",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_market_price_draft_events",
             "resolution": "declared-table-owner"
           },
@@ -26583,6 +26636,12 @@
           }
         ],
         "writesTables": [
+          {
+            "table": "market_timed_promotions",
+            "mode": "RW",
+            "lifecycleOwner": "market-autonomy",
+            "ownershipStatus": "owner"
+          },
           {
             "table": "product_market_price_draft_events",
             "mode": "W",
@@ -26600,6 +26659,10 @@
           {
             "table": "currency_parities",
             "lifecycleOwner": "market"
+          },
+          {
+            "table": "market_feature_switches",
+            "lifecycleOwner": "market-delegation"
           },
           {
             "table": "markets",
@@ -26681,7 +26744,9 @@
           "provider": "market-delegation",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "interface"
+            "static-code",
+            "interface",
+            "data-read"
           ]
         },
         {
@@ -27937,8 +28002,13 @@
             ]
           },
           "routes": {
-            "count": 20,
+            "count": 24,
             "files": [
+              {
+                "declared": "migrations/533_client_request_private_products.sql",
+                "resolvedPath": "migrations/533_client_request_private_products.sql",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "routes/client-requests.js",
                 "resolvedPath": "routes/client-requests.js",
@@ -28035,8 +28105,23 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/client-request-order-service.js",
+                "resolvedPath": "services/client-request-order-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/client-request-proposal-service.js",
+                "resolvedPath": "services/client-request-proposal-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/client-request-treatment-service.js",
                 "resolvedPath": "services/client-request-treatment-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-feature-switch-service.js",
+                "resolvedPath": "services/market-feature-switch-service.js",
                 "status": "resolved-in-technical-graph"
               }
             ]
@@ -28187,7 +28272,7 @@
             ]
           },
           "tests": {
-            "count": 69,
+            "count": 71,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -28235,6 +28320,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/integration/client-request-proposal-postgres.test.js",
+                "resolvedPath": "tests/integration/client-request-proposal-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/integration/client-request-treatment-postgres.test.js",
                 "resolvedPath": "tests/integration/client-request-treatment-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -28257,6 +28347,11 @@
               {
                 "declared": "tests/unit/central-user-operation-service.test.js",
                 "resolvedPath": "tests/unit/central-user-operation-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/client-request-order-service.test.js",
+                "resolvedPath": "tests/unit/client-request-order-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -28537,7 +28632,7 @@
             ]
           }
         },
-        "totalFiles": 149,
+        "totalFiles": 155,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -28571,6 +28666,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "client_request_proposals",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "client_requests",
             "resolution": "declared-table-owner"
           },
@@ -28580,6 +28679,10 @@
           },
           {
             "table": "market_delegation_audit",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "market_feature_switches",
             "resolution": "declared-table-owner"
           },
           {
@@ -28633,6 +28736,12 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "client_request_proposals",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "client_requests",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
@@ -28646,6 +28755,12 @@
           },
           {
             "table": "market_delegation_audit",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_feature_switches",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
@@ -28689,6 +28804,14 @@
           {
             "table": "operator_market_scopes",
             "lifecycleOwner": "market"
+          },
+          {
+            "table": "order_items",
+            "lifecycleOwner": "orders"
+          },
+          {
+            "table": "orders",
+            "lifecycleOwner": "orders"
           },
           {
             "table": "physical_offers",
@@ -28763,6 +28886,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "client_request_proposals",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "client_requests",
             "resolution": "declared-table-owner"
           },
@@ -28772,6 +28899,10 @@
           },
           {
             "table": "market_delegation_audit",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "market_feature_switches",
             "resolution": "declared-table-owner"
           },
           {
@@ -28825,6 +28956,12 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "client_request_proposals",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "client_requests",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
@@ -28838,6 +28975,12 @@
           },
           {
             "table": "market_delegation_audit",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_feature_switches",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
@@ -28881,6 +29024,14 @@
           {
             "table": "operator_market_scopes",
             "lifecycleOwner": "market"
+          },
+          {
+            "table": "order_items",
+            "lifecycleOwner": "orders"
+          },
+          {
+            "table": "orders",
+            "lifecycleOwner": "orders"
           },
           {
             "table": "physical_offers",
@@ -29107,7 +29258,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 78
+          "count": 85
         }
       },
       "businessDependencies": [
@@ -29311,7 +29462,9 @@
           "consumer": "market-autonomy",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "interface"
+            "static-code",
+            "interface",
+            "data-read"
           ]
         },
         {

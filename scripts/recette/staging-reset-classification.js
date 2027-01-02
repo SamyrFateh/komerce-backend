@@ -43,6 +43,7 @@ const ENTRIES = [
   R('provider_health_hourly', 'compteurs horaires de telemetrie prestataires (trafic de recette), sans FK'), R('provider_health_state', 'etat de sante prestataires derive du trafic de recette, sans FK'),
   R('client_requests', 'dossiers On Demand de recette, activité client indépendante des commandes'),
   V('client_request_consultations', 'consultations fournisseur des dossiers On Demand, enfants FK de client_requests'),
+  V('client_request_proposals', 'propositions envoyées au client, enfants FK de client_requests'),
   V('conversation_messages', 'messages des dossiers On Demand de recette, enfants FK de client_requests'),
   V('conversation_attachments', 'photos privées de recette, enfants FK de conversation_messages'), 
   
@@ -126,13 +127,14 @@ market_price_observation_events market_price_observations mobile_money_transacti
 order_item_cost_imputations order_item_real_cost_allocations order_items order_status_history parcel_events parcel_items
 pickup_client_session_items pickup_code_generations pickup_print_tokens pickup_reveal_codes price_history pricing_maturity_disposition_events pricing_strategies pricing_strategy_history
 product_attributes product_content_profile product_content_sections product_market_exposure product_market_price_draft_events
-product_market_price_drafts product_sku_media product_sku_physical_codes product_suppliers product_variants purchase_lines purchasing_retry_state purchase_order_authorizations purchase_order_stage_notes manual_purchase_executions purchase_variance_decisions refund_execution_intents order_item_refund_reservations local_item_refund_reservations local_cash_refund_authorizations local_cash_refund_payouts local_mobile_refund_handoffs
+market_timed_promotions product_market_price_drafts product_sku_media product_sku_physical_codes product_suppliers product_variants purchase_lines purchasing_retry_state purchase_order_authorizations purchase_order_stage_notes manual_purchase_executions purchase_variance_decisions refund_execution_intents order_item_refund_reservations local_item_refund_reservations local_cash_refund_authorizations local_cash_refund_payouts local_mobile_refund_handoffs
 scans shared_cart_events shared_cart_saved_access sourcing_candidate_observations sourcing_identity_constraints sourcing_match_proposals
 sourcing_observation_evidence sourcing_resolution_bindings sourcing_resolution_decisions store_credits supplier_catalog_import_rejections
 supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/).map((t) => V(t, 'enfant FK d une racine purgee')),
 
   // ── foundation : referentiels / configuration / securite (jamais modifiee) ──
   F('schema_migrations', 'historique de migrations'), F('markets', 'marches (KM/YT/CM/CG/DJ + marches crees)'),
+  F('market_feature_switches', 'interrupteurs d’activation par marche, configuration conservee'),
   F('finance_config', 'singleton de configuration financiere'), F('currency_parities', 'parites EUR pivot'),
   F('fx_pegs', 'pegs FX officiels (append-only)'), F('fx_rate_observations', 'observations FX approuvees (reference)'),
   F('fx_public_reference_quotes', 'cotations publiques de reference FX'), F('exchange_rates', 'taux de change de reference'),
@@ -242,7 +244,7 @@ const ACTIVITY_PRESERVED_GROUPS = Object.freeze({
     product_sku_physical_codes catalog_field_overrides catalog_field_sync_state catalog_enrichment_runs catalog_publication_decision_audit
     catalog_stock_sync_state catalog_product_sale_holds catalog_sheet_revisions product_sheet_drafts product_kits product_kit_items product_kit_markets local_stock local_stock_variants supplier_local_offers local_stock_economic_lots`,
   medias: 'catalog_sheet_revision_media product_sheet_draft_files catalog_media catalog_media_recovery_audit catalog_media_visual_fr_reviews product_sku_media',
-  prix: `product_market_exposure product_market_price_drafts product_market_price_draft_events economic_sku_rail_selection_events pricing_strategies pricing_strategy_history
+  prix: `market_timed_promotions product_market_exposure product_market_price_drafts product_market_price_draft_events economic_sku_rail_selection_events pricing_strategies pricing_strategy_history
     price_history competitor_prices market_price_observations market_price_observation_events`,
   sourcing: `supplier_catalog_imports supplier_catalog_sync_checkpoints supplier_catalog_import_rejections import_runtime_runs
     import_runtime_item_events sourcing_candidates sourcing_observations sourcing_candidate_events sourcing_canonical_entities

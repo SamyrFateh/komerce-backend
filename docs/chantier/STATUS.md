@@ -5,6 +5,30 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Demandes clientes : proposition au client (lot 3) — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/proposition-cliente`, migration 531.** Carte blanche du propriétaire (02/01).
+**Fait :** prix borné par le moteur (à perte refusé, prix bas à assumer), 5 jours ouvrés, pièce de sécurité avec professionnel et preuve, réponse oui/non dans la conversation, coût jamais montré au client. **Interrupteur par pays, éteint par défaut**, réservé à la Direction (demande › Plus).
+**Corrigé au passage :** le poste « Demandes clientes » n'était atteignable que depuis l'ancien back-office ; il est dans Commandes › Clients.
+**Prouvé :** PostgreSQL réel et parcours Chromium agent puis client, en local. **Non prouvé :** site de recette, vrai fournisseur.
+**Suite (Claude) :** lot 4 passage en commande, promo datée, série limitée, puis scan complet et recette guidée.
+
+## Recette guidée : nouveaux parcours
+
+- Responsable : Opus. Trois missions ajoutées (kit, promo datée, demande cliente). PR #6064, #6067, #6069 fusionnées.
+- Avant la recette manuelle, par pays : activer les propositions, la commande en ligne et les promos (éteintes par défaut).
+- Séries limitées : le plafond de vente par taille existe déjà, rien de développé.
+
+## Commande sur proposition acceptée (lot 4)
+
+- Responsable : Opus. Interrupteur `client_ordering` par pays, éteint par défaut.
+- Après l'accord : fiche réservée à la demande (jamais en boutique), commande en paiement au relais, une seule fois, jamais au-dessus du prix accepté.
+- À savoir : pas d'offre fournisseur enregistrée sur la fiche ; l'achat reste manuel auprès du fournisseur consulté (alerte admin « sans fournisseur »).
+
+## Promo datée — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/promo-datee`, migration 532.** Prix barré par pays avec début et fin, réglé dans la fiche d'un produit en vente. Jamais sous le coût variable, prix bas à confirmer. **Interrupteur `dated_promo` éteint par défaut.** Prouvé en local dans Chromium (atelier puis boutique). Non prouvé : site de recette.
+
 ## Petites demandes du propriétaire — tenue à jour à chaque nouvelle demande
 
 | Demande | Statut au 01/01/2027 |

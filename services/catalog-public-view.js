@@ -305,6 +305,7 @@ function publicCatalogVisibilitySql(alias = 'p', options = {}) {
 
   const conditions = [
     `${a}.is_active = TRUE`,
+    `${a}.reserved_request_id IS NULL`,
     `NOT ${localSourceSql(a, options.marketCodeParamIndex != null ? '(SELECT id FROM markets WHERE code=$'+Number(options.marketCodeParamIndex)+')' : null)}`,
     `${a}.is_available = TRUE`,
     'NOT EXISTS (SELECT 1 FROM catalog_product_sale_holds h WHERE h.product_id=' + a + '.id AND h.released_at IS NULL)',

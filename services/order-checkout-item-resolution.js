@@ -60,6 +60,8 @@ const { resolveActiveSku, canonicalizeVariantCombo } = require('./product-sku-se
 const { computeSellablePricing } = require('./product-sellable-service');
 const { isCentralHubOnOrderSku } = require('./central-hub-on-order');
 
+const clientOrders = require('./client-request-order-service');
+
 async function resolveCheckoutItems({
   client,
   items,
@@ -81,6 +83,10 @@ async function resolveCheckoutItems({
     [productIds]
   );
   const productMap = Object.fromEntries(products.map(p => [p.id, p]));
+  // Fiche réservée à la demande d'un client : pour tout autre acheteur, elle n'existe pas.
+  for (const product of products.filter(p => p.reserved_request_id)) {
+    if (!(await clientOrders.mayOrder(client, product.reserved_request_id, userId))) delete productMap[product.id];
+  }
   // Source exclusivement serveur. Conserver l'ordre de verrouillage produit
   // puis local_stock ; ne jamais déduire la provenance d'un champ client.
   // Les validations structurelles restent prioritaires sur le contrôle de quantité.

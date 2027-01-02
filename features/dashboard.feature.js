@@ -734,6 +734,7 @@ module.exports = {
       'dashboards/v44/bridge/shipment-steps.js',
       'dashboards/v44/bridge/to-validate.js',
       'dashboards/v44/bridge/kits.js',
+      'dashboards/v44/bridge/promo.js',
       'dashboards/v44/bridge/sell-now.js',
       'dashboards/v44/bridge/offer-continuity.js',
       'dashboards/v43/v43-boot.js',
@@ -838,6 +839,9 @@ module.exports = {
       'dashboards/v43/clients/index.html',
       'dashboards/v43/clients/provenance.json',
       'dashboards/v43/clients/clients-case-actions.js',
+      'dashboards/v43/clients/client-requests.js',
+      'dashboards/v43/clients/client-requests.css',
+      'dashboards/v43/clients/clients-requests.js',
       'dashboards/v43/records/records-read.js',
       'dashboards/v43/records/records-reference.js',
       // B5 : sources servies du générateur

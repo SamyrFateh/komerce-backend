@@ -118,7 +118,7 @@ function buildCurationState(summary, catalogCap) {
 }
 
 async function queryProducts({ search = null, category = null, status = null, limit = 200 } = {}) {
-  const conditions = [];
+  const conditions = ['p.reserved_request_id IS NULL']; // fiches réservées à la demande d’un client : hors atelier
   const params = [];
   if (search) {
     params.push(`%${String(search).trim()}%`);
