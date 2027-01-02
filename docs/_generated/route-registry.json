@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-02T14:29:53.980Z",
+  "generatedAt": "2027-01-02T16:00:02.330Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1166,
+  "count": 1168,
   "routes": [
     {
       "method": "GET",
@@ -3412,6 +3412,26 @@
       "fullPath": "/api/admin/workspaces/catalog/products/:productRef/deactivate",
       "mountPrefix": "/api/admin/workspaces/catalog",
       "localPath": "/products/:productRef/deactivate",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/catalog/products/:productRef/france",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/products/:productRef/france",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/catalog/products/:productRef/france",
+      "mountPrefix": "/api/admin/workspaces/catalog",
+      "localPath": "/products/:productRef/france",
       "routeFile": "routes/admin-catalog-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

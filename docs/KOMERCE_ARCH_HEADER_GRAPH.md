@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 950
-- Files with full headers: 857
+- Scanned code files: 951
+- Files with full headers: 858
 - Files with lite headers: 93
-- Files with any headers: 950
+- Files with any headers: 951
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2687
-- Edges: 13077
-- DB tables: 309
-- Doctrines: 973
+- Graph nodes: 2691
+- Edges: 13089
+- DB tables: 310
+- Doctrines: 975
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 116
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 26
 - business-rules: 1
-- catalog: 164
+- catalog: 165
 - checkout: 4
 - customs: 8
 - dashboard: 36
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 151
 - route-manifest: 1
 - schema: 1
-- service: 592
+- service: 593
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -652,6 +652,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/procurement-execution-context.js — procurement-execution-context (purchasing, high, full)
 - services/product-360.js — canonical-product-360-service (admin-dashboard, high, full)
 - services/product-admin-service.js — catalog-product-admin-service (catalog, high, full)
+- services/product-destination-service.js — product-destination-service (catalog, high, full)
 - services/product-media-storage.js — product-media-storage (catalog, high, full)
 - services/product-price-audit.js — catalog-product-price-audit-boundary (catalog, high, full)
 - services/product-publication-guard.js — catalog-product-publication-guard (catalog, high, full)

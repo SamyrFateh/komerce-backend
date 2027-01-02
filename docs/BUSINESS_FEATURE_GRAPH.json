@@ -3274,6 +3274,27 @@
       {
         "feature": "catalog",
         "category": "migrations",
+        "declared": "migrations/537_product_destination_eligibility.sql",
+        "resolvedPath": "migrations/537_product_destination_eligibility.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "services/product-destination-service.js",
+        "resolvedPath": "services/product-destination-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "public/dashboards/canonical/js/catalog-france.js",
+        "resolvedPath": "public/dashboards/canonical/js/catalog-france.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
         "declared": "migrations/529_product_kits.sql",
         "resolvedPath": "migrations/529_product_kits.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -44998,6 +45019,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/product-destination-service.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "routes/products.js",
                 "targetFile": "db.js"
               },
@@ -64546,7 +64571,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2945
+        "filesObserved": 2947
       },
       "boutique": {
         "filesObserved": 236,
@@ -65712,6 +65737,19 @@
       "resolution": "declared-table-owner"
     },
     "creator_profiles": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "product_destination_eligibility": {
       "writers": [
         {
           "feature": "catalog",
@@ -69543,8 +69581,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 831,
-        "technicalNodesOwned": 831,
+        "technicalNodesTotal": 832,
+        "technicalNodesOwned": 832,
         "technicalOrphans": 0
       },
       "dash": {

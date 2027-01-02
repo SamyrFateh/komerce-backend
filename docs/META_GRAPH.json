@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-02T14:25:50.431Z",
+  "generatedAt": "2027-01-02T16:00:05.004Z",
   "sources": {
     "backend": {
-      "nodes": 2687
+      "nodes": 2691
     },
     "boutique": {
       "modules": 118,
@@ -11,7 +11,7 @@
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 404
+      "canonicalEdges": 405
     },
     "contract": {
       "endpoints": 1055
@@ -2002,7 +2002,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2021,7 +2022,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2040,7 +2042,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2059,7 +2062,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2078,7 +2082,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2097,7 +2102,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2116,7 +2122,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2231,7 +2238,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2250,7 +2258,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2269,7 +2278,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2288,7 +2298,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2307,7 +2318,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2326,7 +2338,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"
@@ -2345,7 +2358,8 @@
         "services/catalog-workspace.js",
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
       ],
       "tables": [
         "catalog_global_access_grants"

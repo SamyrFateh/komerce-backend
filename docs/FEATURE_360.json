@@ -3460,7 +3460,7 @@
             ]
           },
           "migrations": {
-            "count": 34,
+            "count": 37,
             "files": [
               {
                 "declared": "migrations/098_catalog_refinery_foundation.sql",
@@ -3628,8 +3628,23 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "migrations/537_product_destination_eligibility.sql",
+                "resolvedPath": "migrations/537_product_destination_eligibility.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "public/dashboards/canonical/js/catalog-france.js",
+                "resolvedPath": "public/dashboards/canonical/js/catalog-france.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "services/creator-profile-service.js",
                 "resolvedPath": "services/creator-profile-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/product-destination-service.js",
+                "resolvedPath": "services/product-destination-service.js",
                 "status": "resolved-in-technical-graph"
               }
             ]
@@ -5565,7 +5580,7 @@
             ]
           }
         },
-        "totalFiles": 568,
+        "totalFiles": 571,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,
@@ -5912,6 +5927,10 @@
             "resolution": "single-writer"
           },
           {
+            "table": "product_destination_eligibility",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_kit_items",
             "resolution": "declared-table-owner"
           },
@@ -6091,6 +6110,12 @@
           },
           {
             "table": "product_content_sections",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_destination_eligibility",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -6306,6 +6331,10 @@
             "resolution": "single-writer"
           },
           {
+            "table": "product_destination_eligibility",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_kit_items",
             "resolution": "declared-table-owner"
           },
@@ -6485,6 +6514,12 @@
           },
           {
             "table": "product_content_sections",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_destination_eligibility",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
