@@ -132,6 +132,7 @@ function category(r){
   let data=null,busy=false,tab=null;const view={achats:{q:'',f:''},suivi:{q:'',f:''},histo:{q:''}};
 
   el('h1','Hub',host,'hd-titre-cache');
+  const board=el('div',null,host,'hd-kanban');board.hidden=!full; // vue principale : au-dessus des onglets, quel que soit l’onglet
   const bar=el('div',null,host,'tabs hd-tabs');bar.setAttribute('role','group');bar.setAttribute('aria-label','Rubriques du Hub');
   const status=el('p','',host,'hd-status');status.setAttribute('role','status');const body=el('div',null,host,'hd-body');
   const say=(text,bad=false)=>{const live=doc.querySelector('.hd-dialog[open] .hd-status')||status;live.textContent=text;live.classList.toggle('is-bad',bad);};
@@ -149,6 +150,7 @@ function category(r){
    const active=data.purchases.filter(p=>nextStep(p).key!=='fini'),numbers={faire:todo(data).length,achats:active.length+data.groups.length,suivi:data.orders.length,histo:'',produits:''};
    const wanted=openTab||tab||remembered;openTab=null;tab=tabs().some(([k])=>k===wanted)?wanted:tabs()[0][0];remembered=tab;bar.replaceChildren();
    for(const [key,label] of tabs()){const b=btn(label,bar,()=>{tab=key;say('');draw();});b.dataset.hdTab=key;b.setAttribute('aria-pressed',String(tab===key));if(Number(numbers[key])>0)el('i',badge(key,numbers[key]),b);}
+   if(full)drawBoard();
    body.replaceChildren();if(PURPOSE[tab]&&tab!=='faire')el('p',PURPOSE[tab],body,'hd-help');({faire,achats,suivi,histo,produits})[tab](active);
   }
   function table(parent,heads,rows,empty){
@@ -184,13 +186,15 @@ function category(r){
    if(openOrder)btn(['Voir la commande client','hub.commande-complete'],actions,()=>openOrder(o),'hd-btn');
   }
 
-  function faire(active){
-   const board=el('div',null,body,'hd-kanban');
+  function drawBoard(){
+   board.replaceChildren();
    for(const col of kanban(data)){
     const column=el('section',null,board,col.key==='incident'&&col.cards.length?'is-bad':''),title=el('h3',col.label,column);el('b',String(col.cards.length),title);
     for(const r of col.cards.slice(0,4)){const b=btn(null,column,()=>open(r),'hd-ticket'),t=ticket(r);b.dataset.etat=r.etat;b.title=[r.ref,r.sub,r.text].filter(Boolean).join(' · ');if(t.code)el('span',t.code,b,'hd-pays').dataset.paysBrut='';el('strong',t.name,b);}
-    if(col.cards.length>4)btn('+ '+(col.cards.length-4)+' autres',column,()=>{tab=col.key==='incident'?'faire':'achats';draw();if(col.key==='incident')body.querySelector('table')?.scrollIntoView();},'hd-more');
+    if(col.cards.length>4)btn('+ '+(col.cards.length-4)+' autres',column,()=>{tab=col.key==='incident'?'faire':'achats';draw();bar.scrollIntoView();},'hd-more');
    }
+  }
+  function faire(){
    const rows=todo(data),{s}=card('À faire maintenant');
    table(s,['Dossier','Ce qui attend','Depuis','Action'],rows.map(r=>tr=>{cell(tr,r.ref,r.sub);chip(r.text,r.etat,el('td',null,tr));el('td',since(r.age),tr);btn([officer||r.kind!=='po'?r.label:'Consulter','hub.a-faire'],el('td',null,tr),()=>open(r),'hd-btn');}),'Rien n’attend. Les achats sont à jour.');
   }
