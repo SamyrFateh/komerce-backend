@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2027-01-01T20:17:58.068Z",
+  "generatedAt": "2027-01-02T01:08:49.574Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1140,
-    "protected": 1082,
+    "total": 1145,
+    "protected": 1087,
     "public": 58,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -4586,6 +4586,11 @@
       "roles": []
     },
     {
+      "key": "POST /api/client-requests/{ref}/proposal",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "GET /api/client-requests/{ref}",
       "level": "PROTECTED",
       "roles": []
@@ -6108,6 +6113,21 @@
       "roles": []
     },
     {
+      "key": "GET /api/markets/{code}/client-requests/{ref}/proposal-preview",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/proposal-withdrawal",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/markets/{code}/client-requests/{ref}/proposal",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/markets/{code}/client-requests/{ref}/qualification",
       "level": "PROTECTED",
       "roles": []
@@ -6138,6 +6158,11 @@
       "roles": [
         "client"
       ]
+    },
+    {
+      "key": "PUT /api/markets/{code}/features/client-proposals",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure",

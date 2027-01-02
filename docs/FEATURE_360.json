@@ -7795,7 +7795,7 @@
             ]
           },
           "dash": {
-            "count": 381,
+            "count": 384,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8893,8 +8893,23 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/clients/client-requests.css",
+                "resolvedPath": "public/dashboards/v43/clients/client-requests.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/clients/client-requests.js",
+                "resolvedPath": "public/dashboards/v43/clients/client-requests.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/clients/clients-case-actions.js",
                 "resolvedPath": "public/dashboards/v43/clients/clients-case-actions.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/clients/clients-requests.js",
+                "resolvedPath": "public/dashboards/v43/clients/clients-requests.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11700,7 +11715,7 @@
             ]
           }
         },
-        "totalFiles": 789,
+        "totalFiles": 792,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -27937,7 +27952,7 @@
             ]
           },
           "routes": {
-            "count": 20,
+            "count": 22,
             "files": [
               {
                 "declared": "routes/client-requests.js",
@@ -28035,8 +28050,18 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/client-request-proposal-service.js",
+                "resolvedPath": "services/client-request-proposal-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/client-request-treatment-service.js",
                 "resolvedPath": "services/client-request-treatment-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-feature-switch-service.js",
+                "resolvedPath": "services/market-feature-switch-service.js",
                 "status": "resolved-in-technical-graph"
               }
             ]
@@ -28187,7 +28212,7 @@
             ]
           },
           "tests": {
-            "count": 69,
+            "count": 70,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -28232,6 +28257,11 @@
               {
                 "declared": "tests/e2e-api/market-delegation.structure.e2e.test.js",
                 "resolvedPath": "tests/e2e-api/market-delegation.structure.e2e.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/client-request-proposal-postgres.test.js",
+                "resolvedPath": "tests/integration/client-request-proposal-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -28537,7 +28567,7 @@
             ]
           }
         },
-        "totalFiles": 149,
+        "totalFiles": 152,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -28571,6 +28601,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "client_request_proposals",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "client_requests",
             "resolution": "declared-table-owner"
           },
@@ -28580,6 +28614,10 @@
           },
           {
             "table": "market_delegation_audit",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "market_feature_switches",
             "resolution": "declared-table-owner"
           },
           {
@@ -28633,6 +28671,12 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "client_request_proposals",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "client_requests",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
@@ -28646,6 +28690,12 @@
           },
           {
             "table": "market_delegation_audit",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_feature_switches",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
@@ -28763,6 +28813,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "client_request_proposals",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "client_requests",
             "resolution": "declared-table-owner"
           },
@@ -28772,6 +28826,10 @@
           },
           {
             "table": "market_delegation_audit",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "market_feature_switches",
             "resolution": "declared-table-owner"
           },
           {
@@ -28825,6 +28883,12 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "client_request_proposals",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "client_requests",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
@@ -28838,6 +28902,12 @@
           },
           {
             "table": "market_delegation_audit",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "market_feature_switches",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
@@ -29107,7 +29177,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 78
+          "count": 83
         }
       },
       "businessDependencies": [
