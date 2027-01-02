@@ -88,6 +88,7 @@
 **Responsable : Claude. Branche `claude/onglets-retour`.** Demande du propriétaire, capture à l'appui.
 **Commandes, Partages, Favoris, Komerce :** la flèche de retour et le titre tiennent sur une ligne ; le titre ne se répète plus dessous.
 **Bouton retour du téléphone :** dans Mon Komerce, « Mon compte » ramène à « Mes demandes », puis à l'écran d'avant.
+**Barre unique (02/01, branche `claude/barre-unique-onglets`) :** hors boutique, retour et titre remplacent le logo et la loupe ; le panier reste.
 **Compteur sur les cartes :** 84 × 28 px au lieu de 92 × 34, il ne mord plus sur le prix ; zone de toucher de 44 px de haut conservée.
 **Inchangé :** ordinateur. **Non prouvé :** vrai téléphone, site de recette.
 
