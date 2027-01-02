@@ -42,12 +42,12 @@
 
     function render(state, message) {
       section.replaceChildren();
-      const label = el(doc, 'label', 'kmc-catalog-france-switch');
+      const label = el(doc, 'label', 'kmc-catalog-quality-actions');
       const box = el(doc, 'input');
       box.type = 'checkbox';
       box.checked = state.enabled;
       label.appendChild(box);
-      label.appendChild(el(doc, 'strong', '', 'Livraison France'));
+      label.appendChild(el(doc, 'strong', 'kmc-catalog-quality-state', ' Livraison France'));
       section.appendChild(label);
       section.appendChild(el(doc, 'p', 'kmc-catalog-correction-hint',
         'Autorisation seulement : aucun prix ni vente France pour l’instant.'));
