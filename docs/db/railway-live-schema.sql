@@ -12997,6 +12997,21 @@ COMMENT ON COLUMN public.product_content_sections.content_json IS 'Forme dépend
 
 
 --
+-- Name: product_destination_eligibility; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_destination_eligibility (
+    product_id uuid NOT NULL,
+    destination_code text NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    excluded_sku_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    decided_by uuid NOT NULL,
+    decided_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT product_destination_eligibility_destination_code_check CHECK ((destination_code = 'FR'::text))
+);
+
+
+--
 -- Name: product_kit_items; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -19300,6 +19315,14 @@ ALTER TABLE ONLY public.product_content_profile
 
 ALTER TABLE ONLY public.product_content_sections
     ADD CONSTRAINT product_content_sections_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: product_destination_eligibility product_destination_eligibility_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_destination_eligibility
+    ADD CONSTRAINT product_destination_eligibility_pkey PRIMARY KEY (product_id, destination_code);
 
 
 --
@@ -30762,6 +30785,22 @@ ALTER TABLE ONLY public.product_content_profile
 
 ALTER TABLE ONLY public.product_content_sections
     ADD CONSTRAINT product_content_sections_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_destination_eligibility product_destination_eligibility_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_destination_eligibility
+    ADD CONSTRAINT product_destination_eligibility_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.users(id);
+
+
+--
+-- Name: product_destination_eligibility product_destination_eligibility_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_destination_eligibility
+    ADD CONSTRAINT product_destination_eligibility_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
 
 
 --
