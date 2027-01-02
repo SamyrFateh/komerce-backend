@@ -188,7 +188,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - scripts: 35
 - services: 104
 - schemas: 5
-- migrations: 32
+- migrations: 33
 - config: 2
 - docs: 19
 - routes: 7
@@ -807,6 +807,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `cost_component_market_override_events` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `cost_component_market_overrides` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `cost_components` | `economic-engine` | single-writer | economic-engine | — |
+| `creator_profiles` | _ambiguë_ | no-declared-writer | — | catalog |
 | `credential_action_tokens` | `auth-identity` | single-writer | auth-identity | — |
 | `currency_parities` | `market` | declared-table-owner | market | decision-signals, market-autonomy |
 | `customs_categories` | `customs` | single-writer | customs | economic-engine |

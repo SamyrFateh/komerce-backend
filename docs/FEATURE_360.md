@@ -447,7 +447,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 566 fichier(s) déclaré(s), boutique: 36 fichier(s)
+**Implementation** : 567 fichier(s) déclaré(s), boutique: 36 fichier(s)
   - bootstrap : 1
   - boutique : 44
   - ci : 87
@@ -455,7 +455,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - dash : 1
   - docs : 19
   - middleware : 1
-  - migrations : 32
+  - migrations : 33
   - routes : 7
   - schemas : 5
   - scripts : 35
