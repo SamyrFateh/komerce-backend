@@ -20,9 +20,9 @@
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2683,
-    "edges": 13064,
-    "dbTables": 308,
+    "graphNodes": 2684,
+    "edges": 13065,
+    "dbTables": 309,
     "doctrines": 971,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
@@ -35637,7 +35637,8 @@
         "markets",
         "users",
         "product_sheet_drafts",
-        "product_sheet_draft_files"
+        "product_sheet_draft_files",
+        "creator_profiles"
       ],
       "dbWrite": [
         "product_sheet_drafts",
@@ -48571,6 +48572,11 @@
       "id": "db:product_sheet_draft_files",
       "type": "db-table",
       "table": "product_sheet_draft_files"
+    },
+    {
+      "id": "db:creator_profiles",
+      "type": "db-table",
+      "table": "creator_profiles"
     },
     {
       "id": "db:provider_health_state",
@@ -116203,6 +116209,12 @@
     },
     {
       "from": "services/product-sheet-draft-service.js",
+      "to": "db:creator_profiles",
+      "type": "db-read",
+      "label": "creator_profiles"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
       "to": "db:product_sheet_drafts",
       "type": "db-write",
       "label": "product_sheet_drafts"
@@ -172544,7 +172556,8 @@
         "markets",
         "users",
         "product_sheet_drafts",
-        "product_sheet_draft_files"
+        "product_sheet_draft_files",
+        "creator_profiles"
       ],
       "dbWrite": [
         "product_sheet_drafts",
@@ -172562,6 +172575,7 @@
       ],
       "mustCheck": [
         "db.js",
+        "db:creator_profiles",
         "db:markets",
         "db:product_sheet_draft_files",
         "db:product_sheet_drafts",
