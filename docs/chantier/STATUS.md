@@ -14,6 +14,32 @@
 **Prouvé :** PostgreSQL réel ; parcours relais, Direction, Hub dans Chromium sur le vrai serveur local. **Non prouvé :** site de recette, compte responsable de marché à l'écran.
 **Lot suivant :** accusés WhatsApp. AuthKey les envoie déjà à `GET /webhook/authkey-whatsapp` (statut, Log ID), qui les journalise sans les garder.
 
+## Profil « Créateur » et ses ventes — 02/01/2027 (Claude)
+
+**Responsable : Claude. Statut : doctrine arrêtée après revue GPT (#5427), un point ouvert, aucun code. Périmètre : ce registre seul.**
+**Validé par le propriétaire :**
+- Créateurs extérieurs : leurs fiches, leurs fournisseurs autorisés et leurs ventes seulement ; fiche canonique et Atelier existants ; circuit de commande inchangé.
+- Visa au premier produit de chaque nouveau fournisseur (Direction pour le Hub, responsable de marché pour le local), puis publication directe, pour ce profil seulement.
+- Une seule vue « Mes ventes » : gain par ligne, totaux dérivés (en attente, à verser, payé) ; aucune donnée client.
+- Gain : pourcentage selon accord, prix de vente hors transport et douane. Une promo financée par Komerce ne le diminue pas.
+- Droit acquis à la remise payée ; versement après le délai de retour applicable et sans litige bloquant.
+
+**Règles techniques retenues de la revue GPT :**
+- Bénéficiaire, accord, taux, base, devise et arrondi figés à la création de la ligne, par l'écrivain canonique de la commande. Gains projetés des faits natifs ; pas de wallet, second writer ni second registre.
+- Profil à capacités explicites sur l'identité existante, cloisonnement serveur. Part créateur dans le plancher de prix du moteur, aucune promo à perte.
+- Fournisseur : référentiel Komerce partagé, pas de fusion automatique ; au départ, reprise des fiches et gains figés conservés.
+- Lots : 1) profil, fiche, visa, sans vente rémunérée activée ; 2) accord, gel, « Mes ventes » ; 3) versements avec preuve via la finance, après avis comptable.
+
+**Ouvert (propriétaire) :** gains sur les nouvelles ventes après le départ d’un créateur.
+**Prochaine action :** identifier l'écrivain de ligne, le point de gel du prix, le propriétaire du règlement et le délai de retour applicable, avant tout code.
+
+## Hub : tout ce qu'il faut pour commander — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/hub-fiche-commande`.** Priorité du propriétaire : la gestion du Hub.
+**Fait :** la fenêtre « Commander » donne contact, message prêt (WhatsApp, appel, copie), photo de la fiche et preuve déjà validée ; onglets renommés (À faire / Tous les achats / Commandes au Hub), chiffres nommés et une phrase par onglet ; couverture des factures Hub en français.
+**Manque (données absentes) :** adresse de livraison du Hub, date limite d'achat.
+**Suite :** ramener changement de fournisseur et retrait de ligne dans le Hub puis fermer l'ancien écran « Achats fournisseurs » ; puis l'automatique (l'écran Hub prépare toujours en manuel).
+
 ## Demandes clientes : proposition au client (lot 3) — 02/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/proposition-cliente`, migration 531.** Carte blanche du propriétaire (02/01).

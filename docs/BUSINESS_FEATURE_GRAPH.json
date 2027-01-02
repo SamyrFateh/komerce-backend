@@ -61415,6 +61415,15 @@
                 "targetFile": "services/sourcing-canonical-unit-product-sku-resolution.js"
               }
             ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "supplier_offer_continuity_approvals",
+                "mode": "R"
+              }
+            ]
           }
         ],
         "conformanceStatus": "DECLARED_AND_OBSERVED"
@@ -68871,6 +68880,21 @@
       "lifecycleOwner": "purchasing",
       "resolution": "declared-table-owner"
     },
+    "supplier_offer_continuity_approvals": {
+      "writers": [
+        {
+          "feature": "sourcing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [
+        "purchasing"
+      ],
+      "lifecycleOwner": "sourcing",
+      "resolution": "declared-table-owner"
+    },
     "purchase_order_stage_notes": {
       "writers": [
         {
@@ -69175,19 +69199,6 @@
       "resolution": "single-writer"
     },
     "supplier_offer_continuity_policies": {
-      "writers": [
-        {
-          "feature": "sourcing",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "sourcing",
-      "resolution": "declared-table-owner"
-    },
-    "supplier_offer_continuity_approvals": {
       "writers": [
         {
           "feature": "sourcing",
