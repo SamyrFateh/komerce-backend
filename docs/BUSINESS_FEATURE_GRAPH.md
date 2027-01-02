@@ -2893,7 +2893,7 @@ Meta Graph monté : oui.
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 19 | **DECLARED_AND_OBSERVED** |
 | catalog | platform-ops | static-code | 83 | **DECLARED_AND_OBSERVED** |
-| catalog | purchasing | static-code, data-read | 25 | **DECLARED_AND_OBSERVED** |
+| catalog | purchasing | static-code, data-read | 26 | **DECLARED_AND_OBSERVED** |
 | catalog | shared-cart | static-code, interface | 16 | **DECLARED_AND_OBSERVED** |
 | catalog | sourcing | static-code, data-read | 45 | **DECLARED_AND_OBSERVED** |
 | catalog | supplier-connectivity | static-code | 11 | **DECLARED_AND_OBSERVED** |

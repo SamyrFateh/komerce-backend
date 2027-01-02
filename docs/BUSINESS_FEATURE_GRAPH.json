@@ -45889,6 +45889,10 @@
               },
               {
                 "sourceFileId": "services/product-sheet-draft-service.js",
+                "targetFile": "services/supplier-registry-service.js"
+              },
+              {
+                "sourceFileId": "services/product-sheet-draft-service.js",
                 "targetFile": "services/hub-authorization-service.js"
               },
               {
