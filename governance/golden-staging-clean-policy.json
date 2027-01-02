@@ -132,6 +132,7 @@
       "product_market_price_draft_events",
       "product_market_price_drafts",
       "product_sheet_draft_files",
+      "product_destination_eligibility",
       "product_sheet_drafts",
       "product_sku_media",
       "product_sku_physical_codes",

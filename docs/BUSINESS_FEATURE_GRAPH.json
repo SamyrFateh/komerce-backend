@@ -3274,6 +3274,41 @@
       {
         "feature": "catalog",
         "category": "migrations",
+        "declared": "migrations/538_creator_supplier_qualifications.sql",
+        "resolvedPath": "migrations/538_creator_supplier_qualifications.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "services/creator-qualification-service.js",
+        "resolvedPath": "services/creator-qualification-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "tests/unit/creator-qualification.test.js",
+        "resolvedPath": "tests/unit/creator-qualification.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "tests/unit/creator-qualification-route.test.js",
+        "resolvedPath": "tests/unit/creator-qualification-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
+        "declared": "tests/integration/creator-qualification.test.js",
+        "resolvedPath": "tests/integration/creator-qualification.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "catalog",
+        "category": "migrations",
         "declared": "migrations/537_product_destination_eligibility.sql",
         "resolvedPath": "migrations/537_product_destination_eligibility.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -45019,6 +45054,14 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/creator-qualification-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/creator-qualification.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/product-destination-service.js",
                 "targetFile": "db.js"
               },
@@ -45402,6 +45445,10 @@
               {
                 "sourceFileId": "services/product-sheet-service.js",
                 "targetFile": "services/market-delegation-local-stock-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/creator-qualification-route.test.js",
+                "targetFile": "routes/market-delegation-supplier.js"
               },
               {
                 "sourceFileId": "tests/integration/catalog-to-validate-postgres.test.js",
@@ -45954,6 +46001,10 @@
               },
               {
                 "sourceFileId": "services/catalog-approval.js",
+                "targetFile": "services/market-supplier-service.js"
+              },
+              {
+                "sourceFileId": "services/creator-qualification-service.js",
                 "targetFile": "services/market-supplier-service.js"
               },
               {
@@ -55631,6 +55682,10 @@
               },
               {
                 "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "services/creator-qualification-service.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
                 "targetFile": "middleware/product-video-upload.js"
               },
               {
@@ -55838,6 +55893,10 @@
               {
                 "sourceFileId": "routes/market-delegation-supplier.js",
                 "targetFile": "middleware/upload.js"
+              },
+              {
+                "sourceFileId": "routes/market-delegation-supplier.js",
+                "targetFile": "utils/logger.js"
               },
               {
                 "sourceFileId": "routes/market-delegation-catalog.js",
@@ -64571,7 +64630,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2947
+        "filesObserved": 2951
       },
       "boutique": {
         "filesObserved": 236,
@@ -65737,6 +65796,19 @@
       "resolution": "declared-table-owner"
     },
     "creator_profiles": {
+      "writers": [
+        {
+          "feature": "catalog",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "catalog",
+      "resolution": "declared-table-owner"
+    },
+    "creator_supplier_qualifications": {
       "writers": [
         {
           "feature": "catalog",
@@ -69581,8 +69653,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 832,
-        "technicalNodesOwned": 832,
+        "technicalNodesTotal": 833,
+        "technicalNodesOwned": 833,
         "technicalOrphans": 0
       },
       "dash": {
