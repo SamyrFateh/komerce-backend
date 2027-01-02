@@ -396,7 +396,7 @@ describe('routes/relay-dashboard', () => {
         .mockResolvedValueOnce({ rows: [] });
       const res = await request(buildApp()).patch('/api/relay-dashboard/orders/o1/client-absent');
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ success: true, message: 'Client marqué absent, relance programmée' });
+      expect(res.body).toEqual({ success: true, message: 'Noté : client pas encore venu. Appelez-le ou écrivez-lui depuis « Signalements ».' });
       expect(mockDbQuery).toHaveBeenCalledTimes(3);
     });
 

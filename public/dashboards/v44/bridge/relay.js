@@ -271,6 +271,13 @@
           article.append(make('span','v44-counter-no-action',label));
         }
         if((order.items||[]).length)detail.append(items);
+        // Le panneau et la fenêtre appartiennent au cadre du back-office ; ce bouton ne fait que les ouvrir.
+        const reports=window.parent?.V44OrderReports;
+        if(reports&&!['cancelled','refunded'].includes(order.status)){
+          const signal=button('Signaler un problème');signal.dataset.v44Report=order.reference;
+          signal.addEventListener('click',()=>reports.report({order,doc:window.parent.document,done:async()=>{await window.parent.V44OrderReportsPanel?.load();await load();}}));
+          detail.append(signal);
+        }
         const identity=make('details','v44-counter-identity');identity.append(make('summary','', 'Identité client · consultation protégée'),identityControl(detail,order));
         identity.addEventListener('toggle',()=>{if(!identity.open)clearIdentity();});
         detail.append(identity);

@@ -11130,6 +11130,13 @@ CREATE TABLE public.order_incidents (
     resolved_at timestamp with time zone,
     resolved_by uuid,
     resolution_note text,
+    handler text DEFAULT 'market'::text NOT NULL,
+    taken_by uuid,
+    taken_at timestamp with time zone,
+    due_at timestamp with time zone,
+    last_contact_at timestamp with time zone,
+    contact_count integer DEFAULT 0 NOT NULL,
+    CONSTRAINT order_incidents_handler_check CHECK ((handler = ANY (ARRAY['market'::text, 'hub'::text, 'relay'::text]))),
     CONSTRAINT order_incidents_priority_check CHECK ((priority = ANY (ARRAY['low'::text, 'normal'::text, 'high'::text, 'urgent'::text]))),
     CONSTRAINT order_incidents_status_check CHECK ((status = ANY (ARRAY['open'::text, 'in_progress'::text, 'resolved'::text, 'closed'::text]))),
     CONSTRAINT order_incidents_type_check CHECK ((type = ANY (ARRAY['retard'::text, 'blocage'::text, 'paiement'::text, 'stock'::text, 'colis_endommage'::text, 'colis_perdu'::text, 'client_absent'::text, 'autre'::text])))
@@ -23957,6 +23964,20 @@ CREATE UNIQUE INDEX one_draft_per_order ON public.parcels USING btree (order_id)
 
 
 --
+-- Name: order_incidents_one_open_absence; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX order_incidents_one_open_absence ON public.order_incidents USING btree (order_id) WHERE ((type = 'client_absent'::text) AND (status = ANY (ARRAY['open'::text, 'in_progress'::text])));
+
+
+--
+-- Name: order_incidents_open_due_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX order_incidents_open_due_idx ON public.order_incidents USING btree (due_at) WHERE (status = ANY (ARRAY['open'::text, 'in_progress'::text]));
+
+
+--
 -- Name: order_items_shared_cart_item_id_unique; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -29926,6 +29947,14 @@ ALTER TABLE ONLY public.order_incidents
 
 ALTER TABLE ONLY public.order_incidents
     ADD CONSTRAINT order_incidents_resolved_by_fkey FOREIGN KEY (resolved_by) REFERENCES public.users(id);
+
+
+--
+-- Name: order_incidents order_incidents_taken_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_incidents
+    ADD CONSTRAINT order_incidents_taken_by_fkey FOREIGN KEY (taken_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --

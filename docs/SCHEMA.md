@@ -51,8 +51,8 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 | Tables | 305 | Vérifié sur le dump live Railway. |
 | Vues | 22 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 602 | Performance + contraintes uniques |
-| Foreign keys | 703 | Cohérence relationnelle |
+| Index | 604 | Performance + contraintes uniques |
+| Foreign keys | 704 | Cohérence relationnelle |
 | Fonctions | 190 | Fonctions présentes dans le dump live Railway. |
 | Triggers | 263 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
@@ -1358,3 +1358,8 @@ La règle « validateur distinct » de `local_cash_refund_authorizations`, `loca
 | `market_team_modes` | (ajout seul) garde chaque réglage : `market_id`, `mode` (`SOLO` ou `TEAM`), `set_by`, `set_at`. La dernière ligne d'un marché fait foi ; aucune ligne = `TEAM`. `market_solo(market_id)` est la seule lecture à utiliser avant d'exiger une deuxième personne. |
 | `v_solo_operations` | lit dans les faits les gestes sensibles menés par une seule personne : remboursement en espèces ou Mobile Money, contrôle d'un dépôt, activation d'un compte de dépôt, remise d'une KomBox. |
 | `solo_operation_reviews` | (ajout seul, clé `kind` + `ref_id`) note qui a relu une opération et quand. Une relecture n'efface ni ne valide l'opération. |
+
+<!-- schema-pending: order_incidents.handler, order_incidents.taken_by, order_incidents.taken_at, order_incidents.due_at, order_incidents.last_contact_at, order_incidents.contact_count (migration 534, intended_migration_schema; not yet live) -->
+Signalements sur commande (`order_incidents`) : `handler` (market, hub, relay), `taken_by`/`taken_at`, `due_at` (24 h si urgent, 72 h sinon, NULL pour un client pas encore venu),
+`last_contact_at`/`contact_count` (relances du client). Un seul suivi « client pas encore venu » ouvert par commande. Écrivain unique : `services/order-report-service.js`.
+<!-- /schema-pending -->

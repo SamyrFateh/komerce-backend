@@ -59,6 +59,9 @@ describeE2E('E2E-P0-ORDERS — orders · annulation, référence, snapshot', ({ 
       'INSERT INTO products (id, name, price_kmf, stock) VALUES ($1, $2, $3, 30)',
       [id, `E2E Orders ${tag(label)}`, priceKmf]
     );
+    // Une vente importée exige un vrai fournisseur (#5427).
+    await db.query("WITH s AS (INSERT INTO suppliers(name,platform) VALUES ($2,'cj') RETURNING id) UPDATE products SET procurement_supplier_id=(SELECT id FROM s) WHERE id=$1",
+      [id, `E2E Fournisseur ${tag(label)} ${uuid()}`]);
     // Marché résolu côté serveur : un marketId exige un LOCAL_ACTIVE pour être
     // achetable (market-local-price-resolution-service.js).
     const { rows: [market] } = await db.query(`SELECT id FROM markets WHERE code = 'KM'`);

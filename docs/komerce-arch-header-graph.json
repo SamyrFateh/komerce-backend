@@ -13,21 +13,21 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 946,
-    "filesWithFullHeaders": 853,
+    "scannedCodeFiles": 948,
+    "filesWithFullHeaders": 855,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 946,
+    "filesWithAnyHeaders": 948,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2676,
-    "edges": 13023,
+    "graphNodes": 2681,
+    "edges": 13050,
     "dbTables": 308,
-    "doctrines": 968,
+    "doctrines": 970,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
-    "multiWriterTables": 117
+    "multiWriterTables": 116
   },
   "byDomain": {
     "infrastructure": 26,
@@ -56,7 +56,7 @@
     "orders": 48,
     "providers-services": 7,
     "customs": 8,
-    "dashboard": 34,
+    "dashboard": 36,
     "loyalty": 3,
     "market-control-plane": 7,
     "settlement": 3,
@@ -117,12 +117,12 @@
     "state-store": 1,
     "utility": 3,
     "schema": 1,
-    "route": 150,
+    "route": 151,
     "entrypoint": 1,
     "service": 590,
     "external-adapter": 2,
     "infrastructure": 1,
-    "unknown": 1,
+    "unknown": 2,
     "machine": 1,
     "service-policy": 1,
     "data-service": 1,
@@ -133,6 +133,7 @@
     "medium": 171,
     "high": 531,
     "low": 104,
+    "standard": 2,
     "unknown": 2
   },
   "nodes": [
@@ -10708,10 +10709,15 @@
         "products"
       ],
       "dbWrite": [
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ],
       "dbWriteVia": [
+        {
+          "via": "order-report-service",
+          "tables": [
+            "order_incidents"
+          ]
+        },
         {
           "via": "parcel-item-mutation-service",
           "tables": [
@@ -12396,6 +12402,61 @@
       "version": "2026-06"
     },
     {
+      "id": "routes/order-reports.js",
+      "file": "routes/order-reports.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "order-reports-api",
+      "domain": "dashboard",
+      "layer": "route",
+      "criticality": "standard",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "acteur authentifié",
+        "signalement",
+        "geste"
+      ],
+      "outputs": [
+        "signalements du périmètre",
+        "lien de contact client"
+      ],
+      "depends": [
+        "db.js",
+        "middleware/auth.js",
+        "middleware/require-market-delegated-role.js",
+        "middleware/require-market-delegated-capability.js",
+        "services/order-report-service.js"
+      ],
+      "usedBy": [
+        "bootstrap/api-routes.js",
+        "public/dashboards/v44/bridge/order-reports.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "order-report-service",
+          "tables": [
+            "order_incidents",
+            "order_comments"
+          ]
+        }
+      ],
+      "dbTxn": [
+        "withTransaction"
+      ],
+      "doctrine": [
+        "market_scope_is_server_authority"
+      ],
+      "impactAreas": [
+        "relay",
+        "hub",
+        "dashboard"
+      ],
+      "version": null
+    },
+    {
       "id": "routes/orders.js",
       "file": "routes/orders.js",
       "type": "file",
@@ -14036,10 +14097,15 @@
         "local_item_refund_reservations"
       ],
       "dbWrite": [
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ],
       "dbWriteVia": [
+        {
+          "via": "order-report-service",
+          "tables": [
+            "order_incidents"
+          ]
+        },
         {
           "via": "dispute-mutation-service",
           "tables": [
@@ -17378,8 +17444,7 @@
         "product_skus",
         "product_suppliers",
         "product_variants",
-        "suppliers",
-        "supplier_local_offers"
+        "suppliers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -18416,8 +18481,7 @@
       "dbRead": [
         "products",
         "product_skus",
-        "suppliers",
-        "supplier_local_offers"
+        "suppliers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -31781,6 +31845,58 @@
         "relay"
       ],
       "version": "2026-12-10"
+    },
+    {
+      "id": "services/order-report-service.js",
+      "file": "services/order-report-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "order-reports",
+      "domain": "dashboard",
+      "layer": null,
+      "criticality": "standard",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "signalement",
+        "geste (prendre, confier, relancer, clore)",
+        "périmètre de l'acteur"
+      ],
+      "outputs": [
+        "signalements ouverts",
+        "gestes permis",
+        "alertes de retard"
+      ],
+      "depends": [
+        "db.js",
+        "services/signal-service.js"
+      ],
+      "usedBy": [
+        "routes/order-reports.js",
+        "routes/relay-dashboard.js",
+        "routes/hub-dashboard.js",
+        "bootstrap/crons.js"
+      ],
+      "dbRead": [
+        "order_incidents",
+        "orders",
+        "relais",
+        "markets",
+        "users",
+        "recipients"
+      ],
+      "dbWrite": [
+        "order_incidents",
+        "order_comments"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "one_writer_order_incidents",
+        "server_is_the_authority"
+      ],
+      "impactAreas": [],
+      "version": "2027-01-02"
     },
     {
       "id": "services/order-service.js",
@@ -52283,6 +52399,16 @@
       "doctrine": "single_reception_definition"
     },
     {
+      "id": "doctrine:one_writer_order_incidents",
+      "type": "doctrine",
+      "doctrine": "one_writer_order_incidents"
+    },
+    {
+      "id": "doctrine:server_is_the_authority",
+      "type": "doctrine",
+      "doctrine": "server_is_the_authority"
+    },
+    {
       "id": "doctrine:wallet_applique_une_fois",
       "type": "doctrine",
       "doctrine": "wallet_applique_une_fois"
@@ -54961,6 +55087,11 @@
       "id": "public/dashboards/canonical/js/market-local-offer.js",
       "type": "repo-file",
       "file": "public/dashboards/canonical/js/market-local-offer.js"
+    },
+    {
+      "id": "public/dashboards/v44/bridge/order-reports.js",
+      "type": "repo-file",
+      "file": "public/dashboards/v44/bridge/order-reports.js"
     },
     {
       "id": "config/central-transit-roles.js",
@@ -72880,8 +73011,9 @@
     {
       "from": "routes/hub-dashboard.js",
       "to": "db:order_incidents",
-      "type": "db-write",
-      "label": "order_incidents"
+      "type": "db-write-via",
+      "label": "order_incidents",
+      "via": "order-report-service"
     },
     {
       "from": "routes/hub-dashboard.js",
@@ -75276,6 +75408,86 @@
       "to": "impact:checkout",
       "type": "impact",
       "label": "checkout"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "middleware/auth.js",
+      "type": "depends",
+      "label": "middleware/auth.js"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "middleware/require-market-delegated-role.js",
+      "type": "depends",
+      "label": "middleware/require-market-delegated-role.js"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "middleware/require-market-delegated-capability.js",
+      "type": "depends",
+      "label": "middleware/require-market-delegated-capability.js"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "services/order-report-service.js",
+      "type": "depends",
+      "label": "services/order-report-service.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/order-reports.js",
+      "type": "uses",
+      "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "public/dashboards/v44/bridge/order-reports.js",
+      "to": "routes/order-reports.js",
+      "type": "uses",
+      "label": "public/dashboards/v44/bridge/order-reports.js"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "db:order_incidents",
+      "type": "db-write-via",
+      "label": "order_incidents",
+      "via": "order-report-service"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "db:order_comments",
+      "type": "db-write-via",
+      "label": "order_comments",
+      "via": "order-report-service"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "doctrine:market_scope_is_server_authority",
+      "type": "doctrine",
+      "label": "market_scope_is_server_authority"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "impact:relay",
+      "type": "impact",
+      "label": "relay"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "impact:dashboard",
+      "type": "impact",
+      "label": "dashboard"
     },
     {
       "from": "routes/orders.js",
@@ -78089,8 +78301,9 @@
     {
       "from": "routes/relay-dashboard.js",
       "to": "db:order_incidents",
-      "type": "db-write",
-      "label": "order_incidents"
+      "type": "db-write-via",
+      "label": "order_incidents",
+      "via": "order-report-service"
     },
     {
       "from": "routes/relay-dashboard.js",
@@ -83550,12 +83763,6 @@
     },
     {
       "from": "services/catalog-public-view.js",
-      "to": "db:supplier_local_offers",
-      "type": "db-read",
-      "label": "supplier_local_offers"
-    },
-    {
-      "from": "services/catalog-public-view.js",
       "to": "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md",
       "type": "doctrine",
       "label": "docs/doctrine/DOCTRINE_CATALOGUE.md"
@@ -85434,12 +85641,6 @@
       "to": "db:suppliers",
       "type": "db-read",
       "label": "suppliers"
-    },
-    {
-      "from": "services/checkout-qualified-supplier-guard.js",
-      "to": "db:supplier_local_offers",
-      "type": "db-read",
-      "label": "supplier_local_offers"
     },
     {
       "from": "services/checkout-qualified-supplier-guard.js",
@@ -109825,6 +110026,102 @@
       "to": "impact:relay",
       "type": "impact",
       "label": "relay"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "services/signal-service.js",
+      "type": "depends",
+      "label": "services/signal-service.js"
+    },
+    {
+      "from": "routes/order-reports.js",
+      "to": "services/order-report-service.js",
+      "type": "uses",
+      "label": "routes/order-reports.js"
+    },
+    {
+      "from": "routes/relay-dashboard.js",
+      "to": "services/order-report-service.js",
+      "type": "uses",
+      "label": "routes/relay-dashboard.js"
+    },
+    {
+      "from": "routes/hub-dashboard.js",
+      "to": "services/order-report-service.js",
+      "type": "uses",
+      "label": "routes/hub-dashboard.js"
+    },
+    {
+      "from": "bootstrap/crons.js",
+      "to": "services/order-report-service.js",
+      "type": "uses",
+      "label": "bootstrap/crons.js"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db:order_incidents",
+      "type": "db-read",
+      "label": "order_incidents"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db:users",
+      "type": "db-read",
+      "label": "users"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db:recipients",
+      "type": "db-read",
+      "label": "recipients"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db:order_incidents",
+      "type": "db-write",
+      "label": "order_incidents"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "db:order_comments",
+      "type": "db-write",
+      "label": "order_comments"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "doctrine:one_writer_order_incidents",
+      "type": "doctrine",
+      "label": "one_writer_order_incidents"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "doctrine:server_is_the_authority",
+      "type": "doctrine",
+      "label": "server_is_the_authority"
     },
     {
       "from": "services/order-service.js",
@@ -134408,6 +134705,7 @@
         "routes/notification-api.js",
         "routes/ops-api.js",
         "routes/order-api-v2.js",
+        "routes/order-reports.js",
         "routes/orders.js",
         "routes/orders/cancel.js",
         "routes/orders/create.js",
@@ -134565,6 +134863,7 @@
         "services/inventory-service.js",
         "services/mobile-money-reconciliation.js",
         "services/order-financial-closure-signal.js",
+        "services/order-report-service.js",
         "services/outbox-worker.js",
         "services/purchasing-completion-service.js",
         "services/purchasing-retry-service.js",
@@ -135260,6 +135559,7 @@
         "routes/notification-api.js",
         "routes/ops-api.js",
         "routes/order-api-v2.js",
+        "routes/order-reports.js",
         "routes/orders/cancel.js",
         "routes/orders/create.js",
         "routes/orders/detail.js",
@@ -135825,6 +136125,7 @@
         "routes/hub.js",
         "routes/market-delegation-client.js",
         "routes/market-delegation-market-config.js",
+        "routes/order-reports.js",
         "routes/relay-dashboard.js",
         "routes/transitaire-api.js",
         "services/market-delegation-service.js"
@@ -135888,6 +136189,7 @@
         "routes/admin/partners.js",
         "routes/hub-dashboard.js",
         "routes/hub.js",
+        "routes/order-reports.js",
         "routes/relay-dashboard.js"
       ]
     },
@@ -145686,10 +145988,15 @@
         "products"
       ],
       "dbWrite": [
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ],
       "dbWriteVia": [
+        {
+          "via": "order-report-service",
+          "tables": [
+            "order_incidents"
+          ]
+        },
         {
           "via": "parcel-item-mutation-service",
           "tables": [
@@ -145750,6 +146057,7 @@
         "services/hub-dashboard-queries.js",
         "services/hub-dubai-projection.js",
         "services/live-projection.js",
+        "services/order-report-service.js",
         "services/parcel-item-mutation-service.js",
         "services/parcel-mutation-service.js",
         "services/parcel-order-membership.js",
@@ -147407,6 +147715,60 @@
         "services/notification-service.js",
         "services/parcel-auto-create-service.js",
         "utils/logger.js"
+      ]
+    },
+    "routes/order-reports.js": {
+      "role": "order-reports-api",
+      "domain": "dashboard",
+      "criticality": "standard",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "middleware/auth.js",
+        "middleware/require-market-delegated-role.js",
+        "middleware/require-market-delegated-capability.js",
+        "services/order-report-service.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/api-routes.js",
+        "public/dashboards/v44/bridge/order-reports.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [
+        {
+          "via": "order-report-service",
+          "tables": [
+            "order_incidents",
+            "order_comments"
+          ]
+        }
+      ],
+      "doctrines": [
+        "market_scope_is_server_authority"
+      ],
+      "impactAreas": [
+        "relay",
+        "hub",
+        "dashboard"
+      ],
+      "mustCheck": [
+        "bootstrap/api-routes.js",
+        "db.js",
+        "db:order_comments",
+        "db:order_incidents",
+        "doctrine:market_scope_is_server_authority",
+        "impact:dashboard",
+        "impact:hub",
+        "impact:relay",
+        "middleware/auth.js",
+        "middleware/require-market-delegated-capability.js",
+        "middleware/require-market-delegated-role.js",
+        "public/dashboards/v44/bridge/order-reports.js",
+        "services/order-report-service.js"
       ]
     },
     "routes/orders.js": {
@@ -149120,10 +149482,15 @@
         "local_item_refund_reservations"
       ],
       "dbWrite": [
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ],
       "dbWriteVia": [
+        {
+          "via": "order-report-service",
+          "tables": [
+            "order_incidents"
+          ]
+        },
         {
           "via": "dispute-mutation-service",
           "tables": [
@@ -149167,6 +149534,7 @@
         "middleware/require-market-scope.js",
         "services/live-projection.js",
         "services/local-cash-refund-handoff.js",
+        "services/order-report-service.js",
         "services/relay-dashboard-queries.js",
         "services/relay-order-task-leases.js",
         "services/relay-product-return-intake-service.js",
@@ -152617,8 +152985,7 @@
         "product_skus",
         "product_suppliers",
         "product_variants",
-        "suppliers",
-        "supplier_local_offers"
+        "suppliers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -152649,7 +153016,6 @@
         "db:product_suppliers",
         "db:product_variants",
         "db:sourcing_candidates",
-        "db:supplier_local_offers",
         "db:suppliers",
         "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md",
         "doctrine:only_LOCAL_ACTIVE_is_buyer_effective",
@@ -153782,8 +154148,7 @@
       "dbRead": [
         "products",
         "product_skus",
-        "suppliers",
-        "supplier_local_offers"
+        "suppliers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -153795,7 +154160,6 @@
       "mustCheck": [
         "db:product_skus",
         "db:products",
-        "db:supplier_local_offers",
         "db:suppliers",
         "impact:checkout",
         "impact:purchasing",
@@ -168157,6 +168521,60 @@
         "services/sav-replacement-order.js"
       ]
     },
+    "services/order-report-service.js": {
+      "role": "order-reports",
+      "domain": "dashboard",
+      "criticality": "standard",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/signal-service.js"
+      ],
+      "directUsedBy": [
+        "routes/order-reports.js",
+        "routes/relay-dashboard.js",
+        "routes/hub-dashboard.js",
+        "bootstrap/crons.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "order_incidents",
+        "orders",
+        "relais",
+        "markets",
+        "users",
+        "recipients"
+      ],
+      "dbWrite": [
+        "order_incidents",
+        "order_comments"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "one_writer_order_incidents",
+        "server_is_the_authority"
+      ],
+      "impactAreas": [],
+      "mustCheck": [
+        "bootstrap/crons.js",
+        "db.js",
+        "db:markets",
+        "db:order_comments",
+        "db:order_incidents",
+        "db:orders",
+        "db:recipients",
+        "db:relais",
+        "db:users",
+        "doctrine:one_writer_order_incidents",
+        "doctrine:server_is_the_authority",
+        "routes/hub-dashboard.js",
+        "routes/order-reports.js",
+        "routes/relay-dashboard.js",
+        "services/signal-service.js"
+      ]
+    },
     "services/order-service.js": {
       "role": "order-domain-helpers",
       "domain": "orders",
@@ -176023,6 +176441,7 @@
         "services/financial-journal-reporting.js",
         "services/incident-escalation.js",
         "services/order-financial-closure-signal.js",
+        "services/order-report-service.js",
         "services/signal-admin-service.js",
         "services/supplier-payment-review.js",
         "utils/logger.js",
@@ -184315,6 +184734,16 @@
       ]
     },
     {
+      "table": "order_comments",
+      "writerCount": 4,
+      "writers": [
+        "routes/hub-dashboard.js",
+        "routes/relay-dashboard.js",
+        "services/operations-workspace.js",
+        "services/order-report-service.js"
+      ]
+    },
+    {
       "table": "product_variants",
       "writerCount": 4,
       "writers": [
@@ -184435,15 +184864,6 @@
         "services/hub-box-shipment-service.js",
         "services/international-shipment-journey.js",
         "services/relay-shipment-receipt.js"
-      ]
-    },
-    {
-      "table": "order_comments",
-      "writerCount": 3,
-      "writers": [
-        "routes/hub-dashboard.js",
-        "routes/relay-dashboard.js",
-        "services/operations-workspace.js"
       ]
     },
     {
@@ -184786,14 +185206,6 @@
       "writers": [
         "services/cost-allocation/manual-cost-entry-service.js",
         "services/simulation-scope-service.js"
-      ]
-    },
-    {
-      "table": "order_incidents",
-      "writerCount": 2,
-      "writers": [
-        "routes/hub-dashboard.js",
-        "routes/relay-dashboard.js"
       ]
     },
     {

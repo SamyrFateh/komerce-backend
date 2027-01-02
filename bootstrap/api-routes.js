@@ -110,6 +110,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const notificationApiRouter = require('../routes/notification-api');
   const clientNotificationsRouter = require('../routes/client-notifications');
   const clientRequestsRouter = require('../routes/client-requests');
+  const orderReportsRouter = require('../routes/order-reports');
   const otpRouter = require('../routes/otp');
   const authPasskeyRouter = require('../routes/auth-passkey');
   const authStepUpOtpRouter = require('../routes/auth-step-up-otp');
@@ -242,6 +243,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   app.use('/api/auth/me/documents', documentsRouter);
   app.use('/api/auth/me/notifications', clientNotificationsRouter);
   app.use('/api', clientRequestsRouter);
+  app.use('/api/order-reports', orderReportsRouter);
   app.use('/api/invoices',   invoicesRouter);
   app.use('/api/pricing/strategy', pricingStrategyRouter);
   app.use('/api/pricing',    pricingRouter);

@@ -14,3 +14,15 @@ test('photo retention delegates to the canonical service inside a transaction an
   expect(cron).toContain('finally{running=false}');
   expect(cron).toContain('setInterval(run,60*60*1000)');
 });
+
+test('le passage des incidents entretient aussi les signalements sur commande', async () => {
+  jest.resetModules(); jest.useFakeTimers();
+  const sweep = jest.fn().mockResolvedValue({}), scan = jest.fn().mockResolvedValue({ escalated_count: 0 }), db = {};
+  jest.doMock('../../db', () => db);
+  jest.doMock('../../services/incident-escalation', () => ({ scanOverdueIncidents: scan }));
+  jest.doMock('../../services/order-report-service', () => ({ sweep }));
+  require('../../bootstrap/crons').startIncidentSlaEscalationCron();
+  await jest.advanceTimersByTimeAsync(60 * 1000);
+  expect(scan).toHaveBeenCalledTimes(1); expect(sweep).toHaveBeenCalledWith(db);
+  jest.clearAllTimers(); jest.useRealTimers();
+});
