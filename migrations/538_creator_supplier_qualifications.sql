@@ -1,4 +1,4 @@
--- @migration 537_creator_supplier_qualifications.sql
+-- @migration 538_creator_supplier_qualifications.sql
 -- @domain    catalog
 -- @purpose   Visa Créateur : qualification d'un fournisseur pour UN créateur et UN marché, acquise sur son premier
 --            produit approuvé. Historique conservé (une revisa crée une ligne). Aucun droit accordé. Additif, table vide.

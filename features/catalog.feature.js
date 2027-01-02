@@ -361,7 +361,7 @@ module.exports = {
       'migrations/527_product_sheet_drafts.sql',
       'migrations/536_creator_profiles.sql',
       'services/creator-profile-service.js',
-      'migrations/537_creator_supplier_qualifications.sql',
+      'migrations/538_creator_supplier_qualifications.sql',
       'services/creator-qualification-service.js',
       'tests/unit/creator-qualification.test.js',
       'tests/unit/creator-qualification-route.test.js',
