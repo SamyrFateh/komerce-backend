@@ -262,7 +262,7 @@
     section.slot.appendChild(list);
   }
 
-  function renderPayload(rootNode, ui, doc, payload, adminContext) {
+  function renderPayload(rootNode, ui, doc, payload, adminContext, fetchFn) {
     const product = payload.product || {};
     const inventory = payload.inventory || {};
     const economics = payload.economics || {};
@@ -289,6 +289,13 @@
     metrics.className = 'kmc-entity-metrics';
     rootNode.appendChild(metrics);
     ui.MetricStrip.render(metrics, { items: metricItems(payload) });
+
+    // « Livraison France » : décision centrale, prise sur la fiche produit.
+    if (fetchFn && central.visibility === 'global' && globalThis.KomerceCatalogFrance) {
+      const france = doc.createElement('div');
+      rootNode.appendChild(france);
+      globalThis.KomerceCatalogFrance.attach({ doc, panel: france, productRef: product.product_ref, fetchFn });
+    }
 
     renderMarketThread(rootNode, ui, doc, payload, adminContext);
 
@@ -529,7 +536,7 @@
     try {
       const endpoint = ENDPOINT_PREFIX + encodeURIComponent(productRef);
       const payload = await jsonRequest(fetchFn, endpoint);
-      renderPayload(rootNode, ui, doc, payload, options.adminContext || null);
+      renderPayload(rootNode, ui, doc, payload, options.adminContext || null, fetchFn);
       return Object.freeze({ payload, endpoint, productRef });
     } catch (error) {
       ui.UIState.render(rootNode, 'error', error.message);

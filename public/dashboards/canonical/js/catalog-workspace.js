@@ -2807,6 +2807,7 @@
   function openProductInspector(context, slot, doc, row, categories) {
     const { panel, actions, feedback } = inspectorFrame(slot, doc, row, 'product');
     attachQualityControls(context, doc, panel, row);
+    globalThis.KomerceCatalogFrance?.attach({ doc, panel, productRef: row.product_ref, fetchFn: context.fetch });
     const mediaSlot = doc.createElement('section');
     mediaSlot.setAttribute('data-catalog-media-review-slot', '');
     mediaSlot.className = 'kmc-catalog-media-review-slot';
