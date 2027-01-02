@@ -101,6 +101,13 @@ jest.mock('../../utils/logger', () => {
   return { child: log, forModule: log };
 });
 
+const mockDestinationRead = jest.fn();
+const mockDestinationDecide = jest.fn();
+jest.mock('../../services/product-destination-service', () => ({
+  read: (...args) => mockDestinationRead(...args),
+  decide: (...args) => mockDestinationDecide(...args),
+}));
+
 const express = require('express');
 const request = require('supertest');
 const router = require('../../routes/admin-catalog-workspace');
@@ -400,4 +407,19 @@ test('ajout média exige les deux grants explicites',async()=>{
  mockWriteGrant=true;mockSourcingAllowed=false;
  expect((await request(app()).get('/api/admin/workspaces/catalog?write_authority=media')).body).toEqual({can_write:false});
  mockSourcingAllowed=true;expect((await request(app()).get('/api/admin/workspaces/catalog?write_authority=media')).body).toEqual({can_write:true});
+});
+
+test('Livraison France : décision Direction, refusée sans autorité Catalogue', async () => {
+  const url = '/api/admin/workspaces/catalog/products/KPR-000001/france';
+  mockDestinationDecide.mockResolvedValue({ enabled: true });
+  await request(app()).post(url).send({ enabled: true }).expect(200);
+  expect(mockDestinationDecide).toHaveBeenCalledWith('KPR-000001', { enabled: true }, expect.anything());
+
+  mockCatalogAllowed = false;
+  mockDestinationDecide.mockClear();
+  await request(app()).post(url).send({ enabled: true }).expect(403);
+  mockCatalogAllowed = true;
+  mockActorRole = 'agent';
+  await request(app()).post(url).send({ enabled: true }).expect(403);
+  expect(mockDestinationDecide).not.toHaveBeenCalled();
 });

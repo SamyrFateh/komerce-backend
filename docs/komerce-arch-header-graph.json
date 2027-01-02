@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 950,
-    "filesWithFullHeaders": 857,
+    "scannedCodeFiles": 951,
+    "filesWithFullHeaders": 858,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 950,
+    "filesWithAnyHeaders": 951,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2687,
-    "edges": 13077,
-    "dbTables": 309,
-    "doctrines": 973,
+    "graphNodes": 2691,
+    "edges": 13089,
+    "dbTables": 310,
+    "doctrines": 975,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 164,
+    "catalog": 165,
     "notification": 23,
     "auth": 15,
     "market-delegation": 55,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 151,
     "entrypoint": 1,
-    "service": 592,
+    "service": 593,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 2,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 138,
     "medium": 171,
-    "high": 532,
+    "high": 533,
     "low": 104,
     "standard": 3,
     "unknown": 2
@@ -6947,7 +6947,8 @@
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
         "services/product-sheet-service.js",
-        "middleware/product-sheet-upload.js"
+        "middleware/product-sheet-upload.js",
+        "services/product-destination-service.js"
       ],
       "usedBy": [
         "bootstrap/api-routes.js"
@@ -35412,6 +35413,56 @@
       "dbWriteViaOverlapWarning": "services/product-admin-service.js: table(s) déclarée(s) à la fois en @db-write direct et @db-write-via -> products"
     },
     {
+      "id": "services/product-destination-service.js",
+      "file": "services/product-destination-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "product-destination-service",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "db_or_transaction_executor",
+        "product_ref",
+        "enabled",
+        "excluded_sku_ids",
+        "server_resolved_actor"
+      ],
+      "outputs": [
+        "product_destination_eligibility"
+      ],
+      "depends": [
+        "db.js"
+      ],
+      "usedBy": [
+        "routes/admin-catalog-workspace.js"
+      ],
+      "dbRead": [
+        "products",
+        "product_skus",
+        "product_destination_eligibility"
+      ],
+      "dbWrite": [
+        "product_destination_eligibility"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller_transaction_preserved"
+      ],
+      "doctrine": [
+        "missing_eligibility_is_disabled",
+        "catalog_stays_unique_exposure_is_projection",
+        "eligibility_is_not_availability"
+      ],
+      "impactAreas": [
+        "catalog",
+        "admin-dashboard"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "services/product-kit-service.js",
       "file": "services/product-kit-service.js",
       "type": "file",
@@ -48609,6 +48660,11 @@
       "table": "pricing_strategy_history"
     },
     {
+      "id": "db:product_destination_eligibility",
+      "type": "db-table",
+      "table": "product_destination_eligibility"
+    },
+    {
       "id": "db:product_kits",
       "type": "db-table",
       "table": "product_kits"
@@ -52782,6 +52838,16 @@
       "id": "doctrine:sourcing_and_audit_global_only",
       "type": "doctrine",
       "doctrine": "sourcing_and_audit_global_only"
+    },
+    {
+      "id": "doctrine:missing_eligibility_is_disabled",
+      "type": "doctrine",
+      "doctrine": "missing_eligibility_is_disabled"
+    },
+    {
+      "id": "doctrine:eligibility_is_not_availability",
+      "type": "doctrine",
+      "doctrine": "eligibility_is_not_availability"
     },
     {
       "id": "doctrine:server_market_visibility",
@@ -66702,6 +66768,12 @@
       "to": "middleware/product-sheet-upload.js",
       "type": "depends",
       "label": "middleware/product-sheet-upload.js"
+    },
+    {
+      "from": "routes/admin-catalog-workspace.js",
+      "to": "services/product-destination-service.js",
+      "type": "depends",
+      "label": "services/product-destination-service.js"
     },
     {
       "from": "bootstrap/api-routes.js",
@@ -115925,6 +115997,72 @@
       "label": "admin-dashboard"
     },
     {
+      "from": "services/product-destination-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "routes/admin-catalog-workspace.js",
+      "to": "services/product-destination-service.js",
+      "type": "uses",
+      "label": "routes/admin-catalog-workspace.js"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "db:product_destination_eligibility",
+      "type": "db-read",
+      "label": "product_destination_eligibility"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "db:product_destination_eligibility",
+      "type": "db-write",
+      "label": "product_destination_eligibility"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "doctrine:missing_eligibility_is_disabled",
+      "type": "doctrine",
+      "label": "missing_eligibility_is_disabled"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "doctrine:catalog_stays_unique_exposure_is_projection",
+      "type": "doctrine",
+      "label": "catalog_stays_unique_exposure_is_projection"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "doctrine:eligibility_is_not_availability",
+      "type": "doctrine",
+      "label": "eligibility_is_not_availability"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "impact:admin-dashboard",
+      "type": "impact",
+      "label": "admin-dashboard"
+    },
+    {
       "from": "services/product-kit-service.js",
       "to": "db.js",
       "type": "depends",
@@ -142309,7 +142447,8 @@
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
         "services/product-sheet-service.js",
-        "middleware/product-sheet-upload.js"
+        "middleware/product-sheet-upload.js",
+        "services/product-destination-service.js"
       ],
       "directUsedBy": [
         "bootstrap/api-routes.js"
@@ -142347,6 +142486,7 @@
         "services/catalog-product-quality-service.js",
         "services/catalog-to-validate.js",
         "services/catalog-workspace.js",
+        "services/product-destination-service.js",
         "services/product-media-storage.js",
         "services/product-sheet-service.js",
         "utils/logger.js"
@@ -172479,6 +172619,51 @@
         "services/product-variant-service.js",
         "services/shared-cart-creation.js",
         "utils/logger.js"
+      ]
+    },
+    "services/product-destination-service.js": {
+      "role": "product-destination-service",
+      "domain": "catalog",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js"
+      ],
+      "directUsedBy": [
+        "routes/admin-catalog-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "products",
+        "product_skus",
+        "product_destination_eligibility"
+      ],
+      "dbWrite": [
+        "product_destination_eligibility"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "missing_eligibility_is_disabled",
+        "catalog_stays_unique_exposure_is_projection",
+        "eligibility_is_not_availability"
+      ],
+      "impactAreas": [
+        "catalog",
+        "admin-dashboard"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:product_destination_eligibility",
+        "db:product_skus",
+        "db:products",
+        "doctrine:catalog_stays_unique_exposure_is_projection",
+        "doctrine:eligibility_is_not_availability",
+        "doctrine:missing_eligibility_is_disabled",
+        "impact:admin-dashboard",
+        "impact:catalog",
+        "routes/admin-catalog-workspace.js"
       ]
     },
     "services/product-kit-service.js": {

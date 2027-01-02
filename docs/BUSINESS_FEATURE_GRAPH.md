@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 831 | 831 | 0 |
+| backend | 36 | 36 | 832 | 832 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 119 | 119 | 0 |
 
@@ -188,15 +188,15 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - scripts: 35
 - services: 104
 - schemas: 5
-- migrations: 34
+- migrations: 37
 - config: 2
 - docs: 19
 - routes: 7
 - boutique: 44
 - dash: 1
 - tests: 226
-- tables owned (lifecycle): 35 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_glossary`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_sheet_revisions`, `catalog_sheet_revision_media`, `product_sheet_drafts`, `product_sheet_draft_files`, `creator_profiles`, `product_kits`, `product_kit_items`, `product_kit_markets`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
-- tables written: 35
+- tables owned (lifecycle): 36 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_glossary`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_sheet_revisions`, `catalog_sheet_revision_media`, `product_sheet_drafts`, `product_sheet_draft_files`, `creator_profiles`, `product_destination_eligibility`, `product_kits`, `product_kit_items`, `product_kit_markets`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
+- tables written: 36
 - interfaces exposed: 57
 - internal APIs: 10
 - dependencies (consumes): 19 — market-delegation, external-provider-contracts, sourcing, notifications, auth-identity, platform-ops, infrastructure, business-rules, economic-engine, customs, market-autonomy, market, sourcing, supplier-connectivity, purchasing, logistics, shared-cart, auth, orders
@@ -960,6 +960,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `product_attributes` | `catalog` | single-writer | catalog | — |
 | `product_content_profile` | `catalog` | single-writer | catalog | — |
 | `product_content_sections` | `catalog` | single-writer | catalog | — |
+| `product_destination_eligibility` | `catalog` | declared-table-owner | catalog | — |
 | `product_kit_items` | `catalog` | declared-table-owner | catalog | — |
 | `product_kit_markets` | `catalog` | declared-table-owner | catalog | — |
 | `product_kits` | `catalog` | declared-table-owner | catalog | — |
@@ -2836,7 +2837,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2945 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2947 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 236 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2885,7 +2886,7 @@ Meta Graph monté : oui.
 | catalog | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | economic-engine | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | catalog | external-provider-contracts | static-code | 5 | **DECLARED_AND_OBSERVED** |
-| catalog | infrastructure | static-code | 126 | **DECLARED_AND_OBSERVED** |
+| catalog | infrastructure | static-code | 127 | **DECLARED_AND_OBSERVED** |
 | catalog | logistics | static-code, interface | 12 | **DECLARED_AND_OBSERVED** |
 | catalog | market | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | catalog | market-autonomy | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |

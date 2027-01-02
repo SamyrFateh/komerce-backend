@@ -6,11 +6,11 @@
  * @criticality   high
  * @inputs        authenticated_central_admin, catalog_action_payload
  * @outputs       catalog_workspace_projection, catalog_mutation_result
- * @depends       middleware/auth.js, middleware/require-catalog-global-authority.js, middleware/require-sourcing-global-authority.js, middleware/upload.js, services/product-media-storage.js, services/catalog-workspace.js, services/catalog-product-quality-service.js, services/catalog-to-validate.js, services/product-sheet-service.js, middleware/product-sheet-upload.js
+ * @depends       middleware/auth.js, middleware/require-catalog-global-authority.js, middleware/require-sourcing-global-authority.js, middleware/upload.js, services/product-media-storage.js, services/catalog-workspace.js, services/catalog-product-quality-service.js, services/catalog-to-validate.js, services/product-sheet-service.js, middleware/product-sheet-upload.js, services/product-destination-service.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       catalog_global_access_grants
  * @db-write      none
- * @db-write-via  services/catalog-workspace.js
+ * @db-write-via  services/catalog-workspace.js, services/product-destination-service.js
  * @db-txn        delegated_to_catalog_domain_services
  * @doctrine      catalog_global_authority_explicit, workspace_acts_dashboard_observes, global_catalog_not_market_scoped
  * @impact-areas  admin-dashboard, catalog, authorization
@@ -34,6 +34,7 @@ const productSheet = require('../services/product-sheet-service');
 const sheetUpload = require('../middleware/product-sheet-upload');
 const sheetVideo = require('../middleware/product-video-upload');
 const productMediaStorage = require('../services/product-media-storage');
+const destinations = require('../services/product-destination-service');
 
 const router = express.Router();
 const guard = [authenticate, requireRole(['admin']), requireCatalogGlobalAuthority];
@@ -188,6 +189,16 @@ router.post('/products/:productRef/deactivate', async (req, res, next) => {
   try {
     res.json({ ok: true, action: 'product_deactivated', result: await workspace.deactivateProduct(req.params.productRef) });
   } catch (err) { sendError(err, res, next); }
+});
+
+// « Livraison France » : décision de la Direction, distincte de l'exposition marché.
+router.get('/products/:productRef/france', async (req, res, next) => {
+  try { res.json(await destinations.read(req.params.productRef)); }
+  catch (err) { sendError(err, res, next); }
+});
+router.post('/products/:productRef/france', async (req, res, next) => {
+  try { res.json(await destinations.decide(req.params.productRef, req.body, req.user.id)); }
+  catch (err) { sendError(err, res, next); }
 });
 
 // Separate authority: correct an ACTIVE handed-off product editorially.

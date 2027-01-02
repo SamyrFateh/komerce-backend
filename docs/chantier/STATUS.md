@@ -20,6 +20,13 @@
 **Prouvé :** PostgreSQL réel ; parcours relais, Direction, Hub dans Chromium sur le vrai serveur local. **Non prouvé :** site de recette, compte responsable de marché à l'écran.
 **Lot suivant :** accusés WhatsApp. AuthKey les envoie déjà à `GET /webhook/authkey-whatsapp` (statut, Log ID), qui les journalise sans les garder.
 
+## Livraison France depuis le Hub de Dubaï — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/livraison-france-lot1`, migration 537. Statut : lot 1 (autorisation), aucune vente.**
+**Décidé par le propriétaire :** produits du Hub de Dubaï seulement, choisis au Catalogue ; le client choisit Comores ou France si éligible ; le prix change avec le rail et part de Dubaï.
+**Lot 1 :** interrupteur « Livraison France » sur la fiche produit et au Catalogue, variantes excluables, éteint par défaut. Prix Comores et commandes inchangés.
+**Suite :** colonne et sélection multiple au Catalogue ; tarif Dubaï → France (attendu du propriétaire), puis destination et devis. Pas de vente avant preuve de livraison et SAV France.
+
 ## Profil « Créateur » et ses ventes — 02/01/2027 (Claude)
 
 **Responsable : Claude. Statut : doctrine arrêtée après revue GPT (#5427), un point ouvert, lot 1 en cours. Périmètre : brouillons de fiche, profil créateur.**

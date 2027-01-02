@@ -1373,3 +1373,9 @@ Accusés de réception WhatsApp (`notification_log`) : `receipt_status` (deliver
 ### Profils Créateur (intended_migration_schema)
 
 `creator_profiles` rattache un compte existant à un seul marché (attribué par, le, révocation). Aucune autorité ni rémunération.
+
+<!-- schema-pending: product_destination_eligibility (migration 537) -->
+| Objet | Rôle |
+|---|---|
+| `product_destination_eligibility` | « Livraison France » : autorisation d'un produit par destination (`FR`), variantes exclues, auteur et date. Aucune ligne = non autorisé. Ni prix ni vente. |
+<!-- /schema-pending -->
