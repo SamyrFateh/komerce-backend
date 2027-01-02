@@ -1,0 +1,37 @@
+name: Purchasing - staging supplier census (read only)
+
+# Autorisé par le propriétaire (02/01/2027, #5427) : recensement en lecture seule avant la règle
+# « pas de vente sans vrai fournisseur ». Le script ouvre une transaction READ ONLY.
+on:
+  push:
+    branches: [claude/recensement-staging]
+    paths: ['.github/workflows/supplier-link-staging-census.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  census:
+    name: Read-only supplier census
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Count sales without a real supplier
+        run: |
+          node scripts/recette/audit-sku-supplier-link.js --json > census.json
+          node -e '
+            const r = require("./census.json");
+            const say = (title, value) => console.log("::notice title=" + title + "::" + JSON.stringify(value));
+            say("counts", r.counts);
+            const rows = r.without_real_supplier.map(x => [x.effect, x.source, x.product_name, x.supplier_sku].join(" | "));
+            for (let i = 0; i < Math.min(rows.length, 200); i += 40) say("units-" + (i / 40 + 1), rows.slice(i, i + 40));
+            say("paid-without-line", r.paid_import_without_purchase_line.map(x => x.order_ref));
+          '
