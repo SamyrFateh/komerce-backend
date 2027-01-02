@@ -3460,7 +3460,7 @@
             ]
           },
           "migrations": {
-            "count": 34,
+            "count": 38,
             "files": [
               {
                 "declared": "migrations/098_catalog_refinery_foundation.sql",
@@ -3628,9 +3628,29 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "migrations/537_creator_supplier_qualifications.sql",
+                "resolvedPath": "migrations/537_creator_supplier_qualifications.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "services/creator-profile-service.js",
                 "resolvedPath": "services/creator-profile-service.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/creator-qualification-service.js",
+                "resolvedPath": "services/creator-qualification-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "tests/unit/creator-qualification-route.test.js",
+                "resolvedPath": "tests/unit/creator-qualification-route.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/creator-qualification.test.js",
+                "resolvedPath": "tests/unit/creator-qualification.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
@@ -5565,7 +5585,7 @@
             ]
           }
         },
-        "totalFiles": 568,
+        "totalFiles": 572,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,
@@ -5900,6 +5920,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "creator_supplier_qualifications",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_attributes",
             "resolution": "single-writer"
           },
@@ -6073,6 +6097,12 @@
           },
           {
             "table": "creator_profiles",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "creator_supplier_qualifications",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"
@@ -6294,6 +6324,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "creator_supplier_qualifications",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_attributes",
             "resolution": "single-writer"
           },
@@ -6467,6 +6501,12 @@
           },
           {
             "table": "creator_profiles",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "creator_supplier_qualifications",
             "mode": "RW",
             "lifecycleOwner": "catalog",
             "ownershipStatus": "owner"

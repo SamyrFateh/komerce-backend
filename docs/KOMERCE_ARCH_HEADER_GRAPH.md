@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 950
-- Files with full headers: 857
+- Scanned code files: 951
+- Files with full headers: 858
 - Files with lite headers: 93
-- Files with any headers: 950
+- Files with any headers: 951
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2687
-- Edges: 13077
-- DB tables: 309
-- Doctrines: 973
+- Graph nodes: 2691
+- Edges: 13095
+- DB tables: 310
+- Doctrines: 975
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 116
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 26
 - business-rules: 1
-- catalog: 164
+- catalog: 165
 - checkout: 4
 - customs: 8
 - dashboard: 36
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 151
 - route-manifest: 1
 - schema: 1
-- service: 592
+- service: 593
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -480,6 +480,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/cost-component-admin-service.js — economic-engine-cost-component-admin-service (economic-engine, high, full)
 - services/cost-component-market-service.js — economic-engine-market-cost-component-service (economic-engine, high, full)
 - services/creator-profile-service.js — creator-profile-service (catalog, high, full)
+- services/creator-qualification-service.js — creator-qualification-service (catalog, high, full)
 - services/credential-action-store.js — credential-action-token-persistence (auth-identity, high, full)
 - services/credential-invitation-email.js — credential-invitation-delivery (auth-identity, high, full)
 - services/credential-link-token.js — credential-link-crypto (auth-identity, high, full)
@@ -994,6 +995,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/cost-component-market-service.js -> cost_component_market_overrides
 - WRITE services/cost-component-admin-service.js -> cost_components
 - WRITE services/creator-profile-service.js -> creator_profiles
+- WRITE services/creator-qualification-service.js -> creator_supplier_qualifications
 - WRITE services/credential-action-store.js -> credential_action_tokens
 - WRITE routes/admin-customs-categories.js -> customs_categories
 - WRITE routes/orders/status.js -> customs_history
@@ -1013,7 +1015,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-cost-reference-service.js -> economic_cost_centers
 - WRITE services/economic-cost-commitment-service.js -> economic_cost_commitment_movements
 - WRITE services/economic-cost-commitment-service.js -> economic_cost_commitments
-- WRITE services/economic-cost-reference-service.js -> economic_cost_families
 
 ## DB Write-Via Edges (délégation déclarée)
 

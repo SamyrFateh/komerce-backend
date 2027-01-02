@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2027-01-02T14:29:55.567Z",
+  "generatedAt": "2027-01-02T15:50:19.585Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1163,
-    "protected": 1105,
+    "total": 1165,
+    "protected": 1107,
     "public": 58,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -5806,6 +5806,16 @@
     },
     {
       "key": "GET /api/market-delegation/markets/{marketCode}/cost-statement",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/creator-qualifications/{id}/revoke",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/creator-qualifications/activate",
       "level": "PROTECTED",
       "roles": []
     },

@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 950,
-    "filesWithFullHeaders": 857,
+    "scannedCodeFiles": 951,
+    "filesWithFullHeaders": 858,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 950,
+    "filesWithAnyHeaders": 951,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2687,
-    "edges": 13077,
-    "dbTables": 309,
-    "doctrines": 973,
+    "graphNodes": 2691,
+    "edges": 13095,
+    "dbTables": 310,
+    "doctrines": 975,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 164,
+    "catalog": 165,
     "notification": 23,
     "auth": 15,
     "market-delegation": 55,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 151,
     "entrypoint": 1,
-    "service": 592,
+    "service": 593,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 2,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 138,
     "medium": 171,
-    "high": 532,
+    "high": 533,
     "low": 104,
     "standard": 3,
     "unknown": 2
@@ -12018,6 +12018,8 @@
         "market supplier read models and audited mutations"
       ],
       "depends": [
+        "services/creator-qualification-service.js",
+        "utils/logger.js",
         "db.js",
         "middleware/auth.js",
         "services/market-supplier-service.js",
@@ -19815,7 +19817,8 @@
       "dbRead": [
         "creator_profiles",
         "markets",
-        "users"
+        "users",
+        "creator_supplier_qualifications"
       ],
       "dbWrite": [
         "creator_profiles"
@@ -19831,6 +19834,60 @@
       "impactAreas": [
         "catalog",
         "admin-dashboard"
+      ],
+      "version": "2027-01"
+    },
+    {
+      "id": "services/creator-qualification-service.js",
+      "file": "services/creator-qualification-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "creator-qualification-service",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "actor_marche_resolu_serveur",
+        "draft_id",
+        "supplier_id",
+        "product_ref",
+        "motif"
+      ],
+      "outputs": [
+        "qualification_row"
+      ],
+      "depends": [
+        "db.js",
+        "services/market-supplier-service.js"
+      ],
+      "usedBy": [
+        "routes/market-delegation-supplier.js"
+      ],
+      "dbRead": [
+        "creator_supplier_qualifications",
+        "creator_profiles",
+        "product_sheet_drafts",
+        "suppliers",
+        "products"
+      ],
+      "dbWrite": [
+        "creator_supplier_qualifications"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "une transaction à l'activation"
+      ],
+      "doctrine": [
+        "market_authority_only",
+        "activation_requires_native_approval",
+        "revoke_not_delete",
+        "fail_closed"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
       ],
       "version": "2027-01"
     },
@@ -48254,6 +48311,16 @@
       "table": "creator_profiles"
     },
     {
+      "id": "db:creator_supplier_qualifications",
+      "type": "db-table",
+      "table": "creator_supplier_qualifications"
+    },
+    {
+      "id": "db:product_sheet_drafts",
+      "type": "db-table",
+      "table": "product_sheet_drafts"
+    },
+    {
       "id": "db:customs_effective_rates",
       "type": "db-table",
       "table": "customs_effective_rates"
@@ -48622,11 +48689,6 @@
       "id": "db:product_kit_markets",
       "type": "db-table",
       "table": "product_kit_markets"
-    },
-    {
-      "id": "db:product_sheet_drafts",
-      "type": "db-table",
-      "table": "product_sheet_drafts"
     },
     {
       "id": "db:product_sheet_draft_files",
@@ -50852,6 +50914,16 @@
       "id": "doctrine:revoke_not_delete",
       "type": "doctrine",
       "doctrine": "revoke_not_delete"
+    },
+    {
+      "id": "doctrine:market_authority_only",
+      "type": "doctrine",
+      "doctrine": "market_authority_only"
+    },
+    {
+      "id": "doctrine:activation_requires_native_approval",
+      "type": "doctrine",
+      "doctrine": "activation_requires_native_approval"
     },
     {
       "id": "doctrine:credential_secret_never_persisted_in_cleartext",
@@ -74976,6 +75048,18 @@
     },
     {
       "from": "routes/market-delegation-supplier.js",
+      "to": "services/creator-qualification-service.js",
+      "type": "depends",
+      "label": "services/creator-qualification-service.js"
+    },
+    {
+      "from": "routes/market-delegation-supplier.js",
+      "to": "utils/logger.js",
+      "type": "depends",
+      "label": "utils/logger.js"
+    },
+    {
+      "from": "routes/market-delegation-supplier.js",
       "to": "db.js",
       "type": "depends",
       "label": "db.js"
@@ -88108,6 +88192,12 @@
     },
     {
       "from": "services/creator-profile-service.js",
+      "to": "db:creator_supplier_qualifications",
+      "type": "db-read",
+      "label": "creator_supplier_qualifications"
+    },
+    {
+      "from": "services/creator-profile-service.js",
       "to": "db:creator_profiles",
       "type": "db-write",
       "label": "creator_profiles"
@@ -88135,6 +88225,96 @@
       "to": "impact:admin-dashboard",
       "type": "impact",
       "label": "admin-dashboard"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "services/market-supplier-service.js",
+      "type": "depends",
+      "label": "services/market-supplier-service.js"
+    },
+    {
+      "from": "routes/market-delegation-supplier.js",
+      "to": "services/creator-qualification-service.js",
+      "type": "uses",
+      "label": "routes/market-delegation-supplier.js"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "db:creator_supplier_qualifications",
+      "type": "db-read",
+      "label": "creator_supplier_qualifications"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "db:creator_profiles",
+      "type": "db-read",
+      "label": "creator_profiles"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "db:product_sheet_drafts",
+      "type": "db-read",
+      "label": "product_sheet_drafts"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "db:creator_supplier_qualifications",
+      "type": "db-write",
+      "label": "creator_supplier_qualifications"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "doctrine:market_authority_only",
+      "type": "doctrine",
+      "label": "market_authority_only"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "doctrine:activation_requires_native_approval",
+      "type": "doctrine",
+      "label": "activation_requires_native_approval"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "doctrine:revoke_not_delete",
+      "type": "doctrine",
+      "label": "revoke_not_delete"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "doctrine:fail_closed",
+      "type": "doctrine",
+      "label": "fail_closed"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/creator-qualification-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
     },
     {
       "from": "services/credential-action-store.js",
@@ -147621,6 +147801,8 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/creator-qualification-service.js",
+        "utils/logger.js",
         "db.js",
         "middleware/auth.js",
         "services/market-supplier-service.js",
@@ -147653,8 +147835,10 @@
         "middleware/auth.js",
         "middleware/product-sheet-upload.js",
         "public/dashboards/v44/bridge/suppliers-cockpit.js",
+        "services/creator-qualification-service.js",
         "services/market-supplier-service.js",
-        "services/product-sheet-service.js"
+        "services/product-sheet-service.js",
+        "utils/logger.js"
       ]
     },
     "routes/market-delegation-team.js": {
@@ -155844,7 +156028,8 @@
       "dbRead": [
         "creator_profiles",
         "markets",
-        "users"
+        "users",
+        "creator_supplier_qualifications"
       ],
       "dbWrite": [
         "creator_profiles"
@@ -155860,6 +156045,7 @@
       ],
       "mustCheck": [
         "db:creator_profiles",
+        "db:creator_supplier_qualifications",
         "db:markets",
         "db:users",
         "doctrine:explicit_attachment_grants_no_authority",
@@ -155867,6 +156053,59 @@
         "impact:admin-dashboard",
         "impact:catalog",
         "routes/admin/users.js"
+      ]
+    },
+    "services/creator-qualification-service.js": {
+      "role": "creator-qualification-service",
+      "domain": "catalog",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/market-supplier-service.js"
+      ],
+      "directUsedBy": [
+        "routes/market-delegation-supplier.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "creator_supplier_qualifications",
+        "creator_profiles",
+        "product_sheet_drafts",
+        "suppliers",
+        "products"
+      ],
+      "dbWrite": [
+        "creator_supplier_qualifications"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "market_authority_only",
+        "activation_requires_native_approval",
+        "revoke_not_delete",
+        "fail_closed"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:creator_profiles",
+        "db:creator_supplier_qualifications",
+        "db:product_sheet_drafts",
+        "db:products",
+        "db:suppliers",
+        "doctrine:activation_requires_native_approval",
+        "doctrine:fail_closed",
+        "doctrine:market_authority_only",
+        "doctrine:revoke_not_delete",
+        "impact:catalog",
+        "impact:market-delegation",
+        "routes/market-delegation-supplier.js",
+        "services/market-supplier-service.js"
       ]
     },
     "services/credential-action-store.js": {
@@ -166472,6 +166711,7 @@
         "impact:sourcing",
         "routes/admin/system.js",
         "routes/market-delegation-supplier.js",
+        "services/creator-qualification-service.js",
         "services/market-central-authority.js",
         "services/market-delegation-service.js",
         "services/market-delegation-team-service.js",
@@ -183786,6 +184026,7 @@
         "routes/loyalty.js",
         "routes/market-delegation-client.js",
         "routes/market-delegation-market-config.js",
+        "routes/market-delegation-supplier.js",
         "routes/meta-whatsapp.js",
         "routes/ops-api.js",
         "routes/order-api-v2.js",
