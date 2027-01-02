@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T16:27:56.902Z",
+  "generatedAt": "2027-01-02T16:29:00.103Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
@@ -7,9 +7,9 @@
     "apiEdgesTraced": 406,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
-    "unprovenContracts": 107,
-    "notFoundContracts": 1,
-    "notFoundDynamic": 24,
+    "unprovenContracts": 109,
+    "notFoundContracts": 0,
+    "notFoundDynamic": 23,
     "unresolvedFetches": 47,
     "legacyDependencies": 0,
     "clientMarketAuthoritySuspects": 0,
@@ -425,18 +425,18 @@
     {
       "module": "catalog-france.js",
       "rawUrl": "/api/admin/workspaces/catalog/products/${param}/france",
-      "httpMethod": "GET*",
+      "httpMethod": "GET",
       "normalized": "/api/admin/workspaces/catalog/products/{param}/france",
-      "matchedRoute": null,
-      "contractStatus": "NOT_FOUND_DYNAMIC"
+      "matchedRoute": "/api/admin/workspaces/catalog/products/{productRef}/france",
+      "contractStatus": "UNKNOWN"
     },
     {
       "module": "catalog-france.js",
       "rawUrl": "/api/admin/workspaces/catalog/france",
       "httpMethod": "POST",
       "normalized": "/api/admin/workspaces/catalog/france",
-      "matchedRoute": null,
-      "contractStatus": "NOT_FOUND"
+      "matchedRoute": "/api/admin/workspaces/catalog/france",
+      "contractStatus": "UNKNOWN"
     },
     {
       "module": "catalog-workspace.js",
@@ -5307,6 +5307,7 @@
       "DELETE /api/market-delegation/markets/{marketCode}/team/{membershipId}",
       "GET /api/admin/costing/local-stock/receipt-lots",
       "GET /api/admin/market-settlements/markets/{marketCode}/hub-invoices",
+      "GET /api/admin/workspaces/catalog/products/{productRef}/france",
       "GET /api/admin/workspaces/catalog/products/{productRef}/quality",
       "GET /api/admin/workspaces/pricing/market/{marketCode}/commercial-prices",
       "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price/activation-preview",
@@ -5355,6 +5356,7 @@
       "POST /api/admin/finance-config/fx-observations/{id}/approve",
       "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices/{invoiceId}/payment",
       "POST /api/admin/workspaces/catalog/approval/{productRef}/prepare-hub-default-sku",
+      "POST /api/admin/workspaces/catalog/france",
       "POST /api/admin/workspaces/catalog/products/{productRef}/classify",
       "POST /api/admin/workspaces/catalog/products/{productRef}/media",
       "POST /api/admin/workspaces/catalog/products/{productRef}/quality/{action}",
@@ -5411,14 +5413,11 @@
       "PUT /api/markets/{code}/features/client-proposals",
       "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure"
     ],
-    "notFoundContracts": [
-      "POST /api/admin/workspaces/catalog/france (catalog-france.js)"
-    ],
+    "notFoundContracts": [],
     "notFoundDynamic": [
       "GET* /api/admin/entities/orders/{param}{param} (order-360.js)",
       "GET* /api/admin/workspaces/accounting/market/{param}/journal/{param}${suffix ?  (finance-journal-workspace.js)",
       "GET* /api/admin/workspaces/accounting/market/{param}{param}{param} (finance-accounting-workspace.js)",
-      "GET* /api/admin/workspaces/catalog/products/{param}/france (catalog-france.js)",
       "GET* /api/admin/workspaces/operations/market/{param}{param} (operations-workspace.js)",
       "GET* /api/admin/workspaces/pricing/market/{param}/strategy (pricing-workspace.js)",
       "GET* /api/admin/workspaces/pricing/market/{param}{param} (pricing-workspace.js)",

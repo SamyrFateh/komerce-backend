@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T16:27:57.770Z",
+  "generatedAt": "2027-01-02T16:29:00.851Z",
   "sources": {
     "backend": {
       "nodes": 2691
@@ -14,11 +14,11 @@
       "canonicalEdges": 406
     },
     "contract": {
-      "endpoints": 1055
+      "endpoints": 1059
     }
   },
   "summary": {
-    "endpointsConsumed": 220,
+    "endpointsConsumed": 222,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -1987,6 +1987,46 @@
         "membership_capabilities",
         "assignment_capability_ceiling",
         "dashboard_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/products/{id}/france": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-france.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js",
+        "services/catalog-to-validate.js",
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
+      ]
+    },
+    "/api/admin/workspaces/catalog/france": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/catalog-france.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-catalog-workspace.js",
+      "services": [
+        "services/product-media-storage.js",
+        "services/catalog-workspace.js",
+        "services/catalog-product-quality-service.js",
+        "services/catalog-to-validate.js",
+        "services/product-sheet-service.js",
+        "services/product-destination-service.js"
+      ],
+      "tables": [
+        "catalog_global_access_grants"
       ]
     },
     "/api/admin/workspaces/catalog/approval/{id}/prepare-fr": {
@@ -6049,6 +6089,7 @@
       ],
       "boutique": [],
       "dashboards": [
+        "canonical/js/catalog-france.js",
         "canonical/js/catalog-workspace.js"
       ]
     },
