@@ -1044,6 +1044,22 @@ END $$;
 
 
 --
+-- Name: client_request_proposal_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.client_request_proposal_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.status <> 'sent'
+     OR (to_jsonb(NEW) - 'status' - 'decided_by' - 'decided_at') <> (to_jsonb(OLD) - 'status' - 'decided_by' - 'decided_at') THEN
+    RAISE EXCEPTION 'CLIENT_REQUEST_PROPOSAL_IMMUTABLE' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: collective_set_updated_at(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6845,6 +6861,39 @@ CREATE TABLE public.client_request_consultations (
 
 
 --
+-- Name: client_request_proposals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.client_request_proposals (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    request_id uuid NOT NULL,
+    consultation_id uuid NOT NULL,
+    version integer NOT NULL,
+    status text DEFAULT 'sent'::text NOT NULL,
+    label text NOT NULL,
+    amount numeric(14,2) NOT NULL,
+    currency text NOT NULL,
+    delay_days integer NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    economics jsonb NOT NULL,
+    risk_acknowledged boolean DEFAULT false NOT NULL,
+    safety_professional text,
+    sent_by uuid NOT NULL,
+    sent_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    CONSTRAINT client_request_proposals_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT client_request_proposals_check CHECK ((((status = 'sent'::text) = (decided_at IS NULL)) AND ((status = 'sent'::text) = (decided_by IS NULL)))),
+    CONSTRAINT client_request_proposals_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT client_request_proposals_delay_days_check CHECK (((delay_days >= 1) AND (delay_days <= 365))),
+    CONSTRAINT client_request_proposals_label_check CHECK (((char_length(label) >= 1) AND (char_length(label) <= 300))),
+    CONSTRAINT client_request_proposals_safety_professional_check CHECK (((char_length(safety_professional) >= 2) AND (char_length(safety_professional) <= 200))),
+    CONSTRAINT client_request_proposals_status_check CHECK ((status = ANY (ARRAY['sent'::text, 'accepted'::text, 'declined'::text, 'withdrawn'::text]))),
+    CONSTRAINT client_request_proposals_version_check CHECK ((version > 0))
+);
+
+
+--
 -- Name: client_requests; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10386,6 +10435,20 @@ CREATE TABLE public.market_eco_step_validations (
 --
 
 COMMENT ON TABLE public.market_eco_step_validations IS 'Market-lead validations of ECO.03-ECO.07 with the server observations at record time. Never rewritten; the policy attestations (ECO.08) remain a separate, later approval.';
+
+
+--
+-- Name: market_feature_switches; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.market_feature_switches (
+    market_id uuid NOT NULL,
+    feature text NOT NULL,
+    enabled boolean NOT NULL,
+    updated_by uuid NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT market_feature_switches_feature_check CHECK ((feature ~ '^[a-z_]{3,60}$'::text))
+);
 
 
 --
@@ -17351,6 +17414,22 @@ ALTER TABLE ONLY public.client_request_consultations
 
 
 --
+-- Name: client_request_proposals client_request_proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_proposals
+    ADD CONSTRAINT client_request_proposals_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: client_request_proposals client_request_proposals_request_id_version_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_proposals
+    ADD CONSTRAINT client_request_proposals_request_id_version_key UNIQUE (request_id, version);
+
+
+--
 -- Name: client_requests client_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18516,6 +18595,14 @@ ALTER TABLE ONLY public.market_delivery_attestations
 
 ALTER TABLE ONLY public.market_eco_step_validations
     ADD CONSTRAINT market_eco_step_validations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: market_feature_switches market_feature_switches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_feature_switches
+    ADD CONSTRAINT market_feature_switches_pkey PRIMARY KEY (market_id, feature);
 
 
 --
@@ -20375,6 +20462,13 @@ CREATE UNIQUE INDEX catalog_sheet_revisions_one_draft ON public.catalog_sheet_re
 --
 
 CREATE INDEX client_request_consultations_request_idx ON public.client_request_consultations USING btree (request_id, sent_at DESC, id);
+
+
+--
+-- Name: client_request_proposals_open_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX client_request_proposals_open_idx ON public.client_request_proposals USING btree (request_id) WHERE (status = 'sent'::text);
 
 
 --
@@ -25425,6 +25519,13 @@ CREATE TRIGGER trg_client_request_consultation_guard BEFORE UPDATE ON public.cli
 
 
 --
+-- Name: client_request_proposals trg_client_request_proposal_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_client_request_proposal_guard BEFORE UPDATE ON public.client_request_proposals FOR EACH ROW EXECUTE FUNCTION public.client_request_proposal_guard();
+
+
+--
 -- Name: refunds trg_completed_cash_refund_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -27105,6 +27206,38 @@ ALTER TABLE ONLY public.client_request_consultations
 
 ALTER TABLE ONLY public.client_request_consultations
     ADD CONSTRAINT client_request_consultations_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_proposals client_request_proposals_consultation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_proposals
+    ADD CONSTRAINT client_request_proposals_consultation_id_fkey FOREIGN KEY (consultation_id) REFERENCES public.client_request_consultations(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_proposals client_request_proposals_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_proposals
+    ADD CONSTRAINT client_request_proposals_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_proposals client_request_proposals_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_proposals
+    ADD CONSTRAINT client_request_proposals_request_id_fkey FOREIGN KEY (request_id) REFERENCES public.client_requests(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: client_request_proposals client_request_proposals_sent_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.client_request_proposals
+    ADD CONSTRAINT client_request_proposals_sent_by_fkey FOREIGN KEY (sent_by) REFERENCES public.users(id) ON DELETE RESTRICT;
 
 
 --
@@ -29281,6 +29414,22 @@ ALTER TABLE ONLY public.market_eco_step_validations
 
 ALTER TABLE ONLY public.market_eco_step_validations
     ADD CONSTRAINT market_eco_step_validations_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: market_feature_switches market_feature_switches_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_feature_switches
+    ADD CONSTRAINT market_feature_switches_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE CASCADE;
+
+
+--
+-- Name: market_feature_switches market_feature_switches_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_feature_switches
+    ADD CONSTRAINT market_feature_switches_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE RESTRICT;
 
 
 --
