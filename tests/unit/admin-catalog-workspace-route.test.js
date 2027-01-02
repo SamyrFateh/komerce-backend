@@ -106,6 +106,7 @@ const mockDestinationDecide = jest.fn();
 jest.mock('../../services/product-destination-service', () => ({
   read: (...args) => mockDestinationRead(...args),
   decide: (...args) => mockDestinationDecide(...args),
+  decideMany: (...args) => mockDestinationDecide(...args),
 }));
 
 const express = require('express');
@@ -422,4 +423,13 @@ test('Livraison France : décision Direction, refusée sans autorité Catalogue'
   mockActorRole = 'agent';
   await request(app()).post(url).send({ enabled: true }).expect(403);
   expect(mockDestinationDecide).not.toHaveBeenCalled();
+});
+
+test('Livraison France : décision groupée fermée sans autorité Catalogue', async () => {
+  const url = '/api/admin/workspaces/catalog/france';
+  mockDestinationDecide.mockResolvedValue({ updated: ['KPR-000001'], refused: [] });
+  await request(app()).post(url).send({ enabled: true, product_refs: ['KPR-000001'] }).expect(200);
+  mockCatalogAllowed = false;
+  await request(app()).post(url).send({ enabled: true, product_refs: ['KPR-000001'] }).expect(403);
+  expect(mockDestinationDecide).toHaveBeenCalledTimes(1);
 });

@@ -362,3 +362,15 @@ test('filtre À arbitrer : compteur global indépendant de la pagination et des 
   expect(pageQuery).toContain('WHERE requires_arbitration IS TRUE');
   expect(q.query.mock.calls[1][1]).toEqual([2,1]);
 });
+
+test('filtre Livraison France : autorisé, retiré et pas encore étudié restent distincts', async () => {
+  const sqlFor = async france => {
+    const q = { query: jest.fn(async () => ({ rows: [] })) };
+    await listUnified({ france }, q);
+    return q.query.mock.calls[1][0];
+  };
+  expect(await sqlFor('enabled')).toContain('fe.enabled IS TRUE)');
+  expect(await sqlFor('refused')).toContain('fe.enabled IS FALSE)');
+  expect(await sqlFor('undecided')).toContain("record_kind='product' AND NOT EXISTS");
+  expect(await sqlFor("x' OR 1=1")).not.toContain('1=1');
+});
