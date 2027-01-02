@@ -9,7 +9,7 @@
 
 **Responsable : Claude. Statut : doctrine arrêtée après revue GPT (#5427), un point ouvert, aucun code. Périmètre : ce registre seul.**
 **Validé par le propriétaire :**
-- Créateurs et créateurs extérieurs : leurs fiches, leurs fournisseurs autorisés et leurs ventes seulement ; fiche canonique et Atelier existants ; circuit de commande inchangé.
+- Créateurs extérieurs : leurs fiches, leurs fournisseurs autorisés et leurs ventes seulement ; fiche canonique et Atelier existants ; circuit de commande inchangé.
 - Visa au premier produit de chaque nouveau fournisseur (Direction pour le Hub, responsable de marché pour le local), puis publication directe, pour ce profil seulement.
 - Une seule vue « Mes ventes » : gain par ligne, totaux dérivés (en attente, à verser, payé) ; aucune donnée client.
 - Gain : pourcentage selon accord, prix de vente hors transport et douane. Une promo financée par Komerce ne le diminue pas.
