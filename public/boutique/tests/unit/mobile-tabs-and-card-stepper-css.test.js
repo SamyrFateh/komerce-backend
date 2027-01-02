@@ -41,3 +41,8 @@ test('téléphone : la flèche de retour est dessinée et bien visible', () => {
   expect(html).toMatch(/id="k-secondary-home-btn" aria-label="Retour à la boutique"><span aria-hidden="true"><svg/);
   expect(cart).toMatch(/\.k-secondary-back span \{ width: 36px; height: 36px;[^}]*background: var\(--sand-dark\)/);
 });
+
+test('téléphone, Favoris : photo carrée qui remplit la carte, grille alignée sur le texte', () => {
+  expect(cart).toMatch(/\.k-fav-content #k-fav-grid \{ padding-inline: 0; \}/);
+  expect(cart).toMatch(/#k-fav-grid \.k-card-img-wrap \{ aspect-ratio: 1; max-height: none;/);
+});
