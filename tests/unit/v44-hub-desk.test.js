@@ -3,7 +3,7 @@
  * @test-requires none
  */
 'use strict';
-const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE } = require('../../public/dashboards/v44/bridge/hub-desk.js');
+const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE, poStep, orderStep, late, relanceMessage } = require('../../public/dashboards/v44/bridge/hub-desk.js');
 const now = Date.parse('2026-12-30T12:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
 const po = more => ({ id: 'a1b2c3d4-0000', market: 'KM', supplier: 'Deira', status: 'draft', created_at: ago(5), expected: 2, received: 0, anomalies: 0, ...more });
 
@@ -56,4 +56,29 @@ test('un chiffre d’onglet dit ce qu’il compte', () => {
 });
 test('chaque onglet dit ce qu’on y fait', () => {
   expect(Object.keys(PURPOSE)).toEqual(['faire', 'achats', 'suivi', 'histo']);
+});
+test('le bandeau dit où en est l’achat', () => {
+  expect(poStep({ status: 'draft' })).toBe(0);
+  expect(poStep({ status: 'notified', sent_at: '2027-01-02' })).toBe(1);
+  expect(poStep({ status: 'confirmed', payment_decision: {}, expected: 1 })).toBe(3);
+  expect(poStep({ status: 'cancelled' })).toBeNull();
+});
+test('le bandeau dit qui agit sur une commande', () => {
+  expect(orderStep({ current_phase: 'Réception Hub', next_action: 'Attendre le fournisseur', current_expected: 'Attendre 1 article' }))
+    .toMatchObject({ index: 1, who: 'le fournisseur' });
+  expect(orderStep({ current_phase: 'Achats', current_status: 'PO brouillon' })).toMatchObject({ index: 0, who: 'vous' });
+  expect(orderStep({ current_phase: 'Achats', next_action: 'Constituer PO' }).text).toBe('Commander chez le fournisseur');
+  expect(orderStep({ current_phase: 'Terminé' })).toMatchObject({ index: 5, who: '' });
+});
+test('un incident de réception remonte sur son achat, même reçu', () => {
+  const rows = todo({ purchases: [{ id: 'abcd1234', status: 'hub_received', supplier: 'S', market: 'KM' }],
+    warehouse: { exceptions: [{ purchase_order_id: 'abcd1234', accepted_at: '2027-01-01' }] } });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ kind: 'po', text: '1 incident à la réception (agents)', tone: 'alerte' });
+});
+test('une livraison qui tarde est à relancer, pas avant deux jours', () => {
+  const p = { status: 'confirmed', payment_decision: {}, expected: 2, received: 0, sent_at: '2027-01-01T00:00:00Z' };
+  expect(late(p, Date.parse('2027-01-02T00:00:00Z'))).toBe(false);
+  expect(late(p, Date.parse('2027-01-04T00:00:00Z'))).toBe(true);
+  expect(relanceMessage('PO-1')).toContain('PO-1');
 });

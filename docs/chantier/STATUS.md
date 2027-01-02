@@ -25,6 +25,11 @@
 **Ouvert (propriétaire) :** gains sur les nouvelles ventes après le départ d’un créateur.
 **Prochaine action :** identifier l'écrivain de ligne, le point de gel du prix, le propriétaire du règlement et le délai de retour applicable, avant tout code.
 
+## Hub : un bandeau d'étapes lisible — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/hub-bandeau`.** Remarque du propriétaire : le statut des fenêtres achat et commande n'était pas compréhensible.
+**Fait :** même bandeau d'étapes sur les deux fenêtres, une phrase (quoi, qui agit), bouton « Aller commander » ; les six cases techniques retirées ; un incident de réception (agents) apparaît sur l'achat touché, distinct d'un retard de livraison (responsable Hub, relance prête). Seuil de retard : 2 jours après envoi, à confirmer.
+
 ## Hub : tout ce qu'il faut pour commander — 02/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/hub-fiche-commande`.** Priorité du propriétaire : la gestion du Hub.
