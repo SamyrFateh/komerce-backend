@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2662,
-    "edges": 12938,
+    "edges": 12939,
     "dbTables": 307,
     "doctrines": 960,
     "impactAreas": 221,
@@ -18566,7 +18566,8 @@
       "dbRead": [
         "client_request_proposals",
         "client_request_consultations",
-        "markets"
+        "markets",
+        "client_requests"
       ],
       "dbWrite": [
         "client_request_proposals"
@@ -85389,6 +85390,12 @@
       "to": "db:markets",
       "type": "db-read",
       "label": "markets"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:client_requests",
+      "type": "db-read",
+      "label": "client_requests"
     },
     {
       "from": "services/client-request-proposal-service.js",
@@ -153117,7 +153124,8 @@
       "dbRead": [
         "client_request_proposals",
         "client_request_consultations",
-        "markets"
+        "markets",
+        "client_requests"
       ],
       "dbWrite": [
         "client_request_proposals"
@@ -153145,6 +153153,7 @@
       "mustCheck": [
         "db:client_request_consultations",
         "db:client_request_proposals",
+        "db:client_requests",
         "db:conversation_attachments",
         "db:conversation_messages",
         "db:markets",

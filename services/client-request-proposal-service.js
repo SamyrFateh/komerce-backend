@@ -8,7 +8,7 @@
  * @outputs       versioned proposal, client decision; supplier cost and floors stay internal
  * @depends       services/market-delegation-client-request-service.js, services/conversation-service.js, services/pricing-engine.js, services/pricing-cdr.js, services/fx-authority.js, services/market-feature-switch-service.js
  * @used-by       routes/client-requests.js
- * @db-read       client_request_proposals, client_request_consultations, markets
+ * @db-read       client_request_proposals, client_request_consultations, markets, client_requests
  * @db-write      client_request_proposals
  * @db-write-via:conversation-service conversation_messages, conversation_attachments
  * @db-txn        caller-owned
