@@ -77,6 +77,14 @@ async function createSupplier(user, body = {}) {
   return registry.createSupplier({ name, contact_name, contact_phone, platform }, user, { marketId: market.id });
 }
 
+/** Le fournisseur cité par un créateur est l'un des siens, actif : le visa portera sur lui. */
+async function assertOwnSupplier(user, marketId, supplierId) {
+  const { rows } = UUID.test(supplierId) ? await db.query(
+    'SELECT 1 FROM suppliers WHERE id = $1 AND created_by = $2 AND owner_market_id = $3 AND is_active = TRUE AND deleted_at IS NULL',
+    [supplierId, user.id, marketId]) : { rows: [] };
+  if (!rows.length) throw fail(404, 'Fournisseur introuvable.', 'supplier_not_found');
+}
+
 /** Hub et marchés ouverts à ce compte. Sans le droit de finir, la fiche est transmise à l'équipe qui l'a. */
 function exitsOf({ sourcing, hub, own, markets, creator }) {
   const api = code => `/api/market-delegation/markets/${encodeURIComponent(code)}/local-products`;
@@ -135,6 +143,8 @@ async function save(user, id, body = {}) {
   const exit = exitsOf(access).find(x => x.key === (body.destination || HUB));
   if (!exit) throw fail(403, 'Cette sortie n’est pas ouverte à votre compte.', 'sheet_draft_destination_forbidden');
   const market = access.markets.find(m => m.code === exit.key)?.id || null;
+  const supplierId = String(payload.fields.supplier_id || '');
+  if (access.creator && supplierId) await assertOwnSupplier(user, market, supplierId);
   return db.withTransaction(async client => {
     if (!revision) {
       const { rows } = await client.query(`INSERT INTO product_sheet_drafts (id, destination_market_id, payload, created_by, updated_by)
