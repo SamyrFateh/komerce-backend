@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2027-01-02T14:25:46.952Z",
+  "generatedAt": "2027-01-02T14:29:55.567Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1161,
-    "protected": 1103,
+    "total": 1163,
+    "protected": 1105,
     "public": 58,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -6945,6 +6945,16 @@
     },
     {
       "key": "GET /api/product-sheet-drafts/destinations",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/product-sheet-drafts/suppliers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/product-sheet-drafts/suppliers",
       "level": "PROTECTED",
       "roles": []
     },

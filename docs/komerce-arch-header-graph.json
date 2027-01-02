@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2687,
-    "edges": 13073,
+    "edges": 13077,
     "dbTables": 309,
     "doctrines": 973,
     "impactAreas": 221,
@@ -35674,6 +35674,7 @@
         "services/hub-authorization-service.js",
         "services/market-supplier-service.js",
         "services/product-media-storage.js",
+        "services/supplier-registry-service.js",
         "middleware/require-sourcing-global-authority.js"
       ],
       "usedBy": [
@@ -35683,13 +35684,22 @@
         "markets",
         "users",
         "product_sheet_drafts",
-        "product_sheet_draft_files"
+        "product_sheet_draft_files",
+        "creator_profiles",
+        "suppliers"
       ],
       "dbWrite": [
         "product_sheet_drafts",
         "product_sheet_draft_files"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "supplier-registry-service",
+          "tables": [
+            "suppliers"
+          ]
+        }
+      ],
       "dbTxn": [
         "une transaction par geste"
       ],
@@ -116282,6 +116292,12 @@
     },
     {
       "from": "services/product-sheet-draft-service.js",
+      "to": "services/supplier-registry-service.js",
+      "type": "depends",
+      "label": "services/supplier-registry-service.js"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
       "to": "middleware/require-sourcing-global-authority.js",
       "type": "depends",
       "label": "middleware/require-sourcing-global-authority.js"
@@ -116318,6 +116334,18 @@
     },
     {
       "from": "services/product-sheet-draft-service.js",
+      "to": "db:creator_profiles",
+      "type": "db-read",
+      "label": "creator_profiles"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
       "to": "db:product_sheet_drafts",
       "type": "db-write",
       "label": "product_sheet_drafts"
@@ -116327,6 +116355,13 @@
       "to": "db:product_sheet_draft_files",
       "type": "db-write",
       "label": "product_sheet_draft_files"
+    },
+    {
+      "from": "services/product-sheet-draft-service.js",
+      "to": "db:suppliers",
+      "type": "db-write-via",
+      "label": "suppliers",
+      "via": "supplier-registry-service"
     },
     {
       "from": "services/product-sheet-draft-service.js",
@@ -172690,6 +172725,7 @@
         "services/hub-authorization-service.js",
         "services/market-supplier-service.js",
         "services/product-media-storage.js",
+        "services/supplier-registry-service.js",
         "middleware/require-sourcing-global-authority.js"
       ],
       "directUsedBy": [
@@ -172700,13 +172736,22 @@
         "markets",
         "users",
         "product_sheet_drafts",
-        "product_sheet_draft_files"
+        "product_sheet_draft_files",
+        "creator_profiles",
+        "suppliers"
       ],
       "dbWrite": [
         "product_sheet_drafts",
         "product_sheet_draft_files"
       ],
-      "dbWriteVia": [],
+      "dbWriteVia": [
+        {
+          "via": "supplier-registry-service",
+          "tables": [
+            "suppliers"
+          ]
+        }
+      ],
       "doctrines": [
         "one_product_one_sheet",
         "draft_is_not_a_product",
@@ -172718,9 +172763,11 @@
       ],
       "mustCheck": [
         "db.js",
+        "db:creator_profiles",
         "db:markets",
         "db:product_sheet_draft_files",
         "db:product_sheet_drafts",
+        "db:suppliers",
         "db:users",
         "doctrine:destination_chosen_at_publication",
         "doctrine:draft_is_not_a_product",
@@ -172731,7 +172778,8 @@
         "routes/product-sheet-drafts.js",
         "services/hub-authorization-service.js",
         "services/market-supplier-service.js",
-        "services/product-media-storage.js"
+        "services/product-media-storage.js",
+        "services/supplier-registry-service.js"
       ]
     },
     "services/product-sheet-service.js": {
@@ -179787,6 +179835,7 @@
         "services/client-request-supplier-service.js",
         "services/client-request-treatment-service.js",
         "services/market-supplier-service.js",
+        "services/product-sheet-draft-service.js",
         "services/product-sheet-service.js",
         "services/sourcing-candidate-actions.js",
         "services/sourcing-qualified-continuity-worklist.js",

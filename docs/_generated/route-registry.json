@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-02T14:25:45.609Z",
+  "generatedAt": "2027-01-02T14:29:53.980Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1164,
+  "count": 1166,
   "routes": [
     {
       "method": "GET",
@@ -9861,6 +9861,26 @@
       "fullPath": "/api/product-sheet-drafts/destinations",
       "mountPrefix": "/api/product-sheet-drafts",
       "localPath": "/destinations",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts/suppliers",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/suppliers",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-sheet-drafts/suppliers",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/suppliers",
       "routeFile": "routes/product-sheet-drafts.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
