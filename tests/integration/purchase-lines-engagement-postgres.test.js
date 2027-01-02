@@ -60,10 +60,11 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
       await c.query(`SET search_path TO ${current}`);
       await c.query(`
         CREATE TABLE users (id uuid PRIMARY KEY);
-        CREATE TABLE suppliers (id uuid PRIMARY KEY, name text, platform text, system_key text, contact_phone text, deleted_at timestamptz);
+        CREATE TABLE suppliers (id uuid PRIMARY KEY, name text, platform text, system_key text, contact_name text, contact_phone text, deleted_at timestamptz);
         CREATE TABLE product_suppliers (id uuid PRIMARY KEY);
         CREATE TABLE product_skus (id uuid PRIMARY KEY);
-        CREATE TABLE products (id uuid PRIMARY KEY, name text);
+        CREATE TABLE supplier_offer_continuity_approvals (id uuid, product_sku_id uuid, supplier_id uuid, canonical_unit_id uuid, observation_id uuid, approved_at timestamptz);
+        CREATE TABLE products (id uuid PRIMARY KEY, name text, image_url text);
         -- H1 : le writer de rupture est appelé dans la même transaction que settleLine.
         -- Reproduire les tables canoniques minimales plutôt que masquer l'incident dans ce test PostgreSQL.
         CREATE TABLE incidents (
@@ -263,7 +264,6 @@ describeDb('engagement d\'une PO regroupée — soumission, confirmation, reliqu
     await q(migrationSql('411_hub_purchase_commitment_pdf.sql'));
     for(const sql of [
       'CREATE TABLE supplier_offer_continuity_policies(supplier_id uuid,max_age_ms bigint,renew_before_ms bigint)',
-      'CREATE TABLE supplier_offer_continuity_approvals(id uuid,product_sku_id uuid,supplier_id uuid,canonical_unit_id uuid,observation_id uuid,approved_at timestamptz)',
       'CREATE TABLE sourcing_captures(capture_id uuid,source_id text,status text)',
       'CREATE TABLE sourcing_observations(observation_id uuid,capture_id uuid,normalized jsonb,grain text,observed_at timestamptz,principal_ref text)',
       'CREATE TABLE sourcing_resolution_bindings(observation_id uuid,canonical_entity_id uuid,ended_at timestamptz)'
