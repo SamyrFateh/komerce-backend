@@ -13450,6 +13450,7 @@ CREATE TABLE public.products (
     boutique_subcategory_key text,
     target_margin_pct numeric(5,2),
     procurement_supplier_id uuid,
+    reserved_request_id uuid,
     CONSTRAINT chk_products_inventory_model CHECK ((inventory_model = ANY (ARRAY['LEGACY_VARIANTS'::text, 'SKU'::text]))),
     CONSTRAINT chk_products_price CHECK ((price_kmf > (0)::numeric)),
     CONSTRAINT chk_products_sourcing_rail CHECK (((sourcing_rail IS NULL) OR (sourcing_rail = ANY (ARRAY['A'::text, 'B'::text, 'C'::text, 'D'::text])))),
@@ -23988,6 +23989,13 @@ CREATE INDEX product_sheet_drafts_destination ON public.product_sheet_drafts USI
 --
 
 CREATE INDEX product_sheet_drafts_owner ON public.product_sheet_drafts USING btree (created_by, updated_at DESC);
+
+
+--
+-- Name: products_reserved_request_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX products_reserved_request_idx ON public.products USING btree (reserved_request_id) WHERE (reserved_request_id IS NOT NULL);
 
 
 --
