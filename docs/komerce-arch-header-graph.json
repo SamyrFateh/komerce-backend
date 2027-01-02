@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2676,
-    "edges": 13021,
+    "edges": 13023,
     "dbTables": 308,
     "doctrines": 968,
     "impactAreas": 221,
@@ -17378,7 +17378,8 @@
         "product_skus",
         "product_suppliers",
         "product_variants",
-        "suppliers"
+        "suppliers",
+        "supplier_local_offers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -18415,7 +18416,8 @@
       "dbRead": [
         "products",
         "product_skus",
-        "suppliers"
+        "suppliers",
+        "supplier_local_offers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -83548,6 +83550,12 @@
     },
     {
       "from": "services/catalog-public-view.js",
+      "to": "db:supplier_local_offers",
+      "type": "db-read",
+      "label": "supplier_local_offers"
+    },
+    {
+      "from": "services/catalog-public-view.js",
       "to": "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md",
       "type": "doctrine",
       "label": "docs/doctrine/DOCTRINE_CATALOGUE.md"
@@ -85426,6 +85434,12 @@
       "to": "db:suppliers",
       "type": "db-read",
       "label": "suppliers"
+    },
+    {
+      "from": "services/checkout-qualified-supplier-guard.js",
+      "to": "db:supplier_local_offers",
+      "type": "db-read",
+      "label": "supplier_local_offers"
     },
     {
       "from": "services/checkout-qualified-supplier-guard.js",
@@ -152603,7 +152617,8 @@
         "product_skus",
         "product_suppliers",
         "product_variants",
-        "suppliers"
+        "suppliers",
+        "supplier_local_offers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -152634,6 +152649,7 @@
         "db:product_suppliers",
         "db:product_variants",
         "db:sourcing_candidates",
+        "db:supplier_local_offers",
         "db:suppliers",
         "doctrine:docs/doctrine/DOCTRINE_CATALOGUE.md",
         "doctrine:only_LOCAL_ACTIVE_is_buyer_effective",
@@ -153766,7 +153782,8 @@
       "dbRead": [
         "products",
         "product_skus",
-        "suppliers"
+        "suppliers",
+        "supplier_local_offers"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -153778,6 +153795,7 @@
       "mustCheck": [
         "db:product_skus",
         "db:products",
+        "db:supplier_local_offers",
         "db:suppliers",
         "impact:checkout",
         "impact:purchasing",
