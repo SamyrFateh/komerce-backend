@@ -60,7 +60,7 @@
  /** Un chiffre d'onglet dit toujours ce qu'il compte. */
  const badge=(key,n)=>n+({faire:n>1?' actions':' action',achats:' en cours',suivi:n>1?' commandes':' commande'}[key]||'');
  /** Le même bandeau partout : les étapes, et celle où l'on est. L'achat a les siennes, la commande client va jusqu'au client. */
- const PO_STEPS=['Commander','Réponse','Règlement','Réception'],ORDER_STEPS=['Achat','Réception','Carton','Départ','Client'];
+ const PO_STEPS=['Commander','Réponse','Règlement','En attente de réception'],ORDER_STEPS=['Achat','En attente de réception','Carton','Départ','Client'];
  function poStep(p){
   if(p.status==='cancelled')return null;
   const k=nextStep(p).key;
@@ -317,7 +317,7 @@
     const due=confirmed>0?Math.min(confirmed,agreed):agreed,grid=el('div',null,work,'hd-fields'),amount=field(grid,'Montant à régler ('+c.currency+')','amount',{number:true,value:String(Math.round(due*100)/100).replace('.',',')}),proof=field(grid,'Facture ou reçu','proof',{max:240,hint:'Référence, lien…',value:po.purchase_proof_ref||''});
     el('p',gap>0?'Le prix confirmé dépasse l’accord : vous ne pouvez régler que '+money(agreed,c.currency)+'.':'La Finance effectue ensuite le règlement.',work,'hd-help');
     primary('Autoriser le règlement','hub.regler',b=>{const body={proof_ref:need(proof,'Indiquez la facture ou le reçu.'),amount:amountOf(amount),currency:c.currency};void act(send=>send(url+'/authorize-payment',body),{lease,button:b,done:'Règlement autorisé. L’entrepôt attend les pièces.'});});
-   }else if(key==='attendre')refuse('Rien à faire pour vous : on attend les pièces du fournisseur, les agents les réceptionnent au poste de scan.');
+   }else if(key==='attendre')refuse('Achat complet : en attente de réception. Rien à faire pour vous, les agents réceptionnent les pièces au poste de scan.');
   }
   function simulate(sim,{p,d,url,work,primary,again,confirm}){
    el('h3',confirm?'Réponse du fournisseur · recette':'Envoi au fournisseur · recette',work);el('p','Dossier de recette : aucun fournisseur n’est contacté, aucun paiement ne part.',work,'hd-help');
