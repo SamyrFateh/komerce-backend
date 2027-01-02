@@ -6,9 +6,10 @@
   'use strict';
   const doc = root.document;
   if (!doc || !/\/dashboards\/v43\/clients\//.test(root.location ? root.location.pathname : '')) return;
-  let market = null, host = null, jump = null, single = null;
+  let market = null, host = null, jump = null, single = null, allowed = false;
   function show(code) {
     const next = /^[A-Z]{2}$/.test(code || '') ? code : single;
+    if (!allowed) { market = next; return; }
     if (next === market && host) return;
     market = next;
     host?.remove(); jump?.remove(); host = jump = null;
@@ -35,12 +36,17 @@
   });
   (async () => {
     try {
+      // Page refusée (ou pas encore rendue) : aucune lecture de notre part.
+      const page = doc.getElementById('main'); let waited = 0;
+      while (page && !page.textContent.trim() && waited < 5000) { await new Promise(res => setTimeout(res, 50)); waited += 50; }
+      if (!page || !page.textContent.trim() || /Accès indisponible/.test(page.textContent)) return;
       const r = await root.fetch('/api/market-delegation/session/capabilities', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
       if (!r.ok) return;
       const caps = await r.json();
       // Un responsable d'un seul pays n'a pas à choisir.
       if (caps.role !== 'admin') single = (caps.markets || []).find(m => (m.capabilities || []).includes('client.read'))?.market_code || null;
-      if (!host) show(market);
+      allowed = true;
+      const wanted = market; market = null; show(wanted);
     } catch (e) { /* page Clients inchangée */ }
   })();
 })(typeof window !== 'undefined' ? window : globalThis);
