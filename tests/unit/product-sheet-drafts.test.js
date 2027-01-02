@@ -105,3 +105,25 @@ test('supprimer un fichier ou toute la fiche ; une panne imprévue reste une err
   for (const url of [`/d/${ID}`, `/d/${ID}/files/n1`]) expect((await request(app).get(url)).status).toBe(500);
   expect((await request(app).post(`/d/${ID}/video`)).status).toBe(500);
 });
+
+test('créateur : fermé sans drapeau ni profil ; ouvert, son seul marché et ses seules fiches, sans pouvoir finir', async () => {
+  Object.assign(mockRights, { grant: false });
+  const base = mockDb.query.getMockImplementation();
+  let profile = [{ market_id: 'm-km' }], seen = null;
+  mockDb.query.mockImplementation(async (sql, params) => {
+    if (/FROM creator_profiles/.test(sql)) return { rows: profile };
+    if (/FROM product_sheet_drafts d/.test(sql)) seen = params;
+    return base(sql, params);
+  });
+  expect((await request(app).get('/d/destinations')).status).toBe(403);
+  process.env.CREATOR_PROFILE_ENABLED = 'true';
+  try {
+    expect((await request(app).get('/d/destinations')).body.destinations.map(d => [d.key, d.can_finish, d.base])).toEqual([['KM', false, null]]);
+    await request(app).get('/d');
+    expect(seen).toEqual(['u1', false, []]);
+    expect((await request(app).post(`/d/${ID}`).send(body({ destination: 'CG' }))).status).toBe(403);
+    expect((await request(app).post(`/d/${ID}`).send(body())).status).toBe(403);
+    profile = [];
+    expect((await request(app).get('/d')).status).toBe(403);
+  } finally { delete process.env.CREATOR_PROFILE_ENABLED; }
+});

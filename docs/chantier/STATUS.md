@@ -22,7 +22,7 @@
 
 ## Profil « Créateur » et ses ventes — 02/01/2027 (Claude)
 
-**Responsable : Claude. Statut : doctrine arrêtée après revue GPT (#5427), un point ouvert, aucun code. Périmètre : ce registre seul.**
+**Responsable : Claude. Statut : doctrine arrêtée après revue GPT (#5427), un point ouvert, lot 1 en cours. Périmètre : brouillons de fiche, profil créateur.**
 **Validé par le propriétaire :**
 - Créateurs extérieurs : leurs fiches, leurs fournisseurs autorisés et leurs ventes seulement ; fiche canonique et Atelier existants ; circuit de commande inchangé.
 - Visa au premier produit de chaque nouveau fournisseur (Direction pour le Hub, responsable de marché pour le local), puis publication directe, pour ce profil seulement.
@@ -37,7 +37,8 @@
 - Lots : 1) profil, fiche, visa, sans vente rémunérée activée ; 2) accord, gel, « Mes ventes » ; 3) versements avec preuve via la finance, après avis comptable.
 
 **Ouvert (propriétaire) :** gains sur les nouvelles ventes après le départ d’un créateur.
-**Prochaine action :** identifier l'écrivain de ligne, le point de gel du prix, le propriétaire du règlement et le délai de retour applicable, avant tout code.
+**Lot 1, tranche 1 (branche `claude/createur-lot1`, pre-commit allégé en PR séparée) :** table `creator_profiles` (migration 536) ; un créateur ne voit que ses brouillons, pour son marché, sans les finir. Fermé (`CREATOR_PROFILE_ENABLED`), aucun profil attribuable.
+**Prochaine action :** attribution du profil par la Direction, puis fournisseurs, visa et écran.
 
 ## Hub : compteurs cohérents et incident sans fournisseur — 02/01/2027 (Claude)
 
