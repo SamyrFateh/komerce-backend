@@ -112,6 +112,7 @@ describeE2E('E2E-L1-01 — orders · commande payée par webhook Stripe', ({ db 
        VALUES ($1, $2, 25000, 50)`,
       [productId, `E2E Produit ${tag('sku')}`]
     );
+    await require('../helpers/e2eDbKit').attachTestSupplier(db, productId);
     cleanup.track('products', 'id', productId);
     // Depuis la doctrine L1 (market-local-price-resolution-service.js), un
     // marketId résolu côté serveur exige un LOCAL_ACTIVE pour être achetable.

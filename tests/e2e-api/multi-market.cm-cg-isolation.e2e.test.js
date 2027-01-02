@@ -73,6 +73,7 @@ describeE2E('ISOLATION CM/CG — deux marchés XAF indépendants', ({ db }) => {
       await db.query(`INSERT INTO relais (id,name,agent_name,phone,address,island,market_id) VALUES ($1,$2,'E2E','+269000556','E2E','Ngazidja',$3)`,
         [c.relaisId, `E2E Iso Relais ${k} ${tag('r')}`, c.marketId]);
       await db.query('INSERT INTO products (id,name,price_kmf,stock) VALUES ($1,$2,25000,50)', [c.productId, `E2E Iso ${k} ${tag('p')}`]);
+      await require('../helpers/e2eDbKit').attachTestSupplier(db, c.productId);
       cleanup.trackSql(`DELETE FROM products WHERE id='${c.productId}'`);
       await activateLocalPrice(db, cleanup, { marketId: c.marketId, productId: c.productId, amount: c.price, currency: 'XAF' });
     }

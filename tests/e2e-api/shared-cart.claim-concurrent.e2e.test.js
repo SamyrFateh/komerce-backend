@@ -99,6 +99,7 @@ describeE2E('E2E-P1-SHARED-CART — réclamation d\'une ligne de liste sous conc
       `INSERT INTO products (id, name, price_kmf, stock) VALUES ($1, $2, 15000, 100)`,
       [id, `E2E SharedCart ${tag(label)}`]
     );
+    await require('../helpers/e2eDbKit').attachTestSupplier(db, id);
     await activateLocalPrice(db, cleanup, { marketId, productId: id, amount: 15000, currency: 'KMF' });
     return id;
   }
