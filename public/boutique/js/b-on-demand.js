@@ -15,8 +15,8 @@ const BASE='/api/client-requests';
 const STATUS={new:'Nouvelle',in_progress:'En cours',closed:'Clôturée'};
 let recentHost=null,installed=false,dialog=null,session=0,timer=null,opening=false;
 function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
-async function request(path,method='GET',body){
-  const res=await fetch(path,{method,body,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+async function request(path,method='GET',body,type){
+  const res=await fetch(path,{method,body,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(type?{'Content-Type':type}:{})}});
   const data=await res.json().catch(()=>({}));
   if(!res.ok)throw Object.assign(new Error(data.error||'Demande indisponible.'),{status:res.status});
   return data;
@@ -156,13 +156,25 @@ async function inbox(seed=null){
  await load();if(seed&&active(s)&&!msg.textContent)startRequest(seed)
 }
 async function thread(ref){
-  stop();dispose();const s=++session;const d=shell();const title=header('Votre demande',()=>inbox());const bar=node('div',null,'k-od-thread-bar'),state=node('p',null,'k-od-state');const log=node('div',null,'k-on-demand-thread');log.setAttribute('role','log');const msg=feedback();const controls=node('div',null,'k-od-bottom');let last='',older=false,loading=false;
+  stop();dispose();const s=++session;const d=shell();const title=header('Votre demande',()=>inbox());const bar=node('div',null,'k-od-thread-bar'),state=node('p',null,'k-od-state');const log=node('div',null,'k-on-demand-thread');log.setAttribute('role','log');const msg=feedback();const controls=node('div',null,'k-od-bottom');let last='',older=false,loading=false,offered='';const offer=node('div',null,'k-od-offer');
   const call=button('Appelez-moi',async()=>{if(call.disabled)return;call.disabled=true;const data=new FormData();data.append('body',CALL_ME);try{await request(path(ref)+'/messages','POST',data);if(active(s)){await load(true);msg.textContent='Votre conseiller est prévenu.'}}catch(err){if(active(s)){call.disabled=false;msg.textContent=err.message}}},'call');call.prepend(icon('call'));bar.append(state,call);
   const earlier=button('Messages précédents',async()=>{const first=log.firstElementChild?.dataset.messageId;if(!first)return;try{const data=await request(path(ref)+'?before='+encodeURIComponent(first));if(active(s)){older=true;renderMessages(log,ref,data.messages||[],true)}}catch(err){msg.textContent=err.message}});earlier.hidden=true;
-  d.replaceChildren(title,bar,earlier,log,controls,msg);
+  d.replaceChildren(title,bar,earlier,log,offer,controls,msg);
   focusTitle();const form=compose({submit:async data=>{await request(path(ref)+'/messages','POST',data);if(active(s))await load(true)}});controls.append(form);
-  async function load(force=false){if(loading)return;loading=true;try{const data=await request(path(ref));if(!active(s))return;const r=data.request;state.textContent=requestTitle(r)+' · '+(STATUS[r.status]||r.status);form.hidden=call.hidden=r.status==='closed';const messages=data.messages||[];if(!older)earlier.hidden=messages.length<100;const signature=JSON.stringify(messages.map(m=>[m.id,m.attachments?.map(a=>a.id)]));if(force||signature!==last){if(!older||force){renderMessages(log,ref,messages);older=false}else{const known=new Set([...log.children].map(e=>e.dataset.messageId));for(const m of messages.filter(m=>!known.has(m.id))){const temp=node('div');renderMessages(temp,ref,[m]);log.append(...temp.children)}}last=signature}msg.textContent=''}catch(err){if(active(s)){msg.textContent=err.message;if([401,403,404].includes(err.status)){stop();form.hidden=true;log.replaceChildren()}}}finally{loading=false}}
+  async function load(force=false){if(loading)return;loading=true;try{const data=await request(path(ref));if(!active(s))return;const r=data.request;state.textContent=requestTitle(r)+' · '+(STATUS[r.status]||r.status);form.hidden=call.hidden=r.status==='closed';const mark=JSON.stringify(r.proposal||null);if(mark!==offered){offered=mark;offer.replaceChildren(...(r.proposal?[proposalCard(ref,r.proposal,()=>load(true),msg)]:[]))}const messages=data.messages||[];if(!older)earlier.hidden=messages.length<100;const signature=JSON.stringify(messages.map(m=>[m.id,m.attachments?.map(a=>a.id)]));if(force||signature!==last){if(!older||force){renderMessages(log,ref,messages);older=false}else{const known=new Set([...log.children].map(e=>e.dataset.messageId));for(const m of messages.filter(m=>!known.has(m.id))){const temp=node('div');renderMessages(temp,ref,[m]);log.append(...temp.children)}}last=signature}msg.textContent=''}catch(err){if(active(s)){msg.textContent=err.message;if([401,403,404].includes(err.status)){stop();form.hidden=true;log.replaceChildren()}}}finally{loading=false}}
   await load();if(active(s))timer=setInterval(()=>{if(document.visibilityState==='visible')load()},30000);
+}
+
+const PROPOSAL={accepted:'Vous avez accepté. Votre conseiller vous recontacte pour la commande.',declined:'Vous avez refusé cette proposition.',expired:'Cette proposition a expiré. Écrivez-nous pour en recevoir une autre.'};
+/** La proposition en cours : le prix, le délai, et deux réponses. */
+function proposalCard(ref,p,reload,msg){
+ const box=node('div',null,'k-od-proposal');box.dataset.proposal=String(p.version);
+ box.append(node('strong',p.label),node('p',Number(p.amount).toLocaleString('fr-FR')+' '+p.currency,'k-od-price'),node('small','Livraison sous '+p.delay_days+' jours'));
+ if(p.status!=='sent'){box.append(node('p',PROPOSAL[p.status]||''));return box}
+ box.append(node('small','Valable jusqu’au '+new Date(p.expires_at).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})));
+ const row=node('div',null,'k-od-proposal-actions');
+ const answer=decision=>async()=>{for(const b of row.children)b.disabled=true;try{await request(path(ref)+'/proposal','POST',JSON.stringify({version:p.version,decision}),'application/json');await reload()}catch(e){msg.textContent=e.message;for(const b of row.children)b.disabled=false}};
+ row.append(button('Non merci',answer('decline')),button('J’accepte',answer('accept'),'primary'));box.append(row);return box
 }
 
 /** Les dernières demandes, lisibles d'un coup d'œil dans Mon Komerce ; un appui ouvre la conversation. */

@@ -1,0 +1,8 @@
+.km-cr-jump{display:block;margin:10px 23px 0;padding:9px 14px;border:1px solid #108a55;border-radius:8px;background:#ebfbf3;color:#0b6b41;font:inherit;font-weight:700;cursor:pointer}
+.km-cr-jump[hidden]{display:none}
+#km-client-requests{padding:0 23px 24px}
+#km-client-requests .kmc-workspace-action,.kmc-cr-dialog .kmc-workspace-action{min-height:36px;padding:7px 12px;border:1px solid #108a55;border-radius:8px;background:#108a55;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+#km-client-requests .kmc-workspace-action.is-secondary,.kmc-cr-dialog .kmc-workspace-action.is-secondary{background:#fff;color:#1f2d27;border-color:#cfd8d3}
+#km-client-requests input,#km-client-requests textarea,.kmc-cr-dialog input,.kmc-cr-dialog select,.kmc-cr-dialog textarea{font:inherit;padding:8px;border:1px solid #cfd8d3;border-radius:8px}
+.kmc-cr-dialog input[type=checkbox]{justify-self:start;width:20px;height:20px}
+@media(max-width:760px){#km-client-requests{padding:0 10px 20px}#km-client-requests .kmc-cr-board{grid-template-columns:1fr}}

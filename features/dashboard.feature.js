@@ -838,6 +838,9 @@ module.exports = {
       'dashboards/v43/clients/index.html',
       'dashboards/v43/clients/provenance.json',
       'dashboards/v43/clients/clients-case-actions.js',
+      'dashboards/v43/clients/client-requests.js',
+      'dashboards/v43/clients/client-requests.css',
+      'dashboards/v43/clients/clients-requests.js',
       'dashboards/v43/records/records-read.js',
       'dashboards/v43/records/records-reference.js',
       // B5 : sources servies du générateur
