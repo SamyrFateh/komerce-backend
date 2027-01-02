@@ -10785,6 +10785,31 @@ ALTER TABLE public.market_team_modes ALTER COLUMN id ADD GENERATED ALWAYS AS IDE
 
 
 --
+-- Name: market_timed_promotions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.market_timed_promotions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    market_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    amount numeric(14,2) NOT NULL,
+    currency text NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    economics jsonb NOT NULL,
+    risk_acknowledged boolean DEFAULT false NOT NULL,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    cancelled_by uuid,
+    cancelled_at timestamp with time zone,
+    CONSTRAINT market_timed_promotions_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT market_timed_promotions_check CHECK ((ends_at > starts_at)),
+    CONSTRAINT market_timed_promotions_check1 CHECK (((cancelled_at IS NULL) = (cancelled_by IS NULL))),
+    CONSTRAINT market_timed_promotions_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text))
+);
+
+
+--
 -- Name: market_transport_sale_rates; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -18694,6 +18719,14 @@ ALTER TABLE ONLY public.market_team_modes
 
 
 --
+-- Name: market_timed_promotions market_timed_promotions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_timed_promotions
+    ADD CONSTRAINT market_timed_promotions_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: market_transport_sale_rates market_transport_sale_rates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -23906,6 +23939,13 @@ CREATE INDEX local_stock_economic_lots_market_sku_idx ON public.local_stock_econ
 --
 
 CREATE INDEX market_eco_step_validations_latest_idx ON public.market_eco_step_validations USING btree (market_id, step_key, recorded_at DESC);
+
+
+--
+-- Name: market_timed_promotions_live_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX market_timed_promotions_live_idx ON public.market_timed_promotions USING btree (market_id, product_id, ends_at) WHERE (cancelled_at IS NULL);
 
 
 --
@@ -29662,6 +29702,38 @@ ALTER TABLE ONLY public.market_team_modes
 
 ALTER TABLE ONLY public.market_team_modes
     ADD CONSTRAINT market_team_modes_set_by_fkey FOREIGN KEY (set_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: market_timed_promotions market_timed_promotions_cancelled_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_timed_promotions
+    ADD CONSTRAINT market_timed_promotions_cancelled_by_fkey FOREIGN KEY (cancelled_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: market_timed_promotions market_timed_promotions_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_timed_promotions
+    ADD CONSTRAINT market_timed_promotions_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: market_timed_promotions market_timed_promotions_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_timed_promotions
+    ADD CONSTRAINT market_timed_promotions_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE CASCADE;
+
+
+--
+-- Name: market_timed_promotions market_timed_promotions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.market_timed_promotions
+    ADD CONSTRAINT market_timed_promotions_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
 
 
 --
