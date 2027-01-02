@@ -215,3 +215,11 @@ test('Hub : le script figé, signé par la politique de sécurité, n’est jama
   const targets = [...src.matchAll(/decodeModule\(source\)\s*\.replace\('([^']*)'/g)].map(match => match[1]);
   expect(targets).toEqual(['</head>', '</head>']);
 });
+
+test('Signalements : un seul panneau au Relais, au Hub et chez les Clients, retiré ailleurs', () => {
+  const bridge = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(bridge).toContain("['relay','hub','clients'].includes(page) && !record");
+  expect(bridge).toContain("loadScript('/dashboards/v44/bridge/order-reports.js')");
+  expect(bridge).toContain('reportsHost?.remove()');
+  expect(bridge.match(/syncOrderReports\(\);/g)).toHaveLength(1);
+});
