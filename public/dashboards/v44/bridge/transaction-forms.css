@@ -1797,8 +1797,8 @@ html body [data-v44-to-validate] .tv-sheet-dialog[data-fiche-v3a] .tv-media-bar>
 
 /* Bureau Hub : mêmes registres, mêmes onglets, un dossier en fenêtre. */
 .hd{display:grid;gap:12px;color:#1f2924}
-.hd-head{display:flex;align-items:center;gap:12px;padding:12px 18px;border:1px solid #e6ded3;border-radius:10px;background:#fdfaf5}
-.hd-head h1{margin:0;font-size:21px}.hd-head p{margin:2px 0 0;color:#5f6b63;font-size:13px}
+/* Titre gardé pour les lecteurs d’écran : le menu surligné suffit à l’œil, le Kanban monte. */
+html body .hd .hd-titre-cache{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
 .hd-tabs i{margin-inline-start:6px;font-style:normal;font-weight:500;color:#5f6b63}
 .hd-status{margin:0;font-weight:600;color:#14693a}.hd-status:empty{display:none}.hd-status.is-bad{color:#9d2f2b}
 .hd-body{display:grid;gap:12px}
@@ -1846,7 +1846,6 @@ html body .hd-confirm form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10p
 .hd-confirm [hidden]{display:none!important}html body .hd-confirm input[aria-invalid=true]{border:2px solid #a3261c}.hd-dialog .kmc-workspace-feedback{margin:0;padding:0;border:0;background:none;font-size:14px;font-weight:600}.hd-dialog .kmc-workspace-feedback.is-critical{color:#a3261c}.hd-dialog .kmc-workspace-feedback:empty{display:none}.hd-confirm .kmc-purchase-allocation{display:grid;gap:10px;margin:0;padding:14px;border:1px solid #e6ded3;border-radius:10px;background:#fff}.hd-confirm .kmc-purchase-allocation legend{padding:0;float:left;width:100%;color:#1f2924;font-weight:700}
 html body .hd-confirm :is(input:not([type=checkbox]),select){min-height:40px}.hd-confirm .kmc-purchase-allocations{display:grid;gap:10px;color:#5f6b63;font-size:13px}
 @media(max-width:820px){.hd table thead{display:none}html body .hd :is(tr,td){display:block;border:0}html body .hd tr{padding:8px 0;border-bottom:1px solid #e6ded3}html body .hd td{padding:3px 16px}.hd-head{flex-wrap:wrap}
- html body .hd .hd-head{height:auto;min-height:0;padding:12px 16px}
  html body .hd td[data-label]::before{content:attr(data-label) ' : ';color:#5f6b63}
  html body .hd-confirm form{grid-template-columns:minmax(0,1fr)}html body .hd .hd-confirm :is(table,tbody){display:block!important;width:100%!important;min-width:0!important}html body .hd .hd-dialog .hd-confirm td{padding-inline:12px;white-space:normal}html body .hd .hd-confirm td input{display:block;width:100%;max-width:none;margin:4px 0 0}
  html body .hd .hd-dialog .hd-content{padding:16px;align-content:start;grid-auto-rows:max-content}html body .hd .hd-dialog .hd-content>*{flex-shrink:0}

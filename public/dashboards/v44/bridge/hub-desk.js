@@ -131,7 +131,7 @@ function category(r){
   let officer=role==='agent_hub';const full=role!=='market_operator';
   let data=null,busy=false,tab=null;const view={achats:{q:'',f:''},suivi:{q:'',f:''},histo:{q:''}};
 
-  const head=el('header',null,host,'hd-head'),title=el('div',null,head);el('h1','Hub',title);el('p',full?'Ordres d’achat aux fournisseurs · l’entrepôt est géré par les agents':'Suivi de vos commandes au Hub',title);
+  el('h1','Hub',host,'hd-titre-cache');
   const bar=el('div',null,host,'tabs hd-tabs');bar.setAttribute('role','group');bar.setAttribute('aria-label','Rubriques du Hub');
   const status=el('p','',host,'hd-status');status.setAttribute('role','status');const body=el('div',null,host,'hd-body');
   const say=(text,bad=false)=>{const live=doc.querySelector('.hd-dialog[open] .hd-status')||status;live.textContent=text;live.classList.toggle('is-bad',bad);};
@@ -149,7 +149,7 @@ function category(r){
    const active=data.purchases.filter(p=>nextStep(p).key!=='fini'),numbers={faire:todo(data).length,achats:active.length+data.groups.length,suivi:data.orders.length,histo:'',produits:''};
    const wanted=openTab||tab||remembered;openTab=null;tab=tabs().some(([k])=>k===wanted)?wanted:tabs()[0][0];remembered=tab;bar.replaceChildren();
    for(const [key,label] of tabs()){const b=btn(label,bar,()=>{tab=key;say('');draw();});b.dataset.hdTab=key;b.setAttribute('aria-pressed',String(tab===key));if(Number(numbers[key])>0)el('i',badge(key,numbers[key]),b);}
-   body.replaceChildren();if(PURPOSE[tab])el('p',PURPOSE[tab],body,'hd-help');({faire,achats,suivi,histo,produits})[tab](active);
+   body.replaceChildren();if(PURPOSE[tab]&&tab!=='faire')el('p',PURPOSE[tab],body,'hd-help');({faire,achats,suivi,histo,produits})[tab](active);
   }
   function table(parent,heads,rows,empty){
    if(!rows.length){el('p',empty,parent,'hd-empty');return;}
