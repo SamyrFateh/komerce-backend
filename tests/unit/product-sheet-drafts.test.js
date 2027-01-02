@@ -150,3 +150,18 @@ test('créateur : ses fournisseurs seulement, dans le registre partagé et son m
     expect((await request(app).get('/d/suppliers')).body.code).toBe('creator_only');
   } finally { delete process.env.CREATOR_PROFILE_ENABLED; mockRights.sourcing = false; }
 });
+
+test('créateur : une fiche ne cite que son propre fournisseur actif', async () => {
+  const base = mockDb.query.getMockImplementation(), mine = '22222222-2222-4333-8444-555555555555';
+  mockDb.query.mockImplementation(async (sql, params) => {
+    if (/FROM creator_profiles/.test(sql)) return { rows: [{ market_id: 'm-km' }] };
+    if (/FROM suppliers/.test(sql)) return { rows: params[0] === mine ? [{}] : [] };
+    return base(sql, params);
+  });
+  mockRights.grant = false; process.env.CREATOR_PROFILE_ENABLED = 'true';
+  const save = supplier_id => request(app).post(`/d/${ID}`).send(body({ destination: 'KM', revision: 3, fields: { name: 'Kasaka', supplier_id } }));
+  try {
+    expect((await save(mine)).status).toBe(200);
+    for (const other of [ID, 'nimporte']) expect((await save(other)).body.code).toBe('supplier_not_found');
+  } finally { delete process.env.CREATOR_PROFILE_ENABLED; }
+});
