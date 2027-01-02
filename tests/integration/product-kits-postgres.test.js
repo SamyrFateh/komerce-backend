@@ -25,6 +25,8 @@ beforeAll(async () => {
   }
   for (const name of ['robe', 'voile', 'bijou', 'tente']) {
     const { rows: [p] } = await db.query(`INSERT INTO products (id, product_ref, name, category, price_kmf, stock, is_active, is_available, image_url) VALUES ($1, $2, $3, 'autre', 20000, 50, TRUE, TRUE, 'https://ik.imagekit.io/t/x.webp') RETURNING id`, [randomUUID(), `${tag}-${name}`, `${tag} ${name}`]);
+    // Une vente importée exige un vrai fournisseur (#5427).
+    await require('../helpers/e2eDbKit').attachTestSupplier(db, p.id);
     products[name] = p.id;
   }
   await price(products.robe, 'CG', 30000); await price(products.voile, 'CG', 10000); await price(products.bijou, 'CG', 5000);
