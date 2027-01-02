@@ -35,3 +35,9 @@ test('téléphone : une seule barre hors boutique, le logo et la loupe laissent 
   expect(layout).toContain('body[class*="k-view-"]:not(.k-view-shop) .k-logo');
   expect(layout).toMatch(/:not\(\.k-view-shop\) \.k-search \{ visibility: hidden/);
 });
+
+test('téléphone : la flèche de retour est dessinée et bien visible', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+  expect(html).toMatch(/id="k-secondary-home-btn" aria-label="Retour à la boutique"><span aria-hidden="true"><svg/);
+  expect(cart).toMatch(/\.k-secondary-back span \{ width: 36px; height: 36px;[^}]*background: var\(--sand-dark\)/);
+});
