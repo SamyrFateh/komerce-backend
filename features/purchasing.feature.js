@@ -318,6 +318,7 @@ module.exports = {
       'supplier_local_offers: RW!',
       'supplier_market_scopes: RW!',
       'products: R',
+      'supplier_offer_continuity_approvals: R',
       'purchase_orders: RW!',
       'purchase_order_stage_notes: RW!',
       'relais: R',

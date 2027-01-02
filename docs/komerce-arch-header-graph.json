@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2676,
-    "edges": 13020,
+    "edges": 13021,
     "dbTables": 308,
     "doctrines": 968,
     "impactAreas": 221,
@@ -36592,7 +36592,8 @@
         "relay_return_compensations",
         "disputes",
         "relay_product_return_receipts",
-        "manual_purchase_executions"
+        "manual_purchase_executions",
+        "supplier_offer_continuity_approvals"
       ],
       "dbWrite": [
         "purchase_lines",
@@ -117751,6 +117752,12 @@
     },
     {
       "from": "services/purchasing-grouped-service.js",
+      "to": "db:supplier_offer_continuity_approvals",
+      "type": "db-read",
+      "label": "supplier_offer_continuity_approvals"
+    },
+    {
+      "from": "services/purchasing-grouped-service.js",
       "to": "db:purchase_lines",
       "type": "db-write",
       "label": "purchase_lines"
@@ -173069,7 +173076,8 @@
         "relay_return_compensations",
         "disputes",
         "relay_product_return_receipts",
-        "manual_purchase_executions"
+        "manual_purchase_executions",
+        "supplier_offer_continuity_approvals"
       ],
       "dbWrite": [
         "purchase_lines",
@@ -173096,6 +173104,7 @@
         "db:purchase_orders",
         "db:relay_product_return_receipts",
         "db:relay_return_compensations",
+        "db:supplier_offer_continuity_approvals",
         "db:suppliers",
         "db:v_purchase_line_market",
         "db:v_purchase_line_progress",
