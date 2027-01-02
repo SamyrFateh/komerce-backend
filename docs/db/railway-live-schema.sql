@@ -10982,7 +10982,10 @@ CREATE TABLE public.notification_log (
     recipient character varying(100),
     status character varying(20) DEFAULT 'pending'::character varying NOT NULL,
     detail jsonb DEFAULT '{}'::jsonb,
-    created_at timestamp with time zone DEFAULT now()
+    created_at timestamp with time zone DEFAULT now(),
+    receipt_status text,
+    receipt_at timestamp with time zone,
+    CONSTRAINT notification_log_receipt_status_check CHECK ((receipt_status = ANY (ARRAY['delivered'::text, 'read'::text, 'failed'::text])))
 );
 
 
@@ -23954,6 +23957,13 @@ CREATE INDEX market_eco_step_validations_latest_idx ON public.market_eco_step_va
 --
 
 CREATE INDEX market_timed_promotions_live_idx ON public.market_timed_promotions USING btree (market_id, product_id, ends_at) WHERE (cancelled_at IS NULL);
+
+
+--
+-- Name: notification_log_provider_message_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX notification_log_provider_message_idx ON public.notification_log USING btree (((detail ->> 'messageId'::text))) WHERE (detail ? 'messageId'::text);
 
 
 --
