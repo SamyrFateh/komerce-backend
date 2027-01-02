@@ -1368,3 +1368,8 @@ Signalements sur commande (`order_incidents`) : `handler` (market, hub, relay), 
 Accusés de réception WhatsApp (`notification_log`) : `receipt_status` (delivered, read, failed) et `receipt_at`, écrits par `services/notifications/receipts.js` à l'appel du webhook AuthKey.
 `status` reste le résultat de l'envoi. Un mot inconnu du prestataire est gardé dans `detail.receipt_raw`, sans valoir preuve.
 <!-- /schema-pending -->
+
+<!-- schema-pending: creator_profiles (migration 536) -->
+### Profils Créateur (intended_migration_schema)
+
+`creator_profiles` rattache un compte existant à un seul marché (attribué par, le, révocation). Aucune autorité ni rémunération.
