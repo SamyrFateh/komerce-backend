@@ -7,7 +7,7 @@
  * @inputs        server-resolved market, known feature key, central actor
  * @outputs       activation state per market
  * @depends       none
- * @used-by       services/client-request-proposal-service.js
+ * @used-by       services/client-request-proposal-service.js, services/market-timed-promotion-service.js, routes/admin-pricing-workspace.js
  * @db-read       market_feature_switches, markets
  * @db-write      market_feature_switches
  * @db-txn        caller-owned
@@ -17,7 +17,7 @@
  */
 'use strict';
 // Une fonction livrée reste éteinte tant que la Direction ne l'allume pas pour un pays.
-const FEATURES = Object.freeze({ client_proposals: 'Propositions au client sur ses demandes' });
+const FEATURES = Object.freeze({ client_proposals: 'Propositions au client sur ses demandes', dated_promo: 'Promos datées sur un produit en vente' });
 const fail = (code, message, status = 400) => { throw Object.assign(new Error(message), { code, status }); };
 const known = feature => { if (!Object.hasOwn(FEATURES, feature)) fail('FEATURE_UNKNOWN', 'Fonction inconnue.'); return feature; };
 

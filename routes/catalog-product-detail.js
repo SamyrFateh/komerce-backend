@@ -105,7 +105,7 @@ router.get('/:id/detail', async (req, res, next) => {
           ? marketProduct.market_price_base_kmf
           : null;
         detail.pricing.promo_pct = marketProduct.market_price_promo_applied
-          ? Number(visibleProduct.promo_pct) || null
+          ? Number(marketProduct.promo_pct ?? visibleProduct.promo_pct) || null
           : null;
         if (Array.isArray(detail.sellable_units)) {
           detail.sellable_units = detail.sellable_units.map(unit => ({

@@ -65,6 +65,7 @@ module.exports = {
       'services/market-local-price-resolution-service.js',
       'services/market-local-price-activation-service.js',
       'services/market-local-price-state-transition.js',
+      'services/market-timed-promotion-service.js',
     ],
     migrations: [
       'migrations/308_suspend_unproven_active_markets.sql',
@@ -124,6 +125,8 @@ module.exports = {
       'product_variants: R',
       'product_market_price_drafts: RW!',
       'product_market_price_draft_events: W!',
+      'market_timed_promotions: RW!',
+      'market_feature_switches: R',
     ],
   },
 

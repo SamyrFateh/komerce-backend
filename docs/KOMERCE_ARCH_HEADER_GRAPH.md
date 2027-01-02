@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 941
-- Files with full headers: 848
+- Scanned code files: 942
+- Files with full headers: 849
 - Files with lite headers: 93
-- Files with any headers: 941
+- Files with any headers: 942
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2662
-- Edges: 12939
-- DB tables: 307
-- Doctrines: 960
+- Graph nodes: 2666
+- Edges: 12962
+- DB tables: 308
+- Doctrines: 962
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 116
@@ -50,7 +50,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - logistics,purchasing: 1
 - loyalty: 3
 - market: 10
-- market-autonomy: 4
+- market-autonomy: 5
 - market-control-plane: 7
 - market-delegation: 54
 - markets: 1
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 150
 - route-manifest: 1
 - schema: 1
-- service: 585
+- service: 586
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -199,6 +199,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/market-local-price-resolution-service.js — market-active-local-price-buyer-boundary (market-autonomy, critical, full)
 - services/market-local-price-state-transition.js — market-local-price-active-state-transition (market-autonomy, critical, full)
 - services/market-payment-collection-gate.js — market-payment-collection-gate (payments, critical, full)
+- services/market-timed-promotion-service.js — market-timed-promotion-service (market-autonomy, critical, full)
 - services/market-transport-sale-rate-command.js — market-transport-sale-rate-command (logistics, critical, full)
 - services/market-transport-sale-rates.js — market-transport-sale-rates (logistics, critical, full)
 - services/market-transport-tariff-gate.js — market-transport-tariff-gate (logistics, critical, full)

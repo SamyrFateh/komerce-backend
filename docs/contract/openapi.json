@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 0,
-    "total_routes": 1044,
+    "total_routes": 1047,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -23164,6 +23164,236 @@
                       "x-observed": true
                     },
                     "result": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "can_switch": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "current_price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "promotion": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "can_switch": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "current_price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "promotion": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "can_switch": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "current_price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "promotion": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/pricing/market/{marketCode}/features/dated-promo": {
+      "put": {
+        "summary": "PUT /api/admin/workspaces/pricing/market/{marketCode}/features/dated-promo",
+        "x-route-file": "routes/admin-pricing-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "feature": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "enabled": {
                       "type": "string",
                       "x-observed": true
                     }
