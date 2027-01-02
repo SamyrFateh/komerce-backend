@@ -2423,7 +2423,7 @@
       "domain": "sourcing",
       "lifecycle": "production",
       "lot": 3,
-      "exposedRoutes": 66,
+      "exposedRoutes": 68,
       "invariants": {
         "declared": 35,
         "executable": 13,
@@ -2444,8 +2444,8 @@
         ]
       },
       "tests": {
-        "declared": 75,
-        "proofs": 76,
+        "declared": 76,
+        "proofs": 77,
         "byCategory": {
           "unit": [
             "tests/unit/476-global-authority-revocation-audit.test.js",
@@ -2506,6 +2506,7 @@
             "tests/unit/import-runtime-runs.test.js",
             "tests/unit/import-runtime-item-events.test.js",
             "tests/unit/admin-import-runtime-runs-route.test.js",
+            "tests/unit/client-request-supplier-service.test.js",
             "tests/unit/sourcing-source-registry.test.js",
             "tests/unit/sourcing-workspace-source-registry.test.js",
             "tests/unit/sourcing-import-dispatch-connection.test.js",

@@ -27038,6 +27038,13 @@
       },
       {
         "feature": "sourcing",
+        "category": "services",
+        "declared": "services/client-request-supplier-service.js",
+        "resolvedPath": "services/client-request-supplier-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "sourcing",
         "category": "routes",
         "declared": "routes/sourcing-scanner.js",
         "resolvedPath": "routes/sourcing-scanner.js",
@@ -27524,6 +27531,13 @@
         "category": "tests",
         "declared": "tests/unit/admin-import-runtime-runs-route.test.js",
         "resolvedPath": "tests/unit/admin-import-runtime-runs-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/client-request-supplier-service.test.js",
+        "resolvedPath": "tests/unit/client-request-supplier-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -34019,7 +34033,7 @@
         "entry": "PUT /api/markets/:code/features/client-ordering",
         "method": "PUT",
         "path": "/api/markets/{id}/features/client-ordering",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -36435,6 +36449,22 @@
         "entry": "POST /api/admin/workspaces/sourcing/candidates/:candidateRef/reject",
         "method": "POST",
         "path": "/api/admin/workspaces/sourcing/candidates/{id}/reject",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "GET /api/admin/workspaces/sourcing/client-requests/:ref/supplier",
+        "method": "GET",
+        "path": "/api/admin/workspaces/sourcing/client-requests/{id}/supplier",
+        "routeFile": "routes/admin-sourcing-workspace.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "sourcing",
+        "entry": "POST /api/admin/workspaces/sourcing/client-requests/:ref/supplier",
+        "method": "POST",
+        "path": "/api/admin/workspaces/sourcing/client-requests/{id}/supplier",
         "routeFile": "routes/admin-sourcing-workspace.js",
         "status": "resolved-owned"
       },
@@ -40336,6 +40366,12 @@
         "from": "sourcing",
         "to": "customs",
         "raw": "customs (customs-dynamic-category-classifier : score des catégories actives pour suggestions Sourcing, lecture uniquement ; aucune clé codée en dur)",
+        "resolved": true
+      },
+      {
+        "from": "sourcing",
+        "to": "market-delegation",
+        "raw": "market-delegation (après l’accord du client : client-request-order-service construit la fiche réservée ; lecture de la demande et de la consultation, aucune écriture)",
         "resolved": true
       },
       {
@@ -48127,7 +48163,7 @@
               },
               {
                 "endpoint": "/api/markets/{id}/features/client-ordering",
-                "routeFile": "routes/market-local-stock.js",
+                "routeFile": "routes/client-requests.js",
                 "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
               },
               {
@@ -48700,6 +48736,11 @@
                 "endpoint": "/api/admin/workspaces/sourcing/candidates/{id}/confirm-boutique-category",
                 "routeFile": "routes/admin-sourcing-workspace.js",
                 "consumerFileId": "public/dashboards/canonical/js/sourcing-workspace.js"
+              },
+              {
+                "endpoint": "/api/admin/workspaces/sourcing/client-requests/{id}/supplier",
+                "routeFile": "routes/admin-sourcing-workspace.js",
+                "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
               },
               {
                 "endpoint": "/api/admin/workspaces/sourcing/products/{id}/update",
@@ -62955,6 +62996,10 @@
                 "targetFile": "services/suppliers/aliexpress-oauth.js"
               },
               {
+                "sourceFileId": "services/client-request-supplier-service.js",
+                "targetFile": "services/catalog-private-product-service.js"
+              },
+              {
                 "sourceFileId": "routes/sourcing-scanner.js",
                 "targetFile": "services/supplier-catalog-scanner.js"
               },
@@ -62989,6 +63034,10 @@
               {
                 "sourceFileId": "tests/unit/catalog-product-route-canary.test.js",
                 "targetFile": "services/catalog-product-route-canary.js"
+              },
+              {
+                "sourceFileId": "tests/unit/admin-sourcing-workspace-route.test.js",
+                "targetFile": "services/product-media-storage.js"
               },
               {
                 "sourceFileId": "tests/unit/sourcing-candidate-actions.test.js",
@@ -63320,6 +63369,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/client-request-supplier-service.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "routes/sourcing-scanner.js",
                 "targetFile": "db.js"
               },
@@ -63402,6 +63455,10 @@
               {
                 "sourceFileId": "tests/integration/import-runtime-item-events-real-db.test.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/client-request-supplier-service.test.js",
+                "targetFile": "db.js"
               }
             ]
           }
@@ -63452,13 +63509,34 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/client-request-supplier-service.js",
+                "targetFile": "services/client-request-order-service.js"
+              },
+              {
                 "sourceFileId": "tests/unit/global-authority-grants-admin.test.js",
                 "targetFile": "config/market-delegation-capabilities.js"
+              },
+              {
+                "sourceFileId": "tests/unit/client-request-supplier-service.test.js",
+                "targetFile": "services/client-request-order-service.js"
+              }
+            ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "client_requests",
+                "mode": "R"
+              },
+              {
+                "table": "client_request_consultations",
+                "mode": "R"
               }
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "sourcing",
@@ -63520,6 +63598,10 @@
                 "targetFile": "services/supplier-registry-service.js"
               },
               {
+                "sourceFileId": "services/client-request-supplier-service.js",
+                "targetFile": "services/supplier-registry-service.js"
+              },
+              {
                 "sourceFileId": "routes/admin-sourcing-workspace.js",
                 "targetFile": "services/supplier-registry-service.js"
               },
@@ -63530,6 +63612,10 @@
               {
                 "sourceFileId": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "targetFile": "services/purchase-line-snapshot.js"
+              },
+              {
+                "sourceFileId": "tests/unit/client-request-supplier-service.test.js",
+                "targetFile": "services/supplier-registry-service.js"
               }
             ]
           },
@@ -64262,7 +64348,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2933
+        "filesObserved": 2935
       },
       "boutique": {
         "filesObserved": 236,
@@ -64298,7 +64384,7 @@
     "familySummary": {
       "PROJECTION": 0,
       "COMPOSITION_ROOT_WIRING": 16,
-      "NON_RUNTIME_TEST": 21,
+      "NON_RUNTIME_TEST": 20,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
       "CROSS_FEATURE_DIRECT_IMPORT": 0,
@@ -64804,21 +64890,6 @@
       },
       {
         "from": "sourcing",
-        "to": "market-delegation",
-        "family": "NON_RUNTIME_TEST",
-        "evidenceRole": "TEST_ONLY",
-        "consumerKind": "business-feature",
-        "providerKind": "business-feature",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "business-file-import",
-        "policy": "non-runtime-evidence",
-        "exceptionRequired": false,
-        "exceptionReasons": []
-      },
-      {
-        "from": "sourcing",
         "to": "orders",
         "family": "NON_RUNTIME_TEST",
         "evidenceRole": "TEST_ONLY",
@@ -64872,7 +64943,7 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|piloting-capability|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 3,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 8,
+      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 7,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 5,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-transversal|business-feature|business-file-import": 3,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-transversal|business-file-import": 1,
@@ -68185,7 +68256,8 @@
         }
       ],
       "readers": [
-        "notifications"
+        "notifications",
+        "sourcing"
       ],
       "lifecycleOwner": "market-delegation",
       "resolution": "declared-table-owner"
@@ -68199,7 +68271,9 @@
           "technical": false
         }
       ],
-      "readers": [],
+      "readers": [
+        "sourcing"
+      ],
       "lifecycleOwner": "market-delegation",
       "resolution": "declared-table-owner"
     },
@@ -69256,8 +69330,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 826,
-        "technicalNodesOwned": 826,
+        "technicalNodesTotal": 827,
+        "technicalNodesOwned": 827,
         "technicalOrphans": 0
       },
       "dash": {
@@ -69536,11 +69610,6 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "sourcing -> market-delegation",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"market-delegation\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "sourcing -> orders",
         "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"orders\""
       },
@@ -69650,9 +69719,9 @@
     "summary": {
       "signals": 0,
       "debt": 0,
-      "expectedTopology": 48,
+      "expectedTopology": 47,
       "generatorLimitations": 9,
-      "classifiedCandidates": 57
+      "classifiedCandidates": 56
     }
   }
 }

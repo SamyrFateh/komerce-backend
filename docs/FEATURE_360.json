@@ -56,7 +56,7 @@
     "healthy": 40,
     "attention": 0,
     "blocked": 0,
-    "businessDependencies": 391,
+    "businessDependencies": 392,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -29521,6 +29521,14 @@
           ]
         },
         {
+          "consumer": "sourcing",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code",
+            "data-read"
+          ]
+        },
+        {
           "consumer": "unsold-resolution",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -40637,7 +40645,7 @@
             ]
           },
           "services": {
-            "count": 45,
+            "count": 46,
             "files": [
               {
                 "declared": "migrations/476_global_authority_revocation_audit.sql",
@@ -40647,6 +40655,11 @@
               {
                 "declared": "services/catalog-product-read-cutover-trial.js",
                 "resolvedPath": "services/catalog-product-read-cutover-trial.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/client-request-supplier-service.js",
+                "resolvedPath": "services/client-request-supplier-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -40867,7 +40880,7 @@
             ]
           },
           "tests": {
-            "count": 75,
+            "count": 76,
             "files": [
               {
                 "declared": "tests/integration/catalog-change-sku-identity-proof-real-db.test.js",
@@ -40977,6 +40990,11 @@
               {
                 "declared": "tests/unit/catalog-promotion-human-identity.test.js",
                 "resolvedPath": "tests/unit/catalog-promotion-human-identity.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/client-request-supplier-service.test.js",
+                "resolvedPath": "tests/unit/client-request-supplier-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -41247,7 +41265,7 @@
             ]
           }
         },
-        "totalFiles": 153,
+        "totalFiles": 155,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -41513,6 +41531,14 @@
           {
             "table": "catalog_media",
             "lifecycleOwner": "catalog"
+          },
+          {
+            "table": "client_request_consultations",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "client_requests",
+            "lifecycleOwner": "market-delegation"
           },
           {
             "table": "product_sku_media",
@@ -41805,6 +41831,14 @@
             "lifecycleOwner": "catalog"
           },
           {
+            "table": "client_request_consultations",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
+            "table": "client_requests",
+            "lifecycleOwner": "market-delegation"
+          },
+          {
             "table": "product_sku_media",
             "lifecycleOwner": "catalog"
           },
@@ -41958,7 +41992,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 66
+          "count": 68
         }
       },
       "businessDependencies": [
@@ -42017,6 +42051,14 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
+          ]
+        },
+        {
+          "provider": "market-delegation",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code",
+            "data-read"
           ]
         },
         {
@@ -42130,15 +42172,11 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 3,
+        "testOnlyRelations": 2,
         "compositionRootRelations": 0,
         "details": [
           {
             "to": "decision-signals",
-            "family": "NON_RUNTIME_TEST"
-          },
-          {
-            "to": "market-delegation",
             "family": "NON_RUNTIME_TEST"
           },
           {

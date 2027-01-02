@@ -20,7 +20,7 @@ async function checkQualifiedManualGroups({groups,supplierId,evaluate}) {
     if(!isHumanProvider(g.identity?.provider)) continue;
     if(!g.product_sku_id||!g.supplier_unit_ref||!g.supplier_sku||g.identity?.payload?.supplier_id!==supplierId){results.push(verdict(fail('MANUAL_SUPPLIER_IDENTITY_MISMATCH')));continue;}
     const price=Number(g.supplier_unit_price),currency=g.supplier_currency;
-    if(!Number.isFinite(price)||price<=0||typeof currency!=='string'||!['AED','EUR','USD','KMF','PLN'].includes(currency)){results.push(verdict(fail('MANUAL_PO_PRICE_UNKNOWN')));continue;}
+    if(!Number.isFinite(price)||price<=0||typeof currency!=='string'||!['AED','EUR','USD','KMF','PLN','XAF'].includes(currency)){results.push(verdict(fail('MANUAL_PO_PRICE_UNKNOWN')));continue;}
     let r;
     try{r=await evaluate(g);}catch{results.push(verdict(fail('MANUAL_READINESS_UNAVAILABLE')));continue;}
     if(!r?.ready){results.push(verdict(fail(r?.reason||r?.status||'MANUAL_READINESS_UNAVAILABLE')));continue;}

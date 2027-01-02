@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 945,
-    "filesWithFullHeaders": 852,
+    "scannedCodeFiles": 946,
+    "filesWithFullHeaders": 853,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 945,
+    "filesWithAnyHeaders": 946,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2673,
-    "edges": 12999,
+    "graphNodes": 2676,
+    "edges": 13020,
     "dbTables": 308,
-    "doctrines": 966,
+    "doctrines": 968,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -41,7 +41,7 @@
     "decision-signals": 14,
     "market": 10,
     "economic-engine": 79,
-    "sourcing": 46,
+    "sourcing": 47,
     "logistics": 87,
     "boutique": 26,
     "checkout": 4,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 150,
     "entrypoint": 1,
-    "service": 589,
+    "service": 590,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -129,7 +129,7 @@
     "validators": 1
   },
   "byCriticality": {
-    "critical": 137,
+    "critical": 138,
     "medium": 171,
     "high": 531,
     "low": 104,
@@ -16726,11 +16726,13 @@
         "services/client-request-order-service.js"
       ],
       "dbRead": [
-        "products"
+        "products",
+        "product_skus"
       ],
       "dbWrite": [
         "products",
-        "product_market_exposure"
+        "product_market_exposure",
+        "product_skus"
       ],
       "dbWriteVia": [],
       "dbTxn": [
@@ -18615,7 +18617,9 @@
         "products",
         "relais",
         "order_items",
-        "orders"
+        "orders",
+        "product_skus",
+        "supplier_offer_continuity_approvals"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -18699,6 +18703,62 @@
         "boutique",
         "dashboard",
         "pricing"
+      ],
+      "version": "2027-01"
+    },
+    {
+      "id": "services/client-request-supplier-service.js",
+      "file": "services/client-request-supplier-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "client-request-supplier-service",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "critical",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "sourcing authority",
+        "accepted proposal",
+        "confirmed supplier",
+        "purchase price",
+        "proof of the offer"
+      ],
+      "outputs": [
+        "reserved product with SKU",
+        "qualified supplier identity and approved offer"
+      ],
+      "depends": [
+        "db.js",
+        "services/client-request-order-service.js",
+        "services/catalog-private-product-service.js",
+        "services/supplier-registry-service.js",
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-qualified-continuity-write.js"
+      ],
+      "usedBy": [
+        "routes/admin-sourcing-workspace.js"
+      ],
+      "dbRead": [
+        "client_requests",
+        "client_request_consultations",
+        "suppliers",
+        "supplier_offer_continuity_policies"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "fiche_then_canonical_supplier_gestures_each_idempotent"
+      ],
+      "doctrine": [
+        "same_guards_as_any_manual_supplier",
+        "proof_required",
+        "central_authority_only"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "purchasing",
+        "market-delegation"
       ],
       "version": "2027-01"
     },
@@ -47920,6 +47980,11 @@
       "table": "webauthn_credentials"
     },
     {
+      "id": "db:supplier_offer_continuity_policies",
+      "type": "db-table",
+      "table": "supplier_offer_continuity_policies"
+    },
+    {
       "id": "db:local_stock_economic_lots",
       "type": "db-table",
       "table": "local_stock_economic_lots"
@@ -48408,11 +48473,6 @@
       "id": "db:sourcing_resolution_decisions",
       "type": "db-table",
       "table": "sourcing_resolution_decisions"
-    },
-    {
-      "id": "db:supplier_offer_continuity_policies",
-      "type": "db-table",
-      "table": "supplier_offer_continuity_policies"
     },
     {
       "id": "db:sourcing_match_proposals",
@@ -50470,6 +50530,21 @@
       "doctrine": "supplier_cost_never_client_visible"
     },
     {
+      "id": "doctrine:same_guards_as_any_manual_supplier",
+      "type": "doctrine",
+      "doctrine": "same_guards_as_any_manual_supplier"
+    },
+    {
+      "id": "doctrine:proof_required",
+      "type": "doctrine",
+      "doctrine": "proof_required"
+    },
+    {
+      "id": "doctrine:central_authority_only",
+      "type": "doctrine",
+      "doctrine": "central_authority_only"
+    },
+    {
       "id": "doctrine:dual_approval_before_financial_truth",
       "type": "doctrine",
       "doctrine": "dual_approval_before_financial_truth"
@@ -51743,11 +51818,6 @@
       "id": "doctrine:missing_is_not_zero",
       "type": "doctrine",
       "doctrine": "missing_is_not_zero"
-    },
-    {
-      "id": "doctrine:central_authority_only",
-      "type": "doctrine",
-      "doctrine": "central_authority_only"
     },
     {
       "id": "doctrine:market_owns_market_lifecycle",
@@ -82409,6 +82479,12 @@
     },
     {
       "from": "services/catalog-private-product-service.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
       "to": "db:products",
       "type": "db-write",
       "label": "products"
@@ -82418,6 +82494,12 @@
       "to": "db:product_market_exposure",
       "type": "db-write",
       "label": "product_market_exposure"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "db:product_skus",
+      "type": "db-write",
+      "label": "product_skus"
     },
     {
       "from": "services/catalog-private-product-service.js",
@@ -85718,6 +85800,18 @@
     },
     {
       "from": "services/client-request-order-service.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/client-request-order-service.js",
+      "to": "db:supplier_offer_continuity_approvals",
+      "type": "db-read",
+      "label": "supplier_offer_continuity_approvals"
+    },
+    {
+      "from": "services/client-request-order-service.js",
       "to": "doctrine:accepted_version_only",
       "type": "doctrine",
       "label": "accepted_version_only"
@@ -85891,6 +85985,108 @@
       "to": "impact:pricing",
       "type": "impact",
       "label": "pricing"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "services/client-request-order-service.js",
+      "type": "depends",
+      "label": "services/client-request-order-service.js"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "services/catalog-private-product-service.js",
+      "type": "depends",
+      "label": "services/catalog-private-product-service.js"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "services/supplier-registry-service.js",
+      "type": "depends",
+      "label": "services/supplier-registry-service.js"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "services/sourcing-human-supplier-qualification.js",
+      "type": "depends",
+      "label": "services/sourcing-human-supplier-qualification.js"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "services/sourcing-qualified-continuity-write.js",
+      "type": "depends",
+      "label": "services/sourcing-qualified-continuity-write.js"
+    },
+    {
+      "from": "routes/admin-sourcing-workspace.js",
+      "to": "services/client-request-supplier-service.js",
+      "type": "uses",
+      "label": "routes/admin-sourcing-workspace.js"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "db:client_requests",
+      "type": "db-read",
+      "label": "client_requests"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "db:client_request_consultations",
+      "type": "db-read",
+      "label": "client_request_consultations"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "db:supplier_offer_continuity_policies",
+      "type": "db-read",
+      "label": "supplier_offer_continuity_policies"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "doctrine:same_guards_as_any_manual_supplier",
+      "type": "doctrine",
+      "label": "same_guards_as_any_manual_supplier"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "doctrine:proof_required",
+      "type": "doctrine",
+      "label": "proof_required"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "doctrine:central_authority_only",
+      "type": "doctrine",
+      "label": "central_authority_only"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/client-request-supplier-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
     },
     {
       "from": "services/client-request-treatment-service.js",
@@ -143273,6 +143469,7 @@
         "middleware/auth.js",
         "middleware/require-sourcing-global-authority.js",
         "services/catalog-stock-sync-application.js",
+        "services/client-request-supplier-service.js",
         "services/import-lot-registry.js",
         "services/import-runtime-runs.js",
         "services/provider-credential-service.js",
@@ -151747,11 +151944,13 @@
       ],
       "ownedFiles": [],
       "dbRead": [
-        "products"
+        "products",
+        "product_skus"
       ],
       "dbWrite": [
         "products",
-        "product_market_exposure"
+        "product_market_exposure",
+        "product_skus"
       ],
       "dbWriteVia": [],
       "doctrines": [
@@ -151765,13 +151964,15 @@
       ],
       "mustCheck": [
         "db:product_market_exposure",
+        "db:product_skus",
         "db:products",
         "doctrine:never_listed",
         "doctrine:reserved_to_requester",
         "impact:catalog",
         "impact:checkout",
         "impact:market-delegation",
-        "services/client-request-order-service.js"
+        "services/client-request-order-service.js",
+        "services/client-request-supplier-service.js"
       ]
     },
     "services/catalog-product-detail.js": {
@@ -153773,7 +153974,9 @@
         "products",
         "relais",
         "order_items",
-        "orders"
+        "orders",
+        "product_skus",
+        "supplier_offer_continuity_approvals"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -153795,8 +153998,10 @@
         "db:client_requests",
         "db:order_items",
         "db:orders",
+        "db:product_skus",
         "db:products",
         "db:relais",
+        "db:supplier_offer_continuity_approvals",
         "doctrine:accepted_version_only",
         "doctrine:off_by_default",
         "doctrine:one_order_per_request",
@@ -153807,6 +154012,7 @@
         "impact:market-delegation",
         "routes/client-requests.js",
         "services/catalog-private-product-service.js",
+        "services/client-request-supplier-service.js",
         "services/market-delegation-client-request-service.js",
         "services/market-feature-switch-service.js",
         "services/market-private-price-service.js",
@@ -153882,6 +154088,63 @@
         "services/market-feature-switch-service.js",
         "services/pricing-cdr.js",
         "services/pricing-engine.js"
+      ]
+    },
+    "services/client-request-supplier-service.js": {
+      "role": "client-request-supplier-service",
+      "domain": "sourcing",
+      "criticality": "critical",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/client-request-order-service.js",
+        "services/catalog-private-product-service.js",
+        "services/supplier-registry-service.js",
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-qualified-continuity-write.js"
+      ],
+      "directUsedBy": [
+        "routes/admin-sourcing-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "client_requests",
+        "client_request_consultations",
+        "suppliers",
+        "supplier_offer_continuity_policies"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "same_guards_as_any_manual_supplier",
+        "proof_required",
+        "central_authority_only"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "purchasing",
+        "market-delegation"
+      ],
+      "mustCheck": [
+        "db.js",
+        "db:client_request_consultations",
+        "db:client_requests",
+        "db:supplier_offer_continuity_policies",
+        "db:suppliers",
+        "doctrine:central_authority_only",
+        "doctrine:proof_required",
+        "doctrine:same_guards_as_any_manual_supplier",
+        "impact:market-delegation",
+        "impact:purchasing",
+        "impact:sourcing",
+        "routes/admin-sourcing-workspace.js",
+        "services/catalog-private-product-service.js",
+        "services/client-request-order-service.js",
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-qualified-continuity-write.js",
+        "services/supplier-registry-service.js"
       ]
     },
     "services/client-request-treatment-service.js": {
@@ -177135,6 +177398,7 @@
         "impact:sourcing",
         "routes/admin-sourcing-workspace.js",
         "services/catalog-promotion.js",
+        "services/client-request-supplier-service.js",
         "services/product-media-storage.js",
         "services/sourcing-candidate-actions.js",
         "services/sourcing-canonical-unit-product-sku-resolution.js",
@@ -177662,6 +177926,7 @@
         "impact:sourcing",
         "owner:backend-core",
         "routes/admin/system.js",
+        "services/client-request-supplier-service.js",
         "services/global-task-leases.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/suppliers/supplier-order-identity.js"
@@ -178726,6 +178991,7 @@
         "impact:sourcing",
         "routes/admin-sourcing-workspace.js",
         "services/catalog-to-validate.js",
+        "services/client-request-supplier-service.js",
         "services/client-request-treatment-service.js",
         "services/market-supplier-service.js",
         "services/product-sheet-service.js",
@@ -183917,6 +184183,17 @@
       ]
     },
     {
+      "table": "product_skus",
+      "writerCount": 5,
+      "writers": [
+        "services/catalog-private-product-service.js",
+        "services/catalog-promotion.js",
+        "services/catalog-stock-sync-application.js",
+        "services/product-sku-service.js",
+        "services/product-stock-service.js"
+      ]
+    },
+    {
       "table": "shared_carts",
       "writerCount": 5,
       "writers": [
@@ -184008,16 +184285,6 @@
         "services/hub-internal-invoice-service.js",
         "services/market-settlement-service.js",
         "services/supplier-payment-settlement-service.js"
-      ]
-    },
-    {
-      "table": "product_skus",
-      "writerCount": 4,
-      "writers": [
-        "services/catalog-promotion.js",
-        "services/catalog-stock-sync-application.js",
-        "services/product-sku-service.js",
-        "services/product-stock-service.js"
       ]
     },
     {

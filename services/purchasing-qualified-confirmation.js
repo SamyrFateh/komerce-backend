@@ -25,7 +25,7 @@ function validateQualifiedConfirmation({po,supplier,lines,byId,body,manualExecut
   for(const l of active){
     const c=byId.get(l.id),price=Number(l.supplier_unit_price),currency=l.supplier_currency;
     if(l.supplier_id!==po.supplier_id||l.supplier_order_identity?.provider!==supplier.platform||l.supplier_order_identity?.payload?.supplier_id!==po.supplier_id||!l.supplier_unit_ref||!l.supplier_sku||!l.product_sku_id) return refusal('MANUAL_CONFIRM_IDENTITY_MISMATCH');
-    if(!Number.isFinite(price)||price<=0||!['AED','EUR','USD','KMF','PLN'].includes(currency)) return refusal('MANUAL_CONFIRM_PRICE_UNKNOWN');
+    if(!Number.isFinite(price)||price<=0||!['AED','EUR','USD','KMF','PLN','XAF'].includes(currency)) return refusal('MANUAL_CONFIRM_PRICE_UNKNOWN');
     if((c.price!=null&&Number(c.price)!==price)||(c.currency!=null&&c.currency!==currency)) return refusal('MANUAL_CONFIRM_PRICE_REVIEW_REQUIRED');
     expected.set(l.id,{price,currency,quantity:c.confirmedQuantity});
   }

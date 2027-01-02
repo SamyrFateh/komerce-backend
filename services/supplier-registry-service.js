@@ -351,5 +351,5 @@ async function completeHubDraftMapping(client,{productId,supplierId,supplierSku,
   return {supplier_id:supplierId};
 }
 
-module.exports = { completeHubDraftMapping, setLocalMarkets, attachProduct, keepSupplierOnPromotion, searchProducts, readLocalOffers, requireSupplier, fail,
+module.exports = { completeHubDraftMapping, linkProduct, setLocalMarkets, attachProduct, keepSupplierOnPromotion, searchProducts, readLocalOffers, requireSupplier, fail,
   listSuppliers, getSupplier, createSupplier, updateSupplier, setSupplierActive, project };

@@ -23,7 +23,8 @@
 
 - Responsable : Opus. Interrupteur `client_ordering` par pays, éteint par défaut.
 - Après l'accord : fiche réservée à la demande (jamais en boutique), commande en paiement au relais, une seule fois, jamais au-dessus du prix accepté.
-- À savoir : pas d'offre fournisseur enregistrée sur la fiche ; l'achat reste manuel auprès du fournisseur consulté (alerte admin « sans fournisseur »).
+- **Fournisseur et SKU (02/01, branche `claude/proposition-fournisseur-sku`)** : après l'accord, la Direction « Valide le fournisseur » (fournisseur local ou WhatsApp, prix d'achat, photo de preuve). La fiche porte alors son SKU, le fournisseur qualifié et l'offre approuvée ; la commande du client n'est possible qu'ensuite, et l'achat suit le circuit normal. Devise d'achat XAF acceptée.
+- Prouvé en local (accord, validation, commande, encaissement, ligne d'achat au bon fournisseur et SKU). Non prouvé : site de recette, vrai fournisseur.
 
 ## Promo datée — 02/01/2027 (Claude)
 

@@ -52,7 +52,7 @@ describe('normalized-product', () => {
 
     it('currency hors liste autorisee → erreur', () => {
       const result = validateNormalizedProduct({ product_name: 'X', supplier_name: 'Y', currency: 'GBP', raw_payload: {} });
-      expect(result.errors).toContain('currency doit être AED, EUR, USD ou KMF');
+      expect(result.errors).toContain('currency doit être AED, EUR, USD, KMF ou XAF');
     });
 
     it('currency absente (mais requise par le contrat v1) → erreur', () => {
@@ -128,7 +128,7 @@ describe('normalized-product', () => {
       expect(valid[0].product_name).toBe('AA');
       expect(invalid).toHaveLength(2);
       expect(invalid[0].errors).toContain('product_name requis');
-      expect(invalid[1].errors).toContain('currency doit être AED, EUR, USD ou KMF');
+      expect(invalid[1].errors).toContain('currency doit être AED, EUR, USD, KMF ou XAF');
     });
 
     it('tous valides → invalid vide', () => {

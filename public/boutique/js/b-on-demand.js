@@ -181,6 +181,7 @@ function proposalCard(ref,p,ordering,reload,msg){
 function orderBlock(box,ref,p,ordering,reload,msg){
  if(!ordering)return;
  if(ordering.order_reference){box.append(node('p','Commande '+ordering.order_reference+' enregistrée. Suivez-la dans « Commandes ».'));return}
+ if(ordering.waiting_supplier){box.append(node('p','Nous validons le fournisseur. Vous pourrez commander ici.'));return}
  if(ordering.expired){box.append(node('p','L’offre n’est plus disponible. Écrivez à votre conseiller.'));return}
  if(!ordering.relays?.length)return;
  const label=node('label','Où retirer ?'),relay=node('select');
