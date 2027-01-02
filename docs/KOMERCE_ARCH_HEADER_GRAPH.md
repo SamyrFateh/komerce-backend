@@ -976,6 +976,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/purchasing-line-anomaly.js -> client_notifications
 - WRITE services/client-request-treatment-service.js -> client_request_consultations
 - WRITE services/client-request-proposal-service.js -> client_request_proposals
+- WRITE services/client-request-proposal-service.js -> client_requests
 - WRITE services/client-request-treatment-service.js -> client_requests
 - WRITE services/market-delegation-client-request-service.js -> client_requests
 - WRITE services/pricing-strategy-service.js -> competitor_prices
@@ -1007,7 +1008,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-cost-commitment-service.js -> economic_cost_commitments
 - WRITE services/economic-cost-reference-service.js -> economic_cost_families
 - WRITE services/economic-cost-reference-service.js -> economic_cost_posts
-- WRITE services/economic-cost-reference-service.js -> economic_cost_resources
 
 ## DB Write-Via Edges (délégation déclarée)
 
@@ -1179,6 +1179,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - cash_collections: 3 écrivains directs — services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
 - catalog_field_overrides: 3 écrivains directs — services/catalog-overrides.js, services/product-admin-service.js, services/refinery-fr-recheck.js
 - charges: 3 écrivains directs — bootstrap/startup-migrations.js, services/economic-engine-queries.js, services/market-structure-charge-reference.js
+- client_requests: 3 écrivains directs — services/client-request-proposal-service.js, services/client-request-treatment-service.js, services/market-delegation-client-request-service.js
 - financial_movement_documents: 3 écrivains directs — bootstrap/crons.js, services/financial-journal-projectors.js, services/financial-journal.js
 - financial_movements: 3 écrivains directs — bootstrap/crons.js, services/financial-journal-projectors.js, services/financial-journal.js
 - international_shipment_events: 3 écrivains directs — services/hub-box-shipment-service.js, services/international-shipment-journey.js, services/relay-shipment-receipt.js
@@ -1193,7 +1194,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - sourcing_candidates: 3 écrivains directs — routes/sourcing-scanner.js, services/sourcing-candidate-actions.js, services/sourcing-candidate-import-service.js
 - sourcing_captures: 3 écrivains directs — services/sourcing-catalog-change-observation.js, services/sourcing-observation-shadow-service.js, services/sourcing-source-autopilot.js
 - sourcing_provider_control_events: 3 écrivains directs — services/provider-credential-service.js, services/sourcing-provider-control-policy.js, services/sourcing-source-registry.js
-- supplier_execution_payment_proofs: 3 écrivains directs — services/supplier-payment-proof-persistence.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-supplier-payment-runtime.js
 
 ## DB Write / Write-Via Overlap Warnings
 

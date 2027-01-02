@@ -18566,11 +18566,11 @@
       "dbRead": [
         "client_request_proposals",
         "client_request_consultations",
-        "markets",
-        "client_requests"
+        "markets"
       ],
       "dbWrite": [
-        "client_request_proposals"
+        "client_request_proposals",
+        "client_requests"
       ],
       "dbWriteVia": [
         {
@@ -85393,15 +85393,15 @@
     },
     {
       "from": "services/client-request-proposal-service.js",
-      "to": "db:client_requests",
-      "type": "db-read",
-      "label": "client_requests"
-    },
-    {
-      "from": "services/client-request-proposal-service.js",
       "to": "db:client_request_proposals",
       "type": "db-write",
       "label": "client_request_proposals"
+    },
+    {
+      "from": "services/client-request-proposal-service.js",
+      "to": "db:client_requests",
+      "type": "db-write",
+      "label": "client_requests"
     },
     {
       "from": "services/client-request-proposal-service.js",
@@ -153124,11 +153124,11 @@
       "dbRead": [
         "client_request_proposals",
         "client_request_consultations",
-        "markets",
-        "client_requests"
+        "markets"
       ],
       "dbWrite": [
-        "client_request_proposals"
+        "client_request_proposals",
+        "client_requests"
       ],
       "dbWriteVia": [
         {
@@ -183288,6 +183288,15 @@
       ]
     },
     {
+      "table": "client_requests",
+      "writerCount": 3,
+      "writers": [
+        "services/client-request-proposal-service.js",
+        "services/client-request-treatment-service.js",
+        "services/market-delegation-client-request-service.js"
+      ]
+    },
+    {
       "table": "financial_movement_documents",
       "writerCount": 3,
       "writers": [
@@ -183478,14 +183487,6 @@
       "writers": [
         "routes/cash.js",
         "services/cash-deposit-service.js"
-      ]
-    },
-    {
-      "table": "client_requests",
-      "writerCount": 2,
-      "writers": [
-        "services/client-request-treatment-service.js",
-        "services/market-delegation-client-request-service.js"
       ]
     },
     {
