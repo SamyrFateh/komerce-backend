@@ -68,7 +68,12 @@
  const badge=(key,n)=>'('+n+')';
  /** Le Kanban du responsable : une colonne par étape, une carte par ordre d'achat. */
  const COLUMNS=[['commander','À commander'],['reponse','Réponse fournisseur'],['reglement','Règlement à autoriser'],['reception','En attente de réception'],['incident','Incidents']];
- function category(r){
+ /* Carte du Kanban : marché et nom du PO, le reste est dans la liste et le dossier. */
+function ticket(r){
+  const code=r.purchase?.market||r.group?.market_code||r.order?.market;
+  return [code,r.group?r.group.supplier_name:r.ref].filter(Boolean).join(' · ');
+}
+function category(r){
   if(r.kind==='group')return 'commander';
   if(r.tone!=='alerte'&&r.kind==='po'){const k=nextStep(r.purchase).key;return k==='confirmer'?'reponse':k==='regler'?'reglement':'commander';}
   return r.label==='Relancer'?'reception':'incident';
@@ -179,7 +184,7 @@
    const board=el('div',null,body,'hd-kanban');
    for(const col of kanban(data)){
     const column=el('section',null,board,col.key==='incident'&&col.cards.length?'is-bad':''),title=el('h3',col.label,column);el('b',String(col.cards.length),title);
-    for(const r of col.cards.slice(0,4)){const b=btn(null,column,()=>open(r),r.tone==='alerte'?'hd-ticket is-bad':'hd-ticket');el('strong',r.ref,b);el('small',r.sub,b);if(r.tone==='alerte')el('em',r.text,b);}
+    for(const r of col.cards.slice(0,4)){const b=btn(null,column,()=>open(r),r.tone==='alerte'?'hd-ticket is-bad':'hd-ticket');b.dataset.etat=r.tone||'cours';b.title=[r.ref,r.sub,r.text].filter(Boolean).join(' · ');el('strong',ticket(r),b);if(r.tone==='alerte'&&col.key==='reception')el('em','En retard',b);}
     if(col.cards.length>4)btn('+ '+(col.cards.length-4)+' autres',column,()=>{tab=col.key==='incident'?'faire':'achats';draw();if(col.key==='incident')body.querySelector('table')?.scrollIntoView();},'hd-more');
    }
    const rows=todo(data),{s}=card('À faire maintenant');
@@ -387,6 +392,6 @@
   try{await read();draw();}catch(e){body.replaceChildren();say(e.message,true);btn('Réessayer',body,()=>void read().then(()=>{say('');draw();}).catch(x=>say(x.message,true)),'hd-btn');}
   return {show:key=>{if(!data)openTab=key;else{tab=key;draw();}}};
  }
- const api={mount,nextStep,toBuy,todo,simulation,poRef,refusal,orderMessage,offerProof,badge,late,relanceMessage,category,kanban,COLUMNS,PURPOSE,poStep,orderStep};
+ const api={mount,nextStep,toBuy,todo,simulation,poRef,refusal,orderMessage,offerProof,badge,late,relanceMessage,category,kanban,ticket,COLUMNS,PURPOSE,poStep,orderStep};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44HubDesk=api;
 })(typeof window!=='undefined'?window:globalThis);
