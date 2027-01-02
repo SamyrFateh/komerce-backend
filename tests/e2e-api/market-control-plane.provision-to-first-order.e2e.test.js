@@ -154,6 +154,7 @@ describeE2E('Market Control Plane H — provisioning -> première commande',({db
       'INSERT INTO products (id,name,price_kmf,stock,is_active) VALUES ($1,$2,25000,50,TRUE) RETURNING product_ref',
       [productId,`E2E produit ${tag('product')}`]
     );
+    await require('../helpers/e2eDbKit').attachTestSupplier(db, productId);
     cleanup.track('products','id',productId);
     cleanup.trackSql('DELETE FROM product_market_price_draft_events WHERE market_id=$1 AND product_id=$2',[marketId,productId]);
     cleanup.trackSql('DELETE FROM product_market_price_drafts WHERE market_id=$1 AND product_id=$2',[marketId,productId]);

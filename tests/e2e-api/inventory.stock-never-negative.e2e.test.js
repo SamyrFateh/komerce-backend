@@ -107,6 +107,9 @@ describeE2E('E2E-P0-STOCK — inventory · stock jamais négatif', ({ db }) => {
       `INSERT INTO products (id, name, price_kmf, stock) VALUES ($1, $2, 25000, $3)`,
       [id, `E2E Stock ${tag(label)}`, stock]
     );
+    // Une vente importée exige un vrai fournisseur (#5427).
+    await db.query("WITH s AS (INSERT INTO suppliers(name,platform) VALUES ($2,'cj') RETURNING id) UPDATE products SET procurement_supplier_id=(SELECT id FROM s) WHERE id=$1",
+      [id, `E2E Fournisseur ${tag(label)} ${uuid()}`]);
     // Depuis la doctrine L1 (market-local-price-resolution-service.js), un
     // marketId résolu côté serveur exige un LOCAL_ACTIVE pour être achetable.
     const { rows: [market] } = await db.query(`SELECT id FROM markets WHERE code = 'KM'`);

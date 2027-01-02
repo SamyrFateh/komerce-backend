@@ -40,6 +40,9 @@ describeDb('Hub V1 — commande canonique puis paiement fictif même objet (PG16
       [ids.relay,'E2E-HUB-V1-'+run+'-RELAIS',market.id]);
     await q("INSERT INTO products(id,name,product_ref,price_kmf,cost_kmf,stock,price_aed,weight_kg,volume_cm3,inventory_model,is_active) VALUES ($1,$2,$3,10000,3000,10,100,1,1000,'LEGACY_VARIANTS',TRUE)",
       [ids.product,'E2E product '+run,'E2E-HUB-V1-'+run+'-P1']);
+    // Une vente importée exige un vrai fournisseur (#5427).
+    await q("WITH s AS (INSERT INTO suppliers(name,platform) VALUES ($2,'cj') RETURNING id) UPDATE products SET procurement_supplier_id=(SELECT id FROM s) WHERE id=$1",
+      [ids.product,'E2E fournisseur '+run]);
     await activateLocalPrice(db,cleanup,{marketId:market.id,productId:ids.product,amount:10000,currency:'KMF'});
     await seedApprovedEurUsdObservationForTest(db);
   });

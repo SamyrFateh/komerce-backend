@@ -59,6 +59,7 @@ describeE2E('E2E-P0-ORDERS — orders · annulation, référence, snapshot', ({ 
       'INSERT INTO products (id, name, price_kmf, stock) VALUES ($1, $2, $3, 30)',
       [id, `E2E Orders ${tag(label)}`, priceKmf]
     );
+    await require('../helpers/e2eDbKit').attachTestSupplier(db, id);
     // Marché résolu côté serveur : un marketId exige un LOCAL_ACTIVE pour être
     // achetable (market-local-price-resolution-service.js).
     const { rows: [market] } = await db.query(`SELECT id FROM markets WHERE code = 'KM'`);
