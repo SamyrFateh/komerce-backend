@@ -92,5 +92,82 @@
     });
   }
 
-  return { attach };
+  /** Liste du Catalogue : un interrupteur par produit, et une sélection pour décider à plusieurs. */
+  function createList({ doc, fetchFn }) {
+    const rows = new Map();
+    const bar = el(doc, 'div', 'kmc-workspace-section-actions kmc-catalog-france-bar');
+    const count = el(doc, 'strong');
+    const feedback = el(doc, 'span', 'kmc-catalog-correction-hint');
+    feedback.setAttribute('role', 'status');
+    const selected = () => [...rows].filter(([, row]) => row.pick.checked).map(([ref]) => ref);
+
+    function refresh() {
+      const n = selected().length;
+      count.textContent = n ? n + ' sélectionné(s)' : '';
+      allow.hidden = !n;
+      remove.hidden = !n;
+      bar.hidden = !n && !feedback.textContent;
+    }
+
+    async function decide(refs, enabled) {
+      const controls = [allow, remove, ...refs.flatMap(ref => [rows.get(ref).box, rows.get(ref).pick])];
+      controls.forEach(node => { node.disabled = true; });
+      try {
+        const response = await fetchFn('/api/admin/workspaces/catalog/france', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ product_refs: refs, enabled }),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error || 'Livraison France indisponible.');
+        body.updated.forEach(ref => { rows.get(ref).confirmed = enabled; rows.get(ref).pick.checked = false; });
+        feedback.textContent = body.updated.length + (enabled ? ' autorisé(s) pour la France' : ' retiré(s) de la France') +
+          (body.refused.length ? ' · refusé, hors Hub de Dubaï : ' + body.refused.join(', ') : '');
+      } catch (error) {
+        feedback.textContent = error.message;
+      }
+      refs.forEach(ref => { rows.get(ref).box.checked = rows.get(ref).confirmed; });
+      controls.forEach(node => { node.disabled = false; });
+      refresh();
+    }
+
+    function button(label, enabled) {
+      const node = el(doc, 'button', 'kmc-workspace-action' + (enabled ? '' : ' is-secondary'), label);
+      node.type = 'button';
+      node.addEventListener('click', () => decide(selected(), enabled));
+      return node;
+    }
+    const allow = button('Autoriser la France', true);
+    const remove = button('Retirer la France', false);
+    [count, allow, remove, feedback].forEach(node => bar.appendChild(node));
+
+    function check(label, hint, onChange) {
+      const wrapper = el(doc, 'label', 'kmc-catalog-france-check');
+      const box = el(doc, 'input');
+      box.type = 'checkbox';
+      box.setAttribute('aria-label', hint);
+      box.addEventListener('change', onChange);
+      wrapper.appendChild(box);
+      wrapper.appendChild(el(doc, 'span', '', label));
+      return { wrapper, box };
+    }
+
+    function cell(row) {
+      const ref = row.product_ref;
+      const td = el(doc, 'td', 'kmc-catalog-france-cell');
+      td.setAttribute('data-label', 'France');
+      const toggle = check('Autorisé', 'Livraison France pour ' + ref, () => decide([ref], toggle.box.checked));
+      const pick = check('Sélectionner', 'Sélectionner ' + ref, refresh);
+      toggle.box.checked = row.france_enabled === true;
+      rows.set(ref, { box: toggle.box, pick: pick.box, confirmed: toggle.box.checked });
+      td.appendChild(toggle.wrapper);
+      td.appendChild(pick.wrapper);
+      return td;
+    }
+    refresh();
+    return { bar, cell };
+  }
+
+  return { attach, createList };
 });

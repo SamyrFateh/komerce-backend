@@ -7,7 +7,7 @@
  * @inputs        read-only catalog filters
  * @outputs       single candidate/product projection, counts and safe next steps
  * @depends       db.js
- * @db-read       products, sourcing_candidates, boutique_categories, boutique_subcategories, catalog_field_overrides, catalog_publication_decision_audit, catalog_media, suppliers
+ * @db-read       products, sourcing_candidates, boutique_categories, boutique_subcategories, catalog_field_overrides, catalog_publication_decision_audit, catalog_media, suppliers, product_destination_eligibility
  * @db-write      none
  * @doctrine      one_operator_surface_without_cross_domain_write, product_ref_is_public_identity
  * @impact-areas  catalog, admin-dashboard
@@ -274,6 +274,7 @@ function publicRow(row) {
     boutique_category_label: row.boutique_category_label || null,
     boutique_subcategory_label: row.boutique_subcategory_label || null,
     lifecycle_status: row.lifecycle_status || null,
+    france_enabled: typeof row.france_enabled === 'boolean' ? row.france_enabled : null,
     is_active: row.is_active === true,
     needs_review: row.needs_review === true,
     work_status: row.work_status,
@@ -306,6 +307,13 @@ async function listUnified(query = {}, executor = db) {
   add(query.supplier, 'supplier_name = ?');
   add(query.category, 'boutique_category_key = ?');
   add(query.subcategory, 'boutique_subcategory_key = ?');
+  if (query.france === 'enabled' || query.france === 'refused') {
+    filters.push('product_ref IN (SELECT fp.product_ref FROM product_destination_eligibility fe JOIN products fp ON fp.id=fe.product_id' +
+      " WHERE fe.destination_code='FR' AND fe.enabled IS " + (query.france === 'enabled' ? 'TRUE)' : 'FALSE)'));
+  } else if (query.france === 'undecided') {
+    filters.push("record_kind='product' AND NOT EXISTS (SELECT 1 FROM product_destination_eligibility fe JOIN products fp ON fp.id=fe.product_id" +
+      " WHERE fe.destination_code='FR' AND fp.product_ref=operator_view.product_ref)");
+  }
   // The workflow counts must stay stable when a user selects one status.
   // Search, supplier and taxonomy still scope the counts; status only scopes
   // the page rows, so switching tabs does not make other tabs read "0".
@@ -320,7 +328,8 @@ async function listUnified(query = {}, executor = db) {
     executor.query(UNIFIED_CTE + '\nSELECT operator_group, COUNT(*)::int AS count, ' +
       'COUNT(*) FILTER (WHERE requires_arbitration)::int AS arbitration_count FROM operator_view' +
       groupWhere + ' GROUP BY operator_group', groupValues),
-    executor.query(UNIFIED_CTE + '\nSELECT * FROM operator_view' + pageWhere +
+    executor.query(UNIFIED_CTE + '\nSELECT *, (SELECT fe.enabled FROM product_destination_eligibility fe JOIN products fp ON fp.id=fe.product_id' +
+      " WHERE fe.destination_code='FR' AND fp.product_ref=operator_view.product_ref) AS france_enabled FROM operator_view" + pageWhere +
       '\nORDER BY CASE operator_group WHEN \'correction\' THEN 0 WHEN \'review\' THEN 1' +
       ' WHEN \'processing\' THEN 2 WHEN \'validated\' THEN 3 ELSE 4 END,' +
       ' updated_at DESC NULLS LAST, COALESCE(product_ref,candidate_ref) ASC' +

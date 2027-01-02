@@ -1171,7 +1171,7 @@
   function readCatalogFilters(search) {
     const q=new URLSearchParams(search||'');
     const out={};
-    for(const key of ['search','supplier','category','subcategory','status'])out[key]=(q.get(key)||'').slice(0,200);
+    for(const key of ['search','supplier','category','subcategory','status','france'])out[key]=(q.get(key)||'').slice(0,200);
     if(!['','arbitration','validated','processing','excluded'].includes(out.status))out.status='';
     const offset=Number(q.get('catalog_offset')||0);
     out.offset=Number.isSafeInteger(offset)&&offset>=0&&offset<=1000000?offset:0;
@@ -1181,7 +1181,7 @@
   function catalogContextTarget(context,productRef=null,loc=globalThis.location) {
     const q=new URLSearchParams(loc?.search||'');
     const filters=context.catalogFilters;
-    for(const key of ['search','supplier','category','subcategory','status']) {
+    for(const key of ['search','supplier','category','subcategory','status','france']) {
       if(filters[key])q.set(key,filters[key]);else q.delete(key);
     }
     if(filters.offset)q.set('catalog_offset',String(filters.offset));else q.delete('catalog_offset');
@@ -3107,6 +3107,12 @@
       { value: 'processing', label: 'En préparation automatique' },
       { value: 'excluded', label: 'Écartés / archivés' },
     ]);
+    select('Livraison France', 'france', [
+      { value: '', label: 'Tous' },
+      { value: 'enabled', label: 'Autorisés' },
+      { value: 'undecided', label: 'Pas encore étudiés' },
+      { value: 'refused', label: 'Retirés' },
+    ]);
     const apply = makeButton(doc, 'Filtrer', 'catalog-filter');
     apply.addEventListener('click', async () => {
       filters.offset = 0;
@@ -3115,7 +3121,7 @@
     bar.appendChild(apply);
     const reset = makeButton(doc, 'Effacer', 'catalog-reset', true);
     reset.addEventListener('click', async () => {
-      context.catalogFilters = { search: '', supplier: '', category: '', subcategory: '', status: '', offset: 0 };
+      context.catalogFilters = { search: '', supplier: '', category: '', subcategory: '', status: '', france: '', offset: 0 };
       await context.reload();
     });
     bar.appendChild(reset);
@@ -3176,7 +3182,9 @@
     } else {
       const table = doc.createElement('table');
       table.className = 'kmc-workspace-table kmc-catalog-registry-table';
-      table.innerHTML = '<thead><tr><th>Produit</th><th>Fournisseur</th><th>Classement boutique</th><th>Arbitrage requis</th><th>Action</th></tr></thead>';
+      table.innerHTML = '<thead><tr><th>Produit</th><th>Fournisseur</th><th>Classement boutique</th><th>Arbitrage requis</th><th>France</th><th>Action</th></tr></thead>';
+      const france = globalThis.KomerceCatalogFrance?.createList({ doc, fetchFn: context.fetch });
+      if (france) slot.appendChild(france.bar);
       const tbody = doc.createElement('tbody');
       const statusNames = {
         source_to_normalize: 'Source à normaliser',
@@ -3271,6 +3279,7 @@
           const nextStep = registryNextStep(row);
           renderRegistryCorrections(doc, diagnostic, row);
           tr.appendChild(diagnostic);
+          tr.appendChild(doc.createElement('td')); // France : produits seulement
           const action = doc.createElement('td');
           action.className = 'kmc-catalog-action-cell';
           const inspect = makeButton(doc,
@@ -3295,6 +3304,7 @@
         diagnostic.appendChild(statusChip);
         renderRegistryCorrections(doc, diagnostic, row, context, nextStep);
         tr.appendChild(diagnostic);
+        tr.appendChild(france ? france.cell(row) : doc.createElement('td'));
         const actionCell = doc.createElement('td');
         actionCell.className = 'kmc-catalog-action-cell';
         actionCell.setAttribute('data-label', 'Consulter');
@@ -3605,7 +3615,7 @@
         if (context.workspaceView !== 'refinery') {
           params.set('unified', '1');
           const filters = context.catalogFilters;
-          ['search', 'supplier', 'category', 'subcategory', 'status'].forEach(key => {
+          ['search', 'supplier', 'category', 'subcategory', 'status', 'france'].forEach(key => {
             if (filters[key]) params.set(key, filters[key]);
           });
           params.set('catalog_limit', '50');

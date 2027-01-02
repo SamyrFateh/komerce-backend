@@ -9,9 +9,11 @@ const service = require('../../services/product-destination-service');
 
 const SKU = '11111111-1111-4111-8111-111111111111';
 
-function executor({ product = { id: 'p1' }, row = null, count = 1 } = {}) {
+function executor({ product = { id: 'p1' }, row = null, count = 1, hub = true } = {}) {
   return {
     query: jest.fn(async (sql, params) => {
+      if (/WITH saved/.test(sql)) return { rows: [{ product_ref: 'KPR-1' }] };
+      if (/AS ok FROM products/.test(sql)) return { rows: hub ? [{ ok: 1 }] : [] };
       if (/FROM products/.test(sql)) return { rows: product ? [product] : [] };
       if (/COUNT.*FROM product_skus/s.test(sql)) return { rows: [{ n: count }] };
       if (/FROM product_skus/.test(sql)) return { rows: [{ id: SKU, sku: 'S1', variant_combo: { couleur: 'Noir' } }] };
@@ -26,7 +28,7 @@ function executor({ product = { id: 'p1' }, row = null, count = 1 } = {}) {
 describe('product-destination-service — Livraison France', () => {
   test('absence de décision = non autorisé', async () => {
     await expect(service.read('KPR-1', executor())).resolves.toEqual(
-      { product_ref: 'KPR-1', destination: 'FR', enabled: false, excluded_sku_ids: [], skus: [{ id: SKU, label: 'Noir' }] });
+      { product_ref: 'KPR-1', destination: 'FR', decided: false, enabled: false, excluded_sku_ids: [], skus: [{ id: SKU, label: 'Noir' }] });
   });
 
   test('relit la décision enregistrée', async () => {
@@ -66,5 +68,19 @@ describe('product-destination-service — Livraison France', () => {
 
   test('produit inconnu = 404', async () => {
     await expect(service.read(undefined, executor({ product: null }))).rejects.toMatchObject({ status: 404 });
+  });
+
+  test('refuse un produit hors Hub de Dubaï, mais permet toujours le retrait', async () => {
+    const db = executor({ hub: false });
+    await expect(service.decide('KPR-1', { enabled: true }, 'a', db)).rejects.toMatchObject({ status: 409, code: 'destination_hub_source_required' });
+    await expect(service.decide('KPR-1', { enabled: false }, 'a', db)).resolves.toMatchObject({ enabled: false, decided: true });
+  });
+
+  test('décision groupée : signale les refusés et préserve les variantes exclues', async () => {
+    const db = executor();
+    await expect(service.decideMany({ enabled: true, product_refs: ['KPR-1', 'KPR-1', 'KPR-2'] }, 'a', db))
+      .resolves.toEqual({ enabled: true, updated: ['KPR-1'], refused: ['KPR-2'] });
+    expect(db.query.mock.calls[0][0]).not.toContain('excluded_sku_ids');
+    await expect(service.decideMany({ enabled: true, product_refs: [] }, 'a', db)).rejects.toMatchObject({ status: 400 });
   });
 });

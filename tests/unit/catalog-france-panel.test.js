@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const { attach } = require('../../public/dashboards/canonical/js/catalog-france');
+const { attach, createList } = require('../../public/dashboards/canonical/js/catalog-france');
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 const reply = (body, ok = true) => ({ ok, json: async () => body });
@@ -61,4 +61,18 @@ test('un refus serveur laisse l’état confirmé et affiche le motif', async ()
   await flush();
   expect(section.box().checked).toBe(false);
   expect(section.text()).toContain('Refusé');
+});
+
+test('liste : sélection multiple, refus affiché et état confirmé seulement', async () => {
+  const fetchFn = jest.fn(async () => reply({ updated: ['A'], refused: ['B'] }));
+  const list = createList({ doc: { createElement: node }, fetchFn });
+  const inputs = ['A', 'B'].map(ref => list.cell({ product_ref: ref, france_enabled: null }).querySelectorAll());
+  expect(list.bar.hidden).toBe(true);
+  inputs.forEach(([, pick]) => pick.click());
+  expect(list.bar.hidden).toBe(false);
+  list.bar.querySelectorAll()[0].click();
+  await flush();
+  expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toEqual({ product_refs: ['A', 'B'], enabled: true });
+  expect(inputs.map(([box]) => box.checked)).toEqual([true, false]);
+  expect(list.bar.children.map(child => child.textContent).join(' ')).toContain('hors Hub de Dubaï : B');
 });

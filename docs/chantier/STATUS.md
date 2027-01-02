@@ -22,10 +22,12 @@
 
 ## Livraison France depuis le Hub de Dubaï — 02/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/livraison-france-lot1`, migration 537. Statut : lot 1 (autorisation), aucune vente.**
+**Responsable : Claude. Lot 1 fusionné (#6100, migration 537) ; liste et garde Hub sur `claude/livraison-france-lot1b`. Autorisation seule, aucune vente.**
 **Décidé par le propriétaire :** produits du Hub de Dubaï seulement, choisis au Catalogue ; le client choisit Comores ou France si éligible ; le prix change avec le rail et part de Dubaï.
 **Lot 1 :** interrupteur « Livraison France » sur la fiche produit et au Catalogue, variantes excluables, éteint par défaut. Prix Comores et commandes inchangés.
-**Suite :** colonne et sélection multiple au Catalogue ; tarif Dubaï → France (attendu du propriétaire), puis destination et devis. Pas de vente avant preuve de livraison et SAV France.
+**Liste :** colonne, filtre et sélection multiple au Catalogue. Un produit sans source du Hub de Dubaï est refusé ; « pas étudié » est distinct de « retiré ».
+**Prouvé :** requêtes sur PostgreSQL local au schéma réel. **Non prouvé :** recette.
+**Suite :** tarif Dubaï → France (attendu du propriétaire), puis destination et devis. Pas de vente avant preuve de livraison et SAV France.
 
 ## Profil « Créateur » et ses ventes — 02/01/2027 (Claude)
 

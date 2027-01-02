@@ -176,7 +176,9 @@ body.kmc-shell-v4:has(.kmc-catalog-main-panel) .kmc-catalog-registry-table.kmc-w
 .kmc-catalog-registry-table th:nth-child(2) { width: 10%; }
 .kmc-catalog-registry-table th:nth-child(3) { width: 12%; }
 .kmc-catalog-registry-table th:nth-child(4) { width: 15%; }
-.kmc-catalog-registry-table th:nth-child(5) { width: 14%; }
+.kmc-catalog-registry-table th:nth-child(5) { width: 11%; }
+.kmc-catalog-france-check { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.kmc-catalog-france-bar[hidden] { display: none; }
 .kmc-catalog-registry-table th:nth-child(6) { width: 21%; }
 .kmc-catalog-registry-table th {
   padding-block: 14px;
