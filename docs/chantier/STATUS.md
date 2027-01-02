@@ -13,6 +13,12 @@
 **Prouvé :** PostgreSQL réel et parcours Chromium agent puis client, en local. **Non prouvé :** site de recette, vrai fournisseur.
 **Suite (Claude) :** lot 4 passage en commande, promo datée, série limitée, puis scan complet et recette guidée.
 
+## Commande sur proposition acceptée (lot 4)
+
+- Responsable : Opus. Interrupteur `client_ordering` par pays, éteint par défaut.
+- Après l'accord : fiche réservée à la demande (jamais en boutique), commande en paiement au relais, une seule fois, jamais au-dessus du prix accepté.
+- À savoir : pas d'offre fournisseur enregistrée sur la fiche ; l'achat reste manuel auprès du fournisseur consulté (alerte admin « sans fournisseur »).
+
 ## Promo datée — 02/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/promo-datee`, migration 532.** Prix barré par pays avec début et fin, réglé dans la fiche d'un produit en vente. Jamais sous le coût variable, prix bas à confirmer. **Interrupteur `dated_promo` éteint par défaut.** Prouvé en local dans Chromium (atelier puis boutique). Non prouvé : site de recette.

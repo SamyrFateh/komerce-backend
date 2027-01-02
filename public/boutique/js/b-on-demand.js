@@ -161,20 +161,33 @@ async function thread(ref){
   const earlier=button('Messages précédents',async()=>{const first=log.firstElementChild?.dataset.messageId;if(!first)return;try{const data=await request(path(ref)+'?before='+encodeURIComponent(first));if(active(s)){older=true;renderMessages(log,ref,data.messages||[],true)}}catch(err){msg.textContent=err.message}});earlier.hidden=true;
   d.replaceChildren(title,bar,earlier,log,offer,controls,msg);
   focusTitle();const form=compose({submit:async data=>{await request(path(ref)+'/messages','POST',data);if(active(s))await load(true)}});controls.append(form);
-  async function load(force=false){if(loading)return;loading=true;try{const data=await request(path(ref));if(!active(s))return;const r=data.request;state.textContent=requestTitle(r)+' · '+(STATUS[r.status]||r.status);form.hidden=call.hidden=r.status==='closed';const mark=JSON.stringify(r.proposal||null);if(mark!==offered){offered=mark;offer.replaceChildren(...(r.proposal?[proposalCard(ref,r.proposal,()=>load(true),msg)]:[]))}const messages=data.messages||[];if(!older)earlier.hidden=messages.length<100;const signature=JSON.stringify(messages.map(m=>[m.id,m.attachments?.map(a=>a.id)]));if(force||signature!==last){if(!older||force){renderMessages(log,ref,messages);older=false}else{const known=new Set([...log.children].map(e=>e.dataset.messageId));for(const m of messages.filter(m=>!known.has(m.id))){const temp=node('div');renderMessages(temp,ref,[m]);log.append(...temp.children)}}last=signature}msg.textContent=''}catch(err){if(active(s)){msg.textContent=err.message;if([401,403,404].includes(err.status)){stop();form.hidden=true;log.replaceChildren()}}}finally{loading=false}}
+  async function load(force=false){if(loading)return;loading=true;try{const data=await request(path(ref));if(!active(s))return;const r=data.request;state.textContent=requestTitle(r)+' · '+(STATUS[r.status]||r.status);form.hidden=call.hidden=r.status==='closed';const mark=JSON.stringify([r.proposal||null,r.ordering||null]);if(mark!==offered){offered=mark;offer.replaceChildren(...(r.proposal?[proposalCard(ref,r.proposal,r.ordering,()=>load(true),msg)]:[]))}const messages=data.messages||[];if(!older)earlier.hidden=messages.length<100;const signature=JSON.stringify(messages.map(m=>[m.id,m.attachments?.map(a=>a.id)]));if(force||signature!==last){if(!older||force){renderMessages(log,ref,messages);older=false}else{const known=new Set([...log.children].map(e=>e.dataset.messageId));for(const m of messages.filter(m=>!known.has(m.id))){const temp=node('div');renderMessages(temp,ref,[m]);log.append(...temp.children)}}last=signature}msg.textContent=''}catch(err){if(active(s)){msg.textContent=err.message;if([401,403,404].includes(err.status)){stop();form.hidden=true;log.replaceChildren()}}}finally{loading=false}}
   await load();if(active(s))timer=setInterval(()=>{if(document.visibilityState==='visible')load()},30000);
 }
 
 const PROPOSAL={accepted:'Vous avez accepté. Votre conseiller vous recontacte pour la commande.',declined:'Vous avez refusé cette proposition.',expired:'Cette proposition a expiré. Écrivez-nous pour en recevoir une autre.'};
 /** La proposition en cours : le prix, le délai, et deux réponses. */
-function proposalCard(ref,p,reload,msg){
+function proposalCard(ref,p,ordering,reload,msg){
  const box=node('div',null,'k-od-proposal');box.dataset.proposal=String(p.version);
  box.append(node('strong',p.label),node('p',Number(p.amount).toLocaleString('fr-FR')+' '+p.currency,'k-od-price'),node('small','Livraison sous '+p.delay_days+' jours'));
- if(p.status!=='sent'){box.append(node('p',PROPOSAL[p.status]||''));return box}
+ if(p.status!=='sent'){box.append(node('p',p.status==='accepted'&&ordering?'Vous avez accepté.':PROPOSAL[p.status]||''));if(p.status==='accepted')orderBlock(box,ref,p,ordering,reload,msg);return box}
  box.append(node('small','Valable jusqu’au '+new Date(p.expires_at).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})));
  const row=node('div',null,'k-od-proposal-actions');
  const answer=decision=>async()=>{for(const b of row.children)b.disabled=true;try{await request(path(ref)+'/proposal','POST',JSON.stringify({version:p.version,decision}),'application/json');await reload()}catch(e){msg.textContent=e.message;for(const b of row.children)b.disabled=false}};
  row.append(button('Non merci',answer('decline')),button('J’accepte',answer('accept'),'primary'));box.append(row);return box
+}
+
+/** Après l'accord : le relais, puis « Commander ». On paie en retirant. */
+function orderBlock(box,ref,p,ordering,reload,msg){
+ if(!ordering)return;
+ if(ordering.order_reference){box.append(node('p','Commande '+ordering.order_reference+' enregistrée. Suivez-la dans « Commandes ».'));return}
+ if(ordering.expired){box.append(node('p','L’offre n’est plus disponible. Écrivez à votre conseiller.'));return}
+ if(!ordering.relays?.length)return;
+ const label=node('label','Où retirer ?'),relay=node('select');
+ for(const r of ordering.relays){const o=node('option',r.name);o.value=r.id;relay.append(o)}
+ label.append(relay);
+ const go=button('Commander · payer au relais',async()=>{go.disabled=true;try{await request(path(ref)+'/order','POST',JSON.stringify({version:p.version,relais_id:relay.value}),'application/json');await reload()}catch(e){msg.textContent=e.message;go.disabled=false}},'primary');
+ box.append(label,go)
 }
 
 /** Les dernières demandes, lisibles d'un coup d'œil dans Mon Komerce ; un appui ouvre la conversation. */

@@ -721,6 +721,8 @@ const KNOWN_RESPONSES = {
   '/api/markets/{code}/client-requests/{ref}/proposal-preview': {"get":{"fields":["currency","floor","safe","recommended","label","delay_days","safety_critical","expires_at"],"source":"service-read"}},
   '/api/markets/{code}/client-requests/{ref}/proposal': {"post":{"fields":["request","messages"],"source":"service-read"}},
   '/api/markets/{code}/client-requests/{ref}/proposal-withdrawal': {"post":{"fields":["request","messages"],"source":"service-read"}},
+  '/api/markets/{code}/features/client-ordering': {"put":{"fields":["feature","enabled"],"source":"service-read"}},
+  '/api/client-requests/{ref}/order': {"post":{"fields":["order_reference","cash_ref_code"],"source":"service-read"}},
   '/api/markets/{code}/features/client-proposals': {"put":{"fields":["feature","enabled"],"source":"service-read"}},
   '/api/client-requests/{ref}/proposal': {"post":{"fields":["proposal"],"source":"route-read"}},
   '/api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion': {"get":{"fields":["enabled","can_switch","current_price","currency","promotion"],"source":"service-read"},"post":{"fields":["enabled","can_switch","current_price","currency","promotion"],"source":"service-read"}},

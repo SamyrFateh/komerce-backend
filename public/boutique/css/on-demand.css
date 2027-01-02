@@ -45,7 +45,11 @@
 .k-od-proposal{display:grid;gap:4px;margin:8px 0;padding:12px;border:1.5px solid var(--cta-green);border-radius:12px}
 .k-od-price{margin:0;font-size:22px;font-weight:700}
 .k-od-proposal-actions{display:flex;gap:8px;margin-top:6px}
+.k-od-proposal label{display:grid;gap:4px;font-size:13px;margin-top:8px}
+.k-od-proposal select{min-height:44px;border-radius:10px;padding:0 10px}
 .k-od-proposal-actions .k-od-btn{flex:1;min-height:44px}
+.k-od-proposal label{display:grid;gap:4px;font-size:13px;margin-top:8px}
+.k-od-proposal select{min-height:44px;border-radius:10px;padding:0 10px}
 .k-od-thread-bar{display:flex;align-items:center;gap:8px;padding:8px 16px 0}
 .k-od-state{flex:1;min-width:0;margin:0;color:var(--text-muted);font-size:13px}
 .k-od-call{padding:8px 12px;font-size:13px;color:var(--green-dark-text)}

@@ -20781,6 +20781,20 @@
       {
         "feature": "market-delegation",
         "category": "routes",
+        "declared": "services/client-request-order-service.js",
+        "resolvedPath": "services/client-request-order-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "routes",
+        "declared": "migrations/533_client_request_private_products.sql",
+        "resolvedPath": "migrations/533_client_request_private_products.sql",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "routes",
         "declared": "services/market-feature-switch-service.js",
         "resolvedPath": "services/market-feature-switch-service.js",
         "status": "resolved-in-technical-graph"
@@ -20909,6 +20923,13 @@
         "category": "tests",
         "declared": "tests/integration/client-request-proposal-postgres.test.js",
         "resolvedPath": "tests/integration/client-request-proposal-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/client-request-order-service.test.js",
+        "resolvedPath": "tests/unit/client-request-order-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -33976,6 +33997,22 @@
         "entry": "PUT /api/markets/:code/features/client-proposals",
         "method": "PUT",
         "path": "/api/markets/{id}/features/client-proposals",
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "PUT /api/markets/:code/features/client-ordering",
+        "method": "PUT",
+        "path": "/api/markets/{id}/features/client-ordering",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/client-requests/:ref/order",
+        "method": "POST",
+        "path": "/api/client-requests/{id}/order",
         "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
@@ -55341,18 +55378,23 @@
             ]
           },
           {
-            "channel": "data-read",
+            "channel": "data-write",
             "evidence": [
               {
                 "table": "products",
-                "mode": "R"
-              },
-              {
-                "table": "product_skus",
-                "mode": "R"
+                "mode": "RW"
               },
               {
                 "table": "product_market_exposure",
+                "mode": "RW"
+              }
+            ]
+          },
+          {
+            "channel": "data-read",
+            "evidence": [
+              {
+                "table": "product_skus",
                 "mode": "R"
               }
             ]
@@ -55797,11 +55839,11 @@
             ]
           },
           {
-            "channel": "data-read",
+            "channel": "data-write",
             "evidence": [
               {
                 "table": "product_market_price_drafts",
-                "mode": "R"
+                "mode": "RW"
               }
             ]
           }
@@ -55898,12 +55940,24 @@
               {
                 "sourceFileId": "services/market-delegation-client-case-service.js",
                 "targetFile": "services/dispute-mutation-service.js"
+              },
+              {
+                "sourceFileId": "routes/client-requests.js",
+                "targetFile": "services/order-checkout-service.js"
               }
             ]
           },
           {
             "channel": "data-read",
             "evidence": [
+              {
+                "table": "order_items",
+                "mode": "R"
+              },
+              {
+                "table": "orders",
+                "mode": "R"
+              },
               {
                 "table": "disputes",
                 "mode": "R"
@@ -57678,6 +57732,10 @@
               {
                 "sourceFileId": "services/order-read-authorization.js",
                 "targetFile": "services/market-delegation-service.js"
+              },
+              {
+                "sourceFileId": "services/order-checkout-item-resolution.js",
+                "targetFile": "services/client-request-order-service.js"
               },
               {
                 "sourceFileId": "routes/orders/status.js",
@@ -64182,7 +64240,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2929
+        "filesObserved": 2931
       },
       "boutique": {
         "filesObserved": 236,
@@ -64939,6 +64997,7 @@
         "economic-engine",
         "inventory",
         "logistics",
+        "market-delegation",
         "payments",
         "platform-ops",
         "purchasing",
@@ -64976,6 +65035,7 @@
         "logistics",
         "loyalty",
         "market-control-plane",
+        "market-delegation",
         "notifications",
         "payments",
         "platform-ops",
@@ -65054,6 +65114,12 @@
           "mode": "RW",
           "declaredOwner": false,
           "technical": true
+        },
+        {
+          "feature": "market-delegation",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
         }
       ],
       "readers": [
@@ -65066,7 +65132,6 @@
         "local-stock",
         "logistics",
         "market-autonomy",
-        "market-delegation",
         "orders",
         "platform-ops",
         "purchasing",
@@ -65497,11 +65562,16 @@
           "mode": "RW",
           "declaredOwner": true,
           "technical": false
+        },
+        {
+          "feature": "market-delegation",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
         }
       ],
       "readers": [
-        "dashboard",
-        "market-delegation"
+        "dashboard"
       ],
       "lifecycleOwner": "catalog",
       "resolution": "declared-table-owner"
@@ -65513,12 +65583,17 @@
           "mode": "RW",
           "declaredOwner": true,
           "technical": false
+        },
+        {
+          "feature": "market-delegation",
+          "mode": "RW",
+          "declaredOwner": false,
+          "technical": false
         }
       ],
       "readers": [
         "catalog",
-        "dashboard",
-        "market-delegation"
+        "dashboard"
       ],
       "lifecycleOwner": "market-autonomy",
       "resolution": "declared-table-owner"
@@ -69174,8 +69249,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 823,
-        "technicalNodesOwned": 823,
+        "technicalNodesTotal": 824,
+        "technicalNodesOwned": 824,
         "technicalOrphans": 0
       },
       "dash": {
@@ -69274,8 +69349,40 @@
   },
   "drifts": {
     "error": [],
-    "warn": [],
-    "debt": [],
+    "warn": [
+      {
+        "type": "WRITER-NOT-OWNER",
+        "ref": "product_market_exposure",
+        "msg": "table \"product_market_exposure\" : lifecycle owner = catalog (db.tables \"!\"), mais aussi écrite par market-delegation"
+      },
+      {
+        "type": "WRITER-NOT-OWNER",
+        "ref": "product_market_price_drafts",
+        "msg": "table \"product_market_price_drafts\" : lifecycle owner = market-autonomy (db.tables \"!\"), mais aussi écrite par market-delegation"
+      },
+      {
+        "type": "WRITER-NOT-OWNER",
+        "ref": "products",
+        "msg": "table \"products\" : lifecycle owner = catalog (db.tables \"!\"), mais aussi écrite par market-delegation"
+      }
+    ],
+    "debt": [
+      {
+        "type": "WRITER-NOT-OWNER",
+        "ref": "product_market_exposure",
+        "msg": "table \"product_market_exposure\" : lifecycle owner = catalog (db.tables \"!\"), mais aussi écrite par market-delegation"
+      },
+      {
+        "type": "WRITER-NOT-OWNER",
+        "ref": "product_market_price_drafts",
+        "msg": "table \"product_market_price_drafts\" : lifecycle owner = market-autonomy (db.tables \"!\"), mais aussi écrite par market-delegation"
+      },
+      {
+        "type": "WRITER-NOT-OWNER",
+        "ref": "products",
+        "msg": "table \"products\" : lifecycle owner = catalog (db.tables \"!\"), mais aussi écrite par market-delegation"
+      }
+    ],
     "expectedTopology": [
       {
         "type": "DASH-MANIFEST-DUPLICATE-COPY",
@@ -69566,11 +69673,11 @@
       }
     ],
     "summary": {
-      "signals": 0,
-      "debt": 0,
+      "signals": 3,
+      "debt": 3,
       "expectedTopology": 48,
       "generatorLimitations": 9,
-      "classifiedCandidates": 57
+      "classifiedCandidates": 60
     }
   }
 }
