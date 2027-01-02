@@ -84,3 +84,10 @@ test('Product 360 navigue par product_ref et jamais par UUID technique', () => {
   expect(source).not.toContain('/admin/products/${product.id}');
   expect(product360Contract.ENDPOINT_PREFIX).toBe('/api/admin/entities/products/');
 });
+
+test('Livraison France : la décision se prend sur la fiche produit, pour le central seulement', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/product-360.js'), 'utf8');
+  const index = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/index.html'), 'utf8');
+  expect(page).toContain("central.visibility === 'global' && globalThis.KomerceCatalogFrance");
+  expect(index.indexOf('catalog-france.js')).toBeLessThan(index.indexOf('product-360.js'));
+});
