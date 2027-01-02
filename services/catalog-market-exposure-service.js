@@ -91,7 +91,7 @@ async function listExposureForMarket(marketId, executor = db) {
        LEFT JOIN product_market_exposure pme
          ON pme.product_id = p.id
         AND pme.market_id = $1
-      WHERE p.is_active = TRUE AND NOT ${localSourceSql('p','$1::uuid')}
+      WHERE p.is_active = TRUE AND p.reserved_request_id IS NULL AND NOT ${localSourceSql('p','$1::uuid')}
       ORDER BY p.name, p.product_ref`,
     [marketId]
   );
