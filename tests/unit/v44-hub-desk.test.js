@@ -3,7 +3,7 @@
  * @test-requires none
  */
 'use strict';
-const { nextStep, toBuy, todo, simulation, poRef, refusal } = require('../../public/dashboards/v44/bridge/hub-desk.js');
+const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE } = require('../../public/dashboards/v44/bridge/hub-desk.js');
 const now = Date.parse('2026-12-30T12:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
 const po = more => ({ id: 'a1b2c3d4-0000', market: 'KM', supplier: 'Deira', status: 'draft', created_at: ago(5), expected: 2, received: 0, anomalies: 0, ...more });
 
@@ -38,4 +38,22 @@ test('un refus est dit en clair ; un code inconnu reste lisible', () => {
   expect(refusal({ code: 'PURCHASE_ORDER_SUBMIT_REFUSED', error: 'x', verdicts: [{ ready: false, reason: 'OFFRE_EXPIREE' }, { ready: true }] }, 409)).toMatch(/Motif : OFFRE_EXPIREE$/);
   expect(refusal({ error: 'CODE_BRUT' }, 403)).toBe('Action refusée par le serveur. Code : CODE_BRUT');
   expect(refusal(null, 500)).toBe('Demande refusée (500).');
+});
+test('le message au fournisseur dit quoi, combien, à quel prix et où livrer, sans code interne', () => {
+  const line = { product_name: 'Alternateur', effective_quantity: 2, expected_unit_price: 42000, supplier_currency: 'XAF', supplier_sku: 'D-8C08-1' };
+  const text = orderMessage([line, { product_name: 'Filtre', quantity: 1, supplier_sku: 'CJ-77' }], { hub: 'DXB', ref: 'PO-A1B2' });
+  expect(text).toMatch(/2 × Alternateur — 42\s000 XAF l’unité/);
+  expect(text).toMatch(/1 × Filtre \(réf\. CJ-77\)\nLivraison : Hub Komerce DXB\.\nRéférence : PO-A1B2\./);
+  expect(text).not.toContain('D-8C08');
+});
+test('la preuve n’est préremplie que si toutes les offres sont validées', () => {
+  expect(offerProof([{ offer_approved_at: '2027-01-02T08:00:00Z' }])).toBe('Offre fournisseur validée le 02/01/2027');
+  expect(offerProof([{ offer_approved_at: '2027-01-02T08:00:00Z' }, { offer_approved_at: null }])).toBe('');
+  expect(offerProof([])).toBe('');
+});
+test('un chiffre d’onglet dit ce qu’il compte', () => {
+  expect([badge('faire', 3), badge('achats', 1), badge('suivi', 1), badge('suivi', 2)]).toEqual(['3 actions', '1 en cours', '1 commande', '2 commandes']);
+});
+test('chaque onglet dit ce qu’on y fait', () => {
+  expect(Object.keys(PURPOSE)).toEqual(['faire', 'achats', 'suivi', 'histo']);
 });

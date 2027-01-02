@@ -690,7 +690,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 46
 - routes: 2
 - tests: 76
-- tables owned (lifecycle): 25 — `sourcing_candidates`, `import_runtime_runs`, `pricing_global_access_grants`, `dashboard_global_access_grants`, `catalog_global_access_grants`, `decision_signal_global_access_grants`, `sourcing_global_access_grants`, `supplier_offer_continuity_policies`, `supplier_offer_continuity_approvals`, `sourcing_candidate_events`, `sourcing_sources`, `sourcing_provider_control_events`, `sourcing_source_provides`, `sourcing_captures`, `sourcing_observations`, `sourcing_observation_evidence`, `sourcing_canonical_entities`, `sourcing_canonical_entity_refs`, `sourcing_match_proposals`, `sourcing_resolution_decisions`, `sourcing_resolution_bindings`, `import_runtime_item_events`, `provider_credentials`, `sourcing_source_requests`, `supplier_commercial_category_mappings`
+- tables owned (lifecycle): 25 — `sourcing_candidates`, `import_runtime_runs`, `pricing_global_access_grants`, `dashboard_global_access_grants`, `catalog_global_access_grants`, `decision_signal_global_access_grants`, `sourcing_global_access_grants`, `supplier_offer_continuity_approvals`, `supplier_offer_continuity_policies`, `sourcing_candidate_events`, `sourcing_sources`, `sourcing_provider_control_events`, `sourcing_source_provides`, `sourcing_captures`, `sourcing_observations`, `sourcing_observation_evidence`, `sourcing_canonical_entities`, `sourcing_canonical_entity_refs`, `sourcing_match_proposals`, `sourcing_resolution_decisions`, `sourcing_resolution_bindings`, `import_runtime_item_events`, `provider_credentials`, `sourcing_source_requests`, `supplier_commercial_category_mappings`
 - tables written: 25
 - interfaces exposed: 68
 - internal APIs: 24
@@ -1033,7 +1033,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `supplier_local_offers` | `purchasing` | declared-table-owner | purchasing | market-delegation, sourcing |
 | `supplier_market_scopes` | `purchasing` | declared-table-owner | purchasing | — |
 | `supplier_oauth_connections` | `catalog` | single-writer | catalog | — |
-| `supplier_offer_continuity_approvals` | `sourcing` | declared-table-owner | sourcing | — |
+| `supplier_offer_continuity_approvals` | `sourcing` | declared-table-owner | sourcing | purchasing |
 | `supplier_offer_continuity_policies` | `sourcing` | declared-table-owner | sourcing | — |
 | `supplier_payment_settlements` | `purchasing` | single-writer | purchasing | — |
 | `suppliers` | `purchasing` | single-writer | purchasing | catalog, market-delegation, orders, sourcing |
@@ -3197,7 +3197,7 @@ Meta Graph monté : oui.
 | purchasing | notifications | static-code | 16 | **DECLARED_AND_OBSERVED** |
 | purchasing | orders | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | purchasing | refunds | static-code | 1 | **OBSERVED_UNDECLARED** |
-| purchasing | sourcing | static-code | 8 | **DECLARED_AND_OBSERVED** |
+| purchasing | sourcing | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
 | purchasing | supplier-connectivity | static-code | 26 | **DECLARED_AND_OBSERVED** |
 | recommendations | catalog | static-code, data-read | 11 | **DECLARED_AND_OBSERVED** |
 | recommendations | infrastructure | static-code | 6 | **DECLARED_AND_OBSERVED** |

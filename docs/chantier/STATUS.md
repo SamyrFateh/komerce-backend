@@ -5,6 +5,14 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+
+## Hub : tout ce qu'il faut pour commander — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/hub-fiche-commande`.** Priorité du propriétaire : la gestion du Hub.
+**Fait :** la fenêtre « Commander » donne contact, message prêt (WhatsApp, appel, copie), photo de la fiche et preuve déjà validée ; onglets renommés (À faire / Tous les achats / Commandes au Hub), chiffres nommés et une phrase par onglet ; couverture des factures Hub en français.
+**Manque (données absentes) :** adresse de livraison du Hub, date limite d'achat.
+**Suite :** ramener changement de fournisseur et retrait de ligne dans le Hub puis fermer l'ancien écran « Achats fournisseurs » ; puis l'automatique (l'écran Hub prépare toujours en manuel).
+
 ## Demandes clientes : proposition au client (lot 3) — 02/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/proposition-cliente`, migration 531.** Carte blanche du propriétaire (02/01).

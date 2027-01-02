@@ -53,10 +53,11 @@ describeDb('forme regroupée — migration 266 et services (REAL_DB)', () => {
       await c.query(`
         CREATE TABLE users (id uuid PRIMARY KEY);
         -- Colonne system_key du contrat fournisseurs (migration 403), lue par le service canonique.
-        CREATE TABLE suppliers (id uuid PRIMARY KEY, name text, platform text, system_key text, deleted_at timestamptz);
+        CREATE TABLE suppliers (id uuid PRIMARY KEY, name text, platform text, system_key text, contact_name text, contact_phone text, deleted_at timestamptz);
         CREATE TABLE product_suppliers (id uuid PRIMARY KEY);
         CREATE TABLE product_skus (id uuid PRIMARY KEY);
-        CREATE TABLE products (id uuid PRIMARY KEY, name text);
+        CREATE TABLE products (id uuid PRIMARY KEY, name text, image_url text);
+        CREATE TABLE supplier_offer_continuity_approvals (id uuid, product_sku_id uuid, supplier_id uuid, canonical_unit_id uuid, observation_id uuid, approved_at timestamptz);
         CREATE TABLE markets (id uuid PRIMARY KEY, code text NOT NULL UNIQUE, name text NOT NULL);
         CREATE TABLE orders (id uuid PRIMARY KEY, reference text, market_id uuid REFERENCES markets(id), created_at timestamptz NOT NULL DEFAULT now(), status text NOT NULL DEFAULT 'ordered', payment_status text NOT NULL DEFAULT 'paid');
         CREATE FUNCTION prevent_orders_market_id_mutation() RETURNS trigger AS $f$
