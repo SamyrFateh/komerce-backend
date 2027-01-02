@@ -1,3 +1,7 @@
+/** @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 'use strict';
 
 jest.mock('../../db', () => ({ query: jest.fn() }));
