@@ -39,7 +39,7 @@
  function todo({purchases=[],groups=[],orders=[],warehouse=null},now=Date.now()){
   const rows=[];
   for(const g of groups){const from=g.lines.map(l=>l.created_at).sort()[0];rows.push({kind:'group',id:g.supplier_id+g.market_code,ref:[...new Set(g.lines.map(l=>l.order_reference))].slice(0,3).join(', '),sub:place(g.market_code)+' · '+g.supplier_name,text:count(g.lines.reduce((n,l)=>n+Number(l.effective_quantity||0),0),'pièce payée à acheter','pièces payées à acheter'),tone:'attente',from,label:'Commander',group:g});}
-  for(const o of orders)if(/^Bloqué/.test(o.current_status||''))rows.push({kind:'order',id:o.id,ref:o.reference,sub:place(o.market)+' · '+(o.relay_name||''),text:'Aucun fournisseur pour un article payé',tone:'alerte',from:null,label:'Voir la commande',order:o});
+  for(const o of orders)if(/^Bloqué/.test(o.current_status||''))rows.push({kind:'order',id:o.id,ref:o.reference,sub:place(o.market)+' · '+(o.relay_name||''),text:'Incident : article payé sans fournisseur',tone:'alerte',from:null,label:'Voir la commande',order:o});
   for(const p of purchases){
    const s=nextStep(p);if(s.key==='fini')continue;
    const age=days(s.from,now),left=Number(p.expected||0)-Number(p.received||0);
@@ -66,6 +66,19 @@
   const offerProof=lines=>lines.length&&lines.every(l=>l.offer_approved_at)?'Offre fournisseur validée le '+new Date(lines.map(l=>l.offer_approved_at).sort()[0]).toLocaleDateString('fr-FR'):'';
  /** Un chiffre d'onglet dit toujours ce qu'il compte. */
  const badge=(key,n)=>'('+n+')';
+ /** Le Kanban du responsable : une colonne par étape, une carte par ordre d'achat. */
+ const COLUMNS=[['commander','À commander'],['reponse','Réponse fournisseur'],['reglement','Règlement à autoriser'],['reception','En attente de réception'],['incident','Incidents']];
+ function category(r){
+  if(r.kind==='group')return 'commander';
+  if(r.tone!=='alerte'&&r.kind==='po'){const k=nextStep(r.purchase).key;return k==='confirmer'?'reponse':k==='regler'?'reglement':'commander';}
+  return r.label==='Relancer'?'reception':'incident';
+ }
+ function kanban(data,now=Date.now()){
+  const rows=todo(data,now),shown=new Set(rows.filter(r=>r.purchase&&category(r)==='reception').map(r=>r.purchase.id));
+  // Les achats en attente sans retard ne demandent rien, mais se voient.
+  const waiting=(data.purchases||[]).filter(p=>nextStep(p).key==='attendre'&&!shown.has(p.id)).map(p=>({kind:'po',id:p.id,ref:poRef(p.id),sub:place(p.market)+' · '+p.supplier,tone:'cours',purchase:p}));
+  return COLUMNS.map(([key,label])=>({key,label,cards:rows.filter(r=>category(r)===key).concat(key==='reception'?waiting:[])}));
+ }
  /** Le même bandeau partout : les étapes, et celle où l'on est. L'achat a les siennes, la commande client va jusqu'au client. */
  const PO_STEPS=['Commander','Réponse','Règlement','En attente de réception'],ORDER_STEPS=['Achat','En attente de réception','Carton','Départ','Client'];
  function poStep(p){
@@ -163,9 +176,12 @@
   }
 
   function faire(active){
-   const flow=el('div',null,body,'km-accesses');
-   const n=key=>active.filter(p=>key.includes(nextStep(p).key)).length,left=active.filter(p=>['regler','attendre'].includes(nextStep(p).key)).reduce((s,p)=>s+Math.max(0,Number(p.expected||0)-Number(p.received||0)),0);
-   for(const [label,sub,value,go] of [['À acheter','commandes clients payées, sans ordre d’achat',data.groups.length,'achats'],['À terminer','ordres d’achat commencés',n(['commander','envoyer']),'achats'],['Réponse fournisseur','ordres envoyés',n(['confirmer']),'achats'],['Pièces à recevoir','sur les ordres confirmés',left,'suivi']]){const b=btn(null,flow,()=>{tab=go;draw();},'km-access'),t=el('span',label,b);el('small',sub,t);el('strong',String(value),b);}
+   const board=el('div',null,body,'hd-kanban');
+   for(const col of kanban(data)){
+    const column=el('section',null,board,col.key==='incident'&&col.cards.length?'is-bad':''),title=el('h3',col.label,column);el('b',String(col.cards.length),title);
+    for(const r of col.cards.slice(0,4)){const b=btn(null,column,()=>open(r),r.tone==='alerte'?'hd-ticket is-bad':'hd-ticket');el('strong',r.ref,b);el('small',r.sub,b);if(r.tone==='alerte')el('em',r.text,b);}
+    if(col.cards.length>4)btn('+ '+(col.cards.length-4)+' autres',column,()=>{tab=col.key==='incident'?'faire':'achats';draw();if(col.key==='incident')body.querySelector('table')?.scrollIntoView();},'hd-more');
+   }
    const rows=todo(data),{s}=card('À faire maintenant');
    table(s,['Dossier','Ce qui attend','Depuis','Action'],rows.map(r=>tr=>{cell(tr,r.ref,r.sub);chip(r.text,r.tone,el('td',null,tr));el('td',since(r.age),tr);btn([officer||r.kind!=='po'?r.label:'Consulter','hub.a-faire'],el('td',null,tr),()=>open(r),'hd-btn');}),'Rien n’attend. Les achats sont à jour.');
   }
@@ -371,6 +387,6 @@
   try{await read();draw();}catch(e){body.replaceChildren();say(e.message,true);btn('Réessayer',body,()=>void read().then(()=>{say('');draw();}).catch(x=>say(x.message,true)),'hd-btn');}
   return {show:key=>{if(!data)openTab=key;else{tab=key;draw();}}};
  }
- const api={mount,nextStep,toBuy,todo,simulation,poRef,refusal,orderMessage,offerProof,badge,late,relanceMessage,PURPOSE,poStep,orderStep};
+ const api={mount,nextStep,toBuy,todo,simulation,poRef,refusal,orderMessage,offerProof,badge,late,relanceMessage,category,kanban,COLUMNS,PURPOSE,poStep,orderStep};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V44HubDesk=api;
 })(typeof window!=='undefined'?window:globalThis);
