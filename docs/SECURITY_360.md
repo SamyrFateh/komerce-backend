@@ -1,17 +1,15 @@
 # Security 360 — couverture des gardes (hybride runtime + statique)
 
-> 2027-01-02T02:05:59.177Z — 1149 endpoints
+> 2027-01-02T02:06:29.887Z — 1149 endpoints
 
 | Niveau | Compte |
 |---|---|
-| 🟢 PROTECTED | 1088 |
+| 🟢 PROTECTED | 1091 |
 | ⚪ PUBLIC (légitime) | 58 |
 | 🟠 UNPROTECTED | 0 |
-| 🔴 ADMIN_NO_GUARD | 3 |
+| 🔴 ADMIN_NO_GUARD | 0 |
 | ❔ UNKNOWN (statique n'a pas atteint — à auditer) | 0 |
 
 ## Flaggés
 
-- 🔴 `POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel` — ADMIN_NO_GUARD
-- 🔴 `GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion` — ADMIN_NO_GUARD
-- 🔴 `POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion` — ADMIN_NO_GUARD
+_Aucun._

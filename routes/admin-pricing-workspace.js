@@ -584,16 +584,15 @@ router.post('/market/:marketCode/price-observations/:observationRef/deactivate',
 
 // Read-only preview of the human-entered price. No draft write and no browser market authority.
 // Promo datée : même autorité que l’activation d’un prix pays. La lecture du coût reste serveur.
-const promoRoute = (capability, work) => [requireCatalogPriceCapability(capability), requireCatalogPriceCapability('catalog.expose'), async (req, res, next) => {
+const promo = work => async (req, res, next) => {
   try {
     res.set('Cache-Control', 'private, no-store');
-    const input = req.body || {};
-    res.json(await work({ ...input, market: req.workspaceMarket, productRef: req.params.productRef, actor: req.user }));
+    res.json(await work({ ...(req.body || {}), market: req.workspaceMarket, productRef: req.params.productRef, actor: req.user }));
   } catch (error) { handleError(error, res, next); }
-}];
-router.get('/market/:marketCode/products/:productRef/promotion', ...promoRoute('pricing.read', input => timedPromotions.read(input)));
-router.post('/market/:marketCode/products/:productRef/promotion', ...promoRoute('pricing.activate', input => timedPromotions.plan(input)));
-router.post('/market/:marketCode/products/:productRef/promotion/cancel', ...promoRoute('pricing.activate', input => timedPromotions.cancel(input)));
+};
+router.get('/market/:marketCode/products/:productRef/promotion', requireCatalogPriceCapability('pricing.read'), requireCatalogPriceCapability('catalog.expose'), promo(input => timedPromotions.read(input)));
+router.post('/market/:marketCode/products/:productRef/promotion', requireCatalogPriceCapability('pricing.activate'), requireCatalogPriceCapability('catalog.expose'), promo(input => timedPromotions.plan(input)));
+router.post('/market/:marketCode/products/:productRef/promotion/cancel', requireCatalogPriceCapability('pricing.activate'), requireCatalogPriceCapability('catalog.expose'), promo(input => timedPromotions.cancel(input)));
 router.put('/market/:marketCode/features/dated-promo', requireCatalogPriceCapability('pricing.read'), async (req, res, next) => {
   try {
     res.json(await featureSwitches.set(db, { actor: req.user, market: req.workspaceMarket.code, feature: timedPromotions.FEATURE, enabled: req.body && req.body.enabled }));

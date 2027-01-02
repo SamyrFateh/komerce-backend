@@ -1,34 +1,15 @@
 {
-  "generatedAt": "2027-01-02T02:05:59.177Z",
+  "generatedAt": "2027-01-02T02:06:29.887Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
     "total": 1149,
-    "protected": 1088,
+    "protected": 1091,
     "public": 58,
     "unprotected": 0,
-    "admin_no_guard": 3,
+    "admin_no_guard": 0,
     "unknown": 0
   },
-  "flagged": [
-    {
-      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel",
-      "level": "ADMIN_NO_GUARD",
-      "severity": "high",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
-      "level": "ADMIN_NO_GUARD",
-      "severity": "high",
-      "roles": []
-    },
-    {
-      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
-      "level": "ADMIN_NO_GUARD",
-      "severity": "high",
-      "roles": []
-    }
-  ],
+  "flagged": [],
   "dispositions": [
     {
       "key": "POST /api/auth/activate-account",
@@ -3477,17 +3458,17 @@
     },
     {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel",
-      "level": "ADMIN_NO_GUARD",
+      "level": "PROTECTED",
       "roles": []
     },
     {
       "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
-      "level": "ADMIN_NO_GUARD",
+      "level": "PROTECTED",
       "roles": []
     },
     {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
-      "level": "ADMIN_NO_GUARD",
+      "level": "PROTECTED",
       "roles": []
     },
     {
