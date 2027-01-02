@@ -127,3 +127,26 @@ test('créateur : fermé sans drapeau ni profil ; ouvert, son seul marché et se
     expect((await request(app).get('/d')).status).toBe(403);
   } finally { delete process.env.CREATOR_PROFILE_ENABLED; }
 });
+
+test('créateur : ses fournisseurs seulement, dans le registre partagé et son marché', async () => {
+  const base = mockDb.query.getMockImplementation(), seen = [];
+  mockDb.query.mockImplementation(async (sql, params) => {
+    if (/FROM creator_profiles/.test(sql)) return { rows: [{ market_id: 'm-km' }] };
+    if (/FROM suppliers/.test(sql) && /created_by/.test(sql)) { seen.push(params); return { rows: [{ id: 's1' }] }; }
+    if (/INSERT INTO suppliers/.test(sql)) { seen.push(params); return { rows: [{ id: 's2', name: params[0] }] }; }
+    if (/FROM suppliers/.test(sql)) return { rows: [] };
+    return base(sql, params);
+  });
+  mockRights.grant = false;
+  expect((await request(app).get('/d/suppliers')).status).toBe(403);
+  process.env.CREATOR_PROFILE_ENABLED = 'true';
+  try {
+    expect((await request(app).get('/d/suppliers')).body.suppliers).toEqual([{ id: 's1' }]);
+    expect(seen.pop()).toEqual(['u1', 'm-km']);
+    expect((await request(app).post('/d/suppliers').send({ name: 'Atelier A' })).body.code).toBe('creator_supplier_phone_required');
+    expect((await request(app).post('/d/suppliers').send({ name: 'Atelier A', contact_phone: '+269 1', owner_market_id: 'm-cg' })).status).toBe(200);
+    expect(seen.pop().slice(-1)).toEqual(['m-km']);
+    mockRights.sourcing = true;
+    expect((await request(app).get('/d/suppliers')).body.code).toBe('creator_only');
+  } finally { delete process.env.CREATOR_PROFILE_ENABLED; mockRights.sourcing = false; }
+});

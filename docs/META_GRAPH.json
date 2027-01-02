@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-02T15:13:13.252Z",
+  "generatedAt": "2027-01-02T14:25:50.431Z",
   "sources": {
     "backend": {
-      "nodes": 2684
+      "nodes": 2687
     },
     "boutique": {
       "modules": 118,

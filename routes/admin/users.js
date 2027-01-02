@@ -57,6 +57,7 @@ const {
   revokeOperatorScope,
   revokeAllOperatorScopes,
 } = require('../../services/market-operator-provisioning');
+const creatorProfiles = require('../../services/creator-profile-service');
 const log = require('../../utils/logger').child({ module: 'admin/users' });
 
 function checkManagementActor(req, res, next) {
@@ -588,6 +589,22 @@ router.delete('/users/:id/market-scopes/:marketCode', ...marketAuthorityGuard, a
   }
 });
 
+// ─── Profil Créateur : rattachement à un marché, sans rôle ni autorité ──
+router.put('/users/:id/creator-profile', ...marketAuthorityGuard, async (req, res, next) => {
+  try {
+    const profile = await creatorProfiles.grant(db, { userId: req.params.id, marketCode: req.body?.market_code, grantedBy: req.user.id });
+    if (!profile) return res.status(404).json({ error: 'Compte ou marché actif introuvable.', code: 'CREATOR_PROFILE_TARGET_NOT_FOUND' });
+    res.json({ success: true, profile });
+  } catch (err) { next(err); }
+});
+
+router.delete('/users/:id/creator-profile', ...marketAuthorityGuard, async (req, res, next) => {
+  try {
+    if (!await creatorProfiles.revoke(db, req.params.id)) return res.status(404).json({ error: 'Aucun profil Créateur actif.', code: 'CREATOR_PROFILE_NOT_ACTIVE' });
+    res.json({ success: true });
+  } catch (err) { next(err); }
+});
+
 // ─── PUT /api/admin/users/:id/password ─────────────────────────────
 // V2.1: Password strength + self-change verification + same-password check
 router.put('/users/:id/password', ...marketAuthorityGuard, async (req, res, next) => {
@@ -678,6 +695,7 @@ router.delete('/users/:id', ...guard, async (req, res, next) => {
         if(!user||anonymizedIdentity(user)||user.role==='admin')throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Compte absent, déjà anonymisé ou administrateur protégé.');
         await revokeAllOperatorScopes(client,{userId:id,revokedBy:req.user.id});
         await revokeUserActionTokens(client,id);
+        await creatorProfiles.revoke(client,id);
         const changed=await anonymizeUser(client,id);
         const {rows:[after]}=await client.query('SELECT id,email,phone,whatsapp_phone,password_hash,account_activation_required,credentials_changed_at FROM users WHERE id=$1::uuid',[id]);
         const scopes=(await listUserMarketScopeHistory(client,id)).filter(s=>!s.revoked_at);
@@ -701,14 +719,18 @@ router.delete('/users/:id', ...guard, async (req, res, next) => {
     );
     const hasWalletMovements = walletRow?.has_movements === true;
 
-    if (Number(orderCount) > 0 || hasScopeHistory || hasWalletMovements) {
+    const hasCreatorHistory = await creatorProfiles.hasHistory(db, id);
+
+    if (Number(orderCount) > 0 || hasScopeHistory || hasWalletMovements || hasCreatorHistory) {
       await withTransaction(async (client) => {
         await revokeAllOperatorScopes(client, { userId: id, revokedBy: req.user.id });
         await revokeUserActionTokens(client,id);
+        await creatorProfiles.revoke(client, id);
         await anonymizeUser(client, id);
       });
       log.info(`🗑️ Admin soft-deleted user ${user.email} by ${req.user.email}`);
-      const reason = hasScopeHistory ? 'historique de droits marché conservé'
+      const reason = hasCreatorHistory ? 'profil Créateur conservé'
+        : hasScopeHistory ? 'historique de droits marché conservé'
         : hasWalletMovements && !(Number(orderCount) > 0) ? 'historique wallet conservé'
         : `${orderCount} commande(s) conservée(s)`;
       return res.json({

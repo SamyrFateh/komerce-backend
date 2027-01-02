@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 830 | 830 | 0 |
+| backend | 36 | 36 | 831 | 831 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 119 | 119 | 0 |
 
@@ -188,15 +188,15 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - scripts: 35
 - services: 104
 - schemas: 5
-- migrations: 33
+- migrations: 34
 - config: 2
 - docs: 19
 - routes: 7
 - boutique: 44
 - dash: 1
 - tests: 226
-- tables owned (lifecycle): 34 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_glossary`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_sheet_revisions`, `catalog_sheet_revision_media`, `product_sheet_drafts`, `product_sheet_draft_files`, `product_kits`, `product_kit_items`, `product_kit_markets`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
-- tables written: 34
+- tables owned (lifecycle): 35 — `products`, `boutique_categories`, `boutique_subcategories`, `catalog_taxonomy_audit`, `catalog_field_overrides`, `catalog_glossary`, `catalog_terminology_reference`, `catalog_enrichment_runs`, `catalog_media`, `catalog_sheet_revisions`, `catalog_sheet_revision_media`, `product_sheet_drafts`, `product_sheet_draft_files`, `creator_profiles`, `product_kits`, `product_kit_items`, `product_kit_markets`, `catalog_media_recovery_audit`, `product_skus`, `product_sku_media`, `product_variants`, `product_content_profile`, `product_content_sections`, `product_market_exposure`, `product_attributes`, `supplier_catalog_imports`, `supplier_catalog_sync_checkpoints`, `supplier_oauth_connections`, `catalog_field_sync_state`, `catalog_media_visual_fr_reviews`, `catalog_publication_decision_audit`, `catalog_product_sale_holds`, `catalog_product_quality_notes`, `catalog_stock_sync_state`, `supplier_catalog_import_rejections`
+- tables written: 35
 - interfaces exposed: 57
 - internal APIs: 10
 - dependencies (consumes): 19 — market-delegation, external-provider-contracts, sourcing, notifications, auth-identity, platform-ops, infrastructure, business-rules, economic-engine, customs, market-autonomy, market, sourcing, supplier-connectivity, purchasing, logistics, shared-cart, auth, orders
@@ -807,7 +807,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `cost_component_market_override_events` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `cost_component_market_overrides` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `cost_components` | `economic-engine` | single-writer | economic-engine | — |
-| `creator_profiles` | _ambiguë_ | no-declared-writer | — | catalog |
+| `creator_profiles` | `catalog` | declared-table-owner | catalog | — |
 | `credential_action_tokens` | `auth-identity` | single-writer | auth-identity | — |
 | `currency_parities` | `market` | declared-table-owner | market | decision-signals, market-autonomy |
 | `customs_categories` | `customs` | single-writer | customs | economic-engine |
@@ -2836,7 +2836,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2944 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2945 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 236 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2893,7 +2893,7 @@ Meta Graph monté : oui.
 | catalog | notifications | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | catalog | orders | static-code, data-read | 19 | **DECLARED_AND_OBSERVED** |
 | catalog | platform-ops | static-code | 83 | **DECLARED_AND_OBSERVED** |
-| catalog | purchasing | static-code, data-read | 25 | **DECLARED_AND_OBSERVED** |
+| catalog | purchasing | static-code, data-read | 26 | **DECLARED_AND_OBSERVED** |
 | catalog | shared-cart | static-code, interface | 16 | **DECLARED_AND_OBSERVED** |
 | catalog | sourcing | static-code, data-read | 45 | **DECLARED_AND_OBSERVED** |
 | catalog | supplier-connectivity | static-code | 11 | **DECLARED_AND_OBSERVED** |
@@ -2908,7 +2908,7 @@ Meta Graph monté : oui.
 | dashboard | auth | static-code | 23 | **DECLARED_AND_OBSERVED** |
 | dashboard | auth-identity | static-code, interface, data-read | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | business-rules | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
-| dashboard | catalog | static-code, interface, data-read | 22 | **DECLARED_AND_OBSERVED** |
+| dashboard | catalog | static-code, interface, data-read | 23 | **DECLARED_AND_OBSERVED** |
 | dashboard | customs | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | dashboard | decision-signals | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | dashboard | documents | static-code, data-write, data-read | 3 | **DECLARED_AND_OBSERVED** |

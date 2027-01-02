@@ -3460,7 +3460,7 @@
             ]
           },
           "migrations": {
-            "count": 33,
+            "count": 34,
             "files": [
               {
                 "declared": "migrations/098_catalog_refinery_foundation.sql",
@@ -3626,6 +3626,11 @@
                 "declared": "migrations/536_creator_profiles.sql",
                 "resolvedPath": "migrations/536_creator_profiles.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "services/creator-profile-service.js",
+                "resolvedPath": "services/creator-profile-service.js",
+                "status": "resolved-in-technical-graph"
               }
             ]
           },
@@ -5560,7 +5565,7 @@
             ]
           }
         },
-        "totalFiles": 567,
+        "totalFiles": 568,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,
@@ -5891,6 +5896,10 @@
             "resolution": "single-writer"
           },
           {
+            "table": "creator_profiles",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_attributes",
             "resolution": "single-writer"
           },
@@ -6063,6 +6072,12 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "creator_profiles",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "product_attributes",
             "mode": "RW",
             "lifecycleOwner": "catalog",
@@ -6168,10 +6183,6 @@
         "readsTables": [
           {
             "table": "catalog_exclusions",
-            "lifecycleOwner": null
-          },
-          {
-            "table": "creator_profiles",
             "lifecycleOwner": null
           },
           {
@@ -6279,6 +6290,10 @@
             "resolution": "single-writer"
           },
           {
+            "table": "creator_profiles",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "product_attributes",
             "resolution": "single-writer"
           },
@@ -6451,6 +6466,12 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "creator_profiles",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "product_attributes",
             "mode": "RW",
             "lifecycleOwner": "catalog",
@@ -6556,10 +6577,6 @@
         "readsTables": [
           {
             "table": "catalog_exclusions",
-            "lifecycleOwner": null
-          },
-          {
-            "table": "creator_profiles",
             "lifecycleOwner": null
           },
           {

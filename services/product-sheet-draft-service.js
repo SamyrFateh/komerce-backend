@@ -6,10 +6,11 @@
  * @criticality   medium
  * @inputs        compte habilité à créer, saisie incomplète, photos, justificatifs, vidéo
  * @outputs       fiche commencée, retrouvée sur tout appareil ; sorties possibles (Hub ou marché)
- * @depends       db.js, services/hub-authorization-service.js, services/market-supplier-service.js, services/product-media-storage.js, middleware/require-sourcing-global-authority.js
+ * @depends       db.js, services/hub-authorization-service.js, services/market-supplier-service.js, services/product-media-storage.js, services/supplier-registry-service.js, middleware/require-sourcing-global-authority.js
  * @used-by       routes/product-sheet-drafts.js
- * @db-read       markets, users, product_sheet_drafts, product_sheet_draft_files, creator_profiles
+ * @db-read       markets, users, product_sheet_drafts, product_sheet_draft_files, creator_profiles, suppliers
  * @db-write      product_sheet_drafts, product_sheet_draft_files
+ * @db-write-via:supplier-registry-service suppliers
  * @db-txn        une transaction par geste
  * @doctrine      one_product_one_sheet, draft_is_not_a_product, destination_chosen_at_publication
  * @impact-areas  catalog, market-delegation
@@ -20,6 +21,7 @@
 const db = require('../db');
 const suppliers = require('./market-supplier-service');
 const storage = require('./product-media-storage');
+const registry = require('./supplier-registry-service');
 const { hasGrant } = require('./hub-authorization-service');
 const { hasSourcingGlobalAuthority } = require('../middleware/require-sourcing-global-authority');
 const { CENTRAL_CURRENCIES } = require('./product-sheet-service');
@@ -51,6 +53,28 @@ async function creatorMarket(client, userId, markets) {
   if (process.env.CREATOR_PROFILE_ENABLED !== 'true') return null;
   const { rows: [profile] } = await client.query('SELECT market_id FROM creator_profiles WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
   return markets.find(m => m.id === profile?.market_id) || null;
+}
+
+/** Fournisseurs du créateur : ceux qu'il a saisis lui-même, dans le registre partagé, pour son marché. */
+async function creatorOf(user) {
+  const { creator } = await accessOf(user);
+  if (!creator) throw fail(403, 'Réservé aux créateurs.', 'creator_only');
+  return creator;
+}
+
+async function listSuppliers(user) {
+  const market = await creatorOf(user);
+  const { rows } = await db.query(
+    `SELECT id, name, platform, contact_name, contact_phone, is_active FROM suppliers
+      WHERE created_by = $1 AND owner_market_id = $2 AND deleted_at IS NULL ORDER BY lower(name), id`, [user.id, market.id]);
+  return { suppliers: rows };
+}
+
+async function createSupplier(user, body = {}) {
+  const market = await creatorOf(user);
+  const { name, contact_name, contact_phone, platform = 'local' } = body;
+  if (!String(contact_phone || '').trim()) throw fail(422, 'Le téléphone du fournisseur est obligatoire.', 'creator_supplier_phone_required');
+  return registry.createSupplier({ name, contact_name, contact_phone, platform }, user, { marketId: market.id });
 }
 
 /** Hub et marchés ouverts à ce compte. Sans le droit de finir, la fiche est transmise à l'équipe qui l'a. */
@@ -169,4 +193,4 @@ async function remove(user, id, key = null) {
   return { ok: true };
 }
 
-module.exports = { destinations, list, read, save, putFile, readFile, remove };
+module.exports = { destinations, listSuppliers, createSupplier, list, read, save, putFile, readFile, remove };

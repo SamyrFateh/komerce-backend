@@ -34,6 +34,7 @@
       "client_requests",
       "client_request_consultations",
       "client_request_proposals",
+      "creator_profiles",
       "market_feature_switches",
       "market_timed_promotions",
       "competitor_prices",

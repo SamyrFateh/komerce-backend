@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-02T09:14:31.203Z",
+  "generatedAt": "2027-01-02T14:29:53.980Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1162,
+  "count": 1166,
   "routes": [
     {
       "method": "GET",
@@ -2716,6 +2716,30 @@
       "fullPath": "/api/admin/users/:id/catalog-access",
       "mountPrefix": "/api/admin",
       "localPath": "/users/:id/catalog-access",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "fullPath": "/api/admin/users/:id/creator-profile",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/creator-profile",
+      "routeFile": "routes/admin/users.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "PUT",
+      "fullPath": "/api/admin/users/:id/creator-profile",
+      "mountPrefix": "/api/admin",
+      "localPath": "/users/:id/creator-profile",
       "routeFile": "routes/admin/users.js",
       "mountedFrom": [
         "bootstrap/api-routes.js",
@@ -9837,6 +9861,26 @@
       "fullPath": "/api/product-sheet-drafts/destinations",
       "mountPrefix": "/api/product-sheet-drafts",
       "localPath": "/destinations",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/product-sheet-drafts/suppliers",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/suppliers",
+      "routeFile": "routes/product-sheet-drafts.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/product-sheet-drafts/suppliers",
+      "mountPrefix": "/api/product-sheet-drafts",
+      "localPath": "/suppliers",
       "routeFile": "routes/product-sheet-drafts.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

@@ -38,7 +38,8 @@
 
 **Ouvert (propriétaire) :** gains sur les nouvelles ventes après le départ d’un créateur.
 **Lot 1, tranche 1 (branche `claude/createur-lot1`, pre-commit allégé en PR séparée) :** table `creator_profiles` (migration 536) ; un créateur ne voit que ses brouillons, pour son marché, sans les finir. Fermé (`CREATOR_PROFILE_ENABLED`), aucun profil attribuable.
-**Prochaine action :** attribution du profil par la Direction, puis fournisseurs, visa et écran.
+**Tranche 1 fusionnée (#6091).** Tranche 2 (`claude/createur-attribution`) : la Direction attribue et retire le profil (`PUT/DELETE /api/admin/users/:id/creator-profile`) ; un compte avec profil est anonymisé, jamais supprimé.
+**Prochaine action :** fournisseurs du créateur, visa du premier produit, écran.
 
 ## Hub : vente sans fournisseur bloquée, Kanban en haut — 02/01/2027 (Claude)
 
