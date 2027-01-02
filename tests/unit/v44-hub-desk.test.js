@@ -3,7 +3,7 @@
  * @test-requires none
  */
 'use strict';
-const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE } = require('../../public/dashboards/v44/bridge/hub-desk.js');
+const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE, poStep, orderStep, late, relanceMessage, category, kanban, COLUMNS } = require('../../public/dashboards/v44/bridge/hub-desk.js');
 const now = Date.parse('2026-12-30T12:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
 const po = more => ({ id: 'a1b2c3d4-0000', market: 'KM', supplier: 'Deira', status: 'draft', created_at: ago(5), expected: 2, received: 0, anomalies: 0, ...more });
 
@@ -51,9 +51,44 @@ test('la preuve n’est préremplie que si toutes les offres sont validées', ()
   expect(offerProof([{ offer_approved_at: '2027-01-02T08:00:00Z' }, { offer_approved_at: null }])).toBe('');
   expect(offerProof([])).toBe('');
 });
-test('un chiffre d’onglet dit ce qu’il compte', () => {
-  expect([badge('faire', 3), badge('achats', 1), badge('suivi', 1), badge('suivi', 2)]).toEqual(['3 actions', '1 en cours', '1 commande', '2 commandes']);
+test('le chiffre d’un onglet est entre parenthèses', () => {
+  expect([badge('faire', 3), badge('achats', 1)]).toEqual(['(3)', '(1)']);
 });
 test('chaque onglet dit ce qu’on y fait', () => {
   expect(Object.keys(PURPOSE)).toEqual(['faire', 'achats', 'suivi', 'histo']);
+});
+test('le bandeau dit où en est l’achat', () => {
+  expect(poStep({ status: 'draft' })).toBe(0);
+  expect(poStep({ status: 'notified', sent_at: '2027-01-02' })).toBe(1);
+  expect(poStep({ status: 'confirmed', payment_decision: {}, expected: 1 })).toBe(3);
+  expect(poStep({ status: 'cancelled' })).toBeNull();
+});
+test('le bandeau dit qui agit sur une commande', () => {
+  expect(orderStep({ current_phase: 'Réception Hub', next_action: 'Attendre le fournisseur', current_expected: 'Attendre 1 article' }))
+    .toMatchObject({ index: 1, who: 'le fournisseur' });
+  expect(orderStep({ current_phase: 'Achats', current_status: 'PO brouillon' })).toMatchObject({ index: 0, who: 'vous' });
+  expect(orderStep({ current_phase: 'Achats', next_action: 'Constituer PO' }).text).toBe('Commander chez le fournisseur');
+  expect(orderStep({ current_phase: 'Terminé' })).toMatchObject({ index: 5, who: '' });
+});
+test('un incident de réception remonte sur son achat, même reçu', () => {
+  const rows = todo({ purchases: [{ id: 'abcd1234', status: 'hub_received', supplier: 'S', market: 'KM' }],
+    warehouse: { exceptions: [{ purchase_order_id: 'abcd1234', accepted_at: '2027-01-01' }] } });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ kind: 'po', text: '1 incident à la réception (agents)', tone: 'alerte' });
+});
+test('une livraison qui tarde est à relancer, pas avant deux jours', () => {
+  const p = { status: 'confirmed', payment_decision: {}, expected: 2, received: 0, sent_at: '2027-01-01T00:00:00Z' };
+  expect(late(p, Date.parse('2027-01-02T00:00:00Z'))).toBe(false);
+  expect(late(p, Date.parse('2027-01-04T00:00:00Z'))).toBe(true);
+  expect(relanceMessage('PO-1')).toContain('PO-1');
+});
+test('le Kanban range chaque ordre d’achat dans son étape', () => {
+  const cols = kanban({ groups: [{ supplier_id: 's', market_code: 'KM', lines: [{ order_reference: 'A', created_at: '2027-01-01', effective_quantity: 1 }] }],
+    orders: [{ current_status: 'Bloqué · sourcing requis', reference: 'B' }],
+    purchases: [{ id: 'p1', status: 'notified', sent_at: '2027-01-01' }, { id: 'p2', status: 'confirmed', expected: 1 },
+      { id: 'p3', status: 'confirmed', payment_decision: {}, expected: 1, received: 0, sent_at: '2026-12-01' },
+      { id: 'p4', status: 'confirmed', payment_decision: {}, expected: 1, received: 0, sent_at: '2027-01-02' }] }, Date.parse('2027-01-02T12:00:00Z'));
+  expect(cols.map(c => c.key)).toEqual(COLUMNS.map(c => c[0]));
+  expect(cols.map(c => c.cards.length)).toEqual([1, 1, 1, 2, 1]);
+  expect(category({ kind: 'group' })).toBe('commander');
 });
