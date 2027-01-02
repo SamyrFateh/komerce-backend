@@ -1,13 +1,13 @@
 # Méta-graphe des coutures — les 3 territoires
 
 > ⚠️ Généré par `scripts/gen-meta-graph.js`. Ne pas éditer à la main.
-> Régénéré le 2027-01-02T02:50:35.751Z.
+> Régénéré le 2027-01-02T03:03:28.462Z.
 > Clé de voûte : le contrat OpenAPI. Chaque endpoint consommé est remonté
 > jusqu'à sa route backend → services → tables (`x-route-file`).
 
 ## Sources cousues
 
-- Backend : **2670** nœuds · Contrat : **1049** endpoints
+- Backend : **2673** nœuds · Contrat : **1049** endpoints
 - Boutique : **118** modules, 73 endpoints
 - Dashboards : **35** modules, 99 arêtes d'appel
 

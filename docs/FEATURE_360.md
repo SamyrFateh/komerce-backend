@@ -447,7 +447,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 565 fichier(s) déclaré(s), boutique: 36 fichier(s)
+**Implementation** : 566 fichier(s) déclaré(s), boutique: 36 fichier(s)
   - bootstrap : 1
   - boutique : 44
   - ci : 87
@@ -459,7 +459,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - routes : 7
   - schemas : 5
   - scripts : 35
-  - services : 103
+  - services : 104
   - tests : 226
   - ui : 1
   - utils : 1
@@ -1489,10 +1489,10 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 46 fichier(s) déclaré(s)
+**Implementation** : 47 fichier(s) déclaré(s)
   - dash : 27
   - migrations : 3
-  - services : 5
+  - services : 6
   - tests : 11
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="market-autonomy"]_
@@ -1683,7 +1683,6 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 - [object Object]
 
 **Owns** : `assignment_capability_ceiling`, `assignment_memberships`, `capability_registry`, `ceiling_template_capabilities`, `ceiling_templates`, `client_request_consultations`, `client_request_proposals`, `client_requests`, `market_cash_control_policies`, `market_delegation_audit`, `market_feature_switches`, `market_operating_assignments`, `market_team_invitations`, `membership_capabilities`
-**Writes (not owner)** : `product_market_exposure` (writer-not-owner), `product_market_price_drafts` (writer-not-owner), `products` (writer-not-owner)
 
 **Exposes** : 35 internal API(s), 85 HTTP interface(s)
   - `acceptInvitation` (services/market-delegation-team-service.js) — resolved

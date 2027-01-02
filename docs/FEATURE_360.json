@@ -3875,7 +3875,7 @@
             ]
           },
           "services": {
-            "count": 103,
+            "count": 104,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -3985,6 +3985,11 @@
               {
                 "declared": "services/catalog-overrides.js",
                 "resolvedPath": "services/catalog-overrides.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/catalog-private-product-service.js",
+                "resolvedPath": "services/catalog-private-product-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5550,7 +5555,7 @@
             ]
           }
         },
-        "totalFiles": 565,
+        "totalFiles": 566,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,
@@ -6873,7 +6878,6 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code",
-            "data-write",
             "data-read"
           ]
         },
@@ -26452,7 +26456,7 @@
             ]
           },
           "services": {
-            "count": 5,
+            "count": 6,
             "files": [
               {
                 "declared": "services/market-commercial-price-service.js",
@@ -26472,6 +26476,11 @@
               {
                 "declared": "services/market-local-price-state-transition.js",
                 "resolvedPath": "services/market-local-price-state-transition.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-private-price-service.js",
+                "resolvedPath": "services/market-private-price-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -26542,7 +26551,7 @@
             ]
           }
         },
-        "totalFiles": 46,
+        "totalFiles": 47,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -26783,7 +26792,7 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code",
-            "data-write"
+            "data-read"
           ]
         },
         {
@@ -28773,24 +28782,6 @@
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
-          },
-          {
-            "table": "product_market_exposure",
-            "mode": "RW",
-            "lifecycleOwner": "catalog",
-            "ownershipStatus": "writer-not-owner"
-          },
-          {
-            "table": "product_market_price_drafts",
-            "mode": "RW",
-            "lifecycleOwner": "market-autonomy",
-            "ownershipStatus": "writer-not-owner"
-          },
-          {
-            "table": "products",
-            "mode": "RW",
-            "lifecycleOwner": "catalog",
-            "ownershipStatus": "writer-not-owner"
           }
         ],
         "readsTables": [
@@ -28827,7 +28818,19 @@
             "lifecycleOwner": "providers-services"
           },
           {
+            "table": "product_market_exposure",
+            "lifecycleOwner": "catalog"
+          },
+          {
+            "table": "product_market_price_drafts",
+            "lifecycleOwner": "market-autonomy"
+          },
+          {
             "table": "product_skus",
+            "lifecycleOwner": "catalog"
+          },
+          {
+            "table": "products",
             "lifecycleOwner": "catalog"
           },
           {
@@ -28999,24 +29002,6 @@
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
-          },
-          {
-            "table": "product_market_exposure",
-            "mode": "RW",
-            "lifecycleOwner": "catalog",
-            "ownershipStatus": "writer-not-owner"
-          },
-          {
-            "table": "product_market_price_drafts",
-            "mode": "RW",
-            "lifecycleOwner": "market-autonomy",
-            "ownershipStatus": "writer-not-owner"
-          },
-          {
-            "table": "products",
-            "mode": "RW",
-            "lifecycleOwner": "catalog",
-            "ownershipStatus": "writer-not-owner"
           }
         ],
         "readsTables": [
@@ -29053,7 +29038,19 @@
             "lifecycleOwner": "providers-services"
           },
           {
+            "table": "product_market_exposure",
+            "lifecycleOwner": "catalog"
+          },
+          {
+            "table": "product_market_price_drafts",
+            "lifecycleOwner": "market-autonomy"
+          },
+          {
             "table": "product_skus",
+            "lifecycleOwner": "catalog"
+          },
+          {
+            "table": "products",
             "lifecycleOwner": "catalog"
           },
           {
@@ -29285,7 +29282,6 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code",
-            "data-write",
             "data-read"
           ]
         },
@@ -29346,7 +29342,7 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code",
-            "data-write"
+            "data-read"
           ]
         },
         {
