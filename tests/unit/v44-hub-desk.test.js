@@ -70,3 +70,9 @@ test('le bandeau dit qui agit sur une commande', () => {
   expect(orderStep({ current_phase: 'Achats', next_action: 'Constituer PO' }).text).toBe('Commander chez le fournisseur');
   expect(orderStep({ current_phase: 'Terminé' })).toMatchObject({ index: 5, who: '' });
 });
+test('un incident de réception remonte sur son achat, même reçu', () => {
+  const rows = todo({ purchases: [{ id: 'abcd1234', status: 'hub_received', supplier: 'S', market: 'KM' }],
+    warehouse: { exceptions: [{ purchase_order_id: 'abcd1234', accepted_at: '2027-01-01' }] } });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ kind: 'po', text: '1 incident à la réception', tone: 'alerte' });
+});
