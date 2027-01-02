@@ -109,7 +109,7 @@
           }
         }else{
           table.appendChild(make('p','','Total du relevé : '+(s?.total_kmf==null?'Non disponible':sum(local,s.total_kmf))));
-          table.appendChild(make('p','muted','Couverture : '+(s?.coverage?.status||'Non disponible')));
+          table.appendChild(make('p','muted','Couverture : '+({NO_CROSS_PERIOD_ATTRIBUTIONS:'complète, aucun coût à cheval sur deux périodes',CROSS_PERIOD_RECONCILIATION_REQUIRED:'à rapprocher : des coûts débordent sur une autre période',POOL_RECONCILIATION_REQUIRED:'à rapprocher : une mise en commun n’est pas soldée',UNKNOWN:'non vérifiable'}[s?.coverage?.status]||'Non disponible')));
           for(const c of ['EUR','XAF'])if(s?.informational_totals?.[c]?.amount!=null)table.appendChild(make('p','muted','Équivalent informatif '+c+' : '+s.informational_totals[c].amount));
           if(review.overlapping_invoice_id)table.appendChild(make('p','muted','Période chevauchante : '+review.overlapping_invoice_id));
           if(review.can_issue===true&&!operation){

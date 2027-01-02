@@ -8,7 +8,7 @@
  * @outputs       open-line groups, draft grouped purchase order, detach/discard/cancel results
  * @depends       db, services/purchase-line-snapshot.js, utils/logger.js
  * @used-by       routes/purchasing.js, services/purchasing-admin-service.js
- * @db-read       purchase_lines, purchase_orders, order_items, orders, markets, products, suppliers, v_purchase_line_market, v_purchase_line_progress, purchase_order_authorizations, relay_return_compensations, disputes, relay_product_return_receipts, manual_purchase_executions
+ * @db-read       purchase_lines, purchase_orders, order_items, orders, markets, products, suppliers, v_purchase_line_market, v_purchase_line_progress, purchase_order_authorizations, relay_return_compensations, disputes, relay_product_return_receipts, manual_purchase_executions, supplier_offer_continuity_approvals
  * @db-write      purchase_lines, purchase_orders
  * @db-txn        owned
  * @doctrine      docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md
@@ -187,7 +187,10 @@ const LINE_COLUMNS = `
     pl.purchase_order_id, pl.order_item_id, vm.order_id, o.reference AS order_reference,
     vm.market_id, mk.code AS market_code, mk.name AS market_name,
     NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope,
-    p.name AS product_name, oi.product_id, pl.product_sku_id, pl.supplier_sku, pl.supplier_unit_ref,
+    p.name AS product_name, p.image_url AS product_image, oi.product_id,
+    s.contact_name AS supplier_contact, s.contact_phone AS supplier_phone,
+    (SELECT MAX(a.approved_at) FROM supplier_offer_continuity_approvals a
+      WHERE a.product_sku_id = pl.product_sku_id AND a.supplier_id = pl.supplier_id) AS offer_approved_at, pl.product_sku_id, pl.supplier_sku, pl.supplier_unit_ref,
     pl.quantity, vm.effective_quantity, vm.cancelled, pl.supplier_unit_price, pl.supplier_currency, pl.created_at,
     pl.parent_line_id, pl.confirmed_quantity, pl.confirmed_unit_price, pl.confirmed_currency, pl.confirmed_at,
     pl.settled_quantity, pl.settled_at, pl.settle_reason, pl.cancel_reason,
@@ -218,6 +221,11 @@ function shapeLine(row) {
     market_name: row.market_name || null,
     product_name: row.product_name || null,
     product_id: row.product_id,
+    // De quoi passer la commande sans quitter la fenêtre : contact, photo, offre déjà validée.
+    image_url: row.product_image || null,
+    supplier_contact: row.supplier_contact || null,
+    supplier_phone: row.supplier_phone || null,
+    offer_approved_at: row.offer_approved_at || null,
     product_sku_id: row.product_sku_id,
     supplier_sku: row.supplier_sku,
     supplier_unit_ref: row.supplier_unit_ref,

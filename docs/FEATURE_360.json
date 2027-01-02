@@ -37206,6 +37206,10 @@
           {
             "table": "relais",
             "lifecycleOwner": "logistics"
+          },
+          {
+            "table": "supplier_offer_continuity_approvals",
+            "lifecycleOwner": "sourcing"
           }
         ]
       },
@@ -37450,6 +37454,10 @@
           {
             "table": "relais",
             "lifecycleOwner": "logistics"
+          },
+          {
+            "table": "supplier_offer_continuity_approvals",
+            "lifecycleOwner": "sourcing"
           }
         ]
       },
@@ -37636,7 +37644,8 @@
           "provider": "sourcing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code"
+            "static-code",
+            "data-read"
           ]
         },
         {
@@ -42163,7 +42172,8 @@
           "consumer": "purchasing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
-            "static-code"
+            "static-code",
+            "data-read"
           ]
         }
       ],
