@@ -1363,3 +1363,8 @@ La règle « validateur distinct » de `local_cash_refund_authorizations`, `loca
 Signalements sur commande (`order_incidents`) : `handler` (market, hub, relay), `taken_by`/`taken_at`, `due_at` (24 h si urgent, 72 h sinon, NULL pour un client pas encore venu),
 `last_contact_at`/`contact_count` (relances du client). Un seul suivi « client pas encore venu » ouvert par commande. Écrivain unique : `services/order-report-service.js`.
 <!-- /schema-pending -->
+
+<!-- schema-pending: notification_log.receipt_status, notification_log.receipt_at (migration 535, intended_migration_schema; not yet live) -->
+Accusés de réception WhatsApp (`notification_log`) : `receipt_status` (delivered, read, failed) et `receipt_at`, écrits par `services/notifications/receipts.js` à l'appel du webhook AuthKey.
+`status` reste le résultat de l'envoi. Un mot inconnu du prestataire est gardé dans `detail.receipt_raw`, sans valoir preuve.
+<!-- /schema-pending -->

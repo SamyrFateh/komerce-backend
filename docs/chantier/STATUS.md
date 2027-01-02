@@ -5,6 +5,12 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Le client sait-il que sa commande est prête ? — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/accuses-messages`, migration 535.** Le relais voit, sur chaque commande prête et dans « Client pas encore venu », ce qui est prouvé : vu dans l'application, WhatsApp reçu, lu, échoué, ou rien.
+**Source :** le webhook AuthKey existant enregistre enfin l'accusé. Aucun nouvel envoi : la doctrine « suivi dans l'application » est inchangée.
+**Prouvé :** PostgreSQL réel ; appel du webhook puis écran relais dans Chromium, en local. **Non prouvé :** vrais mots et vrai identifiant d'AuthKey, qui dépendent du réglage Webhook du compte.
+
 ## Signalements sur commande : attribués, datés, clos — 02/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/signalements`, migration 534.** Règles validées par le propriétaire le 02/01/2027, plan publié sur #5427.
@@ -84,7 +90,7 @@
 |---|---|
 | KMF aux Comores seulement ; XAF au Cameroun et au Congo | En cours (entrée ci-dessous) |
 | Total des commandes payées bloquées, par marché | Fait : Pilotage, par marché (branche `claude/bloquees-par-marche`) |
-| Preuve que les messages du relais arrivent au client | À faire |
+| Preuve que les messages du relais arrivent au client | En cours (branche `claude/accuses-messages`) |
 | Demandes d'assistance : statut, échéance, affectation | En cours (branche `claude/signalements`) |
 | Onglets compacts | En cours (#6042) |
 | Kits | En cours (#5427, branche `opus/kits`) |

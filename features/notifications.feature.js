@@ -63,6 +63,8 @@ module.exports = {
       'tests/notifications/notification-api-meta-whatsapp-alerts-branches.test.js',
       'tests/unit/email.test.js',
       'tests/unit/notification-internals.test.js',
+      'tests/unit/notification-receipts.test.js',
+      'tests/integration/notification-receipts-postgres.test.js',
       'tests/unit/notification-misc.test.js',
       'tests/unit/notification-otp-auth.test.js',
       'tests/unit/notification-service-barrel.test.js',
@@ -100,6 +102,7 @@ module.exports = {
       'services/notifications/notification-service.js', // barrel interne — Lot C2 2026-06-28
       'services/notifications/internals.js',     // helpers partagés, logNotification
       'services/notifications/order.js',         // notifyOrder*
+      'services/notifications/receipts.js',      // accusés de réception WhatsApp
       'services/notifications/parcel.js',        // notifyParcel*, _loadOrderFromParcel
       'services/notifications/otp-auth.js',      // sendOtpMessage, sendMagicLink
       'services/notifications/loyalty.js',       // notifyLoyaltyEarned

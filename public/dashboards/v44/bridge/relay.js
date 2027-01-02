@@ -239,6 +239,7 @@
         detail.append(heading,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non disponible'));
         if(order.created_at)detail.append(make('p','muted','Commande du '+new Date(order.created_at).toLocaleDateString('fr-FR')));
         detail.append(make('p','muted','Articles remis : '+numberLabel(f.handed)));
+        if(order.status==='available'&&window.parent?.V44OrderReports?.readyText)detail.append(make('p',order.ready_message?.state==='failed'||!order.ready_message?'notice warn':'muted',window.parent.V44OrderReports.readyText(order.ready_message)));
         if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));
         const items=make('details','v44-counter-articles');items.append(make('summary','', 'Articles et références ('+String((order.items||[]).length)+')'));
         for(const item of order.items||[]){
