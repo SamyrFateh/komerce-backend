@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T16:00:05.004Z",
+  "generatedAt": "2027-01-02T16:27:57.770Z",
   "sources": {
     "backend": {
       "nodes": 2691
@@ -11,7 +11,7 @@
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 405
+      "canonicalEdges": 406
     },
     "contract": {
       "endpoints": 1055

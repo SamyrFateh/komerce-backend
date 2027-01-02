@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2027-01-02T16:00:04.327Z",
+  "generatedAt": "2027-01-02T16:27:56.902Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
     "canonicalModules": 96,
-    "apiEdgesTraced": 405,
+    "apiEdgesTraced": 406,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
     "unprovenContracts": 107,
-    "notFoundContracts": 0,
+    "notFoundContracts": 1,
     "notFoundDynamic": 24,
     "unresolvedFetches": 47,
     "legacyDependencies": 0,
@@ -429,6 +429,14 @@
       "normalized": "/api/admin/workspaces/catalog/products/{param}/france",
       "matchedRoute": null,
       "contractStatus": "NOT_FOUND_DYNAMIC"
+    },
+    {
+      "module": "catalog-france.js",
+      "rawUrl": "/api/admin/workspaces/catalog/france",
+      "httpMethod": "POST",
+      "normalized": "/api/admin/workspaces/catalog/france",
+      "matchedRoute": null,
+      "contractStatus": "NOT_FOUND"
     },
     {
       "module": "catalog-workspace.js",
@@ -3728,7 +3736,7 @@
       "exportsGlobals": [
         "KomerceCatalogFrance"
       ],
-      "fetchCount": 1
+      "fetchCount": 2
     },
     {
       "file": "catalog-workspace-decision.js",
@@ -5403,7 +5411,9 @@
       "PUT /api/markets/{code}/features/client-proposals",
       "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure"
     ],
-    "notFoundContracts": [],
+    "notFoundContracts": [
+      "POST /api/admin/workspaces/catalog/france (catalog-france.js)"
+    ],
     "notFoundDynamic": [
       "GET* /api/admin/entities/orders/{param}{param} (order-360.js)",
       "GET* /api/admin/workspaces/accounting/market/{param}/journal/{param}${suffix ?  (finance-journal-workspace.js)",

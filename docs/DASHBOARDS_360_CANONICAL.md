@@ -1,7 +1,7 @@
 # Dashboards 360 — Canonical (généré)
 
 > ⚠️ Fichier **généré** par `scripts/gen-dashboards-360-canonical.js`. Ne pas éditer à la main.
-> Régénéré le 2027-01-02T16:00:04.327Z.
+> Régénéré le 2027-01-02T16:27:56.902Z.
 > Contrepartie de `docs/DASHBOARDS_360.md` (Legacy 1). Les deux coexistent tant que le rollback `?legacy=1` existe (`bootstrap/html-routes.js`).
 > Chaîne de preuve : `navigation-policy-v4.js` (item × rôle) → `hrefFor()` → `app.js::surfaceForPath()` → module (`global.Komerce*`) → `fetch()` → `docs/contract/openapi.json`.
 
@@ -9,16 +9,20 @@
 
 - Items de navigation déclarés : **11** → **29** entrées (item × rôle visible)
 - Modules JS Canonical scannés : **96**
-- Arêtes API tracées (`fetch()` vers `/api/`) : **405**
+- Arêtes API tracées (`fetch()` vers `/api/`) : **406**
 - 🔴 Surfaces de navigation sans module résolu : **0**
 - 🔴 Destination de navigation dont l'URL ne résout vers aucune surface connue (retombe sur Pilotage par défaut) : **0**
-- 🔴 Endpoints appelés mais absents du contrat OpenAPI (statiques) : **0**
+- 🔴 Endpoints appelés mais absents du contrat OpenAPI (statiques) : **1**
 - 🟠 Endpoints appelés absents du contrat (URL dynamique — à vérifier à la main) : **24**
 - ⚪ Endpoints appelés mais non prouvés par un test (`UNKNOWN` dans le contrat) : **107**
 - ❓ `fetch()` dont l'URL n'a pas pu être résolue statiquement : **47**
 - 🟣 Modules Canonical avec une dépendance textuelle vers Legacy 1 : **0**
 - 🟡 Modules avec un motif `market_id`/`marketId` construit côté navigateur (à vérifier — le serveur rejette déjà ceci sur Action Center, cf. `rejectBrowserAuthority`) : **0**
 - Modules sans header `@komerce-arch` : **3**
+
+## 1. Anomalies à traiter (aucune tolérance nouvelle ajoutée)
+
+- 🔴 **Endpoint appelé, absent du contrat** : `POST /api/admin/workspaces/catalog/france (catalog-france.js)`
 
 ## 2. Signaux informatifs (non bloquants, jamais inventés)
 
@@ -76,6 +80,7 @@
 | `app.js` | `GET` | `/api/auth/me` | 🟢 prouvé |
 | `app.js` | `GET` | `/api/admin/dashboard/context` | 🟢 prouvé |
 | `catalog-france.js` | `GET*` | `/api/admin/workspaces/catalog/products/${param}/france` | 🟠 absent (dynamique) |
+| `catalog-france.js` | `POST` | `/api/admin/workspaces/catalog/france` | 🔴 absent du contrat |
 | `catalog-workspace.js` | `POST` | `/api/admin/workspaces/catalog/approval/${encodeURIComponent(row.product_ref)}/prepare-fr` | 🟢 prouvé |
 | `catalog-workspace.js` | `POST` | `/api/admin/workspaces/catalog/categories` | 🟢 prouvé |
 | `catalog-workspace.js` | `POST` | `/api/admin/workspaces/catalog/categories/${encodeURIComponent(row.key)}/update` | 🟢 prouvé |

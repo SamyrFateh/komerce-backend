@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2691,
-    "edges": 13089,
+    "edges": 13093,
     "dbTables": 310,
     "doctrines": 975,
     "impactAreas": 221,
@@ -18109,7 +18109,8 @@
         "catalog_field_overrides",
         "catalog_publication_decision_audit",
         "catalog_media",
-        "suppliers"
+        "suppliers",
+        "product_destination_eligibility"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -35434,7 +35435,8 @@
         "product_destination_eligibility"
       ],
       "depends": [
-        "db.js"
+        "db.js",
+        "services/supplier-source-resolution.js"
       ],
       "usedBy": [
         "routes/admin-catalog-workspace.js"
@@ -35442,6 +35444,8 @@
       "dbRead": [
         "products",
         "product_skus",
+        "product_suppliers",
+        "suppliers",
         "product_destination_eligibility"
       ],
       "dbWrite": [
@@ -48245,6 +48249,11 @@
       "table": "catalog_terminology_reference"
     },
     {
+      "id": "db:product_destination_eligibility",
+      "type": "db-table",
+      "table": "product_destination_eligibility"
+    },
+    {
       "id": "db:cost_components",
       "type": "db-table",
       "table": "cost_components"
@@ -48658,11 +48667,6 @@
       "id": "db:pricing_strategy_history",
       "type": "db-table",
       "table": "pricing_strategy_history"
-    },
-    {
-      "id": "db:product_destination_eligibility",
-      "type": "db-table",
-      "table": "product_destination_eligibility"
     },
     {
       "id": "db:product_kits",
@@ -85119,6 +85123,12 @@
     },
     {
       "from": "services/catalog-unified-registry.js",
+      "to": "db:product_destination_eligibility",
+      "type": "db-read",
+      "label": "product_destination_eligibility"
+    },
+    {
+      "from": "services/catalog-unified-registry.js",
       "to": "doctrine:one_operator_surface_without_cross_domain_write",
       "type": "doctrine",
       "label": "one_operator_surface_without_cross_domain_write"
@@ -116003,6 +116013,12 @@
       "label": "db.js"
     },
     {
+      "from": "services/product-destination-service.js",
+      "to": "services/supplier-source-resolution.js",
+      "type": "depends",
+      "label": "services/supplier-source-resolution.js"
+    },
+    {
       "from": "routes/admin-catalog-workspace.js",
       "to": "services/product-destination-service.js",
       "type": "uses",
@@ -116019,6 +116035,18 @@
       "to": "db:product_skus",
       "type": "db-read",
       "label": "product_skus"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "db:product_suppliers",
+      "type": "db-read",
+      "label": "product_suppliers"
+    },
+    {
+      "from": "services/product-destination-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
     },
     {
       "from": "services/product-destination-service.js",
@@ -154146,7 +154174,8 @@
         "catalog_field_overrides",
         "catalog_publication_decision_audit",
         "catalog_media",
-        "suppliers"
+        "suppliers",
+        "product_destination_eligibility"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -154165,6 +154194,7 @@
         "db:catalog_field_overrides",
         "db:catalog_media",
         "db:catalog_publication_decision_audit",
+        "db:product_destination_eligibility",
         "db:products",
         "db:sourcing_candidates",
         "db:suppliers",
@@ -172629,7 +172659,8 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
-        "db.js"
+        "db.js",
+        "services/supplier-source-resolution.js"
       ],
       "directUsedBy": [
         "routes/admin-catalog-workspace.js"
@@ -172638,6 +172669,8 @@
       "dbRead": [
         "products",
         "product_skus",
+        "product_suppliers",
+        "suppliers",
         "product_destination_eligibility"
       ],
       "dbWrite": [
@@ -172657,13 +172690,16 @@
         "db.js",
         "db:product_destination_eligibility",
         "db:product_skus",
+        "db:product_suppliers",
         "db:products",
+        "db:suppliers",
         "doctrine:catalog_stays_unique_exposure_is_projection",
         "doctrine:eligibility_is_not_availability",
         "doctrine:missing_eligibility_is_disabled",
         "impact:admin-dashboard",
         "impact:catalog",
-        "routes/admin-catalog-workspace.js"
+        "routes/admin-catalog-workspace.js",
+        "services/supplier-source-resolution.js"
       ]
     },
     "services/product-kit-service.js": {
@@ -180134,6 +180170,7 @@
         "services/catalog-promotion/sku.js",
         "services/catalog-public-view.js",
         "services/hub-procurement-dossier.js",
+        "services/product-destination-service.js",
         "services/purchasing-admin-service.js",
         "services/purchasing-trigger-service.js",
         "services/sourcing-human-supplier-qualification.js",
