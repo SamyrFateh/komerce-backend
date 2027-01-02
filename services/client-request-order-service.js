@@ -8,7 +8,7 @@
  * @outputs       private product reserved to this request, its market price and exposure
  * @depends       services/market-delegation-client-request-service.js, services/market-feature-switch-service.js, services/catalog-private-product-service.js, services/market-private-price-service.js
  * @used-by       routes/client-requests.js, services/order-checkout-item-resolution.js
- * @db-read       client_request_proposals, client_request_consultations, client_requests, products, relais, order_items, orders
+ * @db-read       client_request_proposals, client_request_consultations, client_requests, products, relais, order_items, orders, product_skus, supplier_offer_continuity_approvals
  * @db-write      none
  * @db-txn        caller-owned
  * @doctrine      accepted_version_only, reserved_to_requester, one_order_per_request, off_by_default

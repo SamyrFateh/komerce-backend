@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2676,
-    "edges": 13018,
+    "edges": 13020,
     "dbTables": 308,
     "doctrines": 968,
     "impactAreas": 221,
@@ -18617,7 +18617,9 @@
         "products",
         "relais",
         "order_items",
-        "orders"
+        "orders",
+        "product_skus",
+        "supplier_offer_continuity_approvals"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -85795,6 +85797,18 @@
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
+    },
+    {
+      "from": "services/client-request-order-service.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/client-request-order-service.js",
+      "to": "db:supplier_offer_continuity_approvals",
+      "type": "db-read",
+      "label": "supplier_offer_continuity_approvals"
     },
     {
       "from": "services/client-request-order-service.js",
@@ -153960,7 +153974,9 @@
         "products",
         "relais",
         "order_items",
-        "orders"
+        "orders",
+        "product_skus",
+        "supplier_offer_continuity_approvals"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -153982,8 +153998,10 @@
         "db:client_requests",
         "db:order_items",
         "db:orders",
+        "db:product_skus",
         "db:products",
         "db:relais",
+        "db:supplier_offer_continuity_approvals",
         "doctrine:accepted_version_only",
         "doctrine:off_by_default",
         "doctrine:one_order_per_request",
