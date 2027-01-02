@@ -15,7 +15,7 @@
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
 | `boutique-desktop.css` | 1328 | desktop.css |
-| `cart.css` | 2486 | components.css |
+| `cart.css` | 2487 | components.css |
 | `categories.css` | 989 | components.css |
 | `category-cutout-navigation.css` | 406 | components.css |
 | `category-cutout-navigation-desktop.css` | 583 | desktop.css |
@@ -72,8 +72,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=311
  2. /boutique/css/dist/critical-home.css?v=21
- 3. /boutique/css/dist/components.css?v=779
- 4. /boutique/css/dist/components.css?v=779
+ 3. /boutique/css/dist/components.css?v=780
+ 4. /boutique/css/dist/components.css?v=780
  5. /boutique/css/dist/desktop.css?v=172
 ```
 
