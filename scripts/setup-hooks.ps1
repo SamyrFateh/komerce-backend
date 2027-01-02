@@ -138,7 +138,7 @@ if ($hasBoutiqueCss -or $hasBoutiqueJs -or $hasBoutiqueHtml) {
 $hasRootUnitScope = $stagedText -match '(?m)^(server\.js|(?:routes|services|middleware|utils|validators|core|bootstrap|db)/.+\.(?:js|cjs|mjs|ts)|tests/(?:unit|invariants|contract|notifications)/.+\.(?:test|spec)\.(?:js|cjs|mjs|ts)|tests/parcelOptimization\.test\.js)$'
 $hasBoutiqueUnitScope = $stagedText -match '(?m)^public/boutique/(?:js/.+\.(?:js|cjs|mjs|ts)|tests/unit/.+\.(?:test|spec)\.(?:js|cjs|mjs|ts))$'
 if ($hasRootUnitScope -or $hasBoutiqueUnitScope) {
-    Invoke-Gate -Label 'Tests unitaires lies' -Command 'node' -Arguments @('scripts/run-staged-related-tests.js')
+    Invoke-Gate -Label 'Tests unitaires lies' -Command 'node' -Arguments @('scripts/run-staged-related-tests.js', '--schema-guards')
 }
 
 $total.Stop()

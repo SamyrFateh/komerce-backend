@@ -72,6 +72,23 @@ function isSchemaOrMigrationChange(file) {
   return /^migrations\/.+\.sql$/i.test(file) || file === 'docs/db/railway-live-schema.sql';
 }
 
+// Gardes de schéma : les tests qui énumèrent les migrations ou le dump, seuls à voir une table ou une colonne nouvelle.
+const SCHEMA_GUARD = /readdirSync\([^)]*migrations|['"]migrations['"]|railway-live-schema|staging-reset-classification/i;
+function schemaGuardTests(tracked, read = file => fs.readFileSync(path.join(ROOT, file), 'utf8')) {
+  return tracked.filter(file => isRootUnitTest(file) && SCHEMA_GUARD.test(read(file)));
+}
+
+// Pre-commit (`--schema-guards`) : tests liés + gardes. La CI, sans ce drapeau, joue toujours la suite entière.
+function runSchemaGuards(workspace, files, tracked) {
+  const related = runWorkspace(workspace, files, tracked);
+  if (related.failed) return related;
+  const guards = schemaGuardTests(tracked);
+  console.log(`Gardes de schéma : ${guards.length} fichier(s) de test ; la suite complète reste jouée par la CI.`);
+  const result = spawnJest(workspace, ['--config', workspace.config, '--runTestsByPath', ...guards, '--forceExit'], { stdio: 'inherit' });
+  if (result.status !== 0) return { ran: true, tests: -1, failed: true, status: result.status || 1 };
+  return { ran: true, tests: guards.length, failed: false };
+}
+
 function isBoutiqueSource(file) {
   return /^public\/boutique\/(?:js\/.+\.(?:js|cjs|mjs|ts)|css\/(?!dist\/).+\.css)$/i.test(file);
 }
@@ -361,7 +378,9 @@ function main() {
   let warnings = 0;
   for (const workspace of workspaces) {
     const result = (workspace.name === 'backend' && schemaChanged)
-      ? runFullBackendSuite(workspace, 'migration(s)/schema staged')
+      ? (args.includes('--schema-guards')
+        ? runSchemaGuards(workspace, files, tracked)
+        : runFullBackendSuite(workspace, 'migration(s)/schema staged'))
       : runWorkspace(workspace, files, tracked);
     if (result.ran) ran += result.tests;
     if (result.warned) warnings++;
@@ -390,6 +409,7 @@ module.exports = {
   isRootUnitTest,
   isBoutiqueUnitTest,
   isSchemaOrMigrationChange,
+  schemaGuardTests,
   workspaceSourceFiles,
   contentReferencesSource,
   listRelatedTests,
