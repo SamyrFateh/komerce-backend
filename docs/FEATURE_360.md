@@ -48,7 +48,7 @@ _Projection déterministe de lecture au-dessus de la chaîne Feature First O2-O7
 | logistics | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | carriers, hub_box_bags, hub_box_custody_scans, hub_custody_events, hub_physical_unit_placements, hub_physical_units, hub_piece_reassignments, hub_piece_results, hub_purchase_allocations, hub_scan_label_box_scans, hub_scan_labels, hub_scan_stations, hub_sort_lanes, hub_station_parcels, hub_station_scans, hub_station_settings, hub_supplier_receipt_check_lines, hub_supplier_receipt_checks, hub_supplier_return_attestations, hub_task_lease_events, hub_task_leases, hub_unit_supplier_aliases, international_shipment_charges, international_shipment_events, international_shipment_hub_units, international_shipment_relay_receipts, international_shipments, market_transport_sale_rates, parcel_events, parcel_items, parcels, pickup_code_generations, pickup_collect_failures, pickup_print_tokens, pickup_reveal_codes, pickup_verify_attempts, product_sku_physical_codes, relais, relay_product_return_receipts, scan_events, scans, shipments | auth, auth-identity, business-rules, catalog, customs, dashboard, documents, economic-engine, incident-management, infrastructure, local-stock, loyalty, market, market-control-plane, market-delegation, notifications, orders, payments, purchasing, refunds, sourcing, supplier-connectivity | admin-dashboard, auth-identity, catalog, customs, dashboard, decision-signals, documents, economic-engine, incident-management, infrastructure, inventory, local-stock, market-control-plane, market-delegation, notifications, orders, payments, platform-ops, purchasing, recommendations, refunds, sourcing | 0 |
 | loyalty | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | loyalty_rewards, loyalty_tiers | auth, auth-identity, economic-engine, infrastructure, notifications, orders | auth-identity, economic-engine, logistics, orders, payments | 0 |
 | market | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | currency_parities, fx_public_reference_quotes, fx_rate_observations, markets, operator_market_scopes | infrastructure, notifications | catalog, customs, dashboard, decision-signals, documents, economic-engine, infrastructure, local-stock, logistics, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, orders, payments, providers-services, purchasing, recommendations, refunds, settlement, sourcing, unsold-resolution, wallet | 0 |
-| market-autonomy | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | product_market_price_draft_events, product_market_price_drafts | auth-identity, catalog, dashboard, economic-engine, infrastructure, market, market-delegation, settlement | catalog, dashboard, economic-engine, market-control-plane, market-delegation, market-operator-dashboard, orders, recommendations, shared-cart | 0 |
+| market-autonomy | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | market_timed_promotions, product_market_price_draft_events, product_market_price_drafts | auth-identity, catalog, dashboard, economic-engine, infrastructure, market, market-delegation, settlement | catalog, dashboard, economic-engine, market-control-plane, market-delegation, market-operator-dashboard, orders, recommendations, shared-cart | 0 |
 | market-control-plane | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | market_delivery_attestations, market_team_modes, solo_operation_reviews | auth, auth-identity, catalog, dashboard, decision-signals, economic-engine, infrastructure, logistics, market, market-autonomy, market-delegation, orders, payments, sourcing | dashboard, economic-engine, logistics, market-delegation, payments, refunds | 0 |
 | market-delegation | business-feature | 🟢 HEALTHY | 🟢 HEALTHY | assignment_capability_ceiling, assignment_memberships, capability_registry, ceiling_template_capabilities, ceiling_templates, client_request_consultations, client_request_proposals, client_requests, market_cash_control_policies, market_delegation_audit, market_feature_switches, market_operating_assignments, market_team_invitations, membership_capabilities | auth, auth-identity, catalog, dashboard, decision-signals, economic-engine, infrastructure, local-stock, logistics, market, market-autonomy, market-control-plane, notifications, orders, payments, providers-services, purchasing, settlement, sourcing | catalog, dashboard, decision-signals, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, purchasing, settlement, unsold-resolution | 0 |
 | market-operator-dashboard | business-transversal | 🟢 HEALTHY | 🟢 HEALTHY | _aucune_ | catalog, infrastructure, market, market-autonomy, market-delegation | _aucune_ | 0 |
@@ -602,9 +602,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 792 fichier(s) déclaré(s)
+**Implementation** : 793 fichier(s) déclaré(s)
   - ci : 14
-  - dash : 384
+  - dash : 385
   - middleware : 1
   - migrations : 3
   - routes : 29
@@ -1471,7 +1471,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 - [object Object]
 - [object Object]
 
-**Owns** : `product_market_price_draft_events`, `product_market_price_drafts`
+**Owns** : `market_timed_promotions`, `product_market_price_draft_events`, `product_market_price_drafts`
 
 **Exposes** : 1 internal API(s), 0 HTTP interface(s)
   - `getPricePreparation` (services/market-commercial-price-service.js) — resolved
@@ -1489,10 +1489,10 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 45 fichier(s) déclaré(s)
+**Implementation** : 46 fichier(s) déclaré(s)
   - dash : 27
   - migrations : 3
-  - services : 4
+  - services : 5
   - tests : 11
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="market-autonomy"]_

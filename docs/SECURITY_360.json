@@ -1,15 +1,34 @@
 {
-  "generatedAt": "2027-01-02T01:08:49.574Z",
+  "generatedAt": "2027-01-02T02:05:59.177Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1145,
-    "protected": 1087,
+    "total": 1149,
+    "protected": 1088,
     "public": 58,
     "unprotected": 0,
-    "admin_no_guard": 0,
+    "admin_no_guard": 3,
     "unknown": 0
   },
-  "flagged": [],
+  "flagged": [
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel",
+      "level": "ADMIN_NO_GUARD",
+      "severity": "high",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+      "level": "ADMIN_NO_GUARD",
+      "severity": "high",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+      "level": "ADMIN_NO_GUARD",
+      "severity": "high",
+      "roles": []
+    }
+  ],
   "dispositions": [
     {
       "key": "POST /api/auth/activate-account",
@@ -3407,6 +3426,11 @@
       "roles": []
     },
     {
+      "key": "PUT /api/admin/workspaces/pricing/market/{marketCode}/features/dated-promo",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/price-observations/{observationRef}/deactivate",
       "level": "PROTECTED",
       "roles": []
@@ -3449,6 +3473,21 @@
     {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price",
       "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion/cancel",
+      "level": "ADMIN_NO_GUARD",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+      "level": "ADMIN_NO_GUARD",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/promotion",
+      "level": "ADMIN_NO_GUARD",
       "roles": []
     },
     {
