@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-02T03:03:28.462Z",
+  "generatedAt": "2027-01-02T08:19:20.838Z",
   "sources": {
     "backend": {
-      "nodes": 2673
+      "nodes": 2676
     },
     "boutique": {
       "modules": 118,
@@ -11,14 +11,14 @@
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 402
+      "canonicalEdges": 404
     },
     "contract": {
-      "endpoints": 1049
+      "endpoints": 1050
     }
   },
   "summary": {
-    "endpointsConsumed": 219,
+    "endpointsConsumed": 220,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -2370,6 +2370,26 @@
       ],
       "tables": []
     },
+    "/api/admin/workspaces/sourcing/client-requests/{id}/supplier": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/client-requests.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "services": [
+        "services/supplier-registry-service.js",
+        "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
+        "services/import-runtime-runs.js",
+        "services/import-lot-registry.js",
+        "services/sourcing-workspace.js",
+        "services/sourcing-integrity-service.js",
+        "services/sourcing-catalog-change-observation.js"
+      ],
+      "tables": []
+    },
     "/api/markets/{id}/features/client-ordering": {
       "boutique": [],
       "dashboards": [
@@ -2377,9 +2397,15 @@
       ],
       "inContract": true,
       "status": "UNKNOWN",
-      "routeFile": "routes/market-local-stock.js",
+      "routeFile": "routes/client-requests.js",
       "services": [
-        "services/market-delegation-local-stock-service.js"
+        "services/market-delegation-client-request-service.js",
+        "services/client-request-treatment-service.js",
+        "services/client-request-proposal-service.js",
+        "services/market-feature-switch-service.js",
+        "services/conversation-service.js",
+        "services/signal-service.js",
+        "services/client-notification-service.js"
       ],
       "tables": []
     },

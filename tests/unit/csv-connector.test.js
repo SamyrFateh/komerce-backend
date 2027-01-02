@@ -358,7 +358,7 @@ describe('fetchProducts — intégration parse + normalize + validation', () => 
     const result = fetchProducts({ supplier_name: 'F', csv_text: 'name,currency\nCasque,XYZ' });
     expect(result.products).toEqual([]);
     expect(result.invalid).toHaveLength(1);
-    expect(result.invalid[0].errors).toContain('currency doit être AED, EUR, USD ou KMF');
+    expect(result.invalid[0].errors).toContain('currency doit être AED, EUR, USD, KMF ou XAF');
   });
 
   it('produit avec purchase_price négatif → rejeté par le contrat (bornes, pas le parsing)', () => {

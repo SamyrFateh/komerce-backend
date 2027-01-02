@@ -20,7 +20,7 @@
 const db = require('../db');
 const { isRecipeSupplierName } = require('../utils/recipe-data');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const CURRENCIES = ['AED', 'EUR', 'USD', 'KMF', 'PLN'];
+const CURRENCIES = ['AED', 'EUR', 'USD', 'KMF', 'PLN', 'XAF'];
 
 function comboLabel(combo) {
   if (!combo || typeof combo !== 'object' || Array.isArray(combo)) return null;

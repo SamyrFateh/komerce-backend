@@ -27,7 +27,7 @@ function evaluateOfferContinuity({observation,policy,approved,now,quantity=1}={}
   if(!Number.isSafeInteger(quantity)||quantity<=0)return stop('QUANTITY_INVALID');
   if(!Number.isSafeInteger(u.stock_available)||u.stock_available<0)return stop('AVAILABILITY_UNKNOWN');
   if(u.stock_available<quantity)return stop('INSUFFICIENT_AVAILABILITY');
-  if(typeof u.purchase_price!=='number'||!Number.isFinite(u.purchase_price)||u.purchase_price<=0||!text(u.currency)||!['AED','EUR','USD','KMF','PLN'].includes(u.currency))return stop('MONEY_UNKNOWN');
+  if(typeof u.purchase_price!=='number'||!Number.isFinite(u.purchase_price)||u.purchase_price<=0||!text(u.currency)||!['AED','EUR','USD','KMF','PLN','XAF'].includes(u.currency))return stop('MONEY_UNKNOWN');
   if(typeof approved.purchase_price!=='number'||approved.purchase_price<=0||approved.purchase_price!==u.purchase_price||approved.currency!==u.currency)return stop('PRICE_REVIEW_REQUIRED');
   const expiry=observed+policy.max_age_ms;
   if(!Number.isFinite(expiry)||expiry>8640000000000000||t>=expiry)return stop('OBSERVATION_EXPIRED');

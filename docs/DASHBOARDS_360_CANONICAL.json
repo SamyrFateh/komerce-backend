@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2027-01-02T02:50:35.001Z",
+  "generatedAt": "2027-01-02T08:19:20.351Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
     "canonicalModules": 95,
-    "apiEdgesTraced": 402,
+    "apiEdgesTraced": 404,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
-    "unprovenContracts": 106,
+    "unprovenContracts": 107,
     "notFoundContracts": 0,
     "notFoundDynamic": 23,
     "unresolvedFetches": 47,
@@ -877,6 +877,22 @@
       "normalized": null,
       "matchedRoute": null,
       "contractStatus": "UNRESOLVED"
+    },
+    {
+      "module": "client-requests.js",
+      "rawUrl": "/api/admin/workspaces/sourcing/client-requests/${param}/supplier",
+      "httpMethod": "GET",
+      "normalized": "/api/admin/workspaces/sourcing/client-requests/{param}/supplier",
+      "matchedRoute": "/api/admin/workspaces/sourcing/client-requests/{ref}/supplier",
+      "contractStatus": "UNKNOWN"
+    },
+    {
+      "module": "client-requests.js",
+      "rawUrl": "/api/admin/workspaces/sourcing/client-requests/${param}/supplier",
+      "httpMethod": "GET",
+      "normalized": "/api/admin/workspaces/sourcing/client-requests/{param}/supplier",
+      "matchedRoute": "/api/admin/workspaces/sourcing/client-requests/{ref}/supplier",
+      "contractStatus": "UNKNOWN"
     },
     {
       "module": "client-requests.js",
@@ -3780,7 +3796,7 @@
       "exportsGlobals": [
         "KomerceClientRequests"
       ],
-      "fetchCount": 10
+      "fetchCount": 12
     },
     {
       "file": "cockpit-pattern.js",
@@ -5263,6 +5279,7 @@
       "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price/activation-preview",
       "GET /api/admin/workspaces/sourcing/candidates/{candidateRef}/boutique-category-options",
       "GET /api/admin/workspaces/sourcing/candidates/{candidateRef}/category-options",
+      "GET /api/admin/workspaces/sourcing/client-requests/{ref}/supplier",
       "GET /api/hub-dash/orders/{id}",
       "GET /api/hub/administration",
       "GET /api/hub/board",

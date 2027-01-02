@@ -60,7 +60,8 @@ const { resolveFxRates } = require('../utils/rates');
  * @param {object} finance   { taux_aed_kmf, taux_change_eur_kmf }
  * @returns {number} montant en KMF (entier)
  */
-const SUPPORTED_CURRENCIES = ['AED', 'EUR', 'USD', 'KMF', 'PLN'];
+const SUPPORTED_CURRENCIES = ['AED', 'EUR', 'USD', 'KMF', 'PLN', 'XAF'];
+const XAF_PER_EUR = 655.957; // parité légale fixe du franc CFA
 
 function convertToKMF(amount, currency, finance) {
   const v = Number(amount) || 0;
@@ -84,6 +85,7 @@ function convertToKMF(amount, currency, finance) {
   const fx = resolveFxRates(finance);
   if (cur === 'AED') return Math.round(v * fx.aed_kmf);
   if (cur === 'EUR') return Math.round(v * fx.eur_kmf);
+  if (cur === 'XAF') return Math.round(v * fx.eur_kmf / XAF_PER_EUR);
   return Math.round(v * fx.usd_kmf);
 }
 

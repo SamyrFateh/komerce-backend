@@ -718,6 +718,7 @@ const KNOWN_RESPONSES = {
   },
   '/api/markets/{code}/client-request-suppliers': {"get":{"fields":["suppliers"],"source":"route-read"}},
   '/api/markets/{code}/client-requests/{ref}/forward': {"post":{"fields":["request","messages"],"source":"service-read"}},
+  '/api/admin/workspaces/sourcing/client-requests/{ref}/supplier': {"get":{"fields":["validated","suppliers","supplier_id","price","currency","can_validate"],"source":"service-read"},"post":{"fields":["validated","sku"],"source":"service-read"}},
   '/api/markets/{code}/client-requests/{ref}/proposal-preview': {"get":{"fields":["currency","floor","safe","recommended","label","delay_days","safety_critical","expires_at"],"source":"service-read"}},
   '/api/markets/{code}/client-requests/{ref}/proposal': {"post":{"fields":["request","messages"],"source":"service-read"}},
   '/api/markets/{code}/client-requests/{ref}/proposal-withdrawal': {"post":{"fields":["request","messages"],"source":"service-read"}},

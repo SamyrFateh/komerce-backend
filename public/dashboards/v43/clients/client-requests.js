@@ -166,6 +166,20 @@
           if(p.safety_critical){b.append('safety_professional',who.value);for(const f of pics.files())b.append('photos',f)}
           return act('/proposal','POST',b)});
       }
+      // Le client a dit oui : le fournisseur est connu, la demande devient un produit avec son SKU.
+      async function validateSupplier(){
+        const url='/api/admin/workspaces/sourcing/client-requests/'+encodeURIComponent(ref)+'/supplier';
+        let s;try{s=await request(url)}catch(err){msg.textContent=err.message;return}
+        if(s.validated){await load(true);return}
+        if(s.can_validate===false){msg.textContent='Réservé à un compte qui a l’autorité Sourcing (Réglages, comptes).';return}
+        const supplier=choice(s.suppliers.map(x=>[x.id,x.name]),'Choisir…');if(s.supplier_id)supplier.value=s.supplier_id;
+        const amount=entry('number',{min:'0',step:'any',value:String(s.price??'')}),currency=choice(['XAF','KMF','AED','USD','EUR'].map(c=>[c,c]));
+        if(s.currency)currency.value=s.currency;
+        const proof=entry('file',{accept:'image/*'});
+        const box=modal('Valider le fournisseur',[field('Fournisseur (local ou WhatsApp)',supplier),field('Prix d’achat',amount),field('Devise',currency),field('Photo de sa réponse',proof),node('p','La fiche et le SKU sont créés, le client peut commander, puis l’achat suit le circuit habituel.','kmc-workspace-note')],'Valider',()=>{
+          const b=new global.FormData();b.append('supplier_id',supplier.value);b.append('price',amount.value);b.append('currency',currency.value);if(proof.files[0])b.append('proof',proof.files[0]);
+          return request(url,'POST',b).then(()=>load(true))});
+      }
       function paint(force=false){
         const r=data.request,canWrite=hub||r.can_handle===true,openCase=r.status!=='closed';
         title.textContent='Demande '+ref.slice(0,10);status.textContent=stage(r);
@@ -174,6 +188,7 @@
           const com=r.commercial||{},sent=com.proposal;
           if(openCase){
             if(com.enabled&&r.consultation?.outcome==='confirmed'&&sent?.status!=='accepted')actions.append(button(sent&&sent.status!=='withdrawn'?'Nouvelle proposition':'Proposer au client',propose,true));
+            if(sent?.status==='accepted'&&com.can_switch&&com.ordering_enabled&&!com.supplier_ready)actions.append(button('Valider le fournisseur',validateSupplier,true));
             if(sent?.status==='sent')actions.append(button('Retirer la proposition',()=>step('/proposal-withdrawal',{})));
             // Accord obtenu : plus rien à qualifier ni à demander au fournisseur.
             const agreed=sent?.status==='accepted';
@@ -187,6 +202,8 @@
           }
           if(/^\+[0-9]{8,15}$/.test(r.callback_phone||'')){const a=node('a','Rappeler le client','kmc-workspace-action is-secondary');a.href='tel:'+r.callback_phone;actions.append(a)}
           const more=node('details',null,'kmc-cr-more');more.append(node('summary','Plus'));
+          if(com.can_switch&&com.enabled)more.append(button(com.ordering_enabled?'Désactiver la commande en ligne pour ce pays':'Activer la commande en ligne pour ce pays',async()=>{
+            try{await request('/api/markets/'+encodeURIComponent(marketCode)+'/features/client-ordering','PUT',{enabled:!com.ordering_enabled});if(alive(g))await load(true)}catch(err){if(alive(g))msg.textContent=err.message}}));
           if(com.can_switch)more.append(button(com.enabled?'Désactiver les propositions pour ce pays':'Activer les propositions pour ce pays',async()=>{
             try{await request('/api/markets/'+encodeURIComponent(marketCode)+'/features/client-proposals','PUT',{enabled:!com.enabled});if(alive(g))await load(true)}catch(err){if(alive(g))msg.textContent=err.message}
           }));

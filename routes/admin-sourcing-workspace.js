@@ -575,4 +575,29 @@ router.post('/human-supplier-qualifications', proofUpload.single('proof'), proof
   }
 });
 
+const clientRequestSupplier = require('../services/client-request-supplier-service');
+router.get('/client-requests/:ref/supplier', async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json({ ...await clientRequestSupplier.read(req.params.ref), can_validate: await hasSourcingGlobalAuthority(req.user.id) }); }
+  catch (err) { handleError(err, res, next); }
+});
+router.post('/client-requests/:ref/supplier', proofUpload.single('proof'), proofUpload.validateMagicBytes, async (req, res, next) => {
+  let stored = null;
+  try {
+    const body = req.body || {};
+    if (Object.keys(body).some(k => !['supplier_id', 'price', 'currency'].includes(k))) {
+      return res.status(400).json({ error: 'Champ non autorisé.', code: 'CLIENT_REQUEST_FIELD_FORBIDDEN' });
+    }
+    if (!req.file) return res.status(422).json({ error: 'Ajoutez la photo de la réponse du fournisseur.', code: 'HUMAN_QUALIFICATION_PROOF_REQUIRED' });
+    const sha256 = require('crypto').createHash('sha256').update(req.file.buffer).digest('hex');
+    stored = await productMediaStorage.uploadProductImage(req.file, `client-request-supplier/${req.params.ref}`);
+    const result = await clientRequestSupplier.validate({ ref: req.params.ref, supplierId: body.supplier_id, price: body.price,
+      currency: body.currency, proof: { sha256, url: stored.url, file_id: stored.fileId }, actor: req.user });
+    stored = null;
+    sendAction(res, 'validate_client_request_supplier', result, 201);
+  } catch (err) {
+    if (stored?.fileId) { try { await productMediaStorage.deleteProductImage(stored.fileId); } catch (_) { /* nettoyage best-effort */ } }
+    handleError(err, res, next);
+  }
+});
+
 module.exports = router;

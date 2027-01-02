@@ -32,7 +32,7 @@ const candidateActions = require('./sourcing-candidate-actions');
 const catalogPromotion = require('./catalog-promotion');
 
 const HUMAN_PROVIDERS = ['local', 'whatsapp'];
-const CURRENCIES = ['AED', 'EUR', 'USD', 'KMF', 'PLN'];
+const CURRENCIES = ['AED', 'EUR', 'USD', 'KMF', 'PLN', 'XAF'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const fail = (code, status = 409, details) => Object.assign(new Error(code), { code, status, ...(details ? { details } : {}) });

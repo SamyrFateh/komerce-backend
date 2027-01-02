@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 0,
-    "total_routes": 1049,
+    "total_routes": 1050,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -21660,6 +21660,106 @@
         }
       }
     },
+    "/api/admin/workspaces/sourcing/client-requests/{ref}/supplier": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/client-requests/{ref}/supplier",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "validated": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "suppliers": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "supplier_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "can_validate": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      },
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/client-requests/{ref}/supplier",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "validated": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "sku": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/workspaces/pricing/market/{marketCode}/cost-centers": {
       "get": {
         "summary": "GET /api/admin/workspaces/pricing/market/{marketCode}/cost-centers",
@@ -42545,7 +42645,7 @@
     "/api/markets/{code}/features/client-ordering": {
       "put": {
         "summary": "PUT /api/markets/{code}/features/client-ordering",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",

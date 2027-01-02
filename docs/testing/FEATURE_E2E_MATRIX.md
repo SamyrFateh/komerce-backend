@@ -60,7 +60,7 @@ E2E navigateur : 64 specs Playwright, dont 22 sous `authenticated/`.
 | `notifications` | feature / feature | production | 6 | 0/9 | autre:1 notifications:5 unit:20 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 9/9 invariant(s) non exécutable(s). |
 | `platform-ops` | feature / transversal | production | 33 | 0/3 | integration:8 unit:16 | `PARTIAL` | Aucun E2E fonctionnel possédé. 3/3 invariant(s) non exécutable(s). |
 | `recommendations` | feature / feature | staging | 1 | 6/7 | unit:5 | `PARTIAL` | Aucun E2E fonctionnel possédé. Aucune preuve traversant les couches réelles (unitaire seul). 1/7 invariant(s) non exécutable(s). |
-| `sourcing` | feature / feature | production | 66 | 13/35 | integration:12 unit:64 | `PROVEN` | Aucun E2E fonctionnel possédé. 22/35 invariant(s) non exécutable(s). |
+| `sourcing` | feature / feature | production | 68 | 13/35 | integration:12 unit:65 | `PROVEN` | Aucun E2E fonctionnel possédé. 22/35 invariant(s) non exécutable(s). |
 
 ## Lot 4
 
