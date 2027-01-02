@@ -4,7 +4,7 @@
  * @layer service
  * @owner backend-core
  * @purpose Contrôle préalable des offres manuelles avant écriture de commande.
- * @db-read products, product_skus, suppliers
+ * @db-read products, product_skus, suppliers, supplier_local_offers
  * @db-write none
  * @impact-areas checkout, purchasing
  */

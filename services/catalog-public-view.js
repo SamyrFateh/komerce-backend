@@ -8,7 +8,7 @@
  * @outputs       public_product_view
  * @depends       services/supplier-source-resolution.js, services/central-hub-on-order.js
  * @used-by       routes/products.js
- * @db-read       catalog_product_sale_holds, catalog_media, catalog_media_visual_fr_reviews, sourcing_candidates, local_stock, local_stock_allocations, local_stock_variants, markets, product_market_exposure, product_market_price_drafts, product_skus, product_suppliers, product_variants, suppliers
+ * @db-read       catalog_product_sale_holds, catalog_media, catalog_media_visual_fr_reviews, sourcing_candidates, local_stock, local_stock_allocations, local_stock_variants, markets, product_market_exposure, product_market_price_drafts, product_skus, product_suppliers, product_variants, suppliers, supplier_local_offers
  * @db-write      (none)
  * @db-txn        (none)
  * @doctrine      docs/doctrine/DOCTRINE_CATALOGUE.md, only_LOCAL_ACTIVE_is_buyer_effective, visible_means_sellable
