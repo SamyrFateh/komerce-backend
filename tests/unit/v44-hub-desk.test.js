@@ -3,7 +3,7 @@
  * @test-requires none
  */
 'use strict';
-const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE, poStep, orderStep, late, relanceMessage, category, kanban, ticket, COLUMNS } = require('../../public/dashboards/v44/bridge/hub-desk.js');
+const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE, poStep, orderStep, late, relanceMessage, category, kanban, ticket, level, COLUMNS } = require('../../public/dashboards/v44/bridge/hub-desk.js');
 const now = Date.parse('2026-12-30T12:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
 const po = more => ({ id: 'a1b2c3d4-0000', market: 'KM', supplier: 'Deira', status: 'draft', created_at: ago(5), expected: 2, received: 0, anomalies: 0, ...more });
 
@@ -93,7 +93,11 @@ test('le Kanban range chaque ordre d’achat dans son étape', () => {
   expect(category({ kind: 'group' })).toBe('commander');
 });
 
-test('carte Kanban : marché et nom du PO seulement', () => {
-  expect(ticket({ ref: 'PO-1', purchase: { market: 'KM' } })).toBe('KM · PO-1');
-  expect(ticket({ ref: 'A, B', group: { market_code: 'CG', supplier_name: 'Garage' } })).toBe('CG · Garage');
+test('carte Kanban : pays et PO, couleur selon le statut', () => {
+  expect(ticket({ ref: 'PO-1', purchase: { market: 'KM' } })).toEqual({ code: 'KM', name: 'PO-1' });
+  expect(ticket({ ref: 'A, B', group: { market_code: 'CG', supplier_name: 'Garage' } })).toEqual({ code: 'CG', name: 'Garage' });
+  expect(level({ kind: 'group', age: 0 })).toBe('ok');
+  expect(level({ kind: 'group', age: 3 })).toBe('attente');
+  expect(level({ kind: 'po', tone: 'alerte', label: 'Relancer', age: 5 })).toBe('attente');
+  expect(level({ kind: 'order', tone: 'alerte', label: 'Voir la commande' })).toBe('alerte');
 });
