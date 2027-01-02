@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 829 | 829 | 0 |
+| backend | 36 | 36 | 830 | 830 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 119 | 119 | 0 |
 
@@ -503,10 +503,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Projeter une information essentielle dans l application avec acquittement propriétaire ; conserver les canaux sortants historiques séparés et best-effort.
 
-- tests: 26
+- tests: 28
 - migrations: 6
 - utils: 2
-- services: 16
+- services: 17
 - routes: 4
 - tables owned (lifecycle): 5 — `client_notifications`, `notification_log`, `alerts`, `conversation_messages`, `conversation_attachments`
 - tables written: 5
@@ -2835,7 +2835,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2941 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2944 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 236 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2923,7 +2923,7 @@ Meta Graph monté : oui.
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-delegation | static-code, interface | 47 | **DECLARED_AND_OBSERVED** |
-| dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
+| dashboard | notifications | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | dashboard | orders | static-code, interface, data-write, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | dashboard | platform | static-code | 1 | **OBSERVED_UNDECLARED** |
@@ -3004,7 +3004,7 @@ Meta Graph monté : oui.
 | infrastructure | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | infrastructure | market-control-plane | static-code | 1 | **OBSERVED_UNDECLARED** |
 | infrastructure | market-delegation | static-code | 23 | **DECLARED_AND_OBSERVED** |
-| infrastructure | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
+| infrastructure | notifications | static-code | 6 | **DECLARED_AND_OBSERVED** |
 | infrastructure | orders | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | payments | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | infrastructure | platform-ops | static-code | 10 | **DECLARED_AND_OBSERVED** |
@@ -3114,7 +3114,7 @@ Meta Graph monté : oui.
 | notifications | auth | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | notifications | auth-identity | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | notifications | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| notifications | infrastructure | static-code | 16 | **DECLARED_AND_OBSERVED** |
+| notifications | infrastructure | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | notifications | logistics | data-read | 3 | **DECLARED_AND_OBSERVED** |
 | notifications | market-delegation | interface, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | notifications | orders | data-read | 2 | **DECLARED_AND_OBSERVED** |

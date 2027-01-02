@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, services/relay-collect-amount.js, services/order-reference-v2.js, services/market-delegation-service.js, utils/logger.js
+ * @depends       db, services/notifications/receipts.js, services/relay-collect-amount.js, services/order-reference-v2.js, services/market-delegation-service.js, utils/logger.js
  * @used-by       routes/relay-dashboard.js
  * @db-read       incidents, markets, order_comments, order_incidents, order_items, order_status_history, orders, products, recipients, relais, sms_log, users, parcels, parcel_items, order_reference_units
  * @db-write      none
@@ -52,6 +52,7 @@ const { simulationClause } = require('./simulation-visibility');
 const { orderProjection, projectUnit } = require('./order-reference-v2');
 const { audit } = require('./market-delegation-service');
 const db  = require('../db');
+const { readyProof } = require('./notifications/receipts');
 const { maskLast4 } = require('./pickup-secret-service');
 const { countRelayParcels } = require('./operations-relay-projection');
 const { resolveCollectAmount } = require('./relay-collect-amount');
@@ -587,7 +588,10 @@ async function getRelayTracking(user, filters = {}, { includeSimulation = false 
       ) lines ON true
      ORDER BY page.created_at DESC,page.id DESC
   `, [user.relais_id, statuses, reference.trim(), n + 1, start]);
+  // Commande prête : ce qui prouve que le client le sait. Les autres statuts n'attendent rien de lui.
+  const proofs = await readyProof(db, rows.slice(0,n).filter(row => row.status === 'available').map(row => row.id));
   const orders = rows.slice(0,n).map(row => ({
+    ...(row.status === 'available' ? { ready_message: proofs.get(String(row.id)) || null } : {}),
     id: row.id, reference: row.reference, ...orderProjection(row.reference),
     status: row.status, payment_status: row.payment_status, created_at: row.created_at,
     updated_at: row.updated_at, incidents_open: row.incidents_open,

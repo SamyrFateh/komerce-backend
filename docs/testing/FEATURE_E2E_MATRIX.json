@@ -2276,8 +2276,8 @@
         "tests": []
       },
       "tests": {
-        "declared": 26,
-        "proofs": 26,
+        "declared": 28,
+        "proofs": 28,
         "byCategory": {
           "unit": [
             "tests/unit/non-prod-phone-guard.test.js",
@@ -2288,6 +2288,7 @@
             "tests/unit/authkey-client.test.js",
             "tests/unit/email.test.js",
             "tests/unit/notification-internals.test.js",
+            "tests/unit/notification-receipts.test.js",
             "tests/unit/notification-misc.test.js",
             "tests/unit/notification-otp-auth.test.js",
             "tests/unit/notification-service-barrel.test.js",
@@ -2310,6 +2311,9 @@
             "tests/notifications/whatsapp-meta-alert-engine.test.js",
             "tests/notifications/notification-api-meta-whatsapp-alerts.test.js",
             "tests/notifications/notification-api-meta-whatsapp-alerts-branches.test.js"
+          ],
+          "integration": [
+            "tests/integration/notification-receipts-postgres.test.js"
           ]
         },
         "missingFiles": []
@@ -2317,7 +2321,6 @@
       "status": "PARTIAL",
       "gaps": [
         "Aucun E2E fonctionnel possédé.",
-        "Aucune preuve traversant les couches réelles (unitaire seul).",
         "9/9 invariant(s) non exécutable(s)."
       ]
     },

@@ -21530,6 +21530,20 @@
       {
         "feature": "notifications",
         "category": "tests",
+        "declared": "tests/unit/notification-receipts.test.js",
+        "resolvedPath": "tests/unit/notification-receipts.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "notifications",
+        "category": "tests",
+        "declared": "tests/integration/notification-receipts-postgres.test.js",
+        "resolvedPath": "tests/integration/notification-receipts-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "notifications",
+        "category": "tests",
         "declared": "tests/unit/notification-misc.test.js",
         "resolvedPath": "tests/unit/notification-misc.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -21714,6 +21728,13 @@
         "category": "services",
         "declared": "services/notifications/order.js",
         "resolvedPath": "services/notifications/order.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "notifications",
+        "category": "services",
+        "declared": "services/notifications/receipts.js",
+        "resolvedPath": "services/notifications/receipts.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -48323,6 +48344,14 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/order-report-service.js",
+                "targetFile": "services/notifications/receipts.js"
+              },
+              {
+                "sourceFileId": "services/relay-dashboard-queries.js",
+                "targetFile": "services/notifications/receipts.js"
+              },
+              {
                 "sourceFileId": "routes/admin/demo-order-flow.js",
                 "targetFile": "services/client-notification-service.js"
               }
@@ -51775,6 +51804,10 @@
               {
                 "sourceFileId": "bootstrap/crons.js",
                 "targetFile": "services/conversation-service.js"
+              },
+              {
+                "sourceFileId": "server.js",
+                "targetFile": "services/notifications/receipts.js"
               }
             ]
           }
@@ -56513,6 +56546,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/notification-receipts-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/notification-service.test.js",
                 "targetFile": "db.js"
               },
@@ -56538,6 +56575,10 @@
               },
               {
                 "sourceFileId": "services/notifications/order.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
+                "sourceFileId": "services/notifications/receipts.js",
                 "targetFile": "utils/logger.js"
               },
               {
@@ -64483,7 +64524,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2941
+        "filesObserved": 2944
       },
       "boutique": {
         "filesObserved": 236,
@@ -69467,8 +69508,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 829,
-        "technicalNodesOwned": 829,
+        "technicalNodesTotal": 830,
+        "technicalNodesOwned": 830,
         "technicalOrphans": 0
       },
       "dash": {

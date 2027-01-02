@@ -483,6 +483,15 @@ test('comptoir ne remplace jamais le filtre explicite ou la portée autorisée',
 });
 
 describe('getRelayTracking (#5795)', () => {
+  test('commande prête : dit ce qui prouve que le client le sait, sans lire les autres', async () => {
+    const order = (id, status) => ({ id, reference: 'KM-MO01-B7Q4X00', status, items: [] });
+    db.query.mockReset();
+    db.query.mockResolvedValueOnce({ rows: [order('a', 'available'), order('b', 'available'), order('c', 'preparation')] })
+      .mockResolvedValueOnce({ rows: [{ order_id: 'a', wa_status: 'sent', receipt_status: 'read', wa_at: 't' }] });
+    const { orders } = await relayQueries.getRelayTracking(agent);
+    expect(db.query.mock.calls[1][1]).toEqual([['a', 'b']]);
+    expect(orders.map(o => o.ready_message)).toEqual([{ state: 'seen', channel: 'whatsapp', at: 't' }, null, undefined]);
+  });
   const agent = { role:'agent_relais', relais_id:'11111111-1111-4111-8111-111111111111' };
   const parent = {
     id:'order-1', reference:'KM-MO01-B7Q4X00', status:'shipped', payment_status:'paid',

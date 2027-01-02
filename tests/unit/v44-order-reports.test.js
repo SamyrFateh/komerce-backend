@@ -72,6 +72,16 @@ test('signaler : « pas encore venu » seulement si la commande attend au relais
   expect([done, sent]).toEqual([1, [['/api/order-reports/', { order_id: 'o', type: 'retard', description: 'Bloqué', urgent: true }]]]);
 });
 
+test('commande prête : on dit ce qui est prouvé, jamais plus', () => {
+  const at = '2027-01-02T10:00:00Z', say = (state, channel = 'whatsapp') => ui.readyText({ state, channel, at });
+  expect(ui.readyText(null)).toMatch(/^Rien ne prouve .* appelez-le\.$/);
+  expect(say('seen', 'app')).toMatch(/a vu .* dans l’application le /);
+  expect(say('received')).toMatch(/reçu .* pas encore lu/);
+  expect(say('failed')).toMatch(/pas arrivé .* appelez le client/);
+  expect(say('sent')).toMatch(/réception non confirmée/);
+  expect(say('waiting', 'app')).toMatch(/pas encore ouvert/);
+  expect(say('autre')).toBe('');
+});
 test('situation et ancienneté en clair', () => {
   expect(ui.situation(row())).toMatch(/^À prendre en charge : Responsable du marché · À régler avant le 04\/01/);
   expect(ui.situation(row({ taken_by_name: 'Omar', late: true }))).toMatch(/^Omar s’en occupe \(Responsable du marché\) · En retard, prévu le /);

@@ -5,7 +5,7 @@
  * @criticality   standard
  * @inputs        signalement, geste (prendre, confier, relancer, clore), périmètre de l'acteur
  * @outputs       signalements ouverts, gestes permis, alertes de retard
- * @depends       db.js, services/signal-service.js
+ * @depends       services/signal-service.js, services/notifications/receipts.js
  * @db-write      order_incidents, order_comments
  * @db-read       order_incidents, orders, relais, markets, users, recipients
  * @used-by       routes/order-reports.js, routes/relay-dashboard.js, routes/hub-dashboard.js, bootstrap/crons.js
@@ -15,6 +15,7 @@
 'use strict';
 
 const signals = require('./signal-service');
+const { readyProof } = require('./notifications/receipts');
 
 const SIGNAL_TYPE = 'order_report_overdue';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,7 +97,9 @@ async function list(q, { actor, markets = null, market = null }) {
   let where = ` AND ${scope.sql}`;
   if (market) { params.push(market); where += ` AND m.code = $${params.length}`; }
   const { rows } = await q.query(`${SELECT}${where} ORDER BY i.due_at ASC NULLS LAST, i.created_at ASC LIMIT 200`, params);
-  return rows.map(row => view(row, actor));
+  // Client pas encore venu : a-t-il seulement vu que sa commande est prête ?
+  const proofs = await readyProof(q, rows.filter(row => row.type === ABSENT).map(row => row.order_id));
+  return rows.map(row => ({ ...view(row, actor), ...(row.type === ABSENT ? { ready_message: proofs.get(String(row.order_id)) || null } : {}) }));
 }
 
 /** Signalement ouvert du périmètre, verrouillé. Hors périmètre ou déjà clos : introuvable, sans dire lequel. */

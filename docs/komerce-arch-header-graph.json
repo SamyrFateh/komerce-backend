@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 948,
-    "filesWithFullHeaders": 855,
+    "scannedCodeFiles": 949,
+    "filesWithFullHeaders": 856,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 948,
+    "filesWithAnyHeaders": 949,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2681,
-    "edges": 13050,
+    "graphNodes": 2683,
+    "edges": 13062,
     "dbTables": 308,
-    "doctrines": 970,
+    "doctrines": 971,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -34,7 +34,7 @@
     "bootstrap": 2,
     "platform-ops": 3,
     "catalog": 163,
-    "notification": 22,
+    "notification": 23,
     "auth": 15,
     "market-delegation": 55,
     "admin-dashboard": 39,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 151,
     "entrypoint": 1,
-    "service": 590,
+    "service": 591,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 2,
@@ -133,7 +133,7 @@
     "medium": 171,
     "high": 531,
     "low": 104,
-    "standard": 2,
+    "standard": 3,
     "unknown": 2
   },
   "nodes": [
@@ -30612,6 +30612,52 @@
       "version": "2026-06"
     },
     {
+      "id": "services/notifications/receipts.js",
+      "file": "services/notifications/receipts.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "notification-receipts",
+      "domain": "notification",
+      "layer": "service",
+      "criticality": "standard",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "accusé du prestataire (identifiant du message, statut)",
+        "commandes"
+      ],
+      "outputs": [
+        "accusé enregistré",
+        "dernier message « commande prête » par commande"
+      ],
+      "depends": [
+        "utils/logger.js"
+      ],
+      "usedBy": [
+        "server.js",
+        "services/order-report-service.js"
+      ],
+      "dbRead": [
+        "notification_log",
+        "client_notifications"
+      ],
+      "dbWrite": [
+        "notification_log"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "notification_non_bloquante",
+        "never_invent_a_proof"
+      ],
+      "impactAreas": [
+        "whatsapp",
+        "customer-support",
+        "relay"
+      ],
+      "version": "2027-01-02"
+    },
+    {
       "id": "services/notifications/relay-location.js",
       "file": "services/notifications/relay-location.js",
       "type": "file",
@@ -31868,8 +31914,8 @@
         "alertes de retard"
       ],
       "depends": [
-        "db.js",
-        "services/signal-service.js"
+        "services/signal-service.js",
+        "services/notifications/receipts.js"
       ],
       "usedBy": [
         "routes/order-reports.js",
@@ -37938,6 +37984,7 @@
       ],
       "depends": [
         "db",
+        "services/notifications/receipts.js",
         "services/relay-collect-amount.js",
         "services/order-reference-v2.js",
         "services/market-delegation-service.js",
@@ -52247,6 +52294,11 @@
       "id": "doctrine:otp_message_lisible",
       "type": "doctrine",
       "doctrine": "otp_message_lisible"
+    },
+    {
+      "id": "doctrine:never_invent_a_proof",
+      "type": "doctrine",
+      "doctrine": "never_invent_a_proof"
     },
     {
       "id": "doctrine:relay_location_single_formatter",
@@ -107617,6 +107669,72 @@
       "label": "whatsapp"
     },
     {
+      "from": "services/notifications/receipts.js",
+      "to": "utils/logger.js",
+      "type": "depends",
+      "label": "utils/logger.js"
+    },
+    {
+      "from": "server.js",
+      "to": "services/notifications/receipts.js",
+      "type": "uses",
+      "label": "server.js"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "services/notifications/receipts.js",
+      "type": "uses",
+      "label": "services/order-report-service.js"
+    },
+    {
+      "from": "services/notifications/receipts.js",
+      "to": "db:notification_log",
+      "type": "db-read",
+      "label": "notification_log"
+    },
+    {
+      "from": "services/notifications/receipts.js",
+      "to": "db:client_notifications",
+      "type": "db-read",
+      "label": "client_notifications"
+    },
+    {
+      "from": "services/notifications/receipts.js",
+      "to": "db:notification_log",
+      "type": "db-write",
+      "label": "notification_log"
+    },
+    {
+      "from": "services/notifications/receipts.js",
+      "to": "doctrine:notification_non_bloquante",
+      "type": "doctrine",
+      "label": "notification_non_bloquante"
+    },
+    {
+      "from": "services/notifications/receipts.js",
+      "to": "doctrine:never_invent_a_proof",
+      "type": "doctrine",
+      "label": "never_invent_a_proof"
+    },
+    {
+      "from": "services/notifications/receipts.js",
+      "to": "impact:whatsapp",
+      "type": "impact",
+      "label": "whatsapp"
+    },
+    {
+      "from": "services/notifications/receipts.js",
+      "to": "impact:customer-support",
+      "type": "impact",
+      "label": "customer-support"
+    },
+    {
+      "from": "services/notifications/receipts.js",
+      "to": "impact:relay",
+      "type": "impact",
+      "label": "relay"
+    },
+    {
       "from": "services/notifications/notification-service.js",
       "to": "services/notifications/relay-location.js",
       "type": "uses",
@@ -110029,15 +110147,15 @@
     },
     {
       "from": "services/order-report-service.js",
-      "to": "db.js",
-      "type": "depends",
-      "label": "db.js"
-    },
-    {
-      "from": "services/order-report-service.js",
       "to": "services/signal-service.js",
       "type": "depends",
       "label": "services/signal-service.js"
+    },
+    {
+      "from": "services/order-report-service.js",
+      "to": "services/notifications/receipts.js",
+      "type": "depends",
+      "label": "services/notifications/receipts.js"
     },
     {
       "from": "routes/order-reports.js",
@@ -119952,6 +120070,12 @@
       "to": "db.js",
       "type": "depends",
       "label": "db"
+    },
+    {
+      "from": "services/relay-dashboard-queries.js",
+      "to": "services/notifications/receipts.js",
+      "type": "depends",
+      "label": "services/notifications/receipts.js"
     },
     {
       "from": "services/relay-dashboard-queries.js",
@@ -150385,6 +150509,7 @@
         "routes/shared-cart.js",
         "scripts/recette/probe-authenticated-workspaces.js",
         "services/dashboard-invalidation-bus.js",
+        "services/notifications/receipts.js",
         "services/parcel-security.js",
         "services/routing.js",
         "tests/integration/admin-authz-probe.test.js",
@@ -167144,6 +167269,52 @@
         "services/notifications/internals.js"
       ]
     },
+    "services/notifications/receipts.js": {
+      "role": "notification-receipts",
+      "domain": "notification",
+      "criticality": "standard",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "utils/logger.js"
+      ],
+      "directUsedBy": [
+        "server.js",
+        "services/order-report-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "notification_log",
+        "client_notifications"
+      ],
+      "dbWrite": [
+        "notification_log"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "notification_non_bloquante",
+        "never_invent_a_proof"
+      ],
+      "impactAreas": [
+        "whatsapp",
+        "customer-support",
+        "relay"
+      ],
+      "mustCheck": [
+        "db:client_notifications",
+        "db:notification_log",
+        "doctrine:never_invent_a_proof",
+        "doctrine:notification_non_bloquante",
+        "impact:customer-support",
+        "impact:relay",
+        "impact:whatsapp",
+        "server.js",
+        "services/order-report-service.js",
+        "services/relay-dashboard-queries.js",
+        "utils/logger.js"
+      ]
+    },
     "services/notifications/relay-location.js": {
       "role": "notification-relay-location-formatting",
       "domain": "notification",
@@ -168529,8 +168700,8 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
-        "db.js",
-        "services/signal-service.js"
+        "services/signal-service.js",
+        "services/notifications/receipts.js"
       ],
       "directUsedBy": [
         "routes/order-reports.js",
@@ -168559,7 +168730,6 @@
       "impactAreas": [],
       "mustCheck": [
         "bootstrap/crons.js",
-        "db.js",
         "db:markets",
         "db:order_comments",
         "db:order_incidents",
@@ -168572,6 +168742,7 @@
         "routes/hub-dashboard.js",
         "routes/order-reports.js",
         "routes/relay-dashboard.js",
+        "services/notifications/receipts.js",
         "services/signal-service.js"
       ]
     },
@@ -174776,6 +174947,7 @@
       "purpose": null,
       "directDependsOn": [
         "db.js",
+        "services/notifications/receipts.js",
         "services/relay-collect-amount.js",
         "services/order-reference-v2.js",
         "services/market-delegation-service.js",
@@ -174845,6 +175017,7 @@
         "impact:market",
         "routes/relay-dashboard.js",
         "services/market-delegation-service.js",
+        "services/notifications/receipts.js",
         "services/operations-relay-projection.js",
         "services/order-reference-v2.js",
         "services/relay-collect-amount.js",
@@ -183458,6 +183631,7 @@
         "services/monitoring.js",
         "services/notifications/internals.js",
         "services/notifications/order.js",
+        "services/notifications/receipts.js",
         "services/operations-workspace.js",
         "services/order-checkout-persistence.js",
         "services/order-checkout-service.js",
@@ -184405,6 +184579,21 @@
       ]
     },
     {
+      "table": "notification_log",
+      "writerCount": 9,
+      "writers": [
+        "services/notification-service.js",
+        "services/notifications/internals.js",
+        "services/notifications/loyalty.js",
+        "services/notifications/misc.js",
+        "services/notifications/notification-service.js",
+        "services/notifications/otp-auth.js",
+        "services/notifications/parcel.js",
+        "services/notifications/receipts.js",
+        "services/simulator/state-advancer.js"
+      ]
+    },
+    {
       "table": "incidents",
       "writerCount": 8,
       "writers": [
@@ -184416,20 +184605,6 @@
         "services/purchasing-line-anomaly.js",
         "services/relay-shipment-receipt.js",
         "services/supplier-shortage-service.js"
-      ]
-    },
-    {
-      "table": "notification_log",
-      "writerCount": 8,
-      "writers": [
-        "services/notification-service.js",
-        "services/notifications/internals.js",
-        "services/notifications/loyalty.js",
-        "services/notifications/misc.js",
-        "services/notifications/notification-service.js",
-        "services/notifications/otp-auth.js",
-        "services/notifications/parcel.js",
-        "services/simulator/state-advancer.js"
       ]
     },
     {
