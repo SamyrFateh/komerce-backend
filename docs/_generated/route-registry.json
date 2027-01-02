@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-02T16:00:02.330Z",
+  "generatedAt": "2027-01-02T16:30:51.264Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1168,
+  "count": 1171,
   "routes": [
     {
       "method": "GET",
@@ -7819,6 +7819,36 @@
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/cost-statement",
       "routeFile": "routes/market-delegation-cost-statement.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/creator-qualifications",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/creator-qualifications",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/creator-qualifications/:id/revoke",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/creator-qualifications/:id/revoke",
+      "routeFile": "routes/market-delegation-supplier.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/creator-qualifications/activate",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/creator-qualifications/activate",
+      "routeFile": "routes/market-delegation-supplier.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]
