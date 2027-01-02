@@ -33,6 +33,8 @@
       "charges",
       "client_requests",
       "client_request_consultations",
+      "client_request_proposals",
+      "market_feature_switches",
       "competitor_prices",
       "conversation_attachments",
       "conversation_messages",

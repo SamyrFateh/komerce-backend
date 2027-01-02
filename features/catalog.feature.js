@@ -226,6 +226,7 @@ module.exports = {
       'scripts/catalog-712-production-readonly-audit.js',
     ],
     services: [
+      'services/catalog-private-product-service.js',
       'services/catalog-qualified-supplier-offer.js',
       // MISSION 1 (KOMERCE_AUDIT_ABSTRACTIONS_CATALOG_CHANGE_INTAKE) — décideur
       // et écriture contrôlée de synchronisation de stock fournisseur, cf.

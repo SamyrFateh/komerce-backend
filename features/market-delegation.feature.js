@@ -314,9 +314,9 @@ module.exports = {
       'providers: R',
       'services: R',
       'physical_offers: R',
-      'product_market_exposure: RW',
-      'product_market_price_drafts: RW',
-      'products: RW',
+      'product_market_exposure: R',
+      'product_market_price_drafts: R',
+      'products: R',
       'disputes: R',
       'market_settlements: R',  // mutations via market-settlement/market-settlement-service
       'economic_structure_cost_events: R',  // mutations via economic-engine/pricing-period-structure

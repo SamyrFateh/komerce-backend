@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 943,
-    "filesWithFullHeaders": 850,
+    "scannedCodeFiles": 945,
+    "filesWithFullHeaders": 852,
     "filesWithLiteHeaders": 93,
-    "filesWithAnyHeaders": 943,
+    "filesWithAnyHeaders": 945,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2670,
-    "edges": 12984,
+    "graphNodes": 2673,
+    "edges": 12999,
     "dbTables": 308,
-    "doctrines": 965,
+    "doctrines": 966,
     "impactAreas": 221,
     "unresolvedCodeEdges": 0,
     "dbWriteViaOverlapWarnings": 13,
@@ -33,7 +33,7 @@
     "infrastructure": 26,
     "bootstrap": 2,
     "platform-ops": 3,
-    "catalog": 162,
+    "catalog": 163,
     "notification": 22,
     "auth": 15,
     "market-delegation": 55,
@@ -76,7 +76,7 @@
     "authorization": 1,
     "logistics,purchasing": 1,
     "incident-management": 5,
-    "market-autonomy": 5,
+    "market-autonomy": 6,
     "markets": 1,
     "payments": 1,
     "supplier-connectivity": 4,
@@ -119,7 +119,7 @@
     "schema": 1,
     "route": 150,
     "entrypoint": 1,
-    "service": 587,
+    "service": 589,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -131,7 +131,7 @@
   "byCriticality": {
     "critical": 137,
     "medium": 171,
-    "high": 529,
+    "high": 531,
     "low": 104,
     "unknown": 2
   },
@@ -16703,6 +16703,51 @@
       "version": "2026-09"
     },
     {
+      "id": "services/catalog-private-product-service.js",
+      "file": "services/catalog-private-product-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "catalog-private-product-service",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "caller transaction",
+        "accepted proposal"
+      ],
+      "outputs": [
+        "product reserved to one client request",
+        "exposed in its market"
+      ],
+      "depends": [],
+      "usedBy": [
+        "services/client-request-order-service.js"
+      ],
+      "dbRead": [
+        "products"
+      ],
+      "dbWrite": [
+        "products",
+        "product_market_exposure"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller-owned"
+      ],
+      "doctrine": [
+        "reserved_to_requester",
+        "never_listed"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation",
+        "checkout"
+      ],
+      "version": "2027-01"
+    },
+    {
       "id": "services/catalog-product-detail.js",
       "file": "services/catalog-product-detail.js",
       "type": "file",
@@ -18555,7 +18600,9 @@
       ],
       "depends": [
         "services/market-delegation-client-request-service.js",
-        "services/market-feature-switch-service.js"
+        "services/market-feature-switch-service.js",
+        "services/catalog-private-product-service.js",
+        "services/market-private-price-service.js"
       ],
       "usedBy": [
         "routes/client-requests.js",
@@ -18570,11 +18617,7 @@
         "order_items",
         "orders"
       ],
-      "dbWrite": [
-        "products",
-        "product_market_price_drafts",
-        "product_market_exposure"
-      ],
+      "dbWrite": [],
       "dbWriteVia": [],
       "dbTxn": [
         "caller-owned"
@@ -28948,6 +28991,47 @@
         "market-control-plane"
       ],
       "version": "2026-10-v1"
+    },
+    {
+      "id": "services/market-private-price-service.js",
+      "file": "services/market-private-price-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "market-private-price-service",
+      "domain": "market-autonomy",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "caller transaction",
+        "accepted amount"
+      ],
+      "outputs": [
+        "active market price of a reserved product"
+      ],
+      "depends": [],
+      "usedBy": [
+        "services/client-request-order-service.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [
+        "product_market_price_drafts"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller-owned"
+      ],
+      "doctrine": [
+        "reserved_to_requester",
+        "never_listed"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation",
+        "checkout"
+      ],
+      "version": "2027-01"
     },
     {
       "id": "services/market-provisioning-service.js",
@@ -50136,6 +50220,16 @@
       "doctrine": "media_recovery_never_publishes"
     },
     {
+      "id": "doctrine:reserved_to_requester",
+      "type": "doctrine",
+      "doctrine": "reserved_to_requester"
+    },
+    {
+      "id": "doctrine:never_listed",
+      "type": "doctrine",
+      "doctrine": "never_listed"
+    },
+    {
       "id": "doctrine:docs/specs/DECISION_MODELE_STOCK_SKU.md",
       "type": "doctrine",
       "doctrine": "docs/specs/DECISION_MODELE_STOCK_SKU.md"
@@ -50354,11 +50448,6 @@
       "id": "doctrine:accepted_version_only",
       "type": "doctrine",
       "doctrine": "accepted_version_only"
-    },
-    {
-      "id": "doctrine:reserved_to_requester",
-      "type": "doctrine",
-      "doctrine": "reserved_to_requester"
     },
     {
       "id": "doctrine:one_order_per_request",
@@ -82307,6 +82396,60 @@
       "label": "admin-dashboard"
     },
     {
+      "from": "services/client-request-order-service.js",
+      "to": "services/catalog-private-product-service.js",
+      "type": "uses",
+      "label": "services/client-request-order-service.js"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "db:products",
+      "type": "db-write",
+      "label": "products"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "db:product_market_exposure",
+      "type": "db-write",
+      "label": "product_market_exposure"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "doctrine:reserved_to_requester",
+      "type": "doctrine",
+      "label": "reserved_to_requester"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "doctrine:never_listed",
+      "type": "doctrine",
+      "label": "never_listed"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/catalog-private-product-service.js",
+      "to": "impact:checkout",
+      "type": "impact",
+      "label": "checkout"
+    },
+    {
       "from": "services/catalog-product-detail.js",
       "to": "services/transport-rails.js",
       "type": "depends",
@@ -85508,6 +85651,18 @@
       "label": "services/market-feature-switch-service.js"
     },
     {
+      "from": "services/client-request-order-service.js",
+      "to": "services/catalog-private-product-service.js",
+      "type": "depends",
+      "label": "services/catalog-private-product-service.js"
+    },
+    {
+      "from": "services/client-request-order-service.js",
+      "to": "services/market-private-price-service.js",
+      "type": "depends",
+      "label": "services/market-private-price-service.js"
+    },
+    {
       "from": "routes/client-requests.js",
       "to": "services/client-request-order-service.js",
       "type": "uses",
@@ -85560,24 +85715,6 @@
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
-    },
-    {
-      "from": "services/client-request-order-service.js",
-      "to": "db:products",
-      "type": "db-write",
-      "label": "products"
-    },
-    {
-      "from": "services/client-request-order-service.js",
-      "to": "db:product_market_price_drafts",
-      "type": "db-write",
-      "label": "product_market_price_drafts"
-    },
-    {
-      "from": "services/client-request-order-service.js",
-      "to": "db:product_market_exposure",
-      "type": "db-write",
-      "label": "product_market_exposure"
     },
     {
       "from": "services/client-request-order-service.js",
@@ -104652,6 +104789,48 @@
       "to": "impact:market-control-plane",
       "type": "impact",
       "label": "market-control-plane"
+    },
+    {
+      "from": "services/client-request-order-service.js",
+      "to": "services/market-private-price-service.js",
+      "type": "uses",
+      "label": "services/client-request-order-service.js"
+    },
+    {
+      "from": "services/market-private-price-service.js",
+      "to": "db:product_market_price_drafts",
+      "type": "db-write",
+      "label": "product_market_price_drafts"
+    },
+    {
+      "from": "services/market-private-price-service.js",
+      "to": "doctrine:reserved_to_requester",
+      "type": "doctrine",
+      "label": "reserved_to_requester"
+    },
+    {
+      "from": "services/market-private-price-service.js",
+      "to": "doctrine:never_listed",
+      "type": "doctrine",
+      "label": "never_listed"
+    },
+    {
+      "from": "services/market-private-price-service.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/market-private-price-service.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "services/market-private-price-service.js",
+      "to": "impact:checkout",
+      "type": "impact",
+      "label": "checkout"
     },
     {
       "from": "services/market-provisioning-service.js",
@@ -151555,6 +151734,46 @@
         "services/refinery-fr-recheck.js"
       ]
     },
+    "services/catalog-private-product-service.js": {
+      "role": "catalog-private-product-service",
+      "domain": "catalog",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "services/client-request-order-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "products"
+      ],
+      "dbWrite": [
+        "products",
+        "product_market_exposure"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "reserved_to_requester",
+        "never_listed"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation",
+        "checkout"
+      ],
+      "mustCheck": [
+        "db:product_market_exposure",
+        "db:products",
+        "doctrine:never_listed",
+        "doctrine:reserved_to_requester",
+        "impact:catalog",
+        "impact:checkout",
+        "impact:market-delegation",
+        "services/client-request-order-service.js"
+      ]
+    },
     "services/catalog-product-detail.js": {
       "role": "catalog-product-detail-contract",
       "domain": "catalog",
@@ -153538,7 +153757,9 @@
       "purpose": null,
       "directDependsOn": [
         "services/market-delegation-client-request-service.js",
-        "services/market-feature-switch-service.js"
+        "services/market-feature-switch-service.js",
+        "services/catalog-private-product-service.js",
+        "services/market-private-price-service.js"
       ],
       "directUsedBy": [
         "routes/client-requests.js",
@@ -153554,11 +153775,7 @@
         "order_items",
         "orders"
       ],
-      "dbWrite": [
-        "products",
-        "product_market_price_drafts",
-        "product_market_exposure"
-      ],
+      "dbWrite": [],
       "dbWriteVia": [],
       "doctrines": [
         "accepted_version_only",
@@ -153578,8 +153795,6 @@
         "db:client_requests",
         "db:order_items",
         "db:orders",
-        "db:product_market_exposure",
-        "db:product_market_price_drafts",
         "db:products",
         "db:relais",
         "doctrine:accepted_version_only",
@@ -153591,8 +153806,10 @@
         "impact:checkout",
         "impact:market-delegation",
         "routes/client-requests.js",
+        "services/catalog-private-product-service.js",
         "services/market-delegation-client-request-service.js",
         "services/market-feature-switch-service.js",
+        "services/market-private-price-service.js",
         "services/order-checkout-item-resolution.js"
       ]
     },
@@ -164742,6 +164959,42 @@
         "services/market-payment-collection-gate.js",
         "services/market-provisioning-service.js",
         "services/mobile-money/registry.js"
+      ]
+    },
+    "services/market-private-price-service.js": {
+      "role": "market-private-price-service",
+      "domain": "market-autonomy",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "services/client-request-order-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [
+        "product_market_price_drafts"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "reserved_to_requester",
+        "never_listed"
+      ],
+      "impactAreas": [
+        "catalog",
+        "market-delegation",
+        "checkout"
+      ],
+      "mustCheck": [
+        "db:product_market_price_drafts",
+        "doctrine:never_listed",
+        "doctrine:reserved_to_requester",
+        "impact:catalog",
+        "impact:checkout",
+        "impact:market-delegation",
+        "services/client-request-order-service.js"
       ]
     },
     "services/market-provisioning-service.js": {
@@ -183363,10 +183616,10 @@
         "services/catalog-enrichment.js",
         "services/catalog-field-sync-application.js",
         "services/catalog-overrides.js",
+        "services/catalog-private-product-service.js",
         "services/catalog-product-mutation-service.js",
         "services/catalog-promotion.js",
         "services/catalog-workspace.js",
-        "services/client-request-order-service.js",
         "services/product-admin-service.js",
         "services/product-sku-service.js",
         "services/product-stock-service.js",
@@ -183930,9 +184183,9 @@
       "table": "product_market_price_drafts",
       "writerCount": 3,
       "writers": [
-        "services/client-request-order-service.js",
         "services/market-commercial-price-service.js",
-        "services/market-local-price-state-transition.js"
+        "services/market-local-price-state-transition.js",
+        "services/market-private-price-service.js"
       ]
     },
     {
@@ -184318,7 +184571,7 @@
       "writerCount": 2,
       "writers": [
         "services/catalog-market-exposure-service.js",
-        "services/client-request-order-service.js"
+        "services/catalog-private-product-service.js"
       ]
     },
     {

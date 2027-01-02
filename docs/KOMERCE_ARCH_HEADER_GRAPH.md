@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 943
-- Files with full headers: 850
+- Scanned code files: 945
+- Files with full headers: 852
 - Files with lite headers: 93
-- Files with any headers: 943
+- Files with any headers: 945
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2670
-- Edges: 12984
+- Graph nodes: 2673
+- Edges: 12999
 - DB tables: 308
-- Doctrines: 965
+- Doctrines: 966
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 117
@@ -33,7 +33,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - bootstrap: 2
 - boutique: 26
 - business-rules: 1
-- catalog: 162
+- catalog: 163
 - checkout: 4
 - customs: 8
 - dashboard: 34
@@ -50,7 +50,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - logistics,purchasing: 1
 - loyalty: 3
 - market: 10
-- market-autonomy: 5
+- market-autonomy: 6
 - market-control-plane: 7
 - market-delegation: 55
 - markets: 1
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 150
 - route-manifest: 1
 - schema: 1
-- service: 587
+- service: 589
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -440,6 +440,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/catalog-market-exposure-service.js — catalog-market-exposure-service (catalog, high, full)
 - services/catalog-media-recovery.js — explicitly-authorized-canonical-media-recovery (catalog, high, full)
 - services/catalog-overrides.js — catalog-field-overrides (catalog, high, full)
+- services/catalog-private-product-service.js — catalog-private-product-service (catalog, high, full)
 - services/catalog-product-detail.js — catalog-product-detail-contract (catalog, high, full)
 - services/catalog-product-mutation-service.js — catalog-product-mutation-service (catalog, high, full)
 - services/catalog-product-read-cutover-trial.js — catalog-product-read-cutover-trial (sourcing, high, full)
@@ -583,6 +584,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/market-operator-provisioning.js — market-operator-provisioning (market-delegation, high, full)
 - services/market-payment-account-service.js — market-payment-account-owner (payment, high, full)
 - services/market-payment-provider-config-service.js — market-payment-provider-config-writer (payment, high, full)
+- services/market-private-price-service.js — market-private-price-service (market-autonomy, high, full)
 - services/market-provisioning-service.js — market-provisioning-orchestrator (market-control-plane, high, full)
 - services/market-ready-to-sell-projection.js — market-ready-to-sell-projection (market-delegation, high, full)
 - services/market-scope-admin-service.js — market-operator-scope-admin-boundary (market, high, full)
@@ -1139,7 +1141,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - orders: 33 écrivains directs — routes/admin-customs-shipments.js, routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/orders/cancel.js, routes/orders/qr.js, routes/orders/status.js, routes/parcels.js, routes/tracking.js, services/admin-order-refund.js, services/cash-reminder-service.js, services/customs-shipment-service.js, services/hub-v1-fixture-payment.js, services/inventory-service.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-cost-snapshot.js, services/order-mutation-service.js, services/order-status-machine.js, services/parcel-auto-create-service.js, services/payment-cash-confirm.js, services/payment-paypal.js, services/payment-service.js, services/payment-stripe.js, services/paypal-refund-authority.js, services/pickup-secret-access-service.js, services/pickup-secret-service.js, services/purchasing-admin-service.js, services/qr-collection-core.js, services/routing.js, services/sav-replacement-order.js, services/scan-operations.js, services/stripe-refund-authority.js, services/verify-qr-collection.js
 - alerts: 26 écrivains directs — services/admin-order-refund.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/g6-recipe-po-cancel-service.js, services/notification-service.js, services/notifications/notification-service.js, services/order-payment-confirmation.js, services/payment-cash-confirm.js, services/payment-mobile-money.js, services/payment-paypal.js, services/payment-stripe.js, services/pickup-authorization-service.js, services/pickup-collection-service.js, services/pickup-exceptional-collection-service.js, services/product-publication-guard.js, services/provider-health-service.js, services/purchasing-cancel-service.js, services/purchasing-completion-service.js, services/purchasing-engagement-service.js, services/purchasing-retry-service.js, services/purchasing-trigger-service.js, services/repair-ordered-without-purchase-orders.js, services/scan-operations.js, services/supplier-shortage-service.js, utils/alerts.js, utils/parcelSync.js
 - parcels: 16 écrivains directs — routes/admin-customs-shipments.js, routes/admin/system.js, routes/carriers.js, routes/parcels.js, routes/transitaire-api.js, services/auto-parcel.js, services/local-relay-receipt-service.js, services/parcel-auto-create-service.js, services/parcel-mutation-service.js, services/parcel-operations.js, services/parcel-security.js, services/purchasing-completion-service.js, services/scan-engine.js, services/simulator/cleanup.js, services/simulator/state-advancer.js, utils/parcelSync.js
-- products: 14 écrivains directs — routes/admin/system.js, services/catalog-approval.js, services/catalog-candidate-product-service.js, services/catalog-enrichment.js, services/catalog-field-sync-application.js, services/catalog-overrides.js, services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-workspace.js, services/client-request-order-service.js, services/product-admin-service.js, services/product-sku-service.js, services/product-stock-service.js, services/refinery-fr-recheck.js
+- products: 14 écrivains directs — routes/admin/system.js, services/catalog-approval.js, services/catalog-candidate-product-service.js, services/catalog-enrichment.js, services/catalog-field-sync-application.js, services/catalog-overrides.js, services/catalog-private-product-service.js, services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-workspace.js, services/product-admin-service.js, services/product-sku-service.js, services/product-stock-service.js, services/refinery-fr-recheck.js
 - scans: 12 écrivains directs — routes/admin/delete-order-cascade.js, routes/transit-dashboard.js, services/local-relay-receipt-service.js, services/pickup-collection-recorder.js, services/pickup-collection-service.js, services/relay-parcel-item-reconciliation.js, services/scan-operations.js, services/scan-write-service.js, services/simulator/cleanup.js, services/simulator/state-advancer.js, services/verify-qr-collection.js, utils/parcelSync.js
 - order_status_history: 10 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, routes/admin/users.js, routes/orders/cancel.js, services/hub-v1-fixture-payment.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-status-machine.js, services/paypal-refund-authority.js, services/stripe-refund-authority.js
 - parcel_items: 10 écrivains directs — routes/admin/system.js, routes/parcels.js, services/auto-parcel.js, services/local-relay-receipt-service.js, services/parcel-item-mutation-service.js, services/purchasing-completion-service.js, services/relay-parcel-item-reconciliation.js, services/scan-engine.js, services/simulator/cleanup.js, services/simulator/state-advancer.js
@@ -1189,7 +1191,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - otp_codes: 3 écrivains directs — routes/auth-step-up-otp.js, routes/otp.js, services/g6-staging-buyer-identity-guard.js
 - price_history: 3 écrivains directs — services/economic-price-audit-service.js, services/pricing-apply.js, services/pricing-strategy-service.js
 - product_content_profile: 3 écrivains directs — services/catalog-demonstration.js, services/catalog-product-mutation-service.js, services/catalog-promotion.js
-- product_market_price_drafts: 3 écrivains directs — services/client-request-order-service.js, services/market-commercial-price-service.js, services/market-local-price-state-transition.js
+- product_market_price_drafts: 3 écrivains directs — services/market-commercial-price-service.js, services/market-local-price-state-transition.js, services/market-private-price-service.js
 - product_suppliers: 3 écrivains directs — routes/purchasing.js, services/purchasing-admin-service.js, services/supplier-registry-service.js
 - relais: 3 écrivains directs — routes/admin/system.js, services/relais-mutation-service.js, services/routing.js
 - revoked_tokens: 3 écrivains directs — bootstrap/crons.js, routes/auth.js, services/scanner-token-revocation-service.js

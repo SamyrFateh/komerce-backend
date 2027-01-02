@@ -6,10 +6,10 @@
  * @criticality   critical
  * @inputs        authenticated client, accepted proposal, chosen relay
  * @outputs       private product reserved to this request, its market price and exposure
- * @depends       services/market-delegation-client-request-service.js, services/market-feature-switch-service.js
+ * @depends       services/market-delegation-client-request-service.js, services/market-feature-switch-service.js, services/catalog-private-product-service.js, services/market-private-price-service.js
  * @used-by       routes/client-requests.js, services/order-checkout-item-resolution.js
  * @db-read       client_request_proposals, client_request_consultations, client_requests, products, relais, order_items, orders
- * @db-write      products, product_market_price_drafts, product_market_exposure
+ * @db-write      none
  * @db-txn        caller-owned
  * @doctrine      accepted_version_only, reserved_to_requester, one_order_per_request, off_by_default
  * @impact-areas  market-delegation, boutique, checkout, catalog
@@ -20,6 +20,8 @@
 // par le parcours normal (runOrderCheckout) : prix du pays, relais, paiement au relais, suivi.
 const requests = require('./market-delegation-client-request-service');
 const switches = require('./market-feature-switch-service');
+const privateProducts = require('./catalog-private-product-service');
+const privatePrices = require('./market-private-price-service');
 
 const FEATURE = 'client_ordering';
 const fail = (code, message, status = 400) => { throw Object.assign(new Error(message), { code, status }); };
@@ -60,30 +62,13 @@ async function prepare(q, { actor, ref, version }) {
   if (new Date(p.valid_until) <= new Date()) fail('PROPOSAL_SUPPLIER_EXPIRED', 'L’offre n’est plus disponible. Redemandez à votre conseiller.', 409);
   if (await orderOf(q, row.id)) fail('REQUEST_ALREADY_ORDERED', 'Cette demande est déjà commandée.', 409);
 
-  const { rows: [existing] } = await q.query('SELECT id FROM products WHERE reserved_request_id=$1', [row.id]);
   const costKmf = Number(p.economics?.cost) > 0 ? p.economics.cost : null;
   const priceKmf = Math.max(1, Math.round(Number(p.economics?.recommended) || Number(costKmf) || 1));
-  let productId = existing?.id;
-  if (productId) {
-    await q.query('UPDATE products SET name=$2, price_kmf=$3, cost_kmf=$4, weight_kg=$5, stock=1, is_active=TRUE, is_available=TRUE WHERE id=$1',
-      [productId, p.label, priceKmf, costKmf, p.weight_kg]);
-  } else {
-    const { rows: [created] } = await q.query(
-      `INSERT INTO products(product_ref,name,price_kmf,cost_kmf,weight_kg,stock,inventory_model,reserved_request_id)
-       VALUES($1,$2,$3,$4,$5,1,'LEGACY_VARIANTS',$6) RETURNING id`,
-      [row.reference, p.label, priceKmf, costKmf, p.weight_kg, row.id]);
-    productId = created.id;
-  }
-  await q.query(
-    `INSERT INTO product_market_price_drafts(market_id,product_id,amount,currency,status,reason,source,decided_by,authorized_at,authorization_snapshot,active_at)
-     VALUES($1,$2,$3,$4,'LOCAL_ACTIVE','Proposition acceptée par le client','client_proposal',$5,now(),$6,now())
-     ON CONFLICT (market_id,product_id) DO UPDATE SET amount=EXCLUDED.amount, status='LOCAL_ACTIVE', authorized_at=now(),
-       authorization_snapshot=EXCLUDED.authorization_snapshot, active_at=now(), updated_at=now()`,
-    [row.market_id, productId, p.amount, p.currency, p.sent_by, JSON.stringify({ proposal_id: p.id, version: p.version, ...p.economics })]);
-  await q.query(
-    `INSERT INTO product_market_exposure(product_id,market_id,commercial_exposure,decided_by,decided_at,updated_at)
-     VALUES($1,$2,'ENABLED',$3,now(),now()) ON CONFLICT (product_id,market_id) DO UPDATE SET commercial_exposure='ENABLED', updated_at=now()`,
-    [productId, row.market_id, p.sent_by]);
+  // Chaque table reste écrite par son module : fiche et exposition au catalogue, prix pays au marché.
+  const productId = await privateProducts.upsert(q, { requestId: row.id, ref: row.reference, name: p.label, priceKmf, costKmf,
+    weightKg: p.weight_kg, marketId: row.market_id, actorId: p.sent_by });
+  await privatePrices.activate(q, { marketId: row.market_id, productId, amount: p.amount, currency: p.currency, actorId: p.sent_by,
+    snapshot: { proposal_id: p.id, version: p.version, ...p.economics } });
   return { product_id: productId, proposal_id: p.id, amount: Number(p.amount) };
 }
 

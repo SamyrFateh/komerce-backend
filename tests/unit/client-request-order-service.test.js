@@ -28,7 +28,7 @@ describe('commande sur proposition acceptée', () => {
   test('crée la fiche réservée avec son prix et son exposition, au montant accepté', async () => {
     const q = db();
     await expect(call(q)).resolves.toEqual({ product_id: 'prod1', proposal_id: 'p1', amount: 1600 });
-    expect(q.writes.join(' ')).toMatch(/reserved_request_id[\s\S]*product_market_price_drafts[\s\S]*product_market_exposure/);
+    expect(q.writes.join(' ')).toMatch(/reserved_request_id[\s\S]*product_market_exposure[\s\S]*product_market_price_drafts/);
     const again = db({ product: 'prod9' });
     await expect(call(again)).resolves.toMatchObject({ product_id: 'prod9' });
     expect(again.writes[0]).toMatch(/UPDATE products/);
