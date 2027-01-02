@@ -21,3 +21,9 @@ test('retire sans supprimer, et signale un historique', async () => {
   expect(await service.hasHistory(executor({ rows: [{ found: true }] }), 'u')).toBe(true);
   expect(await service.hasHistory(executor({ rows: [] }), 'u')).toBe(false);
 });
+
+test('un visa décidé ou reçu compte comme historique', async () => {
+  const db = executor({ rows: [{ found: true }] });
+  await service.hasHistory(db, 'u');
+  expect(db.query.mock.calls[0][0]).toMatch(/creator_supplier_qualifications[\s\S]*decided_by/);
+});
