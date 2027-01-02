@@ -1369,6 +1369,11 @@ Accusés de réception WhatsApp (`notification_log`) : `receipt_status` (deliver
 `status` reste le résultat de l'envoi. Un mot inconnu du prestataire est gardé dans `detail.receipt_raw`, sans valoir preuve.
 <!-- /schema-pending -->
 
+<!-- schema-pending: creator_supplier_qualifications (migration 537) -->
+### Visa des fournisseurs de créateurs (intended_migration_schema)
+
+`creator_supplier_qualifications` : un créateur, un fournisseur, un marché, un premier produit ; PENDING, ACTIVE, REVOKED, historique conservé.
+
 <!-- schema-pending: creator_profiles (migration 536) -->
 ### Profils Créateur (intended_migration_schema)
 

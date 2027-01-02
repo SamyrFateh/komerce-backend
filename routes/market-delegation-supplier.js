@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        authenticated market operator, market code, supplier and local offer facts
  * @outputs       market supplier read models and audited mutations
- * @depends       db.js, middleware/auth.js, services/market-supplier-service.js, services/product-sheet-service.js, middleware/product-sheet-upload.js
+ * @depends       services/creator-qualification-service.js, utils/logger.js, db.js, middleware/auth.js, services/market-supplier-service.js, services/product-sheet-service.js, middleware/product-sheet-upload.js
  * @used-by       bootstrap/api-routes.js, public/dashboards/v44/bridge/suppliers-cockpit.js
  * @db-read       none
  * @db-write      none
+ * @db-write-via  services/creator-qualification-service.js
  * @db-txn        route-owned-atomic
  * @doctrine      client_market_id_never_authority, single_supplier_registry
  * @impact-areas  market-delegation, sourcing
@@ -79,6 +80,10 @@ const direct = (work, status = 200) => async (req, res, next) => {
 router.get('/markets/:marketCode/local-products/form', authenticate, direct(actor => localProducts.readForm(actor)));
 router.get('/markets/:marketCode/local-products/suggest', authenticate, direct(async (actor, req) => { await localProducts.readForm(actor); return localProducts.suggest(req.query.name); }));
 const localReview = require('../services/catalog-to-validate');
+const qualifications = require('../services/creator-qualification-service');
+const log = require('../utils/logger').child({ module: 'market-delegation-supplier' });
+// Le visa ne fait jamais échouer le geste natif déjà accompli : sans lui, la qualification reste fermée.
+const visa = work => work().catch(error => { log.error({ err: error }, '[creator-qualification] non enregistrée'); return null; });
 router.get('/markets/:marketCode/local-products/review', authenticate, direct((actor, req) => localReview.listQueue({ view: req.query.view, marketActor: actor })));
 router.get('/markets/:marketCode/local-products/review/:productRef', authenticate, direct((actor, req) => localReview.readProduct(req.params.productRef, actor)));
 router.get('/markets/:marketCode/local-products/review/:productRef/revision', authenticate, direct((actor,req)=>localReview.readProduct(req.params.productRef,actor,true)));
@@ -104,12 +109,23 @@ router.post('/markets/:marketCode/local-products/review/:productRef/purchase', a
 router.post('/markets/:marketCode/local-products/review/:productRef/save', authenticate, direct((actor,req)=>
   localReview.saveDraftProduct(req.params.productRef,req.body||{},{id:actor.actorUserId,role:actor.actorRole},actor)));
 router.post('/markets/:marketCode/local-products/review/:productRef/validate', authenticate, direct((actor, req) =>
-  localReview.validateProduct(req.params.productRef, req.body, { id: actor.actorUserId, role: actor.actorRole }, actor)));
+  localReview.validateProduct(req.params.productRef, req.body, { id: actor.actorUserId, role: actor.actorRole }, actor)
+    .then(async out => ({ ...out, creator_qualification: await visa(() => qualifications.activate(actor, req.params.productRef)) }))));
+router.post('/markets/:marketCode/creator-qualifications/activate', authenticate, direct(async (actor, req) => ({
+  creator_qualification: await qualifications.activate(actor, String(req.body?.product_ref || '')) })));
+router.post('/markets/:marketCode/creator-qualifications/:id/revoke', authenticate, direct((actor, req) =>
+  qualifications.revoke(actor, req.params.id, req.body?.reason)));
 router.get('/markets/:marketCode/local-products/:productId', authenticate, direct((actor, req) => localProducts.read(actor, req.params.productId)));
 router.post('/markets/:marketCode/local-products', authenticate, ...sheetUpload.accept, direct(async (actor, req) => {
   // Le droit est vérifié avant tout envoi de fichier ; une création refusée n'en laisse aucun.
   await localProducts.readForm(actor);
-  return sheetUpload.withStoredFiles(req, req.user.id, async files => done(await localProducts.create(actor, req.body, files)));
+  const draftId = req.body?.draft_id;
+  const checked = draftId ? await qualifications.checkDraft(actor, draftId, req.body.supplier_id) : null;
+  return sheetUpload.withStoredFiles(req, req.user.id, async files => {
+    const created = await localProducts.create(actor, req.body, files);
+    if (!checked) return done(created);
+    return done({ ...created, creator_qualification: await visa(() => qualifications.request(actor, checked, created.product_ref)) });
+  });
 }, 201));
 router.post('/markets/:marketCode/local-products/:productId/receive', authenticate, direct(async (actor, req) => done(
   await localProducts.receive(actor, req.params.productId, req.body, req.get('Idempotency-Key')))));

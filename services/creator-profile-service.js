@@ -9,7 +9,7 @@
  * @depends       none
  * @depends-note  executor fourni par l'appelant ; autorité contrôlée par la route Direction
  * @used-by       routes/admin/users.js
- * @db-read       creator_profiles, markets, users
+ * @db-read       creator_profiles, markets, users, creator_supplier_qualifications
  * @db-write      creator_profiles
  * @db-txn        caller_transaction_preserved
  * @doctrine      explicit_attachment_grants_no_authority, revoke_not_delete
@@ -36,7 +36,8 @@ async function revoke(executor, userId) {
 /** Un profil, même retiré, est un fait à conserver : le compte est alors anonymisé et non supprimé. */
 async function hasHistory(executor, userId) {
   const { rows: [row] } = await executor.query(
-    'SELECT EXISTS (SELECT 1 FROM creator_profiles WHERE user_id = $1::uuid OR granted_by = $1::uuid) AS found', [userId]);
+    `SELECT EXISTS (SELECT 1 FROM creator_profiles WHERE user_id = $1::uuid OR granted_by = $1::uuid)
+     OR EXISTS (SELECT 1 FROM creator_supplier_qualifications WHERE $1::uuid IN (creator_user_id, requested_by, decided_by, revoked_by)) AS found`, [userId]);
   return row?.found === true;
 }
 
