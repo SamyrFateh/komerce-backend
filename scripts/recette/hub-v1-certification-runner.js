@@ -287,6 +287,15 @@ async function seedFixture(db, run, services, { officialStaging = false, marketC
          VALUES ($1,$2,$3,'SUPPLIER_BARCODE','CONFIRMED',true,$4,now(),$5)`,
         [skuId, supplierLabel ? manifest.suppliers[supplierLabel] : manifest.suppliers.A, barcodeOf(run, label), manifest.users.admin.id, `${SCOPE}-${run}-observation-emballage`]);
     }
+    // C garde un fournisseur au moment de la vente (#5427) ; l’étape 3 le retire pour reproduire « Sourcing requis ».
+    if (!supplierLabel) {
+      const name = `${SCOPE}-${run}-SUP-${label}`;
+      let c = (await db.query('SELECT id FROM suppliers WHERE name=$1', [name])).rows[0];
+      if (!c) { c = { id: uuid() }; await db.query("INSERT INTO suppliers(id,name,platform,is_active) VALUES ($1,$2,'noon',true)", [c.id, name]); }
+      if (!(await db.query('SELECT 1 FROM orders WHERE reference=$1', [orderRef(run, 'KOM-103')])).rows[0]) {
+        await db.query('UPDATE products SET procurement_supplier_id=$2 WHERE id=$1', [p.id, c.id]);
+      }
+    }
     manifest.products[label] = p.id;
     manifest.skus[label] = (await db.query('SELECT id FROM product_skus WHERE product_id=$1', [p.id])).rows[0].id;
   }
@@ -484,6 +493,8 @@ async function step3(ctx, st) {
   st.actors = { hub_agent: agent.id };
   delete process.env.ADMIN_PHONE; // jamais de notification admin réelle
   const trig = {};
+  // Fournisseur retiré après la vente : seul cas où un article payé reste sans fournisseur.
+  await db.query('UPDATE products SET procurement_supplier_id=NULL WHERE id=$1', [manifest.products.C]);
   for (const suffix of SUFFIXES) {
     trig[suffix] = (await svc.trigger.triggerPurchasing(ctx.orders[suffix].id)).purchase_orders.map((r) => r.status);
     const again = (await svc.trigger.triggerPurchasing(ctx.orders[suffix].id)).purchase_orders.map((r) => r.status);

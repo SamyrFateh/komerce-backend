@@ -95,6 +95,7 @@ describeE2E('E2E-P0-REFUND — refunds · non-double application', ({ db }) => {
       `INSERT INTO products (id, name, price_kmf, stock) VALUES ($1, $2, 25000, 20)`,
       [id, `E2E Refund ${tag(label)}`]
     );
+    await require('../helpers/e2eDbKit').attachTestSupplier(db, id);
     // Depuis la doctrine L1 (market-local-price-resolution-service.js), un
     // marketId résolu côté serveur exige un LOCAL_ACTIVE pour être achetable —
     // products.price_kmf ne sert jamais de fallback silencieux.

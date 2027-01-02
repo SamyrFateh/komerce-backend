@@ -114,6 +114,7 @@ describeE2E('CERTIFICATION multi-marché KM/CM/CG/DJ', ({ db }) => {
                       VALUES ($1,$2,'E2E Agent','+269000555','E2E Certif','Ngazidja',$3)`,
       [c.relaisId, `E2E Relais ${m.label} ${tag('r')}`, c.marketId]);
       await db.query('INSERT INTO products (id,name,price_kmf,stock) VALUES ($1,$2,25000,50)', [c.productId, `E2E Certif ${m.label} ${tag('p')}`]);
+      await require('../helpers/e2eDbKit').attachTestSupplier(db, c.productId);
       cleanup.trackSql(`DELETE FROM products WHERE id='${c.productId}'`);
       await activateLocalPrice(db, cleanup, { marketId: c.marketId, productId: c.productId, amount: m.price, currency: m.currency });
       ctx[m.label] = c;

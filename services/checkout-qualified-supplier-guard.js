@@ -4,7 +4,7 @@
  * @layer service
  * @owner backend-core
  * @purpose Contrôle préalable des offres manuelles avant écriture de commande.
- * @db-read products, product_skus, suppliers
+ * @db-read products, product_skus, suppliers, supplier_local_offers
  * @db-write none
  * @impact-areas checkout, purchasing
  */
@@ -38,6 +38,12 @@ async function checkQualifiedCheckout({client,items,resolve=resolveSupplierSourc
   const identity=row.supplier_order_identity;
   if(!human(identity?.provider)){
    if(!identity&&human(row.assigned_platform))return refusal('MANUAL_SUPPLIER_IDENTITY_REQUIRED',productId);
+   // Pas de vente importée sans vrai fournisseur (#5427) ; le central Hub n'en est pas un.
+   const real=await resolve(client,{productId,provider:identity?.provider||null,assignedSupplierId:row.procurement_supplier_id||null});
+   if(real.status===SOURCE_STATUS.RESOLVED&&real.mapping?.system_key!=='central_hub')continue;
+   const {rows:[offer]}=await client.query(`SELECT 1 FROM supplier_local_offers o JOIN suppliers ls ON ls.id=o.supplier_id
+     WHERE o.product_id=$1 AND ($2::uuid IS NULL OR o.sku_id=$2::uuid) AND o.status='APPROVED' AND ls.is_active=TRUE AND ls.deleted_at IS NULL LIMIT 1`,[productId,row.sku_id||null]);
+   if(!offer)return refusal('SUPPLIER_SOURCE_REQUIRED',productId);
    continue; // API providers keep their existing route.
   }
   const supplierId=identity.payload?.supplier_id;

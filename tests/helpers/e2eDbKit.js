@@ -343,7 +343,16 @@ async function seedApprovedEurUsdObservationForTest(db) {
   await db.query("UPDATE fx_rate_observations SET approved_by = 'e2e-fixture-b' WHERE id = $1", [o.id]);
 }
 
+// Une vente importée exige un vrai fournisseur (#5427) : le rattache au produit de test.
+async function attachTestSupplier(db, productId) {
+  await db.query(
+    "WITH s AS (INSERT INTO suppliers(name,platform) VALUES ($2,'cj') RETURNING id) UPDATE products SET procurement_supplier_id=(SELECT id FROM s) WHERE id=$1",
+    [productId, `E2E Fournisseur ${uuid()}`]
+  );
+}
+
 module.exports = {
+  attachTestSupplier,
   seedApprovedEurUsdObservationForTest,
   activateLocalPrice,
   attestMarketDeliveryForTest,

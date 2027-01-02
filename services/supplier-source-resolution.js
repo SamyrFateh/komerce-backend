@@ -78,6 +78,19 @@ function hasEligibleSourceSql(args) {
   return `EXISTS (SELECT 1 ${eligibleSourceFromWhereSql(args)})`;
 }
 
+/**
+ * Vrai fournisseur chez qui acheter (#5427) : association admissible ou fournisseur assigné, jamais le central Hub.
+ * Même périmètre que resolveSupplierSource ; le stock local détenu n'en a pas besoin (traité par l'appelant).
+ */
+function realSupplierSql(productSql, providerSql, assignedSql) {
+  return `(
+    EXISTS (SELECT 1 ${eligibleSourceFromWhereSql({ productSql, providerSql })} AND s.system_key IS DISTINCT FROM 'central_hub')
+    OR EXISTS (SELECT 1 FROM suppliers a WHERE a.id = ${assignedSql} AND a.is_active = TRUE AND a.deleted_at IS NULL
+                AND a.owner_scope IS NULL AND a.system_key IS DISTINCT FROM 'central_hub'
+                AND ((${providerSql}) IS NULL OR lower(a.platform) = lower(${providerSql})))
+  )`;
+}
+
 /** Garde SQL SKU : source SUPPLIER ⇒ une source admissible existe (alias de product_skus). */
 function skuSourceResolvedSql(skuAlias) {
   return `(
@@ -203,6 +216,7 @@ async function assertSourceRemovable(client, args) {
 }
 
 module.exports = {
+  realSupplierSql,
   isLocallySupplied,
   FORBIDDEN_SKU_PROVIDERS,
   SOURCE_STATUS,
