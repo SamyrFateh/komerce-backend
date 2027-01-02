@@ -88,3 +88,7 @@ test('la recette se joue sur ordinateur : un écran étroit reçoit l’explicat
  R.mountPage({win,doc,host,quit(){}});const card=host.children[0];expect(card.dataset.mission).toBe('ordinateur');expect(card.children[0].textContent).toBe('La recette se fait sur un ordinateur');
  return expect(R.mountBar({win,doc:{querySelector:()=>null},caps,json(){},owner:'x'})).resolves.toBeNull();
 });
+test('les nouveaux parcours sont dans la recette, chacun avec son droit', () => {
+  const of = id => R.MISSIONS.find(m => m.id === id);
+  expect([of('kit').right, of('promo').right, of('demandes').right]).toEqual(['catalog.expose', 'pricing.decide', 'client.case.handle']);
+});

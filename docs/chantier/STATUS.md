@@ -13,6 +13,12 @@
 **Prouvé :** PostgreSQL réel et parcours Chromium agent puis client, en local. **Non prouvé :** site de recette, vrai fournisseur.
 **Suite (Claude) :** lot 4 passage en commande, promo datée, série limitée, puis scan complet et recette guidée.
 
+## Recette guidée : nouveaux parcours
+
+- Responsable : Opus. Trois missions ajoutées (kit, promo datée, demande cliente). PR #6064, #6067, #6069 fusionnées.
+- Avant la recette manuelle, par pays : activer les propositions, la commande en ligne et les promos (éteintes par défaut).
+- Séries limitées : le plafond de vente par taille existe déjà, rien de développé.
+
 ## Commande sur proposition acceptée (lot 4)
 
 - Responsable : Opus. Interrupteur `client_ordering` par pays, éteint par défaut.
