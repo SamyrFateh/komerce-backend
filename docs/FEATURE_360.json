@@ -29911,7 +29911,7 @@
             ]
           },
           "services": {
-            "count": 16,
+            "count": 17,
             "files": [
               {
                 "declared": "services/alert-engine.js",
@@ -29979,6 +29979,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/notifications/receipts.js",
+                "resolvedPath": "services/notifications/receipts.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/notifications/relay-location.js",
                 "resolvedPath": "services/notifications/relay-location.js",
                 "status": "resolved-in-technical-graph"
@@ -29996,12 +30001,17 @@
             ]
           },
           "tests": {
-            "count": 26,
+            "count": 28,
             "files": [
               {
                 "declared": "core/test-whatsapp-notifications.js",
                 "resolvedPath": "core/test-whatsapp-notifications.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "tests/integration/notification-receipts-postgres.test.js",
+                "resolvedPath": "tests/integration/notification-receipts-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
                 "declared": "tests/notifications/notification-api-meta-whatsapp-alerts-branches.test.js",
@@ -30099,6 +30109,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/notification-receipts.test.js",
+                "resolvedPath": "tests/unit/notification-receipts.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/notification-service-barrel.test.js",
                 "resolvedPath": "tests/unit/notification-service-barrel.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -30146,7 +30161,7 @@
             ]
           }
         },
-        "totalFiles": 54,
+        "totalFiles": 57,
         "boutiqueManifest": "notifications-client",
         "boutiqueFiles": {
           "count": 6,

@@ -1851,11 +1851,11 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 54 fichier(s) déclaré(s), boutique: 6 fichier(s)
+**Implementation** : 57 fichier(s) déclaré(s), boutique: 6 fichier(s)
   - migrations : 6
   - routes : 4
-  - services : 16
-  - tests : 26
+  - services : 17
+  - tests : 28
   - utils : 2
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="notifications"]_

@@ -96,3 +96,14 @@ test('passage régulier : attentes closes, une alerte par retard, les autres lev
     ['urgent', 'Retard · Port. En charge : Responsable du marché (Ali).'], ['warning', 'Retard. En charge : Responsable du marché.']]);
   expect(mockSignals.autoResolveSignals).toHaveBeenCalledWith('order_report_overdue', [ID, 'b']);
 });
+
+test('client pas encore venu : la ligne dit s’il sait que sa commande est prête ; les autres non', async () => {
+  const proof = { order_id: ID, wa_status: 'sent', receipt_status: 'failed', wa_at: 't' };
+  const base2 = mockQ.query.getMockImplementation();
+  mockQ.query.mockImplementation(async (sql, params) => (/unnest/.test(sql) ? { rows: [proof] } : base2(sql, params)));
+  expect((await reports.list(mockQ, { actor: { role: 'admin' } }))[0]).not.toHaveProperty('ready_message');
+  row = { ...base, type: 'client_absent', handler: 'relay' };
+  expect((await reports.list(mockQ, { actor: { role: 'admin' } }))[0].ready_message).toEqual({ state: 'failed', channel: 'whatsapp', at: 't' });
+  proof.order_id = 'x';
+  expect((await reports.list(mockQ, { actor: { role: 'admin' } }))[0].ready_message).toBeNull();
+});

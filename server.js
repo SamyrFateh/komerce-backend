@@ -78,6 +78,8 @@ app.get('/webhook/authkey-whatsapp', verifyAuthkeyWebhook, async (req, res) => {
     const time   = req.query.Time   || null;
     // FRESH-041: log structuré sur champs extraits uniquement (pas req.query brut — PII)
     log.info({ mobile, status, logId, time, hasEmail: !!email }, '[AUTHKEY-WA][WEBHOOK]');
+    const receipt = await require('./services/notifications/receipts').record(require('./db'), { messageId: logId, status });
+    if (receipt !== 'recorded') log.info({ receipt, status }, '[AUTHKEY-WA][RECEIPT] accusé non rattaché');
 
     return res.status(200).send('OK');
   } catch (e) {

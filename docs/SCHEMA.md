@@ -51,7 +51,7 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 | Tables | 305 | Vérifié sur le dump live Railway. |
 | Vues | 22 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 604 | Performance + contraintes uniques |
+| Index | 605 | Performance + contraintes uniques |
 | Foreign keys | 704 | Cohérence relationnelle |
 | Fonctions | 190 | Fonctions présentes dans le dump live Railway. |
 | Triggers | 263 | Triggers présents dans le dump live Railway. |
@@ -1362,4 +1362,9 @@ La règle « validateur distinct » de `local_cash_refund_authorizations`, `loca
 <!-- schema-pending: order_incidents.handler, order_incidents.taken_by, order_incidents.taken_at, order_incidents.due_at, order_incidents.last_contact_at, order_incidents.contact_count (migration 534, intended_migration_schema; not yet live) -->
 Signalements sur commande (`order_incidents`) : `handler` (market, hub, relay), `taken_by`/`taken_at`, `due_at` (24 h si urgent, 72 h sinon, NULL pour un client pas encore venu),
 `last_contact_at`/`contact_count` (relances du client). Un seul suivi « client pas encore venu » ouvert par commande. Écrivain unique : `services/order-report-service.js`.
+<!-- /schema-pending -->
+
+<!-- schema-pending: notification_log.receipt_status, notification_log.receipt_at (migration 535, intended_migration_schema; not yet live) -->
+Accusés de réception WhatsApp (`notification_log`) : `receipt_status` (delivered, read, failed) et `receipt_at`, écrits par `services/notifications/receipts.js` à l'appel du webhook AuthKey.
+`status` reste le résultat de l'envoi. Un mot inconnu du prestataire est gardé dans `detail.receipt_raw`, sans valoir preuve.
 <!-- /schema-pending -->
