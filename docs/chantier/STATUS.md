@@ -141,6 +141,7 @@
 **Commandes, Partages, Favoris, Komerce :** la flèche de retour et le titre tiennent sur une ligne ; le titre ne se répète plus dessous.
 **Bouton retour du téléphone :** dans Mon Komerce, « Mon compte » ramène à « Mes demandes », puis à l'écran d'avant.
 **Barre unique (02/01, branche `claude/barre-unique-onglets`) :** hors boutique, retour et titre remplacent le logo et la loupe ; le panier reste.
+**Nettoyage des PR (02/01, branche `claude/reprise-correctifs`) :** 20 PR périmées fermées, branches conservées ; correctifs encore utiles de #3023 et #5605 repris ici. Restent ouvertes : #2984 (Node 24) et les PR du scanner de bugs.
 **Flèche de retour (02/01, branche `claude/fleche-retour`) :** vraie flèche vert foncé dans une pastille de 36 px, zone de toucher de 44 px.
 **Carte des Favoris (02/01, branche `claude/carte-favoris`) :** photo carrée pleine largeur sur téléphone, grille alignée sur le texte ; boutique inchangée.
 **Compteur sur les cartes :** 84 × 28 px au lieu de 92 × 34, il ne mord plus sur le prix ; zone de toucher de 44 px de haut conservée.
