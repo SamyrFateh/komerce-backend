@@ -7188,6 +7188,19 @@ COMMENT ON COLUMN public.cost_components.provenance IS 'Provenance déclarée de
 
 
 --
+-- Name: creator_profiles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.creator_profiles (
+    user_id uuid NOT NULL,
+    market_id uuid NOT NULL,
+    granted_by uuid NOT NULL,
+    granted_at timestamp with time zone DEFAULT now() NOT NULL,
+    revoked_at timestamp with time zone
+);
+
+
+--
 -- Name: credential_action_tokens; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -17578,6 +17591,14 @@ ALTER TABLE ONLY public.cost_components
 
 
 --
+-- Name: creator_profiles creator_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.creator_profiles
+    ADD CONSTRAINT creator_profiles_pkey PRIMARY KEY (user_id);
+
+
+--
 -- Name: credential_action_tokens credential_action_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -27485,6 +27506,30 @@ ALTER TABLE ONLY public.cost_components
 
 ALTER TABLE ONLY public.cost_components
     ADD CONSTRAINT cost_components_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: creator_profiles creator_profiles_granted_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.creator_profiles
+    ADD CONSTRAINT creator_profiles_granted_by_fkey FOREIGN KEY (granted_by) REFERENCES public.users(id);
+
+
+--
+-- Name: creator_profiles creator_profiles_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.creator_profiles
+    ADD CONSTRAINT creator_profiles_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id);
+
+
+--
+-- Name: creator_profiles creator_profiles_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.creator_profiles
+    ADD CONSTRAINT creator_profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --
