@@ -44,8 +44,8 @@
 ## Hub : vente sans fournisseur bloquée, Kanban en haut — 02/01/2027 (Claude)
 
 **Responsable : Claude.** PR #6087 **fusionnée** (`82219815`) : un article importé sans vrai fournisseur n'est plus affiché, commandé ni payé en boutique (stock local et offres locales approuvées conservés). Limites et résultats sur #5427.
-**En cours : branche `claude/hub-kanban-haut`.** Bandeau « Hub » et phrase d'aide retirés de « À faire » : le Kanban suit directement les onglets.
-**Constaté sur `main` :** certification Hub V1 complète en échec à l'étape 4 (« engagement par admin sans grant » accepté) — à analyser.
+PR #6092 **fusionnée** : le Kanban suit directement les onglets.
+**Certification Hub V1 :** l'étape 4 attendait à tort le refus de l'admin sur le site de recette (décision du 31/12 : il y tient tous les postes) — corrigé, étapes 1 à 8 au vert. **Ouvert :** l'étape 9 utilise les sacs clients retirés ; les étapes 9 à 13 restent à réécrire sur les KOMBOX.
 
 ## Hub : compteurs cohérents et incident sans fournisseur — 02/01/2027 (Claude)
 
