@@ -146,7 +146,7 @@
    const now=el('section',null,content,'hd-work');el('h3',step.text||'Aucune information.',now);
    if(step.who)el('p',step.who==='vous'?'C’est à vous d’agir.':'Rien à faire pour vous : c’est '+step.who+' qui agit.',now,'hd-help');
    if(officer&&step.index===0&&!step.blocked)btn(['Aller commander','hub.aller-commander'],now,()=>{doc.querySelector('.hd-dialog[open]')?.close();tab='faire';say('');draw();},'hd-btn');
-   if(openOrder)btn(['Commande complète','hub.commande-complete'],actions,()=>openOrder(o),'hd-btn');
+   if(openOrder)btn(['Voir la commande client','hub.commande-complete'],actions,()=>openOrder(o),'hd-btn');
   }
 
   function faire(active){
