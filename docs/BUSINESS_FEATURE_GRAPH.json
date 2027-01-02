@@ -33930,40 +33930,40 @@
         "entry": "POST /api/client-requests/:ref/proposal",
         "method": "POST",
         "path": "/api/client-requests/{id}/proposal",
-        "routeFile": null,
-        "status": "not-in-openapi-contract"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "GET /api/markets/:code/client-requests/:ref/proposal-preview",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests/{id}/proposal-preview",
-        "routeFile": null,
-        "status": "not-in-openapi-contract"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "POST /api/markets/:code/client-requests/:ref/proposal",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/proposal",
-        "routeFile": null,
-        "status": "not-in-openapi-contract"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "POST /api/markets/:code/client-requests/:ref/proposal-withdrawal",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/proposal-withdrawal",
-        "routeFile": null,
-        "status": "not-in-openapi-contract"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "PUT /api/markets/:code/features/client-proposals",
         "method": "PUT",
         "path": "/api/markets/{id}/features/client-proposals",
-        "routeFile": null,
-        "status": "not-in-openapi-contract"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
@@ -34058,7 +34058,7 @@
         "entry": "GET /api/markets/:code/client-request-suppliers",
         "method": "GET",
         "path": "/api/markets/{id}/client-request-suppliers",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -34066,7 +34066,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/qualification",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/qualification",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -34074,7 +34074,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/take",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/take",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -34082,7 +34082,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/forward",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/forward",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -34090,7 +34090,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/supplier-reply",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/supplier-reply",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -69202,60 +69202,8 @@
   },
   "drifts": {
     "error": [],
-    "warn": [
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / GET /api/markets/{id}/client-requests/{id}/proposal-preview",
-        "msg": "\"GET /api/markets/{id}/client-requests/{id}/proposal-preview\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / POST /api/client-requests/{id}/proposal",
-        "msg": "\"POST /api/client-requests/{id}/proposal\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / POST /api/markets/{id}/client-requests/{id}/proposal",
-        "msg": "\"POST /api/markets/{id}/client-requests/{id}/proposal\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal",
-        "msg": "\"POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / PUT /api/markets/{id}/features/client-proposals",
-        "msg": "\"PUT /api/markets/{id}/features/client-proposals\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      }
-    ],
-    "debt": [
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / GET /api/markets/{id}/client-requests/{id}/proposal-preview",
-        "msg": "\"GET /api/markets/{id}/client-requests/{id}/proposal-preview\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / POST /api/client-requests/{id}/proposal",
-        "msg": "\"POST /api/client-requests/{id}/proposal\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / POST /api/markets/{id}/client-requests/{id}/proposal",
-        "msg": "\"POST /api/markets/{id}/client-requests/{id}/proposal\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal",
-        "msg": "\"POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      },
-      {
-        "type": "EXPOSED-ROUTE-UNRESOLVED",
-        "ref": "market-delegation / PUT /api/markets/{id}/features/client-proposals",
-        "msg": "\"PUT /api/markets/{id}/features/client-proposals\" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
-      }
-    ],
+    "warn": [],
+    "debt": [],
     "expectedTopology": [
       {
         "type": "DASH-MANIFEST-DUPLICATE-COPY",
@@ -69546,11 +69494,11 @@
       }
     ],
     "summary": {
-      "signals": 5,
-      "debt": 5,
+      "signals": 0,
+      "debt": 0,
       "expectedTopology": 48,
       "generatorLimitations": 9,
-      "classifiedCandidates": 62
+      "classifiedCandidates": 57
     }
   }
 }

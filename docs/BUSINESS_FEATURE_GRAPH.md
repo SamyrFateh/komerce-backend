@@ -1736,11 +1736,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/markets/{id}/local-stock/receipts/{id}` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
 | `GET /api/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `POST /api/client-requests/{id}/proposal` | market-delegation | — (not-in-openapi-contract) |
-| `GET /api/markets/{id}/client-requests/{id}/proposal-preview` | market-delegation | — (not-in-openapi-contract) |
-| `POST /api/markets/{id}/client-requests/{id}/proposal` | market-delegation | — (not-in-openapi-contract) |
-| `POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal` | market-delegation | — (not-in-openapi-contract) |
-| `PUT /api/markets/{id}/features/client-proposals` | market-delegation | — (not-in-openapi-contract) |
+| `POST /api/client-requests/{id}/proposal` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `GET /api/markets/{id}/client-requests/{id}/proposal-preview` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/proposal` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `PUT /api/markets/{id}/features/client-proposals` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/client-requests/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/client-requests/{id}/messages` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/client-requests/{id}/attachments/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
@@ -1752,11 +1752,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/markets/{id}/client-requests/{id}/reopen` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/markets/{id}/client-requests/{id}/hub-share` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `DELETE /api/markets/{id}/client-requests/{id}/hub-share` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `GET /api/markets/{id}/client-request-suppliers` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/qualification` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/take` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/forward` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/supplier-reply` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `GET /api/markets/{id}/client-request-suppliers` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/qualification` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/take` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/forward` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/supplier-reply` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/hub/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/hub/client-requests/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/hub/client-requests/{id}/messages` | market-delegation | `routes/client-requests.js` (resolved-owned) |
@@ -2743,15 +2743,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - none
 
-### DETTE / DRIFT ACTIONNABLE (5)
+### DETTE / DRIFT ACTIONNABLE (0)
 
 Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la dette gouvernance. Les topologies attendues et limites du générateur restent visibles séparément et ne consomment aucun budget de dette.
 
-- **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-delegation / GET /api/markets/{id}/client-requests/{id}/proposal-preview — "GET /api/markets/{id}/client-requests/{id}/proposal-preview" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
-- **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-delegation / POST /api/client-requests/{id}/proposal — "POST /api/client-requests/{id}/proposal" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
-- **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-delegation / POST /api/markets/{id}/client-requests/{id}/proposal — "POST /api/markets/{id}/client-requests/{id}/proposal" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
-- **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-delegation / POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal — "POST /api/markets/{id}/client-requests/{id}/proposal-withdrawal" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
-- **[EXPOSED-ROUTE-UNRESOLVED]** _[ACTIONABLE_DRIFT]_ market-delegation / PUT /api/markets/{id}/features/client-proposals — "PUT /api/markets/{id}/features/client-proposals" déclaré par market-delegation mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
+- none
 
 ### TOPOLOGIE ATTENDUE — hors dette (48)
 
