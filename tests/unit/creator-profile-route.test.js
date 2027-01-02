@@ -1,3 +1,9 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief Profil Créateur : routes réservées à la Direction.
+ */
 'use strict';
 const express = require('express');
 const request = require('supertest');

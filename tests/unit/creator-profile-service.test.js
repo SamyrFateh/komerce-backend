@@ -1,3 +1,9 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief Profil Créateur : attribution à un marché actif, retrait sans suppression.
+ */
 'use strict';
 const service = require('../../services/creator-profile-service');
 const executor = result => ({ query: jest.fn().mockResolvedValue(result) });
