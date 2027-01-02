@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-02T02:06:00.760Z",
+  "generatedAt": "2027-01-02T03:03:28.462Z",
   "sources": {
     "backend": {
-      "nodes": 2666
+      "nodes": 2673
     },
     "boutique": {
       "modules": 118,
@@ -11,14 +11,14 @@
     "dashboards": {
       "modules": 35,
       "callEdges": 99,
-      "canonicalEdges": 401
+      "canonicalEdges": 402
     },
     "contract": {
-      "endpoints": 1047
+      "endpoints": 1049
     }
   },
   "summary": {
-    "endpointsConsumed": 218,
+    "endpointsConsumed": 219,
     "sharedEndpoints": 5,
     "phantomSeams": 0,
     "sharedTables": 28
@@ -2367,6 +2367,19 @@
         "services/conversation-service.js",
         "services/signal-service.js",
         "services/client-notification-service.js"
+      ],
+      "tables": []
+    },
+    "/api/markets/{id}/features/client-ordering": {
+      "boutique": [],
+      "dashboards": [
+        "canonical/js/client-requests.js"
+      ],
+      "inContract": true,
+      "status": "UNKNOWN",
+      "routeFile": "routes/market-local-stock.js",
+      "services": [
+        "services/market-delegation-local-stock-service.js"
       ],
       "tables": []
     },

@@ -17,7 +17,7 @@
  */
 'use strict';
 // Une fonction livrée reste éteinte tant que la Direction ne l'allume pas pour un pays.
-const FEATURES = Object.freeze({ client_proposals: 'Propositions au client sur ses demandes', dated_promo: 'Promos datées sur un produit en vente' });
+const FEATURES = Object.freeze({ client_proposals: 'Propositions au client sur ses demandes', dated_promo: 'Promos datées sur un produit en vente', client_ordering: 'Commande en ligne après une proposition acceptée' });
 const fail = (code, message, status = 400) => { throw Object.assign(new Error(message), { code, status }); };
 const known = feature => { if (!Object.hasOwn(FEATURES, feature)) fail('FEATURE_UNKNOWN', 'Fonction inconnue.'); return feature; };
 

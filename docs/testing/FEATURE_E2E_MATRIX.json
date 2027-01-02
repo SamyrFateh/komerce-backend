@@ -2544,7 +2544,7 @@
       "domain": "market-delegation",
       "lifecycle": "staging",
       "lot": 4,
-      "exposedRoutes": 83,
+      "exposedRoutes": 85,
       "invariants": {
         "declared": 46,
         "executable": 46,
@@ -2598,8 +2598,8 @@
         ]
       },
       "tests": {
-        "declared": 70,
-        "proofs": 71,
+        "declared": 71,
+        "proofs": 72,
         "byCategory": {
           "unit": [
             "tests/unit/session-capabilities-service.test.js",
@@ -2612,6 +2612,7 @@
             "tests/unit/market-delegation-customs-service.test.js",
             "tests/unit/market-delegation-management-recovery.test.js",
             "tests/unit/client-requests-on-demand.test.js",
+            "tests/unit/client-request-order-service.test.js",
             "tests/unit/rm5712-partner-contract-check.test.js",
             "tests/unit/provision-market-operator.test.js",
             "tests/unit/market-operator-provisioning.test.js",

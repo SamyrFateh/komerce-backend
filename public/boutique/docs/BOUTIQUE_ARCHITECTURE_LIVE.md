@@ -48,7 +48,7 @@
 | `modal-suggestion-card-polish.css` | 26 | components.css |
 | `modal-suggestion-filter.css` | 22 | components.css |
 | `notifications.css` | 51 | components.css |
-| `on-demand.css` | 86 | components.css |
+| `on-demand.css` | 90 | components.css |
 | `paypal.css` | 102 | components.css |
 | `pdp-kit.css` | 46 | components.css |
 | `product-image-loading.css` | 102 | components.css |
@@ -72,8 +72,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=309
  2. /boutique/css/dist/critical-home.css?v=21
- 3. /boutique/css/dist/components.css?v=777
- 4. /boutique/css/dist/components.css?v=777
+ 3. /boutique/css/dist/components.css?v=778
+ 4. /boutique/css/dist/components.css?v=778
  5. /boutique/css/dist/desktop.css?v=172
 ```
 

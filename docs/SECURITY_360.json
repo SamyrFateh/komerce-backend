@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2027-01-02T02:06:29.887Z",
+  "generatedAt": "2027-01-02T02:15:00.598Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 1149,
-    "protected": 1091,
+    "total": 1151,
+    "protected": 1093,
     "public": 58,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -4606,6 +4606,13 @@
       "roles": []
     },
     {
+      "key": "POST /api/client-requests/{ref}/order",
+      "level": "PROTECTED",
+      "roles": [
+        "client"
+      ]
+    },
+    {
       "key": "POST /api/client-requests/{ref}/proposal",
       "level": "PROTECTED",
       "roles": []
@@ -6178,6 +6185,11 @@
       "roles": [
         "client"
       ]
+    },
+    {
+      "key": "PUT /api/markets/{code}/features/client-ordering",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "PUT /api/markets/{code}/features/client-proposals",

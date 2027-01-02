@@ -78,7 +78,7 @@ test('lectures : le client ne voit ni coût ni proposition retirée', async () =
   expect(seen).toMatchObject({ amount: 1600, status: 'sent' });
   expect(seen).not.toHaveProperty('economics');
   await expect(service.forClient(db({ proposal: open({ status: 'withdrawn' }) }), { actor: {}, ref: 'D-1' })).resolves.toBeNull();
-  await expect(service.forMarket(db({ enabled: false }), input())).resolves.toEqual({ enabled: false, can_switch: true, proposal: null });
+  await expect(service.forMarket(db({ enabled: false }), input())).resolves.toEqual({ enabled: false, ordering_enabled: false, can_switch: true, proposal: null });
 });
 
 test('interrupteur : Direction seule, fonction connue, pays actif', async () => {

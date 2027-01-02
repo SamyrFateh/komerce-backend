@@ -242,7 +242,7 @@ async function computeSuggestions(signals = {}) {
         GROUP BY oi.product_id
      ) order_stats ON order_stats.product_id = p.id
      WHERE p.is_active = TRUE
-       AND ${marketCode ? publicCatalogVisibilitySql('p', { marketCodeParamIndex: 1 }) : 'p.price_kmf > 0'}`,
+       AND ${marketCode ? publicCatalogVisibilitySql('p', { marketCodeParamIndex: 1 }) : 'p.price_kmf > 0 AND p.reserved_request_id IS NULL'}`,
     marketCode ? [marketCode] : []
   );
 

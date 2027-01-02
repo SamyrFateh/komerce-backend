@@ -34,6 +34,9 @@ const {MAX_PHOTOS}=require('../services/conversation-service');
 const requestService=require('../services/market-delegation-client-request-service');
 const treatment=require('../services/client-request-treatment-service');
 const proposals=require('../services/client-request-proposal-service');
+const requests=require('../services/market-delegation-client-request-service');
+const clientOrders=require('../services/client-request-order-service');
+const {runOrderCheckout}=require('../services/order-checkout-service');
 const switches=require('../services/market-feature-switch-service');
 const {upsertSignal,resolveSignalForEntity}=require('../services/signal-service');
 const {emitClientRequestReply}=require('../services/client-notification-service');
@@ -93,7 +96,7 @@ function readHandler(scope){return wrap(async(req,res)=>{
     const data=await db.withTransaction(async q=>{
       const input=params(req,scope);
       const dossier=await requestService.read(q,{...input,before:cursor(req,'messages')});
-      if(scope==='client')dossier.request.proposal=await proposals.forClient(q,input);
+      if(scope==='client'){dossier.request.proposal=await proposals.forClient(q,input);dossier.request.ordering=await clientOrders.state(q,await requests.find(q,await requests.authority(q,input.actor,'client'),input.ref));}
       return dossier;
     });
     return resultResponse(res,data);
@@ -132,6 +135,24 @@ router.post('/markets/:code/client-requests/:ref/proposal',...marketAuth,clientR
 router.post('/markets/:code/client-requests/:ref/proposal-withdrawal',...marketAuth,clientRequestLimiter,treat([],async(q,input)=>{
   const done=await proposals.withdraw(q,input);
   await answered(q,done.row,done.message);
+}));
+router.put('/markets/:code/features/client-ordering',...marketAuth,clientRequestLimiter,wrap(async(req,res)=>{
+  verifyFields(req,['enabled']);
+  return resultResponse(res,await db.withTransaction(q=>switches.set(q,{actor:actor(req),market:req.params.code,feature:clientOrders.FEATURE,enabled:req.body?.enabled})));
+}));
+// Après l'accord : la fiche réservée est préparée, puis la commande passe par le parcours normal.
+router.post('/client-requests/:ref/order',...clientAuth,clientRequestLimiter,wrap(async(req,res)=>{
+  verifyFields(req,['version','relais_id']);
+  const ready=await db.withTransaction(q=>clientOrders.prepare(q,{...params(req,'client'),version:req.body?.version}));
+  const relais=String(req.body?.relais_id||'');
+  const body={items:[{product_id:ready.product_id,quantity:1}],relais_id:relais,payment_mode:'cash_relais'};
+  // Le total du serveur est calculé d'abord : jamais plus que le prix accepté par le client.
+  const quote=await runOrderCheckout({user:req.user,body,previewOnly:true});
+  if(!quote.ok)return res.status(quote.status).json(quote.body);
+  if(Number(quote.preview.total_market_amount)>ready.amount+0.01)return res.status(409).json({code:'PROPOSAL_PRICE_MISMATCH',error:'Le total a changé. Votre conseiller vous envoie une nouvelle proposition.'});
+  const result=await runOrderCheckout({user:req.user,body:{...body,expected_total_kmf:quote.preview.total_kmf},idempotencyKey:`proposal-${ready.proposal_id}-${relais}`.slice(0,100)});
+  if(!result.ok)return res.status(result.status).json(result.body);
+  return res.status(result.replayed?200:201).json({order_reference:result.order.reference,cash_ref_code:result.order.cash_ref_code});
 }));
 router.put('/markets/:code/features/client-proposals',...marketAuth,clientRequestLimiter,wrap(async(req,res)=>{
   verifyFields(req,['enabled']);

@@ -187,6 +187,8 @@
           }
           if(/^\+[0-9]{8,15}$/.test(r.callback_phone||'')){const a=node('a','Rappeler le client','kmc-workspace-action is-secondary');a.href='tel:'+r.callback_phone;actions.append(a)}
           const more=node('details',null,'kmc-cr-more');more.append(node('summary','Plus'));
+          if(com.can_switch&&com.enabled)more.append(button(com.ordering_enabled?'Désactiver la commande en ligne pour ce pays':'Activer la commande en ligne pour ce pays',async()=>{
+            try{await request('/api/markets/'+encodeURIComponent(marketCode)+'/features/client-ordering','PUT',{enabled:!com.ordering_enabled});if(alive(g))await load(true)}catch(err){if(alive(g))msg.textContent=err.message}}));
           if(com.can_switch)more.append(button(com.enabled?'Désactiver les propositions pour ce pays':'Activer les propositions pour ce pays',async()=>{
             try{await request('/api/markets/'+encodeURIComponent(marketCode)+'/features/client-proposals','PUT',{enabled:!com.enabled});if(alive(g))await load(true)}catch(err){if(alive(g))msg.textContent=err.message}
           }));

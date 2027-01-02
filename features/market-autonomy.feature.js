@@ -61,6 +61,7 @@ module.exports = {
 
   files: {
     services: [
+      'services/market-private-price-service.js',
       'services/market-commercial-price-service.js',
       'services/market-local-price-resolution-service.js',
       'services/market-local-price-activation-service.js',

@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2027-01-02T01:10:18.626Z",
+  "generatedAt": "2027-01-02T02:50:35.001Z",
   "summary": {
     "navItems": 11,
     "navMatrixEntries": 29,
     "canonicalModules": 95,
-    "apiEdgesTraced": 401,
+    "apiEdgesTraced": 402,
     "surfaceWithoutModule": 0,
     "navHrefUnresolved": 0,
-    "unprovenContracts": 105,
+    "unprovenContracts": 106,
     "notFoundContracts": 0,
     "notFoundDynamic": 23,
     "unresolvedFetches": 47,
@@ -877,6 +877,14 @@
       "normalized": null,
       "matchedRoute": null,
       "contractStatus": "UNRESOLVED"
+    },
+    {
+      "module": "client-requests.js",
+      "rawUrl": "/api/markets/${param}/features/client-ordering",
+      "httpMethod": "PUT",
+      "normalized": "/api/markets/{param}/features/client-ordering",
+      "matchedRoute": "/api/markets/{code}/features/client-ordering",
+      "contractStatus": "UNKNOWN"
     },
     {
       "module": "client-requests.js",
@@ -3772,7 +3780,7 @@
       "exportsGlobals": [
         "KomerceClientRequests"
       ],
-      "fetchCount": 9
+      "fetchCount": 10
     },
     {
       "file": "cockpit-pattern.js",
@@ -5349,6 +5357,7 @@
       "PUT /api/market-delegation/markets/{marketCode}/catalog/exposure/{productId}",
       "PUT /api/market-delegation/markets/{marketCode}/client-cases/disputes/{disputeId}",
       "PUT /api/market-delegation/markets/{marketCode}/team/{membershipId}/capabilities",
+      "PUT /api/markets/{code}/features/client-ordering",
       "PUT /api/markets/{code}/features/client-proposals",
       "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure"
     ],

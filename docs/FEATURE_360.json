@@ -3875,7 +3875,7 @@
             ]
           },
           "services": {
-            "count": 103,
+            "count": 104,
             "files": [
               {
                 "declared": "config/catalog-fact-icons.js",
@@ -3985,6 +3985,11 @@
               {
                 "declared": "services/catalog-overrides.js",
                 "resolvedPath": "services/catalog-overrides.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/catalog-private-product-service.js",
+                "resolvedPath": "services/catalog-private-product-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -5550,7 +5555,7 @@
             ]
           }
         },
-        "totalFiles": 565,
+        "totalFiles": 566,
         "boutiqueManifest": "modal-product",
         "boutiqueFiles": {
           "count": 36,
@@ -26451,7 +26456,7 @@
             ]
           },
           "services": {
-            "count": 5,
+            "count": 6,
             "files": [
               {
                 "declared": "services/market-commercial-price-service.js",
@@ -26471,6 +26476,11 @@
               {
                 "declared": "services/market-local-price-state-transition.js",
                 "resolvedPath": "services/market-local-price-state-transition.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-private-price-service.js",
+                "resolvedPath": "services/market-private-price-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -26541,7 +26551,7 @@
             ]
           }
         },
-        "totalFiles": 46,
+        "totalFiles": 47,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -27992,8 +28002,13 @@
             ]
           },
           "routes": {
-            "count": 22,
+            "count": 24,
             "files": [
+              {
+                "declared": "migrations/533_client_request_private_products.sql",
+                "resolvedPath": "migrations/533_client_request_private_products.sql",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "routes/client-requests.js",
                 "resolvedPath": "routes/client-requests.js",
@@ -28087,6 +28102,11 @@
               {
                 "declared": "routes/market-local-stock.js",
                 "resolvedPath": "routes/market-local-stock.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/client-request-order-service.js",
+                "resolvedPath": "services/client-request-order-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -28252,7 +28272,7 @@
             ]
           },
           "tests": {
-            "count": 70,
+            "count": 71,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -28327,6 +28347,11 @@
               {
                 "declared": "tests/unit/central-user-operation-service.test.js",
                 "resolvedPath": "tests/unit/central-user-operation-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/client-request-order-service.test.js",
+                "resolvedPath": "tests/unit/client-request-order-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -28607,7 +28632,7 @@
             ]
           }
         },
-        "totalFiles": 152,
+        "totalFiles": 155,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -28779,6 +28804,14 @@
           {
             "table": "operator_market_scopes",
             "lifecycleOwner": "market"
+          },
+          {
+            "table": "order_items",
+            "lifecycleOwner": "orders"
+          },
+          {
+            "table": "orders",
+            "lifecycleOwner": "orders"
           },
           {
             "table": "physical_offers",
@@ -28991,6 +29024,14 @@
           {
             "table": "operator_market_scopes",
             "lifecycleOwner": "market"
+          },
+          {
+            "table": "order_items",
+            "lifecycleOwner": "orders"
+          },
+          {
+            "table": "orders",
+            "lifecycleOwner": "orders"
           },
           {
             "table": "physical_offers",
@@ -29217,7 +29258,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 83
+          "count": 85
         }
       },
       "businessDependencies": [

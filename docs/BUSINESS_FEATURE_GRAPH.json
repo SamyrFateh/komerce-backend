@@ -2399,6 +2399,13 @@
       {
         "feature": "catalog",
         "category": "services",
+        "declared": "services/catalog-private-product-service.js",
+        "resolvedPath": "services/catalog-private-product-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "catalog",
+        "category": "services",
         "declared": "services/catalog-qualified-supplier-offer.js",
         "resolvedPath": "services/catalog-qualified-supplier-offer.js",
         "status": "resolved-in-technical-graph"
@@ -19752,6 +19759,13 @@
       {
         "feature": "market-autonomy",
         "category": "services",
+        "declared": "services/market-private-price-service.js",
+        "resolvedPath": "services/market-private-price-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-autonomy",
+        "category": "services",
         "declared": "services/market-commercial-price-service.js",
         "resolvedPath": "services/market-commercial-price-service.js",
         "status": "resolved-in-technical-graph"
@@ -20781,6 +20795,20 @@
       {
         "feature": "market-delegation",
         "category": "routes",
+        "declared": "services/client-request-order-service.js",
+        "resolvedPath": "services/client-request-order-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "routes",
+        "declared": "migrations/533_client_request_private_products.sql",
+        "resolvedPath": "migrations/533_client_request_private_products.sql",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "routes",
         "declared": "services/market-feature-switch-service.js",
         "resolvedPath": "services/market-feature-switch-service.js",
         "status": "resolved-in-technical-graph"
@@ -20909,6 +20937,13 @@
         "category": "tests",
         "declared": "tests/integration/client-request-proposal-postgres.test.js",
         "resolvedPath": "tests/integration/client-request-proposal-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/client-request-order-service.test.js",
+        "resolvedPath": "tests/unit/client-request-order-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -33976,6 +34011,22 @@
         "entry": "PUT /api/markets/:code/features/client-proposals",
         "method": "PUT",
         "path": "/api/markets/{id}/features/client-proposals",
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "PUT /api/markets/:code/features/client-ordering",
+        "method": "PUT",
+        "path": "/api/markets/{id}/features/client-ordering",
+        "routeFile": "routes/market-local-stock.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "market-delegation",
+        "entry": "POST /api/client-requests/:ref/order",
+        "method": "POST",
+        "path": "/api/client-requests/{id}/order",
         "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
@@ -48075,6 +48126,11 @@
                 "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
               },
               {
+                "endpoint": "/api/markets/{id}/features/client-ordering",
+                "routeFile": "routes/market-local-stock.js",
+                "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
+              },
+              {
                 "endpoint": "/api/markets/{id}/features/client-proposals",
                 "routeFile": "routes/client-requests.js",
                 "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
@@ -55335,6 +55391,10 @@
                 "targetFile": "middleware/product-video-upload.js"
               },
               {
+                "sourceFileId": "services/client-request-order-service.js",
+                "targetFile": "services/catalog-private-product-service.js"
+              },
+              {
                 "sourceFileId": "tests/unit/market-delegation-catalog-service.test.js",
                 "targetFile": "services/catalog-approval.js"
               }
@@ -55793,6 +55853,10 @@
               {
                 "sourceFileId": "services/market-ready-to-sell-projection.js",
                 "targetFile": "services/market-local-price-resolution-service.js"
+              },
+              {
+                "sourceFileId": "services/client-request-order-service.js",
+                "targetFile": "services/market-private-price-service.js"
               }
             ]
           },
@@ -55898,12 +55962,24 @@
               {
                 "sourceFileId": "services/market-delegation-client-case-service.js",
                 "targetFile": "services/dispute-mutation-service.js"
+              },
+              {
+                "sourceFileId": "routes/client-requests.js",
+                "targetFile": "services/order-checkout-service.js"
               }
             ]
           },
           {
             "channel": "data-read",
             "evidence": [
+              {
+                "table": "order_items",
+                "mode": "R"
+              },
+              {
+                "table": "orders",
+                "mode": "R"
+              },
               {
                 "table": "disputes",
                 "mode": "R"
@@ -57678,6 +57754,10 @@
               {
                 "sourceFileId": "services/order-read-authorization.js",
                 "targetFile": "services/market-delegation-service.js"
+              },
+              {
+                "sourceFileId": "services/order-checkout-item-resolution.js",
+                "targetFile": "services/client-request-order-service.js"
               },
               {
                 "sourceFileId": "routes/orders/status.js",
@@ -64182,7 +64262,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2929
+        "filesObserved": 2933
       },
       "boutique": {
         "filesObserved": 236,
@@ -64939,6 +65019,7 @@
         "economic-engine",
         "inventory",
         "logistics",
+        "market-delegation",
         "payments",
         "platform-ops",
         "purchasing",
@@ -64976,6 +65057,7 @@
         "logistics",
         "loyalty",
         "market-control-plane",
+        "market-delegation",
         "notifications",
         "payments",
         "platform-ops",
@@ -69174,8 +69256,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 823,
-        "technicalNodesOwned": 823,
+        "technicalNodesTotal": 826,
+        "technicalNodesOwned": 826,
         "technicalOrphans": 0
       },
       "dash": {
