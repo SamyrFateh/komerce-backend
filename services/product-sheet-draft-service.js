@@ -8,7 +8,7 @@
  * @outputs       fiche commencée, retrouvée sur tout appareil ; sorties possibles (Hub ou marché)
  * @depends       db.js, services/hub-authorization-service.js, services/market-supplier-service.js, services/product-media-storage.js, middleware/require-sourcing-global-authority.js
  * @used-by       routes/product-sheet-drafts.js
- * @db-read       markets, users, product_sheet_drafts, product_sheet_draft_files
+ * @db-read       markets, users, product_sheet_drafts, product_sheet_draft_files, creator_profiles
  * @db-write      product_sheet_drafts, product_sheet_draft_files
  * @db-txn        une transaction par geste
  * @doctrine      one_product_one_sheet, draft_is_not_a_product, destination_chosen_at_publication
