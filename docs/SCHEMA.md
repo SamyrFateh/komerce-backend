@@ -48,13 +48,13 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 
 | Objet | Compte | Note |
 |---|---|---|
-| Tables | 302 | Vérifié sur le dump live Railway. |
+| Tables | 304 | Vérifié sur le dump live Railway. |
 | Vues | 22 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 599 | Performance + contraintes uniques |
-| Foreign keys | 693 | Cohérence relationnelle |
-| Fonctions | 189 | Fonctions présentes dans le dump live Railway. |
-| Triggers | 262 | Triggers présents dans le dump live Railway. |
+| Index | 600 | Performance + contraintes uniques |
+| Foreign keys | 699 | Cohérence relationnelle |
+| Fonctions | 190 | Fonctions présentes dans le dump live Railway. |
+| Triggers | 263 | Triggers présents dans le dump live Railway. |
 | Extensions | `pgcrypto`, `uuid-ossp` | UUID + chiffrement |
 
 ---
