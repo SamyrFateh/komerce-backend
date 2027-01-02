@@ -51,7 +51,7 @@ En cas de divergence détectée entre ce document et la DB, voir §10.
 | Tables | 305 | Vérifié sur le dump live Railway. |
 | Vues | 22 | Vérifié sur le dump live Railway. |
 | ENUMs | 17 | Types métier présents dans le dump live Railway. |
-| Index | 604 | Performance + contraintes uniques |
+| Index | 605 | Performance + contraintes uniques |
 | Foreign keys | 704 | Cohérence relationnelle |
 | Fonctions | 190 | Fonctions présentes dans le dump live Railway. |
 | Triggers | 263 | Triggers présents dans le dump live Railway. |
