@@ -5906,6 +5906,13 @@
       {
         "feature": "dashboard",
         "category": "services",
+        "declared": "services/order-report-service.js",
+        "resolvedPath": "services/order-report-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "dashboard",
+        "category": "services",
         "declared": "services/relay-dashboard-queries.js",
         "resolvedPath": "services/relay-dashboard-queries.js",
         "status": "resolved-in-technical-graph"
@@ -6356,6 +6363,13 @@
         "category": "routes",
         "declared": "routes/hub-dashboard.js",
         "resolvedPath": "routes/hub-dashboard.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "dashboard",
+        "category": "routes",
+        "declared": "routes/order-reports.js",
+        "resolvedPath": "routes/order-reports.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -6965,6 +6979,13 @@
         "category": "dash",
         "declared": "dashboards/v44/bridge/hub-desk.js",
         "resolvedPath": "public/dashboards/v44/bridge/hub-desk.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/order-reports.js",
+        "resolvedPath": "public/dashboards/v44/bridge/order-reports.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -11193,6 +11214,27 @@
         "category": "tests",
         "declared": "tests/unit/relay-dashboard-route.test.js",
         "resolvedPath": "tests/unit/relay-dashboard-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/order-reports.test.js",
+        "resolvedPath": "tests/unit/order-reports.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v44-order-reports.test.js",
+        "resolvedPath": "tests/unit/v44-order-reports.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/integration/order-reports-postgres.test.js",
+        "resolvedPath": "tests/integration/order-reports-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -30830,6 +30872,54 @@
       },
       {
         "feature": "dashboard",
+        "entry": "GET /api/order-reports",
+        "method": "GET",
+        "path": "/api/order-reports",
+        "routeFile": "routes/order-reports.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/order-reports",
+        "method": "POST",
+        "path": "/api/order-reports",
+        "routeFile": "routes/order-reports.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/order-reports/:id/take",
+        "method": "POST",
+        "path": "/api/order-reports/{id}/take",
+        "routeFile": "routes/order-reports.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/order-reports/:id/assign",
+        "method": "POST",
+        "path": "/api/order-reports/{id}/assign",
+        "routeFile": "routes/order-reports.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/order-reports/:id/resolve",
+        "method": "POST",
+        "path": "/api/order-reports/{id}/resolve",
+        "routeFile": "routes/order-reports.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
+        "entry": "POST /api/order-reports/:id/contact",
+        "method": "POST",
+        "path": "/api/order-reports/{id}/contact",
+        "routeFile": "routes/order-reports.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "dashboard",
         "entry": "POST /api/hub-dash/orders/:id/start-prep",
         "method": "POST",
         "path": "/api/hub-dash/orders/{id}/start-prep",
@@ -46538,6 +46628,10 @@
                 "targetFile": "middleware/auth.js"
               },
               {
+                "sourceFileId": "routes/order-reports.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
                 "sourceFileId": "routes/relay-dashboard.js",
                 "targetFile": "middleware/auth.js"
               }
@@ -46809,6 +46903,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "services/order-report-service.js",
+                "targetFile": "services/signal-service.js"
+              },
               {
                 "sourceFileId": "services/action-center-agent-scope.js",
                 "targetFile": "services/signal-admin-service.js"
@@ -47425,6 +47523,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "routes/order-reports.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "routes/relay-dashboard.js",
                 "targetFile": "db.js"
               },
@@ -47575,6 +47677,10 @@
               {
                 "sourceFileId": "tests/unit/hub-dashboard-route.test.js",
                 "targetFile": "tests/integration/test-harness/mock-db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/order-reports-postgres.test.js",
+                "targetFile": "db.js"
               },
               {
                 "sourceFileId": "tests/unit/dashboard-logistics.test.js",
@@ -48122,6 +48228,14 @@
               {
                 "sourceFileId": "routes/hub-dashboard.js",
                 "targetFile": "middleware/deny-transitaire-hub.js"
+              },
+              {
+                "sourceFileId": "routes/order-reports.js",
+                "targetFile": "middleware/require-market-delegated-role.js"
+              },
+              {
+                "sourceFileId": "routes/order-reports.js",
+                "targetFile": "middleware/require-market-delegated-capability.js"
               },
               {
                 "sourceFileId": "routes/relay-dashboard.js",
@@ -51116,6 +51230,10 @@
               },
               {
                 "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/order-reports.js"
+              },
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/admin-order-360.js"
               },
               {
@@ -51165,6 +51283,10 @@
               {
                 "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/admin-dashboard-events.js"
+              },
+              {
+                "sourceFileId": "bootstrap/crons.js",
+                "targetFile": "services/order-report-service.js"
               },
               {
                 "sourceFileId": "server.js",
@@ -64361,7 +64483,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2935
+        "filesObserved": 2941
       },
       "boutique": {
         "filesObserved": 236,
@@ -69345,8 +69467,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 827,
-        "technicalNodesOwned": 827,
+        "technicalNodesTotal": 829,
+        "technicalNodesOwned": 829,
         "technicalOrphans": 0
       },
       "dash": {

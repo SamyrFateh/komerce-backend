@@ -37,7 +37,7 @@ const ROUTE_MODULE_NAMES = [
   'cash', 'categories', 'client-auth', 'client-notifications', 'client-tracking', 'dashboard', 'economic',
   'documents', 'finance', 'health', 'hub', 'hub-dashboard', 'inventory-api',
   'invoices', 'logistics', 'loyalty', 'meta-whatsapp', 'modules', 'notification-api',
-  'ops-api', 'order-api-v2', 'orders', 'otp', 'parcel-api-v2', 'parcel-label',
+  'ops-api', 'order-api-v2', 'order-reports', 'orders', 'otp', 'parcel-api-v2', 'parcel-label',
   'parcels', 'payments', 'payments-paypal', 'pickup-secret', 'pricing',
   'pricing-strategy', 'products', 'purchasing', 'relais', 'relay-dashboard', 'scans',
   'shares', 'signals', 'simulator', 'sourcing', 'sourcing-scanner', 'tracking',
@@ -140,6 +140,7 @@ describe('bootstrap/api-routes', () => {
       expect(app.use).toHaveBeenCalledWith('/api/dashboard', mockMarkers['dashboard']);
       expect(app.use).toHaveBeenCalledWith('/api/auth/me/documents', mockMarkers['documents']);
       expect(app.use).toHaveBeenCalledWith('/api/auth/me/notifications', mockMarkers['client-notifications']);
+      expect(app.use).toHaveBeenCalledWith('/api/order-reports', mockMarkers['order-reports']);
     });
 
     test('parcel-api-v2 est monté AVANT le générique /api/v2 (ordre critique)', () => {

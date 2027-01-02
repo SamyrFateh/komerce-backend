@@ -3,7 +3,7 @@
 > Fichier généré depuis `docs/contract/openapi.json` par `scripts/contract-debt-sync.js`.
 > Ne pas maintenir cette liste à la main.
 
-- Routes dans le contrat : **1050**
+- Routes dans le contrat : **1055**
 - Réponses 200 `UNKNOWN` : **0**
 
 ✅ Aucune réponse `UNKNOWN` restante.

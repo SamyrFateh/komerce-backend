@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2027-01-02T08:19:20.838Z",
+  "generatedAt": "2027-01-02T09:14:34.197Z",
   "sources": {
     "backend": {
-      "nodes": 2676
+      "nodes": 2681
     },
     "boutique": {
       "modules": 118,
@@ -14,7 +14,7 @@
       "canonicalEdges": 404
     },
     "contract": {
-      "endpoints": 1050
+      "endpoints": 1055
     }
   },
   "summary": {
@@ -2704,8 +2704,7 @@
         "parcel_items",
         "parcels",
         "products",
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ]
     },
     "/api/purchasing/po/{id}/anomalies/{id}/resolve": {
@@ -2764,8 +2763,7 @@
         "parcel_items",
         "parcels",
         "products",
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ]
     },
     "/api/hub/director-todo": {
@@ -3695,8 +3693,7 @@
         "orders",
         "local_cash_refund_authorizations",
         "local_item_refund_reservations",
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ]
     },
     "/api/relay/returns/intake": {
@@ -3726,8 +3723,7 @@
         "orders",
         "local_cash_refund_authorizations",
         "local_item_refund_reservations",
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ]
     },
     "/api/relay/returns/eligible": {
@@ -3757,8 +3753,7 @@
         "orders",
         "local_cash_refund_authorizations",
         "local_item_refund_reservations",
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ]
     },
     "/api/relay/returns/remarks": {
@@ -3788,8 +3783,7 @@
         "orders",
         "local_cash_refund_authorizations",
         "local_item_refund_reservations",
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ]
     },
     "/api/orders/{id}": {
@@ -4560,8 +4554,7 @@
         "orders",
         "local_cash_refund_authorizations",
         "local_item_refund_reservations",
-        "order_comments",
-        "order_incidents"
+        "order_comments"
       ]
     },
     "/api/admin/workspaces/sourcing/products/{id}/update": {
@@ -6159,18 +6152,6 @@
       ]
     },
     "order_comments": {
-      "routes": [
-        "routes/hub-dashboard.js",
-        "routes/relay-dashboard.js"
-      ],
-      "boutique": [],
-      "dashboards": [
-        "canonical/js/hub-workstation.js",
-        "canonical/js/operations-workspace.js",
-        "canonical/js/relay-live.js"
-      ]
-    },
-    "order_incidents": {
       "routes": [
         "routes/hub-dashboard.js",
         "routes/relay-dashboard.js"

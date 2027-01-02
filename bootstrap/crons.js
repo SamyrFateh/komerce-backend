@@ -265,6 +265,8 @@ function startIncidentSlaEscalationCron() {
       if (result.escalated_count > 0) {
         log.info({ escalated: result.escalated_count }, 'Incident SLA escalation pass done');
       }
+      // Signalements sur commande : attentes terminées closes, retards signalés à la Direction.
+      await require('../services/order-report-service').sweep(require('../db'));
     } catch (err) {
       log.error({ err }, 'Incident SLA escalation cron failed');
     } finally {

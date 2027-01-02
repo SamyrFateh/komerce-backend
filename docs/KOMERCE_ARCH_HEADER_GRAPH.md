@@ -6,20 +6,20 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 946
-- Files with full headers: 853
+- Scanned code files: 948
+- Files with full headers: 855
 - Files with lite headers: 93
-- Files with any headers: 946
+- Files with any headers: 948
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2676
-- Edges: 13021
+- Graph nodes: 2681
+- Edges: 13050
 - DB tables: 308
-- Doctrines: 968
+- Doctrines: 970
 - Impact areas: 221
 - Unresolved code edges: 0
-- Tables multi-écrivains directs (>=2): 117
+- Tables multi-écrivains directs (>=2): 116
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
@@ -36,7 +36,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - catalog: 163
 - checkout: 4
 - customs: 8
-- dashboard: 34
+- dashboard: 36
 - decision-signals: 14
 - documents: 19
 - economic-engine: 79
@@ -95,7 +95,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 31
 - presenter: 1
-- route: 150
+- route: 151
 - route-manifest: 1
 - schema: 1
 - service: 590
@@ -116,7 +116,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-runtime: 2
 - ui-service: 5
 - ui-state: 1
-- unknown: 1
+- unknown: 2
 - util: 33
 - util-ui: 1
 - utility: 3
@@ -1175,6 +1175,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - cash_confirmation_controls: 4 écrivains directs — services/cash-confirmation-control-service.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
 - client_notifications: 4 écrivains directs — routes/client-notifications.js, services/client-notification-service.js, services/notifications/order.js, services/purchasing-line-anomaly.js
 - finance_operation_closures: 4 écrivains directs — services/cash-operation-closure.js, services/hub-internal-invoice-service.js, services/market-settlement-service.js, services/supplier-payment-settlement-service.js
+- order_comments: 4 écrivains directs — routes/hub-dashboard.js, routes/relay-dashboard.js, services/operations-workspace.js, services/order-report-service.js
 - product_variants: 4 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/product-stock-service.js, services/product-variant-service.js
 - refunds: 4 écrivains directs — services/item-refund-psp-orchestrator.js, services/paypal-refund-authority.js, services/refund-service.js, services/stripe-refund-authority.js
 - supplier_oauth_connections: 4 écrivains directs — routes/integrations-aliexpress.js, services/suppliers/aliexpress-oauth.js, services/suppliers/allegro-sandbox-client.js, services/suppliers/connectors/aliexpress-connected-connector.js
@@ -1188,7 +1189,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - financial_movement_documents: 3 écrivains directs — bootstrap/crons.js, services/financial-journal-projectors.js, services/financial-journal.js
 - financial_movements: 3 écrivains directs — bootstrap/crons.js, services/financial-journal-projectors.js, services/financial-journal.js
 - international_shipment_events: 3 écrivains directs — services/hub-box-shipment-service.js, services/international-shipment-journey.js, services/relay-shipment-receipt.js
-- order_comments: 3 écrivains directs — routes/hub-dashboard.js, routes/relay-dashboard.js, services/operations-workspace.js
 - otp_codes: 3 écrivains directs — routes/auth-step-up-otp.js, routes/otp.js, services/g6-staging-buyer-identity-guard.js
 - price_history: 3 écrivains directs — services/economic-price-audit-service.js, services/pricing-apply.js, services/pricing-strategy-service.js
 - product_content_profile: 3 écrivains directs — services/catalog-demonstration.js, services/catalog-product-mutation-service.js, services/catalog-promotion.js

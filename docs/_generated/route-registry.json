@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-02T08:19:19.059Z",
+  "generatedAt": "2027-01-02T09:14:31.203Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1156,
+  "count": 1162,
   "routes": [
     {
       "method": "GET",
@@ -8725,6 +8725,66 @@
       "mountPrefix": "/api/modules",
       "localPath": "/price",
       "routeFile": "routes/modules.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/order-reports",
+      "mountPrefix": "/api/order-reports",
+      "localPath": "/",
+      "routeFile": "routes/order-reports.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/order-reports",
+      "mountPrefix": "/api/order-reports",
+      "localPath": "/",
+      "routeFile": "routes/order-reports.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/order-reports/:id/assign",
+      "mountPrefix": "/api/order-reports",
+      "localPath": "/:id/assign",
+      "routeFile": "routes/order-reports.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/order-reports/:id/contact",
+      "mountPrefix": "/api/order-reports",
+      "localPath": "/:id/contact",
+      "routeFile": "routes/order-reports.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/order-reports/:id/resolve",
+      "mountPrefix": "/api/order-reports",
+      "localPath": "/:id/resolve",
+      "routeFile": "routes/order-reports.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/order-reports/:id/take",
+      "mountPrefix": "/api/order-reports",
+      "localPath": "/:id/take",
+      "routeFile": "routes/order-reports.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

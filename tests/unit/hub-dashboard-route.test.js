@@ -301,6 +301,8 @@ describe('routes/hub-dashboard', () => {
       expect(res.status).toBe(201);
       expect(res.body.incident).toEqual({ id: 'inc1', type: 'retard' });
       expect(mockDbQuery).toHaveBeenCalledTimes(3);
+      // Au responsable du marché, sous 72 h.
+      expect(mockDbQuery.mock.calls[1][1].slice(3)).toEqual(['retard', 'colis en retard', 'normal', 'market', 72]);
     });
   });
 
@@ -330,6 +332,7 @@ describe('routes/hub-dashboard', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.message).toBe('Commande CMD-1 escaladée');
+      expect(mockDbQuery.mock.calls[1][1].slice(3)).toEqual(['autre', '[ESCALADE] stock manquant', 'urgent', 'market', 24]);
       expect(res.body.priority).toBe('high'); // priorité par défaut de la réponse (pas celle de l'incident)
     });
   });

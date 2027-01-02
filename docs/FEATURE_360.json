@@ -7800,7 +7800,7 @@
             ]
           },
           "dash": {
-            "count": 385,
+            "count": 386,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -9613,6 +9613,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v44/bridge/order-reports.js",
+                "resolvedPath": "public/dashboards/v44/bridge/order-reports.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v44/bridge/post-navigation.js",
                 "resolvedPath": "public/dashboards/v44/bridge/post-navigation.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9760,7 +9765,7 @@
             ]
           },
           "routes": {
-            "count": 29,
+            "count": 30,
             "files": [
               {
                 "declared": "routes/admin-client-360.js",
@@ -9898,6 +9903,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "routes/order-reports.js",
+                "resolvedPath": "routes/order-reports.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "routes/relay-dashboard.js",
                 "resolvedPath": "routes/relay-dashboard.js",
                 "status": "resolved-in-technical-graph"
@@ -9910,7 +9920,7 @@
             ]
           },
           "services": {
-            "count": 48,
+            "count": 49,
             "files": [
               {
                 "declared": "config/central-transit-roles.js",
@@ -10113,6 +10123,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/order-report-service.js",
+                "resolvedPath": "services/order-report-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/partner-admin-service.js",
                 "resolvedPath": "services/partner-admin-service.js",
                 "status": "resolved-in-technical-graph"
@@ -10155,7 +10170,7 @@
             ]
           },
           "tests": {
-            "count": 313,
+            "count": 316,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -10440,6 +10455,11 @@
               {
                 "declared": "tests/integration/dashboard-orders-real-db.test.js",
                 "resolvedPath": "tests/integration/dashboard-orders-real-db.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/order-reports-postgres.test.js",
+                "resolvedPath": "tests/integration/order-reports-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -11258,6 +11278,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/order-reports.test.js",
+                "resolvedPath": "tests/unit/order-reports.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/parcel-reference-action-center-regression.test.js",
                 "resolvedPath": "tests/unit/parcel-reference-action-center-regression.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -11698,6 +11723,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v44-order-reports.test.js",
+                "resolvedPath": "tests/unit/v44-order-reports.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v44-relay-amount-label.test.js",
                 "resolvedPath": "tests/unit/v44-relay-amount-label.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -11725,7 +11755,7 @@
             ]
           }
         },
-        "totalFiles": 793,
+        "totalFiles": 799,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -12259,7 +12289,7 @@
       "interfaces": {
         "internalApis": [],
         "httpInterfaces": {
-          "count": 217
+          "count": 223
         }
       },
       "businessDependencies": [

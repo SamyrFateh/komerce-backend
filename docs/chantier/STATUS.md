@@ -5,6 +5,14 @@
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
 
+## Signalements sur commande : attribués, datés, clos — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/signalements`, migration 534.** Règles validées par le propriétaire le 02/01/2027, plan publié sur #5427.
+**Client pas encore venu** (ex « client absent ») : au relais, boutons WhatsApp et Appeler, relances datées, clos seul à la remise ou à l'annulation. La fausse « relance programmée » a disparu.
+**Vrai problème :** au responsable du marché, qui peut le confier au Hub ou au relais. « Je m'en occupe », « Confier à… », « C'est réglé » avec note. 24 h si urgent, 72 h sinon, puis alerte à la Direction.
+**Écran :** un seul panneau au Relais, au Hub et dans Clients, caché s'il n'y a rien. « Signaler un problème » sur chaque commande du relais.
+**Prouvé :** PostgreSQL réel ; parcours relais, Direction, Hub dans Chromium sur le vrai serveur local. **Non prouvé :** site de recette, compte responsable de marché à l'écran.
+**Lot suivant :** accusés WhatsApp. AuthKey les envoie déjà à `GET /webhook/authkey-whatsapp` (statut, Log ID), qui les journalise sans les garder.
 
 ## Profil « Créateur » et ses ventes — 02/01/2027 (Claude)
 
@@ -77,7 +85,7 @@
 | KMF aux Comores seulement ; XAF au Cameroun et au Congo | En cours (entrée ci-dessous) |
 | Total des commandes payées bloquées, par marché | Fait : Pilotage, par marché (branche `claude/bloquees-par-marche`) |
 | Preuve que les messages du relais arrivent au client | À faire |
-| Demandes d'assistance : statut, échéance, affectation | À faire (recouvrement possible avec #6045) |
+| Demandes d'assistance : statut, échéance, affectation | En cours (branche `claude/signalements`) |
 | Onglets compacts | En cours (#6042) |
 | Kits | En cours (#5427, branche `opus/kits`) |
 | Promo datée et séries limitées | Décrites dans #5427, sans PR |

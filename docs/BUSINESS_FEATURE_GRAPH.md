@@ -82,7 +82,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 827 | 827 | 0 |
+| backend | 36 | 36 | 829 | 829 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 119 | 119 | 0 |
 
@@ -224,14 +224,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - ci: 14
 - middleware: 1
-- services: 48
-- routes: 29
+- services: 49
+- routes: 30
 - migrations: 3
-- dash: 385
-- tests: 313
+- dash: 386
+- tests: 316
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
-- interfaces exposed: 217
+- interfaces exposed: 223
 - internal APIs: 0
 - dependencies (consumes): 28 — market-control-plane, shared-cart, incident-management, orders, infrastructure, payments, refunds, logistics, inventory, local-stock, economic-engine, wallet, auth, auth-identity, market-delegation, customs, documents, notifications, purchasing, supplier-connectivity, external-provider-contracts, business-rules, decision-signals, market, market-delegation, sourcing, catalog, market-autonomy
 - consumers: 13 — economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-delegation, orders, purchasing, settlement, sourcing, unsold-resolution, admin-dashboard, decision-signals
@@ -1342,6 +1342,12 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/hub-dash/orders/{id}/create-parcel` | dashboard | `routes/hub-dashboard.js` (resolved-owned) |
 | `POST /api/hub-dash/orders/{id}/escalate` | dashboard | `routes/hub-dashboard.js` (resolved-owned) |
 | `POST /api/hub-dash/orders/{id}/incident` | dashboard | `routes/hub-dashboard.js` (resolved-owned) |
+| `GET /api/order-reports` | dashboard | `routes/order-reports.js` (resolved-owned) |
+| `POST /api/order-reports` | dashboard | `routes/order-reports.js` (resolved-owned) |
+| `POST /api/order-reports/{id}/take` | dashboard | `routes/order-reports.js` (resolved-owned) |
+| `POST /api/order-reports/{id}/assign` | dashboard | `routes/order-reports.js` (resolved-owned) |
+| `POST /api/order-reports/{id}/resolve` | dashboard | `routes/order-reports.js` (resolved-owned) |
+| `POST /api/order-reports/{id}/contact` | dashboard | `routes/order-reports.js` (resolved-owned) |
 | `POST /api/hub-dash/orders/{id}/start-prep` | dashboard | `routes/hub-dashboard.js` (resolved-owned) |
 | `POST /api/hub-dash/parcels/{id}/add-item` | dashboard | `routes/hub-dashboard.js` (resolved-owned) |
 | `POST /api/hub-dash/parcels/{id}/ready` | dashboard | `routes/hub-dashboard.js` (resolved-owned) |
@@ -2829,7 +2835,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2935 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2941 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 236 fichier(s) observés, dont 13 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2898,17 +2904,17 @@ Meta Graph monté : oui.
 | customs | logistics | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | customs | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | customs | orders | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
-| dashboard | auth | static-code | 22 | **DECLARED_AND_OBSERVED** |
+| dashboard | auth | static-code | 23 | **DECLARED_AND_OBSERVED** |
 | dashboard | auth-identity | static-code, interface, data-read | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | business-rules | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
 | dashboard | catalog | static-code, interface, data-read | 22 | **DECLARED_AND_OBSERVED** |
 | dashboard | customs | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| dashboard | decision-signals | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
+| dashboard | decision-signals | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
 | dashboard | documents | static-code, data-write, data-read | 3 | **DECLARED_AND_OBSERVED** |
 | dashboard | economic-engine | static-code, interface, data-read | 42 | **DECLARED_AND_OBSERVED** |
 | dashboard | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | incident-management | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
-| dashboard | infrastructure | static-code | 118 | **DECLARED_AND_OBSERVED** |
+| dashboard | infrastructure | static-code | 120 | **DECLARED_AND_OBSERVED** |
 | dashboard | inventory | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | logistics | static-code, interface, data-read, data-write | 52 | **DECLARED_AND_OBSERVED** |
@@ -2916,7 +2922,7 @@ Meta Graph monté : oui.
 | dashboard | market | static-code, data-read | 11 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| dashboard | market-delegation | static-code, interface | 45 | **DECLARED_AND_OBSERVED** |
+| dashboard | market-delegation | static-code, interface | 47 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | orders | static-code, interface, data-write, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 11 | **DECLARED_AND_OBSERVED** |
@@ -2986,7 +2992,7 @@ Meta Graph monté : oui.
 | infrastructure | business-rules | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | catalog | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | infrastructure | customs | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| infrastructure | dashboard | static-code | 19 | **DECLARED_AND_OBSERVED** |
+| infrastructure | dashboard | static-code | 21 | **DECLARED_AND_OBSERVED** |
 | infrastructure | decision-signals | static-code | 4 | **OBSERVED_UNDECLARED** |
 | infrastructure | documents | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | economic-engine | static-code | 14 | **DECLARED_AND_OBSERVED** |

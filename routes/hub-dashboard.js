@@ -9,7 +9,8 @@
  * @depends       db.js, middleware/auth.js, middleware/require-market-delegated-role.js, middleware/require-market-delegated-capability.js, services/live-projection.js, services/hub-dashboard-queries.js, services/hub-dubai-projection.js, services/simulation-visibility.js
  * @used-by       bootstrap/api-routes.js
  * @db-read       markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, order_items, orders, parcel_items, parcels, products
- * @db-write      order_comments, order_incidents
+ * @db-write      order_comments
+ * @db-write-via:order-report-service order_incidents
  * @db-write-via:parcel-item-mutation-service parcel_events, parcel_items
  * @db-write-via:parcel-mutation-service parcels
  * @db-write-via:scan-write-service scans
@@ -51,6 +52,7 @@ const { attachMarketDelegatedRoleFor } = require('../middleware/require-market-d
 const { requireMarketDelegatedCapability, attachAuthorizedMarketsForCapability } = require('../middleware/require-market-delegated-capability');
 const log = require('../utils/logger').child({ module: 'hub-dashboard' });
 const hubQueries = require('../services/hub-dashboard-queries');
+const orderReports = require('../services/order-report-service');
 const { wantsSimulation } = require('../services/simulation-visibility');
 const denyTransitaireHub = require('../middleware/deny-transitaire-hub');
 const hubDubai = require('../services/hub-dubai-projection');
@@ -204,11 +206,7 @@ router.post('/orders/:id/incident', ...hubSupervise, validateIncidentBody, resol
     const { type, description, priority = 'normal' } = req.body;
     const order = req.order;
 
-    const { rows: [incident] } = await db.query(`
-      INSERT INTO order_incidents (order_id, type, description, priority, reporter_id)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING *
-    `, [order.id, type, description, priority, req.user.id]);
+    const incident = await orderReports.create(db, { orderId: order.id, type, description, priority, actor: req.user });
 
     await db.query(`
       INSERT INTO order_comments (order_id, author_id, author_name, text)
@@ -229,11 +227,7 @@ router.post('/orders/:id/escalate', ...hubSupervise, validateEscalateBody, resol
     const { reason, priority = 'high' } = req.body;
     const order = req.order;
 
-    const { rows: [incident] } = await db.query(`
-      INSERT INTO order_incidents (order_id, type, description, priority, reporter_id)
-      VALUES ($1, 'autre', $2, 'urgent', $3)
-      RETURNING *
-    `, [order.id, `[ESCALADE] ${reason}`, req.user.id]);
+    const incident = await orderReports.create(db, { orderId: order.id, type: 'autre', description: `[ESCALADE] ${reason}`, priority: 'urgent', actor: req.user });
 
     await db.query(`
       INSERT INTO order_comments (order_id, author_id, author_name, text)

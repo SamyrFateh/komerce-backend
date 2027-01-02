@@ -1125,9 +1125,26 @@
         .catch(() => { host.textContent = 'Hub indisponible. Rechargez la page.'; });
     }
 
+    // Signalements sur commande : même panneau au Relais, au Hub et chez les Clients, au-dessus de l'écran.
+    let reportsHost = null, reportsKey = '';
+    function syncOrderReports() {
+      const shown = ['relay','hub','clients'].includes(page) && !record && ['admin','market_operator','agent_relais','agent_hub'].includes(caps.role);
+      const key = shown ? page + ':' + market : '';
+      if (key === reportsKey && (!shown || reportsHost?.isConnected)) return;
+      reportsKey = key; reportsHost?.remove(); reportsHost = null;
+      if (!shown) return;
+      const host = reportsHost = document.createElement('section');
+      host.hidden = true; host.dataset.v44OrderReports = '';
+      main.before(host);
+      loadScript('/dashboards/v44/bridge/order-reports.js')
+        .then(() => { if (host.isConnected) window.V44OrderReportsPanel = window.V44OrderReports.mount(host, { market: /^[A-Z]{2}$/.test(market) ? market : null }); })
+        .catch(() => { /* panneau absent : l'écran reste utilisable */ });
+    }
+
     function projectSessionData() {
       syncDashboardEntry();
       alignTitle();
+      syncOrderReports();
       if (hubDesk()) {
         projectHubDesk();
         suppressProfilePreview();
