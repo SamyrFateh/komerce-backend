@@ -15,6 +15,7 @@ const {
   isRootUnitTest,
   isBoutiqueUnitTest,
   isSchemaOrMigrationChange,
+  schemaGuardTests,
   workspaceSourceFiles,
   contentReferencesSource,
 } = require('../../scripts/run-staged-related-tests');
@@ -143,4 +144,14 @@ describe('Windows staged runner batches', () => {
     expect(run).toHaveBeenCalledWith(files);
     expect(run).toHaveBeenCalledTimes(1);
   });
+});
+
+test('gardes de schéma : seuls les tests backend qui énumèrent les migrations ou le dump sont retenus', () => {
+  const sources = {
+    'tests/unit/a.test.js': "fs.readdirSync(path.join(ROOT, 'migrations'))",
+    'tests/unit/b.test.js': "require('../../scripts/recette/staging-reset-classification')",
+    'tests/unit/c.test.js': "require('../../services/orders')",
+    'scripts/x.js': "'migrations'",
+  };
+  expect(schemaGuardTests(Object.keys(sources), file => sources[file])).toEqual(['tests/unit/a.test.js', 'tests/unit/b.test.js']);
 });
