@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2027-01-02T02:05:58.061Z",
+  "generatedAt": "2027-01-02T02:50:31.494Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 1152,
+  "count": 1154,
   "routes": [
     {
       "method": "GET",
@@ -6175,6 +6175,16 @@
     },
     {
       "method": "POST",
+      "fullPath": "/api/client-requests/:ref/order",
+      "mountPrefix": "/api",
+      "localPath": "/client-requests/:ref/order",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
       "fullPath": "/api/client-requests/:ref/proposal",
       "mountPrefix": "/api",
       "localPath": "/client-requests/:ref/proposal",
@@ -8554,6 +8564,16 @@
       "fullPath": "/api/markets/:code/client-requests/:ref/take",
       "mountPrefix": "/api",
       "localPath": "/markets/:code/client-requests/:ref/take",
+      "routeFile": "routes/client-requests.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "PUT",
+      "fullPath": "/api/markets/:code/features/client-ordering",
+      "mountPrefix": "/api",
+      "localPath": "/markets/:code/features/client-ordering",
       "routeFile": "routes/client-requests.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

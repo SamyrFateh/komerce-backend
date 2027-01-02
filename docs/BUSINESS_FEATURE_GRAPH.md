@@ -2916,7 +2916,7 @@ Meta Graph monté : oui.
 | dashboard | market | static-code, data-read | 11 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| dashboard | market-delegation | static-code, interface | 44 | **DECLARED_AND_OBSERVED** |
+| dashboard | market-delegation | static-code, interface | 45 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | dashboard | orders | static-code, interface, data-write, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | dashboard | payments | static-code | 11 | **DECLARED_AND_OBSERVED** |

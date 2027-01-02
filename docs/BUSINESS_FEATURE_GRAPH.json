@@ -48112,6 +48112,11 @@
                 "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
               },
               {
+                "endpoint": "/api/markets/{id}/features/client-ordering",
+                "routeFile": "routes/market-local-stock.js",
+                "consumerFileId": "public/dashboards/canonical/js/client-requests.js"
+              },
+              {
                 "endpoint": "/api/markets/{id}/features/client-proposals",
                 "routeFile": "routes/client-requests.js",
                 "consumerFileId": "public/dashboards/canonical/js/client-requests.js"

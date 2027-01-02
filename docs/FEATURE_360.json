@@ -6873,6 +6873,7 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code",
+            "data-write",
             "data-read"
           ]
         },
@@ -26782,7 +26783,7 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code",
-            "data-read"
+            "data-write"
           ]
         },
         {
@@ -27992,8 +27993,13 @@
             ]
           },
           "routes": {
-            "count": 22,
+            "count": 24,
             "files": [
+              {
+                "declared": "migrations/533_client_request_private_products.sql",
+                "resolvedPath": "migrations/533_client_request_private_products.sql",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "routes/client-requests.js",
                 "resolvedPath": "routes/client-requests.js",
@@ -28087,6 +28093,11 @@
               {
                 "declared": "routes/market-local-stock.js",
                 "resolvedPath": "routes/market-local-stock.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/client-request-order-service.js",
+                "resolvedPath": "services/client-request-order-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -28252,7 +28263,7 @@
             ]
           },
           "tests": {
-            "count": 70,
+            "count": 71,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -28327,6 +28338,11 @@
               {
                 "declared": "tests/unit/central-user-operation-service.test.js",
                 "resolvedPath": "tests/unit/central-user-operation-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/client-request-order-service.test.js",
+                "resolvedPath": "tests/unit/client-request-order-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -28607,7 +28623,7 @@
             ]
           }
         },
-        "totalFiles": 152,
+        "totalFiles": 155,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -28757,6 +28773,24 @@
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_market_exposure",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "writer-not-owner"
+          },
+          {
+            "table": "product_market_price_drafts",
+            "mode": "RW",
+            "lifecycleOwner": "market-autonomy",
+            "ownershipStatus": "writer-not-owner"
+          },
+          {
+            "table": "products",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "writer-not-owner"
           }
         ],
         "readsTables": [
@@ -28781,23 +28815,19 @@
             "lifecycleOwner": "market"
           },
           {
+            "table": "order_items",
+            "lifecycleOwner": "orders"
+          },
+          {
+            "table": "orders",
+            "lifecycleOwner": "orders"
+          },
+          {
             "table": "physical_offers",
             "lifecycleOwner": "providers-services"
           },
           {
-            "table": "product_market_exposure",
-            "lifecycleOwner": "catalog"
-          },
-          {
-            "table": "product_market_price_drafts",
-            "lifecycleOwner": "market-autonomy"
-          },
-          {
             "table": "product_skus",
-            "lifecycleOwner": "catalog"
-          },
-          {
-            "table": "products",
             "lifecycleOwner": "catalog"
           },
           {
@@ -28969,6 +28999,24 @@
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
+          },
+          {
+            "table": "product_market_exposure",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "writer-not-owner"
+          },
+          {
+            "table": "product_market_price_drafts",
+            "mode": "RW",
+            "lifecycleOwner": "market-autonomy",
+            "ownershipStatus": "writer-not-owner"
+          },
+          {
+            "table": "products",
+            "mode": "RW",
+            "lifecycleOwner": "catalog",
+            "ownershipStatus": "writer-not-owner"
           }
         ],
         "readsTables": [
@@ -28993,23 +29041,19 @@
             "lifecycleOwner": "market"
           },
           {
+            "table": "order_items",
+            "lifecycleOwner": "orders"
+          },
+          {
+            "table": "orders",
+            "lifecycleOwner": "orders"
+          },
+          {
             "table": "physical_offers",
             "lifecycleOwner": "providers-services"
           },
           {
-            "table": "product_market_exposure",
-            "lifecycleOwner": "catalog"
-          },
-          {
-            "table": "product_market_price_drafts",
-            "lifecycleOwner": "market-autonomy"
-          },
-          {
             "table": "product_skus",
-            "lifecycleOwner": "catalog"
-          },
-          {
-            "table": "products",
             "lifecycleOwner": "catalog"
           },
           {
@@ -29217,7 +29261,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 83
+          "count": 85
         }
       },
       "businessDependencies": [
@@ -29241,6 +29285,7 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code",
+            "data-write",
             "data-read"
           ]
         },
@@ -29301,7 +29346,7 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code",
-            "data-read"
+            "data-write"
           ]
         },
         {

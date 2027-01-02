@@ -1683,8 +1683,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 - [object Object]
 
 **Owns** : `assignment_capability_ceiling`, `assignment_memberships`, `capability_registry`, `ceiling_template_capabilities`, `ceiling_templates`, `client_request_consultations`, `client_request_proposals`, `client_requests`, `market_cash_control_policies`, `market_delegation_audit`, `market_feature_switches`, `market_operating_assignments`, `market_team_invitations`, `membership_capabilities`
+**Writes (not owner)** : `product_market_exposure` (writer-not-owner), `product_market_price_drafts` (writer-not-owner), `products` (writer-not-owner)
 
-**Exposes** : 35 internal API(s), 83 HTTP interface(s)
+**Exposes** : 35 internal API(s), 85 HTTP interface(s)
   - `acceptInvitation` (services/market-delegation-team-service.js) — resolved
   - `addMembership` (services/market-delegation-service.js) — resolved
   - `attachMarketDelegatedRoleFor` (middleware/require-market-delegated-role.js) — resolved
@@ -1710,16 +1711,16 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 152 fichier(s) déclaré(s)
+**Implementation** : 155 fichier(s) déclaré(s)
   - ci : 1
   - config : 1
   - docs : 2
   - middleware : 5
   - migrations : 24
-  - routes : 22
+  - routes : 24
   - scripts : 2
   - services : 25
-  - tests : 70
+  - tests : 71
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="market-delegation"]_
 

@@ -1,7 +1,7 @@
 # Dette architecturale — Tables multi-écrivains
 
 > Régénéré automatiquement le 2027-01-02 par `scripts/generate-multi-writer-report.js` — source de vérité : `features/*.feature.js` (db.tables) croisé avec `docs/komerce-arch-header-graph.json` (headers @db-write / @db-write-via réels).
-> 28 tables ont 2+ features déclarées en écriture directe (W/RW dans manifest).
+> 30 tables ont 2+ features déclarées en écriture directe (W/RW dans manifest).
 > Ce fichier remplace une version figée à la main (2026-07-07, 37 tables) devenue
 > stale après les corrections du §3 de `VERIFICATION_AUDIT_2026-07-07.md` (3 tables nouvellement multi-écrivains : `order_item_real_cost_allocations`, `sms_log`, `transaction_documents`).
 
@@ -11,8 +11,8 @@ Pour chaque `(feature, table)` déclaré `W`/`RW`, on vérifie si un fichier
 réellement possédé par la feature porte un `@db-write` direct sur cette
 table (pas seulement une délégation `@db-write-via`).
 
-- **316** couples (feature, table) en écriture au total
-- **304** confirmés par du vrai `@db-write` direct — ce ne sont PAS des erreurs de manifest, la multipropriété est réelle au niveau du code, vérifiée jusqu'au SQL brut (échantillon `orders` : 4 `UPDATE orders SET ...` retrouvés dans 4 features indépendantes).
+- **319** couples (feature, table) en écriture au total
+- **307** confirmés par du vrai `@db-write` direct — ce ne sont PAS des erreurs de manifest, la multipropriété est réelle au niveau du code, vérifiée jusqu'au SQL brut (échantillon `orders` : 4 `UPDATE orders SET ...` retrouvés dans 4 features indépendantes).
 - **0** délégation pure (déclaré W/RW mais seule preuve = `@db-write-via`) → candidats à correction de manifest.
 - **12** orphelin (W/RW déclaré, aucune preuve directe ni déléguée) → à examiner.
 
@@ -50,6 +50,7 @@ corriger côté déclaration, la dette est dans le code lui-même.
 | `finance_operation_closures` (3) | payments, purchasing, settlement | ✅ tous confirmés directs |
 | `parcel_items` (3) | dashboard, logistics, platform-ops | ✅ tous confirmés directs |
 | `parcels` (3) | dashboard, logistics, platform-ops | ✅ tous confirmés directs |
+| `products` (3) | catalog, dashboard, market-delegation | ✅ tous confirmés directs |
 | `scans` (3) | logistics, orders, platform-ops | ✅ tous confirmés directs |
 
 ### Tier 3 — 2 écrivains directs
@@ -69,7 +70,8 @@ corriger côté déclaration, la dette est dans le code lui-même.
 | `orders` (2) | dashboard, orders | ✅ tous confirmés directs |
 | `pickup_print_tokens` (2) | infrastructure, logistics | ✅ tous confirmés directs |
 | `pickup_reveal_codes` (2) | infrastructure, logistics | ✅ tous confirmés directs |
-| `products` (2) | catalog, dashboard | ✅ tous confirmés directs |
+| `product_market_exposure` (2) | catalog, market-delegation | ✅ tous confirmés directs |
+| `product_market_price_drafts` (2) | market-autonomy, market-delegation | ✅ tous confirmés directs |
 | `recipients` (2) | dashboard, orders | ✅ tous confirmés directs |
 | `relais` (2) | dashboard, logistics | ✅ tous confirmés directs |
 | `revoked_tokens` (2) | auth-identity, infrastructure | ✅ tous confirmés directs |
