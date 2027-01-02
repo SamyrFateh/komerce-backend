@@ -3274,8 +3274,8 @@
       {
         "feature": "catalog",
         "category": "migrations",
-        "declared": "migrations/537_creator_supplier_qualifications.sql",
-        "resolvedPath": "migrations/537_creator_supplier_qualifications.sql",
+        "declared": "migrations/538_creator_supplier_qualifications.sql",
+        "resolvedPath": "migrations/538_creator_supplier_qualifications.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
