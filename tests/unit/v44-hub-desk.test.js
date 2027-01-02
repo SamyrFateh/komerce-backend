@@ -3,7 +3,7 @@
  * @test-requires none
  */
 'use strict';
-const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE, poStep, orderStep, late, relanceMessage } = require('../../public/dashboards/v44/bridge/hub-desk.js');
+const { nextStep, toBuy, todo, simulation, poRef, refusal, orderMessage, offerProof, badge, PURPOSE, poStep, orderStep, late, relanceMessage, category, kanban, COLUMNS } = require('../../public/dashboards/v44/bridge/hub-desk.js');
 const now = Date.parse('2026-12-30T12:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
 const po = more => ({ id: 'a1b2c3d4-0000', market: 'KM', supplier: 'Deira', status: 'draft', created_at: ago(5), expected: 2, received: 0, anomalies: 0, ...more });
 
@@ -81,4 +81,14 @@ test('une livraison qui tarde est à relancer, pas avant deux jours', () => {
   expect(late(p, Date.parse('2027-01-02T00:00:00Z'))).toBe(false);
   expect(late(p, Date.parse('2027-01-04T00:00:00Z'))).toBe(true);
   expect(relanceMessage('PO-1')).toContain('PO-1');
+});
+test('le Kanban range chaque ordre d’achat dans son étape', () => {
+  const cols = kanban({ groups: [{ supplier_id: 's', market_code: 'KM', lines: [{ order_reference: 'A', created_at: '2027-01-01', effective_quantity: 1 }] }],
+    orders: [{ current_status: 'Bloqué · sourcing requis', reference: 'B' }],
+    purchases: [{ id: 'p1', status: 'notified', sent_at: '2027-01-01' }, { id: 'p2', status: 'confirmed', expected: 1 },
+      { id: 'p3', status: 'confirmed', payment_decision: {}, expected: 1, received: 0, sent_at: '2026-12-01' },
+      { id: 'p4', status: 'confirmed', payment_decision: {}, expected: 1, received: 0, sent_at: '2027-01-02' }] }, Date.parse('2027-01-02T12:00:00Z'));
+  expect(cols.map(c => c.key)).toEqual(COLUMNS.map(c => c[0]));
+  expect(cols.map(c => c.cards.length)).toEqual([1, 1, 1, 2, 1]);
+  expect(category({ kind: 'group' })).toBe('commander');
 });

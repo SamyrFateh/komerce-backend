@@ -25,6 +25,10 @@
 **Ouvert (propriétaire) :** gains sur les nouvelles ventes après le départ d’un créateur.
 **Prochaine action :** identifier l'écrivain de ligne, le point de gel du prix, le propriétaire du règlement et le délai de retour applicable, avant tout code.
 
+## Hub : compteurs cohérents et incident sans fournisseur — 02/01/2027 (Claude)
+
+**Responsable : Claude. Branche `claude/hub-fournisseur-obligatoire`.** Kanban du responsable en haut de « À faire » (une colonne par étape), liste à traiter dessous ; article payé sans fournisseur affiché en incident. **En attente :** règle de vente « pas d'importé sans fournisseur », soumise à GPT sur #5427.
+
 ## Hub : libellés « ordres d'achat » — 02/01/2027 (Claude)
 
 **Responsable : Claude. Branche `claude/hub-libelles`.** Onglets « À faire (n) / Ordres d'achat (n) / Historique » ; « Commandes au Hub » retiré de la vue du responsable (doublon du menu Commandes) ; « commande » réservé au client.
