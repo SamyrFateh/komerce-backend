@@ -3189,7 +3189,7 @@ Meta Graph monté : oui.
 | providers-services | recommendations | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | auth | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | purchasing | business-rules | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| purchasing | catalog | static-code, data-read | 24 | **DECLARED_AND_OBSERVED** |
+| purchasing | catalog | static-code, data-read | 25 | **DECLARED_AND_OBSERVED** |
 | purchasing | dashboard | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | decision-signals | static-code | 1 | **OBSERVED_UNDECLARED** |
 | purchasing | documents | static-code | 1 | **DECLARED_AND_OBSERVED** |

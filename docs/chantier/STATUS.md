@@ -35,7 +35,7 @@
 
 ## Hub : compteurs cohérents et incident sans fournisseur — 02/01/2027 (Claude)
 
-**Responsable : Claude. Branche `claude/hub-fournisseur-obligatoire`.** Kanban du responsable en haut de « À faire » (une colonne par étape), liste à traiter dessous ; article payé sans fournisseur affiché en incident. **En attente :** règle de vente « pas d'importé sans fournisseur », soumise à GPT sur #5427. Cartes : variante B choisie par le propriétaire (fond blanc, pastille pays, barre verte / orange après 2 jours ou retard / rouge incident) — branche `claude/hub-kanban-court`, PR #6084.
+**Responsable : Claude. Branche `claude/hub-fournisseur-obligatoire`.** Kanban du responsable en haut de « À faire » (une colonne par étape), liste à traiter dessous ; article payé sans fournisseur affiché en incident. **En attente :** règle de vente « pas d'importé sans fournisseur », soumise à GPT sur #5427. Cartes : variante B choisie par le propriétaire (fond blanc, pastille pays, barre verte / orange après 2 jours ou retard / rouge incident) — branche `claude/hub-kanban-court`, PR #6084. **02/01, 12:41 — GO GPT** (commentaire 8306011149) : recensement staging en lecture seule avant tout correctif, aucune activation sans preuve. Branche `claude/fournisseur-reel-recensement` : audit étendu (`scripts/recette/audit-sku-supplier-link.js`). **Prochaine action :** Work/GPT le joue sur staging ; puis correctif par Claude.
 
 ## Hub : libellés « ordres d'achat » — 02/01/2027 (Claude)
 

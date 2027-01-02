@@ -60544,6 +60544,10 @@
                 "targetFile": "services/suppliers/allegro-sandbox-client.js"
               },
               {
+                "sourceFileId": "scripts/recette/audit-sku-supplier-link.js",
+                "targetFile": "services/catalog-public-view.js"
+              },
+              {
                 "sourceFileId": "services/suppliers/aliexpress-fulfillment-adapter.js",
                 "targetFile": "services/suppliers/connectors/aliexpress-connected-connector.js"
               },
