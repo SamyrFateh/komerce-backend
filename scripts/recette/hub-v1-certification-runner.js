@@ -6,8 +6,8 @@
  * @layer script
  * @owner backend-core
  * @purpose Runner unique des 13 étapes Hub V1 (commande client → retrait au relais) sur une fixture E2E-HUB-V1-<RUN8>, via les services métier réels, sur base PostgreSQL locale éphémère uniquement.
- * @db-read orders, order_items, users, relais, markets, products, product_skus, suppliers, purchase_orders, purchase_lines, purchase_order_authorizations, hub_authorization_grants, hub_physical_units, hub_physical_unit_placements, hub_purchase_allocations, hub_box_bags, parcels, parcel_items, international_shipments, international_shipment_events, international_shipment_relay_receipts, scans, scan_events, incidents, local_stock, local_stock_allocations
- * @db-write users, relais, suppliers, products, product_skus, product_suppliers, product_sku_physical_codes, product_market_price_drafts, product_market_exposure, local_stock, sourcing_sources, sourcing_captures, sourcing_observations, sourcing_canonical_entities, sourcing_canonical_entity_refs, sourcing_resolution_decisions, sourcing_resolution_bindings, supplier_catalog_imports, sourcing_candidates, orders, order_items, purchase_lines, purchase_orders, purchase_order_authorizations, hub_authorization_grants, hub_physical_units, hub_physical_unit_placements, hub_purchase_allocations, hub_box_bags, parcels, parcel_items, international_shipments, international_shipment_events, international_shipment_hub_units, international_shipment_relay_receipts, scans, scan_events, incidents
+ * @db-read hub_scan_labels, hub_box_custody_scans, orders, order_items, users, relais, markets, products, product_skus, suppliers, purchase_orders, purchase_lines, purchase_order_authorizations, hub_authorization_grants, hub_physical_units, hub_physical_unit_placements, hub_purchase_allocations, hub_box_bags, parcels, parcel_items, international_shipments, international_shipment_events, international_shipment_relay_receipts, scans, scan_events, incidents, local_stock, local_stock_allocations
+ * @db-write hub_scan_labels, hub_box_custody_scans, users, relais, suppliers, products, product_skus, product_suppliers, product_sku_physical_codes, product_market_price_drafts, product_market_exposure, local_stock, sourcing_sources, sourcing_captures, sourcing_observations, sourcing_canonical_entities, sourcing_canonical_entity_refs, sourcing_resolution_decisions, sourcing_resolution_bindings, supplier_catalog_imports, sourcing_candidates, orders, order_items, purchase_lines, purchase_orders, purchase_order_authorizations, hub_authorization_grants, hub_physical_units, hub_physical_unit_placements, hub_purchase_allocations, hub_box_bags, parcels, parcel_items, international_shipments, international_shipment_events, international_shipment_hub_units, international_shipment_relay_receipts, scans, scan_events, incidents
  * @db-txn services_own_transactions
  *
  * Aucun UPDATE SQL de statut : chaque transition passe par le writer métier.
@@ -37,8 +37,8 @@ const STEP_TITLES = Object.freeze([
   ['supplier_payment_auth', 'Autorisation distincte du paiement fournisseur (sans débit)'],
   ['supplier_confirm', 'Confirmation fournisseur'],
   ['partial_receipt', 'Réception partielle Hub (FIFO)'],
-  ['identify_scan_bags', 'Identification, scans et sacs clients'],
-  ['pack_box', 'Emballage et rattachement KOM-BOX'],
+  ['identify_scan_kombox', 'Étiquettes article et dépôt scanné en KOMBOX'],
+  ['pack_box', 'Colis client et fermeture de la KOMBOX'],
   ['ship_handover', 'Expédition et remise au transitaire'],
   ['relay_attestation', 'Réception attestée au relais'],
   ['pickup_remainder', 'Retrait client et traitement du reliquat'],
@@ -281,7 +281,7 @@ async function seedFixture(db, run, services, { officialStaging = false, marketC
         if (!approved.approved_current_observation || !approved.continuity?.sellable) throw Error('HUB_V1_FIXTURE_OFFER_NOT_QUALIFIED');
       }
       await priceKit.activatePrice(db, { marketId: m.id, productId: p.id, amount: 10000, currency: m.currency, skipAttestationSeed: officialStaging });
-      // Code-barres fournisseur confirmé : preuve de scan à la préparation des sacs.
+      // Code-barres fournisseur confirmé : preuve de scan au dépôt en KOMBOX.
       await db.query(
         `INSERT INTO product_sku_physical_codes(product_sku_id,supplier_id,code,code_type,trust,printed_on_pack,confirmed_by,confirmed_at,confirmation_proof_ref)
          VALUES ($1,$2,$3,'SUPPLIER_BARCODE','CONFIRMED',true,$4,now(),$5)`,
@@ -368,7 +368,8 @@ function loadServices() {
     grouped: require('../../services/purchasing-grouped-service'),
     engagement: require('../../services/purchasing-engagement-service'),
     hubOps: require('../../services/hub-operations'),
-    bagBox: require('../../services/hub-bag-box-service'),
+    labels: require('../../services/hub-opaque-labels'),
+    custody: require('../../services/hub-box-custody-scans'),
     autoParcel: require('../../services/auto-parcel'),
     journey: require('../../services/international-shipment-journey'),
     relay: require('../../services/relay-shipment-receipt'),
@@ -784,54 +785,73 @@ function waveOf(ctx, key) {
   const { run } = ctx;
   if (!ctx.waves) {
     ctx.waves = {
-      W1: { key: 'W1', suffix: 'KOM-101', plan: [['A', 2], ['B', 1]], bagRef: `${SCOPE}-${run}-SAC-101`, boxRef: `${SCOPE}-${run}-BOX-1`, shipRef: `${SCOPE}-${run}-SHIP-1`, full: true },
-      W2: { key: 'W2', suffix: 'KOM-102', plan: [['A', 1]], bagRef: `${SCOPE}-${run}-SAC-102`, boxRef: `${SCOPE}-${run}-BOX-2`, shipRef: `${SCOPE}-${run}-SHIP-2`, full: false },
+      W1: { key: 'W1', suffix: 'KOM-101', plan: [['A', 2], ['B', 1]], boxRef: `${SCOPE}-${run}-BOX-1`, shipRef: `${SCOPE}-${run}-SHIP-1`, full: true },
+      W2: { key: 'W2', suffix: 'KOM-102', plan: [['A', 1]], boxRef: `${SCOPE}-${run}-BOX-2`, shipRef: `${SCOPE}-${run}-SHIP-2`, full: false },
     };
   }
   return ctx.waves[key];
 }
 const itemOf = (ctx, wave, label) => ctx.orders[wave.suffix].items.find((i) => i.product_id === ctx.manifest.products[label]);
 
-// Sac client : identification, scans de préparation, fermeture (KOM-SAC).
-async function bagWave(ctx, st, wave, inbound) {
-  const { db, manifest, svc } = ctx; const uid = manifest.users.hub_agent.id; const order = ctx.orders[wave.suffix];
-  for (const unitId of Object.values(inbound)) await advanceUnit(db, svc, unitId, QC, uid, 'HUB-DXB-IDENTIFICATION');
-  let bagId = (await db.query('SELECT id FROM hub_physical_units WHERE reference=$1', [wave.bagRef])).rows[0]?.id;
-  if (!bagId) {
-    const created = await svc.hubOps.createOperatorUnitCommand({ unit_type: 'HANDLING_UNIT', order_id: order.id, reference: wave.bagRef,
-      bag_plan: wave.plan.map(([label, quantity]) => ({ order_item_id: itemOf(ctx, wave, label).id, quantity })) }, uid);
-    if (created.status !== 201) throw new Error(`BAG_CREATE:${created.status}:${JSON.stringify(created.body).slice(0, 120)}`);
-    bagId = created.body.physical_unit.id;
+// KOMBOX : une étiquette par article reçu, puis dépôt scanné directement dans le carton (aucun sac client).
+async function ensureBox(ctx, wave) {
+  const { db, manifest, svc } = ctx; const uid = manifest.users.hub_agent.id;
+  let boxId = (await db.query('SELECT id FROM hub_physical_units WHERE reference=$1', [wave.boxRef])).rows[0]?.id;
+  if (!boxId) {
+    const b = await svc.hubOps.createOperatorUnitCommand({ unit_type: 'MARKET_PARCEL', reference: wave.boxRef, location_ref: 'HUB-DXB-PACK' }, uid);
+    if (b.status !== 201) throw new Error(`BOX_CREATE:${b.status}:${JSON.stringify(b.body).slice(0, 120)}`);
+    boxId = b.body.physical_unit.id;
   }
-  wave.bagId = bagId;
+  wave.boxId = boxId;
+  return boxId;
+}
+async function fillWave(ctx, st, wave, inbound) {
+  const { db, manifest, svc } = ctx; const uid = manifest.users.hub_agent.id;
+  for (const unitId of Object.values(inbound)) await advanceUnit(db, svc, unitId, QC, uid, 'HUB-DXB-IDENTIFICATION');
+  const boxId = await ensureBox(ctx, wave);
   const allocOf = async (itemId) => (await db.query('SELECT id FROM hub_purchase_allocations WHERE order_item_id=$1', [itemId])).rows[0];
-  const hasContent = (await db.query('SELECT 1 FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL', [bagId])).rows.length > 0;
-  if (!hasContent) {
-    for (const [label, quantity] of wave.plan) {
-      const alloc = await allocOf(itemOf(ctx, wave, label).id);
-      if (wave.full && label === wave.plan[0][0]) {
-        await expectRefusal(st, 'scan du code-barres d’un autre produit', () => svc.hubOps.moveAllocationCommand({
-          from_unit_id: inbound[label], to_unit_id: bagId, allocation_id: alloc.id, quantity: 1, operation_type: 'REPACK', evidence_method: 'SCAN', evidence_code: 'EAN-NON-CONFORME' }, uid));
+  const inBox = async (allocationId) => Number((await db.query('SELECT COALESCE(sum(quantity),0)::int AS n FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND allocation_id=$2 AND removed_at IS NULL', [boxId, allocationId])).rows[0].n);
+  const plan = [];
+  for (const [label, quantity] of wave.plan) {
+    const alloc = await allocOf(itemOf(ctx, wave, label).id);
+    const labels = await db.withTransaction((c) => svc.labels.issueArticleLabels(c, { allocationId: alloc.id, marketId: manifest.market_id, actorId: uid }));
+    plan.push({ label, quantity, alloc, labels });
+  }
+  const move = (entry, code) => svc.hubOps.moveAllocationCommand({ from_unit_id: inbound[entry.label], to_unit_id: boxId, allocation_id: entry.alloc.id,
+    quantity: 1, operation_type: 'REPACK', evidence_method: 'SCAN', evidence_code: code }, uid);
+  for (const entry of plan) {
+    for (let n = await inBox(entry.alloc.id); n < entry.quantity; n += 1) {
+      if (wave.full && entry === plan[0] && n === 0) {
+        await expectRefusal(st, 'dépôt sans étiquette article (code-barres fournisseur seul)', () => move(entry, barcodeFor(ctx, entry.label)), { code: 'HUB_BOX_ARTICLE_QR_REQUIRED' });
+        await expectRefusal(st, 'étiquette d’un autre article', () => move(entry, plan[1].labels[0].qr_value), { code: 'HUB_BOX_ITEM_SCAN_SKU_MISMATCH' });
       }
-      const r = await svc.hubOps.moveAllocationCommand({ from_unit_id: inbound[label], to_unit_id: bagId, allocation_id: alloc.id, quantity, operation_type: 'REPACK', evidence_method: 'SCAN', evidence_code: barcodeFor(ctx, label) }, uid);
-      if (r.status !== 200) throw new Error(`BAG_MOVE:${label}:${r.status}:${JSON.stringify(r.body).slice(0, 120)}`);
+      const r = await move(entry, entry.labels[n].qr_value);
+      if (r.status !== 200) throw new Error(`BOX_MOVE:${entry.label}:${r.status}:${JSON.stringify(r.body).slice(0, 120)}`);
+      if (wave.full && entry === plan[0] && n === 0) {
+        await expectRefusal(st, 'même étiquette scannée deux fois', () => move(entry, entry.labels[n].qr_value), { code: 'HUB_BOX_ITEM_LABEL_ALREADY_USED' });
+      }
     }
-  } else st.idempotency.push({ what: `REPACK vers le sac ${wave.key}`, already_in_bag: true });
+  }
   const { rows: placed } = await db.query(
     `SELECT a.order_item_id,sum(p.quantity)::int AS qty,count(*) FILTER (WHERE p.evidence_method='SCAN')::int AS scans
        FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id
-      WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL GROUP BY a.order_item_id ORDER BY 1`, [bagId]);
+      WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL GROUP BY a.order_item_id ORDER BY 1`, [boxId]);
   const expectedQty = wave.plan.reduce((n, [, q]) => n + q, 0);
-  if (placed.reduce((n, r) => n + r.qty, 0) !== expectedQty || placed.some((r) => r.scans < 1)) throw new Error(`BAG_CONTENT:${JSON.stringify(placed)}`);
-  await advanceUnit(db, svc, bagId, QC, uid, 'HUB-DXB-PREPARATION');
-  if (['RECEIVED', ...QC].includes(await unitState(db, bagId))) {
-    const sealed = await svc.hubOps.transitionOperatorUnitCommand({ unit_id: bagId, to_state: 'PACKED', location_ref: 'HUB-DXB-SACS' }, uid);
-    if (sealed.status !== 200) throw new Error(`BAG_SEAL:${sealed.status}:${JSON.stringify(sealed.body).slice(0, 120)}`);
-  }
-  return { bagId, placed, expectedQty };
+  if (placed.reduce((n, r) => n + r.qty, 0) !== expectedQty || placed.some((r) => r.scans !== r.qty)) throw new Error(`BOX_CONTENT:${JSON.stringify(placed)}`);
+  // Étiquette du carton : scannée à chaque passage de main jusqu'au départ.
+  wave.boxLabel = await db.withTransaction((c) => svc.labels.issueBoxLabel(c, { boxId, marketId: manifest.market_id, actorId: uid }));
+  return { boxId, placed, expectedQty };
+}
+// Scan de l'étiquette KOMBOX à un passage de main (idempotent sur rejeu).
+async function custodyScan(ctx, wave, step, actor) {
+  const { db, run, svc } = ctx;
+  const done = await db.query('SELECT 1 FROM hub_box_custody_scans c JOIN international_shipments s ON s.id=c.shipment_id WHERE s.reference=$1 AND c.box_unit_id=$2 AND c.event_type=$3', [wave.shipRef, wave.boxId, step]);
+  if (done.rows.length) return;
+  const label = wave.boxLabel || (await db.query("SELECT qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'", [wave.boxId])).rows[0];
+  await svc.custody.confirmBoxScan(ctx.market, actor, wave.shipRef, { event_type: step, qr_code: label.qr_value, proof_ref: `SIM-SCAN-${step}-${run}-${wave.key}`, confirmed: true }, db);
 }
 
-// Colis client (répartiteur canonique), KOM-BOX, rattachement du sac, scellage.
+// Colis client (répartiteur canonique) puis fermeture de la KOMBOX.
 async function packWave(ctx, st, wave) {
   const { db, manifest, svc } = ctx; const uid = manifest.users.hub_agent.id; const order = ctx.orders[wave.suffix];
   let parcel = (await db.query('SELECT id,reference,status::text AS status FROM parcels WHERE order_id=$1', [order.id])).rows[0];
@@ -845,56 +865,40 @@ async function packWave(ctx, st, wave) {
   wave.parcel = parcel;
   if (!(await svc.autoParcel.distributeOrder(order.id)).already_assigned) throw new Error('DISTRIBUTE_REPLAY_NOT_IDEMPOTENT');
   st.idempotency.push({ what: `distributeOrder ${wave.suffix} rejoué`, already_assigned: true });
-  let boxId = (await db.query('SELECT id FROM hub_physical_units WHERE reference=$1', [wave.boxRef])).rows[0]?.id;
-  if (!boxId) {
-    const b = await svc.hubOps.createOperatorUnitCommand({ unit_type: 'MARKET_PARCEL', reference: wave.boxRef, location_ref: 'HUB-DXB-PACK' }, uid);
-    if (b.status !== 201) throw new Error(`BOX_CREATE:${b.status}:${JSON.stringify(b.body).slice(0, 120)}`);
-    boxId = b.body.physical_unit.id;
-  }
-  wave.boxId = boxId;
+  const boxId = await ensureBox(ctx, wave);
   await advanceUnit(db, svc, boxId, QC, uid, 'HUB-DXB-PACK');
-  const attach = (extra = {}) => svc.bagBox.attachBagToBox({ bagUnitId: wave.bagId, boxUnitId: boxId, parcelId: parcel.id,
-    evidenceMethod: 'SCAN', bagReferenceScan: wave.bagRef, boxReferenceScan: wave.boxRef, expectedMarketId: manifest.market_id, actorId: uid, ...extra });
-  const alreadyBoxed = (await db.query('SELECT 1 FROM hub_box_bags WHERE box_unit_id=$1', [boxId])).rows.length > 0;
-  if (wave.full && !alreadyBoxed) await expectRefusal(st, 'scan du sac non conforme', () => attach({ bagReferenceScan: `${wave.bagRef}-FAUX` }), { code: 'HUB_BOX_BAG_SCAN_MISMATCH' });
-  const first = await attach(); const replay = await attach();
-  if (!replay.already_linked) throw new Error('ATTACH_REPLAY_NOT_IDEMPOTENT');
-  const { rows: [n] } = await db.query('SELECT count(*)::int AS n FROM hub_box_bags WHERE box_unit_id=$1', [boxId]);
-  if (n.n !== 1) throw new Error(`BOX_BAG_ROWS:${n.n}`);
   if (['RECEIVED', ...QC].includes(await unitState(db, boxId))) {
     const sealed = await svc.hubOps.transitionOperatorUnitCommand({ unit_id: boxId, to_state: 'PACKED', location_ref: 'HUB-DXB-PACK' }, uid);
     if (sealed.status !== 200) throw new Error(`BOX_PACK:${sealed.status}:${JSON.stringify(sealed.body).slice(0, 120)}`);
   }
   const { rows: [pi] } = await db.query('SELECT sum(qty_packed)::int AS packed,sum(qty_shipped)::int AS shipped,sum(quantity)::int AS quantity FROM parcel_items WHERE parcel_id=$1', [parcel.id]);
-  const { rows: [boxQ] } = await db.query('SELECT count(*)::int AS lines,sum(quantity)::int AS qty FROM hub_box_effective_placements WHERE box_unit_id=$1', [boxId]);
+  const { rows: [boxQ] } = await db.query('SELECT count(*)::int AS lines,COALESCE(sum(quantity),0)::int AS qty FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL', [boxId]);
   const expectedQty = wave.plan.reduce((x, [, q]) => x + q, 0);
   if (boxQ.qty !== expectedQty) throw new Error(`BOX_CONTENT_QTY:${boxQ.qty}`);
-  st.idempotency.push({ what: `attachBagToBox ${wave.key} rejoué`, bag_rows_in_box: n.n, already_linked: replay.already_linked });
-  return { parcel, boxId, pi, boxQ, first, replay };
+  return { parcel, boxId, pi, boxQ };
 }
 
-// ─── Étape 9 : identification, scans, sacs clients ───────────────────────────
+// ─── Étape 9 : étiquettes article et dépôt scanné en KOMBOX ──────────────────
 async function step9(ctx, st) {
-  const { db, manifest, svc } = ctx; const wave = waveOf(ctx, 'W1');
-  st.writers.push('hub-operations.transitionOperatorUnitCommand', 'hub-operations.createOperatorUnitCommand (HANDLING_UNIT / KOM-SAC)', 'hub-operations.moveAllocationCommand (REPACK, preuve SCAN)');
+  const { db, manifest } = ctx; const wave = waveOf(ctx, 'W1');
+  st.writers.push('hub-operations.createOperatorUnitCommand (KOMBOX)', 'hub-opaque-labels.issueArticleLabels', 'hub-operations.moveAllocationCommand (REPACK, preuve SCAN)');
   st.actors = { hub_agent: manifest.users.hub_agent.id };
-  const bag = await bagWave(ctx, st, wave, { A: ctx.units.inA, B: ctx.units.inB });
-  await expectRefusal(st, 'changer le propriétaire du sac', () => db.query('UPDATE hub_physical_units SET order_id=$1 WHERE id=$2', [ctx.orders['KOM-102'].id, bag.bagId]), { code: 'HUB_ORDER_BAG_OWNER_IMMUTABLE' });
+  const filled = await fillWave(ctx, st, wave, { A: ctx.units.inA, B: ctx.units.inB });
   const { rows: [hubLocal] } = await db.query(
     `SELECT (SELECT count(*) FROM hub_purchase_allocations WHERE order_id=$1)::int AS allocations,
             (SELECT count(*) FROM hub_physical_units WHERE order_id=$1)::int AS units,
             (SELECT count(*) FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1)::int AS purchase_lines`, [ctx.orders.LOCAL.id]);
   if (hubLocal.allocations + hubLocal.units + hubLocal.purchase_lines !== 0) throw new Error('LOCAL_HAS_HUB_ROWS');
-  st.ids = { bag_KOM101: bag.bagId, inbound_unit_A: ctx.units.inA, inbound_unit_B: ctx.units.inB };
-  st.quantities = { bag_KOM101: { A: 2, B: 1, scans_by_item: bag.placed } };
-  st.statuses = { bag_KOM101: await unitState(db, bag.bagId), inbound_units: 'épuisées après REPACK (SUPERSEDED)' };
-  st.evidence.push({ barcodes_confirmed_per_sku: true, bag_plan_items: 2, local_hub_rows: hubLocal, kom102_bag: 'aucun sac à ce stade : rien de reçu pour KOM-102 (reliquat traité à l’étape 13)' });
+  st.ids = { KOM_BOX: filled.boxId, inbound_unit_A: ctx.units.inA, inbound_unit_B: ctx.units.inB };
+  st.quantities = { KOM_BOX: { A: 2, B: 1, scans_by_item: filled.placed } };
+  st.statuses = { KOM_BOX: await unitState(db, filled.boxId), inbound_units: 'épuisées après REPACK (SUPERSEDED)' };
+  st.evidence.push({ barcodes_confirmed_per_sku: true, article_labels_scanned: filled.expectedQty, local_hub_rows: hubLocal, kom102_box: 'aucune KOMBOX à ce stade : rien de reçu pour KOM-102 (reliquat traité à l’étape 13)' });
 }
 
-// ─── Étape 10 : emballage et rattachement KOM-BOX ────────────────────────────
+// ─── Étape 10 : colis client et fermeture de la KOMBOX ───────────────────────
 async function step10(ctx, st) {
   const { db, manifest } = ctx; const wave = waveOf(ctx, 'W1');
-  st.writers.push('auto-parcel.distributeOrder', 'hub-operations.createOperatorUnitCommand (KOM-BOX)', 'hub-bag-box-service.attachBagToBox', 'hub-operations.transitionOperatorUnitCommand (PACKED)');
+  st.writers.push('auto-parcel.distributeOrder', 'hub-operations.transitionOperatorUnitCommand (PACKED)');
   st.actors = { hub_agent: manifest.users.hub_agent.id };
   const o102 = await loadOrder(db, ctx.orders['KOM-102'].reference);
   const { rows: [p102] } = await db.query('SELECT count(*)::int AS n FROM parcels WHERE order_id=$1', [o102.id]);
@@ -902,11 +906,10 @@ async function step10(ctx, st) {
   const gateOk = pre102.parcels === 0 ? o102.status === 'ordered' : true; // avant reliquat : ni colis ni préparation
   if (!gateOk) throw new Error(`KOM102_ADVANCED_WITH_REMAINDER:${o102.status}`);
   const packed = await packWave(ctx, st, wave);
-  st.ids = { KOM_BOX: packed.boxId, bag: wave.bagId, parcel_KOM101: packed.parcel.id, parcel_reference: packed.parcel.reference };
-  st.quantities = { parcel_KOM101: packed.pi, box_effective_content: packed.boxQ };
+  st.ids = { KOM_BOX: packed.boxId, parcel_KOM101: packed.parcel.id, parcel_reference: packed.parcel.reference };
+  st.quantities = { parcel_KOM101: packed.pi, box_content: packed.boxQ };
   st.statuses = { KOM_BOX: await unitState(db, packed.boxId), parcel_KOM101: packed.parcel.status };
-  st.evidence.push({ attach_first_already_linked: packed.first.already_linked, attach_replay_already_linked: packed.replay.already_linked,
-    kom102_gate: `KOM-102 reste ${pre102.status_before_reliquat} (reliquat non reçu) : ${pre102.parcels} colis, aucune préparation` });
+  st.evidence.push({ kom102_gate: `KOM-102 reste ${pre102.status_before_reliquat} (reliquat non reçu) : ${pre102.parcels} colis, aucune préparation` });
 }
 
 // ─── Étape 11 : expédition et remise au transitaire ──────────────────────────
@@ -928,15 +931,19 @@ async function shipWave(ctx, st, wave) {
   ship = await shipmentRow(db, wave.shipRef);
   if (stageIdx(svc, ship.stage) < stageIdx(svc, 'handed_over')) {
     if (wave.full) await expectRefusal(st, 'remise avant expédition du carton (DISPATCHED)', () => svc.journey.transition(ctx.market, hub, wave.shipRef, { to_stage: 'handed_over', proof_ref: 'REMISE-PREMATUREE', forwarder_name: 'Transitaire E2E', transport_mode: 'sea' }), { code: 'JOURNEY_HUB_UNITS_NOT_DISPATCHED' });
-    await advanceUnit(ctx.db, svc, wave.boxId, ['DISPATCHED'], manifest.users.hub_agent.id, 'HUB-DXB-OUT');
     if ((await unitState(db, wave.boxId)) !== 'DISPATCHED') {
-      const d = await svc.hubOps.transitionOperatorUnitCommand({ unit_id: wave.boxId, to_state: 'DISPATCHED', location_ref: 'HUB-DXB-OUT' }, manifest.users.hub_agent.id);
+      const label = wave.boxLabel || (await db.query("SELECT qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'", [wave.boxId])).rows[0];
+      const d = await svc.hubOps.transitionOperatorUnitCommand({ unit_id: wave.boxId, to_state: 'DISPATCHED', location_ref: 'HUB-DXB-OUT',
+        details: { box_qr_scan: label.qr_value, label_applied_confirmed: true } }, manifest.users.hub_agent.id);
       if (d.status !== 200) throw new Error(`BOX_DISPATCH:${d.status}:${JSON.stringify(d.body).slice(0, 120)}`);
     }
+    if (wave.full) await expectRefusal(st, 'remise sans scan de la KOMBOX', () => svc.journey.transition(ctx.market, hub, wave.shipRef, { to_stage: 'handed_over', proof_ref: 'SANS-SCAN', forwarder_name: 'Transitaire E2E', transport_mode: 'sea' }), { code: 'CUSTODY_MANIFEST_INCOMPLETE' });
+    await custodyScan(ctx, wave, 'HUB_HANDOVER', hub);
     await svc.journey.transition(ctx.market, hub, wave.shipRef, { to_stage: 'handed_over', proof_ref: `SIM-REMISE-${run}-${wave.key}`, forwarder_name: 'Transitaire E2E-HUB-V1', transport_mode: 'sea' });
   }
   if (wave.full) await expectRefusal(st, 'remise rejouée / étape hors ordre', () => svc.journey.transition(ctx.market, hub, wave.shipRef, { to_stage: 'handed_over', proof_ref: 'REJEU' }), { code: 'JOURNEY_STAGE_ORDER', status: 409 });
   await expectRefusal(st, `réception transitaire par un agent Hub (${wave.key})`, () => svc.journey.transition(ctx.market, hub, wave.shipRef, { to_stage: 'forwarder_received', proof_ref: 'X' }), { code: 'JOURNEY_ROLE_FORBIDDEN', status: 403 });
+  if (stageIdx(svc, (await shipmentRow(db, wave.shipRef)).stage) < stageIdx(svc, 'forwarder_received')) await custodyScan(ctx, wave, 'CARRIER_ACCEPTED', fwd);
   await advanceShipment(ctx, st, wave, 'forwarder_received', fwd, { proof_ref: `SIM-RECEPTION-TRANSITAIRE-${run}-${wave.key}` });
   const { rows: units } = await db.query('SELECT u.id,u.state FROM international_shipment_hub_units h JOIN hub_physical_units u ON u.id=h.physical_unit_id WHERE h.shipment_id=$1', [(await shipmentRow(db, wave.shipRef)).id]);
   const { rows: [pc] } = await db.query('SELECT status::text AS status FROM parcels WHERE id=$1', [wave.parcel.id]);
@@ -961,8 +968,9 @@ async function step11(ctx, st) {
 async function transportWave(ctx, st, wave) {
   const { db, run, manifest, svc } = ctx; const adm = actorOf(manifest.users.admin); const fwd = actorOf(manifest.users.forwarder); const hub = actorOf(manifest.users.hub_agent);
   let row = await shipmentRow(db, wave.shipRef);
-  if (!row.tracking_reference) await svc.journey.updateTracking(ctx.market, fwd, wave.shipRef, { proof_ref: `SIM-SUIVI-${run}-${wave.key}`, tracking_reference: `SIM-TRK-${run}-${wave.key}` });
-  await advanceShipment(ctx, st, wave, 'in_transit', fwd, { proof_ref: `SIM-DEPART-${run}-${wave.key}` });
+  if (!row.tracking_reference) await svc.journey.updateTracking(ctx.market, fwd, wave.shipRef, { proof_ref: `SIM-SUIVI-${run}-${wave.key}`, tracking_reference: `SIM-TRK-${run}-${wave.key}`, container_reference: `SIM-CONT-${run}-${wave.key}` });
+  if (stageIdx(svc, (await shipmentRow(db, wave.shipRef)).stage) < stageIdx(svc, 'in_transit')) await custodyScan(ctx, wave, 'CARRIER_LOADED', fwd);
+  await advanceShipment(ctx, st, wave, 'in_transit', fwd, { proof_ref: `SIM-DEPART-${run}-${wave.key}`, container_sealed: true });
   await advanceShipment(ctx, st, wave, 'arrived', fwd, { proof_ref: `SIM-ARRIVEE-${run}-${wave.key}` });
   row = await shipmentRow(db, wave.shipRef);
   if (!row.customs_shipment_id) {
@@ -1040,16 +1048,16 @@ async function step13(ctx, st) {
   if (rec.status !== 201 && rec.status !== 200) throw new Error(`RELIQUAT_RECEIVE:${rec.status}:${JSON.stringify(rec.body).slice(0, 140)}`);
   const inA2 = (await db.query('SELECT id FROM hub_physical_units WHERE reference=$1', [refA2])).rows[0].id;
   const poA = await poHeader(db, ctx.po.A);
-  const bag2 = await bagWave(ctx, st, w2, { A: inA2 });
+  await fillWave(ctx, st, w2, { A: inA2 });
   const packed2 = await packWave(ctx, st, w2);
   const ship2 = await shipWave(ctx, st, w2);
   const relay2 = await relayWave(ctx, st, w2);
   const p2 = await pickupWave(ctx, st, w2);
-  st.ids = { reliquat_inbound_unit: inA2, reliquat_bag: bag2.bagId, reliquat_box: packed2.boxId, reliquat_shipment: w2.shipRef, parcel_KOM101: w1.parcel.id, parcel_KOM102: w2.parcel.id };
+  st.ids = { reliquat_inbound_unit: inA2, reliquat_box: packed2.boxId, reliquat_shipment: w2.shipRef, parcel_KOM101: w1.parcel.id, parcel_KOM102: w2.parcel.id };
   st.statuses = { PO_A: poA.status, KOM_101: p1.order_status, KOM_102: p2.order_status, reliquat_shipment: relay2.stage };
   st.quantities = { KOM_101: p1.parcel_items, KOM_102: p2.parcel_items, PO_A: { ordered: 3, received: 3 } };
   st.evidence.push({ wave: 'KOM-102 reliquat livré', ship_events: ship2.events.length, relay_receipts: relay2.receipts.length, after_pickup: p2 });
-  st.notes.push('Reliquat traité par LIVRAISON (réception tardive 1/1 puis même circuit sac → KOM-BOX → expédition → relais → retrait). Le remboursement fictif n’est pas utilisé : un paiement fictif sans débit ne peut pas être remboursé sans créer de la monnaie interne (wallet) qui n’a jamais été encaissée.');
+  st.notes.push('Reliquat traité par LIVRAISON (réception tardive 1/1 puis même circuit étiquette → KOMBOX → expédition → relais → retrait). Le remboursement fictif n’est pas utilisé : un paiement fictif sans débit ne peut pas être remboursé sans créer de la monnaie interne (wallet) qui n’a jamais été encaissée.');
   ctx.localResult = await localCircuit(ctx, st);
 }
 
@@ -1175,7 +1183,7 @@ const LIMITS = Object.freeze([
   'Reliquat KOM-102 traité par LIVRAISON tardive ; le remboursement fictif est volontairement non exécuté (un paiement fictif sans débit ne peut être remboursé sans créer de la monnaie interne jamais encaissée).',
   "Création du colis client : répartiteur canonique auto-parcel.distributeOrder (aucun rôle Hub dédié n'existe pour cette action).",
   'Nettoyage : la suppression de la fixture est INTERDITE (tables append-only) ; stratégie = conservation du préfixe E2E-HUB-V1-<RUN8>, jamais de suppression forcée ; cleanup_certified=false.',
-  'Correctifs de services découverts par le runner (commit isolé) : projection colis↔KOM-BOX des sacs (relay-parcel-item-reconciliation, parcel-shipment-handover), référence colis (auto-parcel), suppression des messages WhatsApp pour une commande en simulation_scope (notifications), consommation du stock local au paiement fictif.',
+  'Correctifs de services découverts par le runner (commit isolé) : projection colis↔KOMBOX (relay-parcel-item-reconciliation, parcel-shipment-handover), référence colis (auto-parcel), suppression des messages WhatsApp pour une commande en simulation_scope (notifications), consommation du stock local au paiement fictif.',
 ]);
 const orderRefs = (run) => SUFFIXES.map((s) => orderRef(run, s));
 const manifestForReport = (m) => ({
