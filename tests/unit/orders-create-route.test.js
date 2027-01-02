@@ -44,6 +44,9 @@ function makeClient(responses, { supplierPlatform = 'cj' } = {}) {
       return Promise.resolve({ rows: [{ lifecycle_status: 'ACTIVE', code: 'KM', currency: 'KMF', minor_unit: 0 }] });
     }
     // La garde reste réelle ; ces fixtures historiques représentent des imports API.
+    if (/SELECT ps\.\*, s\.name AS supplier_name/i.test(String(sql))) {
+      return Promise.resolve({ rows: [{ supplier_id: 'supplier-real' }] });
+    }
     if (/SELECT p\.id AS product_id,p\.procurement_supplier_id/i.test(String(sql))) {
       const [productId, skuId] = args[0];
       return Promise.resolve({ rows: [{ product_id: productId, sku_id: skuId, assigned_platform: supplierPlatform }] });

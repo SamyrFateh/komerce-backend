@@ -54,3 +54,21 @@ describe('qualification checkout — garde réelle', () => {
     expect(ctx.readContinuity).not.toHaveBeenCalled();
   });
 });
+
+describe('pas de vente importée sans vrai fournisseur (#5427)', () => {
+  const { checkQualifiedCheckout } = require('../../services/checkout-qualified-supplier-guard');
+  const item = { product_id: 'p1', quantity: 1, _fulfillment_source: 'IMPORT' };
+  const run = (resolved, offer = false, line = item) => checkQualifiedCheckout({
+    client: { query: jest.fn(async sql => ({ rows: /supplier_local_offers/.test(sql) ? (offer ? [{}] : []) : [{ product_id: 'p1', procurement_supplier_id: null }] })) },
+    items: [line], resolve: async () => resolved,
+  });
+  const ok = { status: 'RESOLVED', mapping: { supplier_id: 's1' } };
+  test('source réelle acceptée', async () => expect((await run(ok)).ok).toBe(true));
+  test.each([
+    { status: 'UNRESOLVED', mapping: null },
+    { status: 'AMBIGUOUS', mapping: null },
+    { status: 'RESOLVED', mapping: { supplier_id: 'hub', system_key: 'central_hub' } },
+  ])('refus %o', async resolved => expect((await run(resolved)).body.reason).toBe('SUPPLIER_SOURCE_REQUIRED'));
+  test('offre locale approuvée conservée', async () => expect((await run({ status: 'UNRESOLVED' }, true)).ok).toBe(true));
+  test('stock local sans fournisseur conservé', async () => expect((await run({ status: 'UNRESOLVED' }, false, { ...item, _fulfillment_source: 'LOCAL_STOCK' })).ok).toBe(true));
+});

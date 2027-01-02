@@ -19,17 +19,10 @@
 'use strict';
 
 // Lecture seule : transaction READ ONLY, SELECT uniquement. Ne jamais exécuter contre Railway sans décision explicite.
-const { hasEligibleSourceSql, eligibleSourceFromWhereSql } = require('../../services/supplier-source-resolution');
+const { hasEligibleSourceSql, realSupplierSql: realSourceSql } = require('../../services/supplier-source-resolution');
 const { countedLocalQuantitySql } = require('../../services/catalog-public-view');
 
 const PROVIDER_SQL = "k.supplier_order_identity->>'provider'";
-
-// Règle en préparation (#5427) : pour l'import, seul un vrai fournisseur compte ; le central Hub n'en est pas un.
-const realSourceSql = (productSql, providerSql, assignedSql) => `(
-  EXISTS (SELECT 1 ${eligibleSourceFromWhereSql({ productSql, providerSql })} AND s.system_key IS DISTINCT FROM 'central_hub')
-  OR EXISTS (SELECT 1 FROM suppliers a WHERE a.id = ${assignedSql} AND a.is_active = TRUE AND a.deleted_at IS NULL
-              AND a.owner_scope IS NULL AND a.system_key IS DISTINCT FROM 'central_hub'
-              AND ((${providerSql}) IS NULL OR lower(a.platform) = lower(${providerSql}))))`;
 
 async function runAudit(executor) {
   // Pool pg (connect) ou wrapper db.js (getClient) : une connexion dédiée pour que BEGIN READ ONLY couvre toutes les requêtes.

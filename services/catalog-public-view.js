@@ -18,7 +18,7 @@
 
 'use strict';
 
-const { skuSourceResolvedSql } = require('./supplier-source-resolution');
+const { skuSourceResolvedSql, realSupplierSql } = require('./supplier-source-resolution');
 const { centralHubOnOrderSql } = require('./central-hub-on-order');
 const { localVisualReplaySql } = require('./catalog-media-visual-fr-proof');
 
@@ -163,11 +163,19 @@ function countedLocalQuantitySql(skuAlias, marketCodeSql = null) {
            WHERE ls.product_id = ${s}.product_id AND ls.commercial_exposure = 'ENABLED'${marketCodeSql ? ` AND lsm.code = ${marketCodeSql}` : ''}), 0)`;
 }
 
+/** Import : un vrai fournisseur (ou une offre locale approuvée) est exigé ; le stock local compté s'en passe. */
+function importSupplierSql(skuAlias, productAlias) {
+  const s = assertSqlAlias(skuAlias), p = assertSqlAlias(productAlias);
+  return `(${realSupplierSql(`${s}.product_id`, `${s}.supplier_order_identity->>'provider'`, `${p}.procurement_supplier_id`)}
+    OR EXISTS (SELECT 1 FROM supplier_local_offers o JOIN suppliers ls ON ls.id = o.supplier_id
+                WHERE o.sku_id = ${s}.id AND o.status = 'APPROVED' AND ls.is_active = TRUE AND ls.deleted_at IS NULL))`;
+}
+
 function sellableSkuSql(skuAlias, productAlias, marketCodeSql = null) {
   const s = assertSqlAlias(skuAlias);
   return `(
     ${s}.is_active = TRUE
-    AND (((${s}.stock > 0 OR ${countedLocalQuantitySql(s, marketCodeSql)} > 0) AND ${supplierOrderIdentitySql(s)})
+    AND ((((${s}.stock > 0 AND ${importSupplierSql(s, productAlias)}) OR ${countedLocalQuantitySql(s, marketCodeSql)} > 0) AND ${supplierOrderIdentitySql(s)})
       OR ${centralHubOnOrderSql(productAlias, s)})
     AND (${s}.price_kmf IS NULL OR ${s}.price_kmf > 0)
   )`;
@@ -205,12 +213,15 @@ function sellableCatalogUnitSql(alias = 'p', marketCodeSql = null) {
            AND NOT (
              (unsafe_sku.price_kmf IS NULL OR unsafe_sku.price_kmf > 0)
              AND ${supplierOrderIdentitySql('unsafe_sku')}
+             AND (${importSupplierSql('unsafe_sku', a)} OR ${countedLocalQuantitySql('unsafe_sku', marketCodeSql)} > 0)
            )
       )
     )
     OR
     (
       COALESCE(${a}.inventory_model, 'LEGACY_VARIANTS') <> 'SKU'
+      AND (${realSupplierSql(`${a}.id`, 'NULL::text', `${a}.procurement_supplier_id`)}
+        OR EXISTS (SELECT 1 FROM local_stock held WHERE held.product_id = ${a}.id AND held.commercial_exposure = 'ENABLED'))
       AND (
         (
           COALESCE(${a}.has_variants, FALSE) = FALSE
