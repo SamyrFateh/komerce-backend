@@ -18,7 +18,7 @@ suite('visa Créateur — base réelle', () => {
     db = require('../../db'); service = require('../../services/creator-qualification-service');
     process.env.CREATOR_PROFILE_ENABLED = 'true';
     const tag = randomUUID().slice(0, 8); ref = `VISA-${tag}`; draft = randomUUID();
-    market = (await one("INSERT INTO markets (code, name, currency) VALUES ($1, 'Visa', 'KMF') RETURNING id", [`Z${tag}`])).id;
+    market = (await one("INSERT INTO markets (code, name, currency, lifecycle_status, is_active) VALUES ($1, 'Visa', 'KMF', 'ACTIVE', TRUE) RETURNING id", [`Z${tag}`])).id;
     global.__visaMarket = market;
     const user = async name => (await one('INSERT INTO users (full_name) VALUES ($1) RETURNING id', [name])).id;
     creator = await user('Créatrice visa'); lead = await user('Responsable visa'); actor = { actorUserId: lead, marketCode: 'ZZ' };
