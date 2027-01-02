@@ -4,9 +4,8 @@
  * @test-runner jest
  * @test-requires postgres
  * @integration hub-v1-certification-runner-postgres.test.js
- * @brief Archive Hub V1 13-step runner: with customer-bag writers retired,
- * this runner MUST fail closed, never fabricate 13/13 or a staging GO.
- * New direct-COMBOX certification belongs to the canonical G6 journeys.
+ * @brief Runner Hub V1 13 étapes sur le parcours actuel : étiquette article, dépôt scanné en
+ * KOMBOX, scans de départ, réception relais, retrait. Jamais de GO staging sur base éphémère.
  */
 const fs = require('fs');
 const os = require('os');
@@ -16,7 +15,7 @@ const runner = require('../../scripts/recette/hub-v1-certification-runner');
 jest.setTimeout(240000);
 const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
 
-describeDb('Hub V1 historique — retraite des sacs sans faux certificat (PG réel)', () => {
+describeDb('Hub V1 — 13 étapes avec les KOMBOX (PG réel)', () => {
   let first;
   let run;
   beforeAll(async () => {
@@ -25,15 +24,12 @@ describeDb('Hub V1 historique — retraite des sacs sans faux certificat (PG ré
   });
   afterAll(async()=>{ await db.pool.end().catch(()=>{}); });
 
-  test('runner historique échoue explicitement après retraite des sacs, jamais 13/13',()=>{
-    expect(first.verdict).toBe('FAIL_OR_BLOCKED');
+  test('les 13 étapes passent jusqu’au retrait client, sans GO staging',()=>{
+    expect(first.steps.map(s=>[s.status,s.error||null])).toEqual(Array(13).fill(['PASS',null]));
+    expect(first.verdict).toBe('PASS_EPHEMERAL_13_STEPS');
     expect(first.verdict_staging).toBe('HOLD_NO_STAGING_WRITES');
     expect(first.staging_go).toBe(false);
-    expect(first.checks.all_13_steps_pass).toBe(false);
-    expect(first.steps).toHaveLength(13);
-    expect(first.steps.some(s=>s.status==='FAIL'||s.status==='BLOCKED')).toBe(true);
-    expect(first.steps.some(s=>s.status==='SKIPPED')).toBe(true);
-    expect(first.steps.map(s=>s.status)).not.toEqual(Array(13).fill('PASS'));
+    expect(first.checks.local_circuit_isolated).toBe(true);
   });
 
   test('l identité des commandes historiques demeure inchangée et consultable',()=>{
@@ -57,15 +53,15 @@ describeDb('Hub V1 historique — retraite des sacs sans faux certificat (PG ré
     expect(rows[0].n).toBe(0);
   });
 
-  test('reporting historique conserve le vrai FAIL sans retoucher la source',()=>{
-    const out=fs.mkdtempSync(path.join(os.tmpdir(),'komerce-v1-retired-'));
+  test('le rapport restitue le verdict obtenu, sans le transformer en verdict staging',()=>{
+    const out=fs.mkdtempSync(path.join(os.tmpdir(),'komerce-v1-'));
     try {
       const report=runner.writeReports(first,out);
       const json=JSON.parse(fs.readFileSync(report.json,'utf8'));
       const markdown=fs.readFileSync(report.markdown,'utf8');
-      expect(json.verdict).toBe('FAIL_OR_BLOCKED');
-      expect(markdown).toContain('FAIL_OR_BLOCKED');
-      expect(markdown).not.toContain('**PASS_EPHEMERAL_13_STEPS**');
+      expect(json.verdict).toBe('PASS_EPHEMERAL_13_STEPS');
+      expect(markdown).toContain('PASS_EPHEMERAL_13_STEPS');
+      expect(markdown).not.toContain('PASS_STAGING_TRANSACTION_13_STEPS');
     } finally { fs.rmSync(out,{recursive:true,force:true}); }
   });
 });

@@ -4,7 +4,7 @@
  * @test-runner jest
  * @test-requires postgres
  * @integration hub-v1-runner-market-stop-postgres.test.js
- * @brief Runner V1 historique : --market CM/YT reste isolé et refuse le faux 13/13 après retraite des sacs.
+ * @brief Runner Hub V1 : --market CM/YT reste isolé ; --stop-after ne prononce jamais 13/13.
  */
 const db = require('../../db');
 const runner = require('../../scripts/recette/hub-v1-certification-runner');
@@ -34,14 +34,13 @@ describeDb('runner Hub V1 — marché et arrêt à l’étape N', () => {
     expect(rows[0].n).toBe(0); // aucune préparation PO : réservée à l'UI
   });
 
-  test.each(['CM', 'YT'])('--market=%s : marché correctement cloisonné, 13/13 impossible avec sacs retirés', async (code) => {
+  test.each(['CM', 'YT'])('--market=%s : marché correctement cloisonné, 13 étapes jouées', async (code) => {
     const run = runner.newRun8();
     const report = await runner.runCertification({ db, run, argv: argv(`--market=${code}`) });
     expect(report.market).toBe(code);
-    expect(report.verdict).toBe('FAIL_OR_BLOCKED');
+    expect(report.steps.map((s) => [s.status, s.error || null])).toEqual(Array(13).fill(['PASS', null]));
+    expect(report.verdict).toBe('PASS_EPHEMERAL_13_STEPS');
     expect(report.staging_go).toBe(false);
-    expect(report.checks.all_13_steps_pass).toBe(false);
-    expect(report.steps.some(step=>step.status==='FAIL'||step.status==='BLOCKED')).toBe(true);
     const { rows } = await db.query("SELECT DISTINCT o.market_id, m.code FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.reference LIKE $1", [`E2E-HUB-V1-${run}-%`]);
     expect(rows.map((r) => r.code)).toEqual([code]);
   });

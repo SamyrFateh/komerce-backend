@@ -44,8 +44,8 @@
 
 **Responsable : Claude.** PR #6087 **fusionnée** (`82219815`) : un article importé sans vrai fournisseur n'est plus affiché, commandé ni payé en boutique (stock local et offres locales approuvées conservés). Limites et résultats sur #5427.
 PR #6092 **fusionnée** : le Kanban suit directement les onglets.
-PR #6093 **fusionnée** (certification Hub V1, étape 4). **En cours : `claude/hub-kanban-avant-onglets`** — demande du propriétaire : Kanban au-dessus des onglets, toujours visible ; la liste de l'onglet suit.
-**Certification Hub V1 :** l'étape 4 attendait à tort le refus de l'admin sur le site de recette (décision du 31/12 : il y tient tous les postes) — corrigé, étapes 1 à 8 au vert. **Ouvert :** l'étape 9 utilise les sacs clients retirés ; les étapes 9 à 13 restent à réécrire sur les KOMBOX.
+PR #6093 **fusionnée** (certification Hub V1, étape 4). PR #6096 **fusionnée** : Kanban au-dessus des onglets, toujours visible ; la liste de l'onglet suit.
+**Certification Hub V1 :** l'étape 4 attendait à tort le refus de l'admin sur le site de recette (décision du 31/12 : il y tient tous les postes) — corrigé. **02/01 (Claude, branche `claude/recette-kombox`) :** étapes 9 à 13 réécrites sur les KOMBOX (étiquette article, scans de départ) ; 13/13 sur base locale, pas encore rejoué sur staging. Images « achats » de la recette guidée refaites sur l'écran Hub actuel ; textes inchangés.
 
 ## Hub : compteurs cohérents et incident sans fournisseur — 02/01/2027 (Claude)
 
