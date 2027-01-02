@@ -414,17 +414,23 @@ body.cart-open .k-hero { pointer-events: none; }
   .k-secondary-page-panel { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 }
 .k-secondary-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 10px 0 2px; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; }
-.k-secondary-back span { font-size: 22px; line-height: 1; margin-top: -3px; }
+.k-secondary-back span { display: inline-flex; }
 .k-secondary-back:hover { color: var(--text); }
 .k-secondary-back b { font-weight: inherit; }
 .k-secondary-title { display: none; }
 @media (max-width: 899px) {
-  #k-secondary-home:not([hidden]) { display: flex; align-items: center; gap: 2px; padding-block: 0; }
+  /* Une seule barre : retour et titre prennent la place du logo, le panier reste. */
+  #k-secondary-home:not([hidden]) { display: flex; align-items: center; gap: 4px; position: fixed; top: 0; left: 0; right: 64px; height: 44px; padding: 0 0 0 4px; z-index: 101; }
   .k-secondary-back { width: 44px; margin: 0; padding: 0; justify-content: center; }
   .k-secondary-back b { display: none; }
-  .k-secondary-back span { font-size: 28px; }
+  .k-secondary-back span { width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 50%; background: var(--sand-dark); color: var(--green-dark-text); }
+  .k-secondary-back:active span { background: var(--green-dark-text); color: var(--white); }
   .k-secondary-title { display: block; margin: 0; font-size: 19px; font-weight: 700; color: var(--text); }
-  .k-fav-view, .k-track-view { padding-top: 4px; }
+  .k-fav-view, .k-track-view { padding-top: 12px; }
+  /* Favoris : photo carrée qui remplit la carte, grille alignée sur le texte. */
+  .k-fav-content #k-fav-grid { padding-inline: 0; }
+  .k-fav-content #k-fav-grid .k-card-img-wrap { aspect-ratio: 1; max-height: none; border-radius: 14px; overflow: hidden; }
+  .k-fav-content #k-fav-grid .k-card-img { height: 100%; border-radius: 14px; }
   .k-secondary-page-head h2, .k-secondary-page-eyebrow, .k-kmc-header { display: none; }
 }
 .k-track-orders-panel h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; }

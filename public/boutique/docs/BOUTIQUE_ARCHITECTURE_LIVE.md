@@ -15,7 +15,7 @@
 | Fichier | Lignes | Bundle(s) |
 |---|---:|---|
 | `boutique-desktop.css` | 1328 | desktop.css |
-| `cart.css` | 2485 | components.css |
+| `cart.css` | 2491 | components.css |
 | `categories.css` | 989 | components.css |
 | `category-cutout-navigation.css` | 406 | components.css |
 | `category-cutout-navigation-desktop.css` | 583 | desktop.css |
@@ -29,8 +29,8 @@
 | `hero-ultra-mobile.css` | 122 | base.css |
 | `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
-| `komerce.css` | 395 | components.css |
-| `layout.css` | 1275 | base.css |
+| `komerce.css` | 396 | components.css |
+| `layout.css` | 1281 | base.css |
 | `mobile-cart-convergence.css` | 109 | components.css |
 | `mobile-catalog-convergence.css` | 81 | components.css |
 | `mobile-money.css` | 97 | components.css |
@@ -70,10 +70,10 @@
 Cascade réelle des bundles livrés :
 
 ```
- 1. /boutique/css/dist/base.css?v=309
+ 1. /boutique/css/dist/base.css?v=311
  2. /boutique/css/dist/critical-home.css?v=21
- 3. /boutique/css/dist/components.css?v=778
- 4. /boutique/css/dist/components.css?v=778
+ 3. /boutique/css/dist/components.css?v=781
+ 4. /boutique/css/dist/components.css?v=781
  5. /boutique/css/dist/desktop.css?v=172
 ```
 
