@@ -201,7 +201,7 @@ describe('fetchProducts', () => {
       items: [{ product_name: 'Chaise' }],
     });
     expect(result.invalid).toHaveLength(1);
-    expect(result.invalid[0].errors).toContain('currency doit être AED, EUR, USD ou KMF');
+    expect(result.invalid[0].errors).toContain('currency doit être AED, EUR, USD, KMF ou XAF');
   });
 
   it('currency invalide → item classe invalid', () => {
@@ -211,7 +211,7 @@ describe('fetchProducts', () => {
     });
     // currency est normalisee en majuscule par normalizeFormItem mais reste hors de l'enum -> invalid
     expect(result.invalid).toHaveLength(1);
-    expect(result.invalid[0].errors).toContain('currency doit être AED, EUR, USD ou KMF');
+    expect(result.invalid[0].errors).toContain('currency doit être AED, EUR, USD, KMF ou XAF');
   });
 
   it('purchase_price negatif → item classe invalid', () => {

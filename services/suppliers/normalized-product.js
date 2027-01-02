@@ -52,7 +52,7 @@ const validators = Object.freeze({
 const FIELD_MESSAGES = {
   product_name:  { required: 'product_name requis', minLength: 'product_name requis' },
   supplier_name: { required: 'supplier_name requis' },
-  currency:      { required: 'currency requise', enum: 'currency doit être AED, EUR, USD ou KMF' },
+  currency:      { required: 'currency requise', enum: 'currency doit être AED, EUR, USD, KMF ou XAF' },
   purchase_price: {
     type: 'purchase_price doit être un nombre positif',
     exclusiveMinimum: 'purchase_price doit être un nombre positif',

@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 945
-- Files with full headers: 852
+- Scanned code files: 946
+- Files with full headers: 853
 - Files with lite headers: 93
-- Files with any headers: 945
+- Files with any headers: 946
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2673
-- Edges: 12999
+- Graph nodes: 2676
+- Edges: 13018
 - DB tables: 308
-- Doctrines: 966
+- Doctrines: 968
 - Impact areas: 221
 - Unresolved code edges: 0
 - Tables multi-écrivains directs (>=2): 117
@@ -70,7 +70,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - shared: 1
 - shared-cart: 25
 - shared-cart-modal: 8
-- sourcing: 46
+- sourcing: 47
 - supplier-connectivity: 4
 - tracking: 1
 - unsold-resolution: 1
@@ -98,7 +98,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 150
 - route-manifest: 1
 - schema: 1
-- service: 589
+- service: 590
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -171,6 +171,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/catalog-stock-sync-application.js — catalog-stock-sync-application (catalog, critical, full)
 - services/catalog-stock-sync-decision.js — catalog-stock-sync-decision (catalog, critical, full)
 - services/client-request-order-service.js — client-request-order-service (market-delegation, critical, full)
+- services/client-request-supplier-service.js — client-request-supplier-service (sourcing, critical, full)
 - services/confirm-pickup-cash-payment.js — payment-confirm-pickup-cash-payment (payment, critical, full)
 - services/dispute-mutation-service.js — orders-dispute-mutation-boundary (orders, critical, full)
 - services/financial-journal-projectors.js — financial-journal-projectors (finance, critical, full)
@@ -1164,6 +1165,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - finance_config: 5 écrivains directs — bootstrap/startup-migrations.js, routes/admin-costing.js, routes/admin-finance-config.js, services/economic-config.js, services/economic-engine-queries.js
 - invoices: 5 écrivains directs — routes/admin/system.js, routes/documents.js, routes/invoices.js, services/invoice-service.js, services/order-payment-confirmation.js
 - order_item_real_cost_allocations: 5 écrivains directs — services/cost-allocation/_helpers.js, services/cost-allocation/allocate.js, services/cost-allocation/index.js, services/cost-allocation/manual-cost-entry-service.js, services/transport-cost-allocation.js
+- product_skus: 5 écrivains directs — services/catalog-private-product-service.js, services/catalog-promotion.js, services/catalog-stock-sync-application.js, services/product-sku-service.js, services/product-stock-service.js
 - shared_carts: 5 écrivains directs — services/cart-share-service.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-lifecycle.js, services/shared-cart-queries.js
 - signals: 5 écrivains directs — bootstrap/crons.js, routes/agent-action-center.js, services/action-center-agent-scope.js, services/signal-admin-service.js, services/signal-service.js
 - sourcing_sources: 5 écrivains directs — services/provider-credential-service.js, services/sourcing-observation-shadow-service.js, services/sourcing-provider-control-policy.js, services/sourcing-source-autopilot.js, services/sourcing-source-registry.js
@@ -1173,7 +1175,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - cash_confirmation_controls: 4 écrivains directs — services/cash-confirmation-control-service.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
 - client_notifications: 4 écrivains directs — routes/client-notifications.js, services/client-notification-service.js, services/notifications/order.js, services/purchasing-line-anomaly.js
 - finance_operation_closures: 4 écrivains directs — services/cash-operation-closure.js, services/hub-internal-invoice-service.js, services/market-settlement-service.js, services/supplier-payment-settlement-service.js
-- product_skus: 4 écrivains directs — services/catalog-promotion.js, services/catalog-stock-sync-application.js, services/product-sku-service.js, services/product-stock-service.js
 - product_variants: 4 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/product-stock-service.js, services/product-variant-service.js
 - refunds: 4 écrivains directs — services/item-refund-psp-orchestrator.js, services/paypal-refund-authority.js, services/refund-service.js, services/stripe-refund-authority.js
 - supplier_oauth_connections: 4 écrivains directs — routes/integrations-aliexpress.js, services/suppliers/aliexpress-oauth.js, services/suppliers/allegro-sandbox-client.js, services/suppliers/connectors/aliexpress-connected-connector.js

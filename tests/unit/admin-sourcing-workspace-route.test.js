@@ -45,6 +45,10 @@ jest.mock('../../services/sourcing-human-supplier-qualification', () => ({
   validateInput: () => ({}),
 }));
 
+const mockClientSupplier = { read: jest.fn(async () => ({ validated: false })), validate: jest.fn(async () => ({ validated: true, sku: 'D-1-1' })) };
+jest.mock('../../services/client-request-supplier-service', () => mockClientSupplier);
+jest.mock('../../services/product-media-storage', () => ({ uploadProductImage: jest.fn(async () => ({ url: 'https://img.test/p.png', fileId: 'f1' })), deleteProductImage: jest.fn() }));
+
 const mockCalls = {
   buildWorkspace: jest.fn(),
   buildHealthDashboard: jest.fn(),
@@ -598,5 +602,32 @@ describe('POST /human-supplier-qualifications', () => {
     const res = await request(app()).get(url + '/options?supplier_id=abc');
     expect(res.status).toBe(200);
     expect(mockOptions).toHaveBeenCalledWith({ supplier_id: 'abc' });
+  });
+});
+
+describe('fournisseur d’une demande cliente acceptée', () => {
+  const url = '/api/admin/workspaces/sourcing/client-requests/D-1/supplier';
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const media = require('../../services/product-media-storage');
+  const send = () => request(app()).post(url).field('supplier_id', SUPPLIER).field('price', '42000').field('currency', 'XAF');
+
+  beforeEach(() => { mockSourcingAllowed = true; });
+
+  test('lecture : le formulaire dit si le compte peut valider', async () => {
+    const res = await request(app()).get(url);
+    expect(res.body).toEqual({ validated: false, can_validate: true });
+  });
+  test('validation avec la photo ; la photo est retirée si le geste échoue', async () => {
+    expect((await send().attach('proof', png, { filename: 'p.png', contentType: 'image/png' })).status).toBe(201);
+    expect(mockClientSupplier.validate).toHaveBeenCalledWith(expect.objectContaining({ ref: 'D-1', currency: 'XAF' }));
+    mockClientSupplier.validate.mockRejectedValueOnce(Object.assign(new Error('non'), { status: 409, code: 'PROPOSAL_NOT_ACCEPTED' }));
+    expect((await send().attach('proof', png, { filename: 'p.png', contentType: 'image/png' })).status).toBe(409);
+    expect(media.deleteProductImage).toHaveBeenCalledWith('f1');
+  });
+  test('sans photo ou avec un champ en trop : rien n’est fait', async () => {
+    mockClientSupplier.validate.mockClear();
+    expect((await send()).status).toBe(422);
+    expect((await send().field('market', 'RT')).status).toBeGreaterThanOrEqual(400);
+    expect(mockClientSupplier.validate).not.toHaveBeenCalled();
   });
 });

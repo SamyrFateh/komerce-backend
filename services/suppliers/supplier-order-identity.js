@@ -18,7 +18,7 @@
  */
 'use strict';
 
-const ALLOWED_CURRENCIES = new Set(['AED', 'EUR', 'USD', 'KMF', 'PLN']);
+const ALLOWED_CURRENCIES = new Set(['AED', 'EUR', 'USD', 'KMF', 'PLN', 'XAF']);
 const BLOCKED_SUPPLIER_IDENTITY = 'BLOCKED_SUPPLIER_IDENTITY';
 
 function positiveInt(value, name = 'quantity') {

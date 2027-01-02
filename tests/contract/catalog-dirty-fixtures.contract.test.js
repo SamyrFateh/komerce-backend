@@ -78,7 +78,7 @@ describe('Corpus de fixtures sales — catalogue (ING-3)', () => {
     expect(result.invalid).toHaveLength(3); // absente, GBP (hors enum), "120 USD" non numérique
     const reasons = allReasons(result.invalid);
     expect(reasons).toMatch(/devise absente/);
-    expect(reasons).toMatch(/currency doit être AED, EUR, USD ou KMF/); // GBP rejeté par le contrat v1
+    expect(reasons).toMatch(/currency doit être AED, EUR, USD, KMF ou XAF/); // GBP rejeté par le contrat v1
     expect(reasons).toMatch(/purchase_price non numérique/); // "120 USD"
   });
 

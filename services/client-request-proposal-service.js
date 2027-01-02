@@ -188,7 +188,9 @@ async function forMarket(q, { actor, market, ref }) {
   const auth = await requests.authority(q, actor, 'market', market);
   const row = await requests.find(q, auth, ref);
   const p = await lastProposal(q, row.id);
-  return { enabled: await switches.isEnabled(q, auth.marketId, FEATURE), ordering_enabled: await switches.isEnabled(q, auth.marketId, 'client_ordering'), can_switch: actor.role === 'admin', proposal: p ? shared(p) : null };
+  return { enabled: await switches.isEnabled(q, auth.marketId, FEATURE), ordering_enabled: await switches.isEnabled(q, auth.marketId, 'client_ordering'), can_switch: actor.role === 'admin', proposal: p ? shared(p) : null,
+    // Après l'accord : la Direction sait s'il reste à valider le fournisseur.
+    ...(p?.status === 'accepted' ? { supplier_ready: Boolean(await require('./client-request-order-service').ready(q, row.id)) } : {}) };
 }
 
 module.exports = { FEATURE, addBusinessDays, preview, send, withdraw, decide, forClient, forMarket };

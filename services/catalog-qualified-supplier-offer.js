@@ -33,7 +33,7 @@ function evaluateQualifiedSupplierOffer(row={}) {
     else {const sku=u.supplier_sku.trim(),ref=u.supplier_unit_ref.trim();if(skus.has(sku)||refs.has(ref)) reasons.push('qualified_supplier_unit_ambiguous');skus.add(sku);refs.add(ref);}
     try {const id=normalizeIdentity(u.supplier_order_identity,u.supplier_unit_ref);if(id.provider!==platform) reasons.push('qualified_supplier_identity_mismatch');if(id.payload.supplier_id!==row.source_supplier_id) reasons.push('qualified_supplier_identity_supplier_mismatch');}catch{reasons.push('qualified_supplier_identity_required');}
     if(typeof u.purchase_price!=='number'||!Number.isFinite(u.purchase_price)||u.purchase_price<=0) reasons.push('qualified_supplier_cost_required');
-    if(!present(u.currency)||!['AED','EUR','USD','KMF','PLN'].includes(u.currency)) reasons.push('qualified_supplier_currency_required');
+    if(!present(u.currency)||!['AED','EUR','USD','KMF','PLN','XAF'].includes(u.currency)) reasons.push('qualified_supplier_currency_required');
     if(!Number.isSafeInteger(u.stock_available)||u.stock_available<0) reasons.push('qualified_supplier_availability_required');
   }
   return [...new Set(reasons)];
