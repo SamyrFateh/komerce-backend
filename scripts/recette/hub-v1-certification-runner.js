@@ -561,7 +561,10 @@ async function step4(ctx, st) {
       await expectRefusal(st, `PO-${label} soumise sans engagement`, () => svc.engagement.submitPurchaseOrder(poId, { actor: agent }), { code: 'PURCHASE_COMMITMENT_NOT_AUTHORIZED', status: 409 });
     }
     const body = { proof_ref: `SIM-ENGAGEMENT-${run}-${label}` };
-    for (const [who, actor] of [['agent Hub', agent], ['responsable marché', actorOf(manifest.users.market_manager)], ['admin sans grant', actorOf(manifest.users.admin)]]) {
+    // Décision propriétaire du 31/12/2026 : sur le site de recette, l’admin tient tous les postes ; son refus ne se prouve qu’ailleurs.
+    const outsiders = [['agent Hub', agent], ['responsable marché', actorOf(manifest.users.market_manager)]];
+    if (!require('../../middleware/require-market-execution-capability').adminHoldsEveryPost()) outsiders.push(['admin sans grant', actorOf(manifest.users.admin)]);
+    for (const [who, actor] of outsiders) {
       await expectRefusal(st, `PO-${label} engagement par ${who}`, () => svc.auth.decide({ purchaseOrderId: poId, authorizationType: 'purchase_commitment', actor, body }), { code: 'AUTHORIZATION_GRANT_REQUIRED', status: 403 });
     }
     const decided = await svc.auth.decide({ purchaseOrderId: poId, authorizationType: 'purchase_commitment', actor: director, body });
